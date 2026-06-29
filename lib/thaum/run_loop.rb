@@ -8,8 +8,6 @@ module Thaum
 
     # Startup entry point. Blocks until app.quit is called. Returns nil.
     def run(app:, tick: 0.1, threads: 4, log: nil)
-      # Open the sink FIRST so it is live for all safe_invoke-wrapped work
-      # (mount, dispatch, render) that follows.
       sink       = open_log_sink(log)
       terminal   = Terminal.new
       queue      = Thread::Queue.new
@@ -26,13 +24,14 @@ module Thaum
       terminal.setup
       cols, rows = terminal.size
 
-      mount_pass(app:, renderer:, cols:, rows:)
+      runtime = Runtime.new(app:, queue:, terminal:, renderer:, cols:, rows:)
+      runtime.start
 
       input_reader = InputReader.new(input: $stdin, queue: queue)
       input_reader.start
       tick_task.execute
 
-      event_loop(app:, queue:, terminal:, renderer:, cols:, rows:)
+      runtime.run
     ensure
       tick_task&.shutdown
       input_reader&.stop
@@ -40,8 +39,6 @@ module Thaum
       Thaum::Action.queue = nil
       Thaum::Action.pool  = nil
       terminal&.teardown
-      # Close the sink LAST so it stays live through teardown's
-      # safe_invoke-wrapped work.
       close_log_sink(sink)
     end
 
@@ -61,59 +58,6 @@ module Thaum
 
       sink.close
       Log.sink = nil
-    end
-
-    def event_loop(app:, queue:, terminal:, renderer:, cols:, rows:)
-      until app.quit?
-        event = queue.pop
-
-        if event == :suspend
-          cols, rows = Suspender.suspend(app:, terminal:, queue:)
-          next
-        end
-        # Stray :resume outside a suspend window — ignore.
-        next if event == :resume
-
-        cols, rows = handle_resize(app:, event:, _cols: cols, _rows: rows) if event.is_a?(ResizeEvent)
-
-        Dispatch.from_queue(app:, event:)
-
-        next unless app.dirty?
-
-        app.clear_dirty
-        Thaum.safe_invoke("render") { Painter.paint(app:, renderer:, cols:, rows:) }
-      end
-      [cols, rows]
-    end
-
-    def mount_pass(app:, renderer:, cols:, rows:)
-      app.run_partition(rect: Rect.new(x: 0, y: 0, width: cols, height: rows))
-      app.wire_sigils
-      app.validate_focus_order_tree
-      Thaum.safe_invoke("App#on_mount") { app.on_mount }
-      Tree.walk(app) do |node|
-        next unless node.is_a?(Sigil) || node.is_a?(Octagram)
-
-        Thaum.safe_invoke("#{node.class}#on_mount") { node.on_mount }
-      end
-
-      first = Thaum.safe_invoke("App#initial_focus") { app.initial_focus }
-      if first
-        app.set_initial_focus(first)
-        Thaum.safe_invoke("#{first.class}#on_focus") { first.on_focus }
-      end
-
-      Painter.paint(app:, renderer:, cols:, rows:)
-    end
-
-    def handle_resize(app:, event:, _cols: nil, _rows: nil)
-      cols = event.width
-      rows = event.height
-      Thaum.safe_invoke("App#run_partition") do
-        app.run_partition(rect: Rect.new(x: 0, y: 0, width: cols, height: rows))
-      end
-      Thaum.safe_invoke("App#recompute_modal_rect") { app.recompute_modal_rect }
-      [cols, rows]
     end
 
     def build_tick_task(queue:, interval:)

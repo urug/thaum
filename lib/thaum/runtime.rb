@@ -1,0 +1,79 @@
+# frozen_string_literal: true
+
+module Thaum
+  # Owns the live loop mechanics: mount, per-event processing, render-on-dirty.
+  # Built with real collaborators by RunLoop.run and with fakes by
+  # Thaum::Test::Harness. Holds the current terminal size.
+  class Runtime
+    def initialize(app:, queue:, terminal:, renderer:, cols:, rows:)
+      @app      = app
+      @queue    = queue
+      @terminal = terminal
+      @renderer = renderer
+      @cols     = cols
+      @rows     = rows
+    end
+
+    # Mount pass + initial paint. Does not touch the terminal device or traps.
+    def start
+      @app.run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
+      @app.wire_sigils
+      @app.validate_focus_order_tree
+      Thaum.safe_invoke("App#on_mount") { @app.on_mount }
+      Tree.walk(@app) do |node|
+        next unless node.is_a?(Sigil) || node.is_a?(Octagram)
+
+        Thaum.safe_invoke("#{node.class}#on_mount") { node.on_mount }
+      end
+      first = Thaum.safe_invoke("App#initial_focus") { @app.initial_focus }
+      if first
+        @app.set_initial_focus(first)
+        Thaum.safe_invoke("#{first.class}#on_focus") { first.on_focus }
+      end
+      paint
+    end
+
+    # One event-loop iteration's worth of work.
+    def process(event)
+      if event == :suspend
+        @cols, @rows = Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
+        return
+      end
+      return if event == :resume
+
+      resize(event) if event.is_a?(ResizeEvent)
+      Dispatch.from_queue(app: @app, event:)
+      return unless @app.dirty?
+
+      @app.clear_dirty
+      Thaum.safe_invoke("render") { paint }
+    end
+
+    # Process every queued event without blocking; stop when empty or quit.
+    def drain
+      process(@queue.pop(true)) until @app.quit? || @queue.empty?
+    rescue ThreadError
+      nil
+    end
+
+    # Production blocking loop: block on the queue until the app quits.
+    def run
+      process(@queue.pop) until @app.quit?
+    end
+
+    private
+
+    def resize(event)
+      @cols = event.width
+      @rows = event.height
+      Thaum.safe_invoke("App#run_partition") do
+        @app.run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
+      end
+      Thaum.safe_invoke("App#recompute_modal_rect") { @app.recompute_modal_rect }
+    end
+
+    def paint
+      Painter.paint(app: @app, renderer: @renderer, cols: @cols, rows: @rows)
+    end
+  end
+end
