@@ -77,6 +77,7 @@ Metrics/AbcSize:
     - "lib/thaum/rendering/**/*"
     - "lib/thaum/escape_parser.rb"
     - "lib/thaum/run_loop.rb"
+    - "lib/thaum/runtime.rb"
     - "lib/thaum/dispatch.rb"
     - "lib/thaum/painter.rb"
     - "lib/thaum/themes.rb"

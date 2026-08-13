@@ -1,0 +1,154 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "thaum/test"
+
+# End-to-end coverage that was impossible before the harness: events flow
+# through the real Runtime (process -> Dispatch -> dirty -> Painter) and the
+# rendered Buffer reflects the result.
+class TestHarnessIntegration < Minitest::Test
+  class TickApp
+    include Thaum::App
+
+    attr_reader :ticks
+
+    def initialize = @ticks = 0
+
+    def partition
+      vertical { region(height: :fill) { @label ||= Thaum::Text.new(content: "0") } }
+    end
+
+    def on_tick(_event)
+      @ticks += 1
+      @label.content = @ticks.to_s
+      request_render
+    end
+  end
+
+  class ClickApp
+    include Thaum::App
+
+    attr_reader :pad
+
+    def initialize = @pad = Pad.new
+
+    def partition
+      vertical { region(height: :fill) { @pad } }
+    end
+
+    class Pad
+      include Thaum::Sigil
+
+      attr_reader :clicks
+
+      def initialize = @clicks = []
+
+      def on_mouse(event)
+        return unless event.action == :press
+
+        @clicks << [event.x, event.y]
+        request_render
+      end
+
+      def render(canvas:, theme:)
+        canvas.text(x: 0, y: 0, content: "clicks:#{@clicks.length}", fg: theme.fg)
+      end
+    end
+  end
+
+  def test_tick_drives_dispatch_and_repaint
+    Thaum::Test::Harness.run(TickApp.new, cols: 8, rows: 3) do |h|
+      before = h.frames
+      h.tick(delta: 0.1)
+      h.tick(delta: 0.1)
+
+      assert_equal 2, h.app.ticks
+      assert_includes h.text, "2"
+      assert_equal before + 2, h.frames
+    end
+  end
+
+  def test_tick_event_carries_accumulating_time_and_delta
+    seen = []
+    app = TickApp.new
+    app.define_singleton_method(:on_tick) { |event| seen << [event.time, event.delta] }
+
+    Thaum::Test::Harness.run(app, cols: 8, rows: 3) do |h|
+      h.tick(delta: 0.25)
+      h.tick(delta: 0.25)
+    end
+
+    assert_equal [[0.25, 0.25], [0.5, 0.25]], seen
+  end
+
+  def test_resize_repartitions_to_new_size
+    Thaum::Test::Harness.run(TickApp.new, cols: 8, rows: 3) do |h|
+      h.resize(20, 5)
+      h.tick(delta: 0.1) # force a repaint at the new size
+
+      assert_equal 20, h.buffer.width
+      assert_equal 5, h.buffer.height
+    end
+  end
+
+  def test_mouse_press_routes_to_sigil_with_canvas_relative_coords
+    app = ClickApp.new
+
+    Thaum::Test::Harness.run(app, cols: 20, rows: 4) do |h|
+      h.mouse(action: :press, button: :left, x: 3, y: 1)
+
+      assert_equal [[3, 1]], app.pad.clicks
+      assert_includes h.text, "clicks:1"
+    end
+  end
+
+  def test_paste_reaches_the_focused_sigil_and_bubbles_to_the_app
+    app = PasteApp.new
+
+    Thaum::Test::Harness.run(app, cols: 20, rows: 3) do |h|
+      h.paste("hello")
+
+      assert_equal ["hello"], app.sink.pastes
+      assert_equal ["hello"], app.pastes
+      assert_includes h.text, "hello"
+    end
+  end
+
+  class PasteApp
+    include Thaum::App
+
+    attr_reader :pastes
+
+    def initialize = @pastes = []
+
+    def sink = @sink ||= Sink.new
+
+    def partition
+      vertical { region(height: :fill) { sink } }
+    end
+
+    def initial_focus = sink
+
+    def on_paste(event) = @pastes << event.text
+
+    class Sink
+      include Thaum::Sigil
+
+      attr_reader :pastes
+
+      def initialize = @pastes = []
+
+      def focusable? = true
+
+      def on_paste(event)
+        @pastes << event.text
+        request_render
+        emit(event) # bubble on to the App, per Sigil#on_paste's default contract
+      end
+
+      def render(canvas:, theme:)
+        canvas.text(x: 0, y: 0, content: @pastes.join(","), fg: theme.fg)
+      end
+    end
+  end
+end
