@@ -101,4 +101,23 @@ class TestProgressBarWidget < Minitest::Test
     after = bar.instance_variable_get(:@offset)
     assert_equal before, after
   end
+
+  def test_value_assignment_requests_render
+    bar = Thaum::ProgressBar.new(value: 0.0)
+    rerendered = false
+    bar.define_singleton_method(:request_render) { rerendered = true }
+    bar.value = 0.5
+
+    assert rerendered
+    assert_in_delta 0.5, bar.value
+  end
+
+  def test_equal_value_assignment_does_not_request_render
+    bar = Thaum::ProgressBar.new(value: 0.5)
+    rerendered = false
+    bar.define_singleton_method(:request_render) { rerendered = true }
+    bar.value = 0.5
+
+    refute rerendered
+  end
 end

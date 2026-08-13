@@ -11,8 +11,8 @@ module Thaum
     INDETERMINATE_BLOCK_WIDTH = 6
     INDETERMINATE_INTERVAL    = 0.1
 
-    attr_accessor :value
-    attr_reader   :indeterminate
+    rerenders_on :value
+    attr_reader  :indeterminate
 
     def initialize(value: 0.0, indeterminate: false)
       @value         = value
