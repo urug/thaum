@@ -9,7 +9,8 @@ module Thaum
 
     DEFAULT_FRAMES = %w[⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏].freeze
 
-    attr_reader :frame, :frames, :interval
+    rerenders_on :frame
+    attr_reader :frames, :interval
 
     def initialize(frames: DEFAULT_FRAMES, interval: 0.1)
       @frames    = frames
@@ -22,13 +23,10 @@ module Thaum
 
     def on_tick(event)
       @elapsed += event.delta
-      advanced = false
       while @elapsed >= @interval
         @elapsed -= @interval
-        @frame = (@frame + 1) % @frames.length
-        advanced = true
+        self.frame = (frame + 1) % @frames.length
       end
-      request_render if advanced
     end
 
     def render(canvas:, theme:)

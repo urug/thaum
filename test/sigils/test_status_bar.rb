@@ -186,6 +186,15 @@ class TestStatusBarWidget < Minitest::Test
     assert_equal %w[A B], sb.segments
   end
 
+  def test_equal_segments_assignment_does_not_request_render
+    sb = Thaum::StatusBar.new(segments: %w[A B])
+    rerendered = false
+    sb.define_singleton_method(:request_render) { rerendered = true }
+    sb.segments = %w[A B]
+
+    refute rerendered
+  end
+
   def test_segments_assignment_updates_render
     sb = Thaum::StatusBar.new(segments: ["Old"])
     sb.render(canvas: canvas(buffer), theme: theme)

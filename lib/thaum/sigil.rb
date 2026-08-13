@@ -2,6 +2,30 @@
 
 module Thaum
   module Sigil
+    def self.included(base) = base.extend(ClassMethods)
+
+    # Class-level declarations mixed into every Sigil.
+    module ClassMethods
+      # Declare attributes whose writer requests a render when the value
+      # changes. Generates a public reader and a `name=` writer per name.
+      # Value equality (`==`) gates the render: assigning an equal value is a
+      # no-op. Intended for public attributes set off the input path (ticks,
+      # Actions); internal-only state keeps a manual request_render.
+      def rerenders_on(*names)
+        names.each do |name|
+          attr_reader name
+
+          ivar = :"@#{name}"
+          define_method(:"#{name}=") do |value|
+            return if value == instance_variable_get(ivar)
+
+            instance_variable_set(ivar, value)
+            request_render
+          end
+        end
+      end
+    end
+
     attr_accessor :rect, :thaum_app, :handler_parent
 
     # The safe-nav `&.` makes `focused_sigil` nil when no app is set; nil.equal?(self) is false.

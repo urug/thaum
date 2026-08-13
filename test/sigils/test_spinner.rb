@@ -67,4 +67,32 @@ class TestSpinnerWidget < Minitest::Test
     s.render(canvas: canvas(buf), theme: theme)
     assert_equal "Y", buf.row_text(y: 0)[0]
   end
+
+  def test_tick_requests_render_when_frame_advances
+    rerendered = false
+    s = Thaum::Spinner.new(frames: %w[a b], interval: 0.1)
+    s.define_singleton_method(:request_render) { rerendered = true }
+    s.on_tick(tick(0.1))
+
+    assert rerendered
+  end
+
+  def test_tick_below_interval_does_not_request_render
+    rerendered = false
+    s = Thaum::Spinner.new(frames: %w[a b], interval: 0.1)
+    s.define_singleton_method(:request_render) { rerendered = true }
+    s.on_tick(tick(0.05))
+
+    refute rerendered
+  end
+
+  def test_single_frame_does_not_request_render_on_tick
+    rerendered = false
+    s = Thaum::Spinner.new(frames: %w[only], interval: 0.1)
+    s.define_singleton_method(:request_render) { rerendered = true }
+    s.on_tick(tick(0.1))
+
+    refute rerendered
+    assert_equal 0, s.frame
+  end
 end

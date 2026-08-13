@@ -13,7 +13,8 @@ module Thaum
 
     DEFAULT_SEPARATOR = " │ "
 
-    attr_reader :separator, :segments
+    rerenders_on :segments
+    attr_reader  :separator
 
     def initialize(segments:, separator: DEFAULT_SEPARATOR)
       @segments  = segments
@@ -22,11 +23,6 @@ module Thaum
     end
 
     def focusable? = false
-
-    def segments=(value)
-      @segments = value
-      request_render
-    end
 
     def on_mouse(event)
       return unless event.action == :press && event.button == :left
