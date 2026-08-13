@@ -102,6 +102,61 @@ class TestHarnessIntegration < Minitest::Test
     end
   end
 
+  # The bug rerenders_on fixes: ProgressBar#value used to be a plain
+  # attr_accessor, so a value set off the input path (from an Action, a timer
+  # callback — anywhere dispatch isn't auto-dirtying) left the app clean and
+  # the bar never repainted. A tick is the right probe: TickEvent deliberately
+  # does not auto-dirty, so the only thing that can cause a repaint here is
+  # `value=` having set the dirty flag itself.
+  def test_value_set_off_the_input_path_repaints_on_the_next_tick
+    app = BarApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 1) do |h|
+      h.tick # flush any residual dirty from start
+      before = h.frames
+
+      app.bar.value = 1.0 # off the input path — no event dispatched
+      h.tick
+
+      assert_equal before + 1, h.frames
+      assert_equal 10, filled_cells(h.buffer)
+    end
+  end
+
+  def test_equal_value_set_off_the_input_path_does_not_repaint
+    app = BarApp.new
+    app.bar.value = 0.5
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 1) do |h|
+      h.tick
+      before = h.frames
+
+      app.bar.value = 0.5 # same value — the == guard must keep the app clean
+      h.tick
+
+      assert_equal before, h.frames
+    end
+  end
+
+  class BarApp
+    include Thaum::App
+
+    attr_reader :bar
+
+    def initialize = @bar = Thaum::ProgressBar.new(value: 0.0)
+
+    def partition
+      vertical { region(height: :fill) { @bar } }
+    end
+  end
+
+  # ProgressBar paints its fill as background color, so count cells whose bg
+  # differs from the theme's rather than reading text.
+  def filled_cells(buffer)
+    accent = Thaum::Themes::DEFAULT.accent
+    (0...buffer.width).count { |x| buffer.cell(x: x, y: 0).style.bg == accent }
+  end
+
   def test_paste_reaches_the_focused_sigil_and_bubbles_to_the_app
     app = PasteApp.new
 
