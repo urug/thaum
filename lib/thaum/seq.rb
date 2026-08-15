@@ -12,8 +12,13 @@ module Thaum
     BRACKETED_PASTE_OFF = "\e[?2004l"
     SGR_MOUSE_ON        = "\e[?1006h"
     SGR_MOUSE_OFF       = "\e[?1006l"
+    # 1003 reports motion with or without a button held, so Sigils can react
+    # to hover. 1002 (button-held motion only) is kept for reference — it is
+    # cheaper on input traffic but makes hover states impossible.
     CELL_MOTION_ON      = "\e[?1002h"
     CELL_MOTION_OFF     = "\e[?1002l"
+    ANY_MOTION_ON       = "\e[?1003h"
+    ANY_MOTION_OFF      = "\e[?1003l"
     SYNC_BEGIN          = "\e[?2026h"
     SYNC_END            = "\e[?2026l"
 

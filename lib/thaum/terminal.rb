@@ -17,11 +17,11 @@ module Thaum
       write Seq::CURSOR_HIDE
       write Seq::BRACKETED_PASTE_ON
       write Seq::SGR_MOUSE_ON
-      write Seq::CELL_MOTION_ON
+      write Seq::ANY_MOTION_ON
     end
 
     def teardown
-      write Seq::CELL_MOTION_OFF
+      write Seq::ANY_MOTION_OFF
       write Seq::SGR_MOUSE_OFF
       write Seq::BRACKETED_PASTE_OFF
       write Seq::CURSOR_SHOW

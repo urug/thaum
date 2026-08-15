@@ -103,6 +103,7 @@ bundle exec ruby examples/picker.rb          # filter-as-you-type list selector
 bundle exec ruby examples/todo.rb            # TextInput + Select + Button
 bundle exec ruby examples/stopwatch.rb       # on_tick driven
 bundle exec ruby examples/scheduler.rb       # after / every timers
+bundle exec ruby examples/button_mouse.rb    # button hover / pressed states
 bundle exec ruby examples/theme_picker.rb    # cycle the built-in themes
 bundle exec ruby examples/layout_demo.rb     # nested Layout DSL + border junctions
 bundle exec ruby examples/octagram_picker.rb # picker packaged as an Octagram

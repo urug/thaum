@@ -3,27 +3,22 @@
 module Thaum
   Theme = Data.define(
     :bg, :fg, :accent, :border, :dim,
-    :selection, :selection_fg, :pressed,
+    :selection, :selection_fg, :pressed, :hover,
     :input_bg, :bar_bg,
     :success_fg, :warning_fg, :error_fg, :info_fg,
     :muted_fg, :disabled_fg
   ) do
     # New semantic fields are optional to keep existing Theme.new callers
-    # working. Defaults are chosen to be safe and legible.
+    # working. Each defaults off an earlier required field, chosen to be
+    # safe and legible.
     def initialize(
       bg:, fg:, accent:, border:, dim:,
       selection:, selection_fg:, pressed:,
       input_bg:, bar_bg:,
-      success_fg: nil, warning_fg: nil, error_fg: nil, info_fg: nil,
-      muted_fg: nil, disabled_fg: nil
+      hover: selection,
+      success_fg: accent, warning_fg: accent, error_fg: accent, info_fg: accent,
+      muted_fg: dim, disabled_fg: dim
     )
-      success_fg  ||= accent
-      warning_fg  ||= accent
-      error_fg    ||= accent
-      info_fg     ||= accent
-      muted_fg    ||= dim
-      disabled_fg ||= dim
-
       super
     end
   end
