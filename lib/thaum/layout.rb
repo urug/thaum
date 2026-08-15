@@ -327,8 +327,8 @@ module Thaum
     end
 
     def resolved_size(val:, total:, fill_size:, extra:)
-      return val + 0                             if val.is_a?(Integer)
-      return fill_size + extra                   if val == :fill
+      return val                    if val.is_a?(Integer)
+      return fill_size + extra      if val == :fill
       return val.to_i * total / 100 if val.is_a?(String) && val.end_with?("%")
 
       fill_size + extra # default to fill if unspecified

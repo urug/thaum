@@ -10,6 +10,7 @@ module Thaum
   # See DECISIONS.md (2026-06-02) for the naming rationale.
   module Octagram
     include Layout
+    include Concerns::Scheduling
 
     attr_accessor :thaum_app, :handler_parent
 

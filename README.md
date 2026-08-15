@@ -25,6 +25,7 @@ Features:
 - Truecolor with automatic degradation to 256 / 16 / no-color based on `$COLORTERM` and `$TERM`
 - Themes (8 built-in palettes — Solarized, Gruvbox, Catppuccin, …)
 - Event dispatch: keys, paste, ticks, resize, suspend/resume
+- Timers — `after(secs) { … }` / `every(secs) { … }` on any App, Sigil, or Octagram, cancelable and deterministic under test
 - Focus with Tab/Shift-Tab cycling and overridable `focus_order`
 - Background work via `Thaum::Action` (concurrent-ruby thread pool)
 - Box-drawing junction merging — adjacent borders resolve to the correct corner/tee glyph automatically, across light/heavy/double weights
@@ -101,6 +102,7 @@ bundle exec ruby examples/counter.rb         # minimal app
 bundle exec ruby examples/picker.rb          # filter-as-you-type list selector
 bundle exec ruby examples/todo.rb            # TextInput + Select + Button
 bundle exec ruby examples/stopwatch.rb       # on_tick driven
+bundle exec ruby examples/scheduler.rb       # after / every timers
 bundle exec ruby examples/theme_picker.rb    # cycle the built-in themes
 bundle exec ruby examples/layout_demo.rb     # nested Layout DSL + border junctions
 bundle exec ruby examples/octagram_picker.rb # picker packaged as an Octagram

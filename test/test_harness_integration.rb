@@ -157,6 +157,126 @@ class TestHarnessIntegration < Minitest::Test
     (0...buffer.width).count { |x| buffer.cell(x: x, y: 0).style.bg == accent }
   end
 
+  # Timers advance from the real tick path, so the harness drives them the
+  # same way the run loop does — no wall clock, no sleeping.
+  class TimerApp
+    include Thaum::App
+
+    attr_reader :beats, :label
+
+    def initialize
+      @beats = 0
+      @label = Countdown.new
+    end
+
+    def partition
+      vertical { region(height: :fill) { @label } }
+    end
+
+    def on_mount
+      every(0.5) { @beats += 1 }
+    end
+
+    class Countdown
+      include Thaum::Sigil
+
+      attr_reader :fired
+
+      def initialize = @fired = false
+
+      def on_mount
+        after(1.0) do
+          @fired = true
+          request_render
+        end
+      end
+
+      def render(canvas:, theme:)
+        canvas.text(x: 0, y: 0, content: @fired ? "done" : "wait", fg: theme.fg)
+      end
+    end
+  end
+
+  def test_sigil_after_timer_fires_through_tick_dispatch_and_repaints
+    app = TimerApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 1) do |h|
+      h.tick(delta: 0.5)
+
+      refute_predicate app.label, :fired
+      assert_includes h.text, "wait"
+
+      before = h.frames
+      h.tick(delta: 0.5)
+
+      assert_predicate app.label, :fired
+      assert_includes h.text, "done"
+      assert_equal before + 1, h.frames, "the timer callback's request_render must repaint"
+    end
+  end
+
+  def test_app_every_timer_fires_once_per_interval
+    app = TimerApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 1) do |h|
+      4.times { h.tick(delta: 0.25) }
+
+      assert_equal 2, app.beats
+    end
+  end
+
+  def test_timers_stop_when_the_sigil_is_repartitioned_away
+    app = SwappableApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 1) do |h|
+      h.tick(delta: 0.1)
+
+      assert_equal 1, app.ticker.beats
+
+      app.swap!
+      h.tick(delta: 0.1)
+
+      assert_equal 1, app.ticker.beats, "a sigil out of the tree is no longer advanced"
+    end
+  end
+
+  class SwappableApp
+    include Thaum::App
+
+    attr_reader :ticker
+
+    def initialize
+      @ticker      = Ticker.new
+      @replacement = Thaum::Text.new(content: "gone")
+      @swapped     = false
+    end
+
+    def swap!
+      @swapped = true
+      repartition
+    end
+
+    def partition
+      vertical { region(height: :fill) { @swapped ? @replacement : @ticker } }
+    end
+
+    class Ticker
+      include Thaum::Sigil
+
+      attr_reader :beats
+
+      def initialize = @beats = 0
+
+      def on_mount
+        every(0.1) { @beats += 1 }
+      end
+
+      def render(canvas:, theme:)
+        canvas.text(x: 0, y: 0, content: @beats.to_s, fg: theme.fg)
+      end
+    end
+  end
+
   def test_paste_reaches_the_focused_sigil_and_bubbles_to_the_app
     app = PasteApp.new
 

@@ -58,4 +58,28 @@ class TestTextWidget < Minitest::Test
     sigil.render(canvas: canvas, theme: theme)
     assert_equal "two", buffer.row_text(y: 0).strip
   end
+
+  # content is commonly set from a timer callback or an Action — off the
+  # input path, where dispatch does not auto-dirty — so the writer has to
+  # request the repaint itself.
+  def test_setting_content_requests_a_render
+    rerendered = false
+    sigil = Thaum::Text.new(content: "before")
+    sigil.define_singleton_method(:request_render) { rerendered = true }
+
+    sigil.content = "after"
+
+    assert rerendered
+    assert_equal "after", sigil.content
+  end
+
+  def test_setting_equal_content_does_not_request_a_render
+    rerendered = false
+    sigil = Thaum::Text.new(content: "same")
+    sigil.define_singleton_method(:request_render) { rerendered = true }
+
+    sigil.content = "same"
+
+    refute rerendered
+  end
 end

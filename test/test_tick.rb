@@ -79,4 +79,76 @@ class TestTick < Minitest::Test
     Thaum::Dispatch.from_queue(app: @app, event: Thaum::TickEvent.new(time: 1.0, delta: 0.1))
     assert @app.dirty?
   end
+
+  # --- scheduler advancement ---
+
+  def dispatch_tick(delta) = Thaum::Dispatch.from_queue(app: @app, event: Thaum::TickEvent.new(time: 0.0, delta:))
+
+  def test_tick_advances_app_timers
+    fired = false
+    @app.after(0.2) { fired = true }
+
+    dispatch_tick(0.1)
+
+    refute fired
+
+    dispatch_tick(0.1)
+
+    assert fired
+  end
+
+  def test_tick_advances_sigil_timers
+    fired = false
+    @app.left.after(0.1) { fired = true }
+    dispatch_tick(0.1)
+
+    assert fired
+  end
+
+  def test_timers_advance_even_when_on_tick_is_overridden_without_super
+    fired = false
+    @app.left.after(0.1) { fired = true }
+    @app.left.define_singleton_method(:on_tick) { |_e| nil }
+    dispatch_tick(0.1)
+
+    assert fired, "framework advances the scheduler independently of on_tick"
+  end
+
+  def test_recurring_timer_fires_once_per_dispatched_tick
+    fires = 0
+    @app.left.every(0.1) { fires += 1 }
+    3.times { dispatch_tick(0.1) }
+
+    assert_equal 3, fires
+  end
+
+  def test_timers_stop_when_the_sigil_leaves_the_tree
+    fires = 0
+    orphan = @app.left
+    orphan.every(0.1) { fires += 1 }
+    dispatch_tick(0.1)
+
+    assert_equal 1, fires
+
+    # Repartition to a tree that no longer contains `orphan`.
+    replacement = TickingSigil.new
+    @app.define_singleton_method(:partition) do
+      horizontal { region(width: :fill) { replacement } }
+    end
+    @app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    @app.wire_sigils
+    dispatch_tick(0.1)
+
+    assert_equal 1, fires, "a sigil removed from the tree stops being ticked"
+  end
+
+  def test_modal_sigil_timers_advance
+    fired = false
+    modal = TickingSigil.new
+    @app.show_modal(sigil: modal, width: 10, height: 3)
+    modal.after(0.1) { fired = true }
+    dispatch_tick(0.1)
+
+    assert fired
+  end
 end

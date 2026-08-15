@@ -2,7 +2,8 @@
 
 # Usage: bundle exec ruby examples/spinner.rb
 #
-# Demonstrates Thaum::Spinner — animation frame driven by on_tick.
+# Demonstrates Thaum::Spinner — animation frame driven by a scheduled
+# `every` timer.
 # Shows the default braille spinner and two custom-frame variants
 # stacked side by side. Press esc to quit.
 
