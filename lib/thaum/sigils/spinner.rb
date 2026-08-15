@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 module Thaum
-  # Animated activity indicator. Advances one frame per `interval` seconds,
-  # driven by tick deltas (not wall clock — works with whatever tick rate
-  # the app runs at). Non-focusable.
+  # Animated activity indicator. Advances one frame per `interval` seconds
+  # via a scheduled `every` timer, so it is driven by tick deltas rather
+  # than wall clock and works at whatever tick rate the app runs at.
+  # Non-focusable.
   class Spinner
     include Sigil
 
@@ -13,20 +14,18 @@ module Thaum
     attr_reader :frames, :interval
 
     def initialize(frames: DEFAULT_FRAMES, interval: 0.1)
-      @frames    = frames
-      @interval  = interval
-      @frame     = 0
-      @elapsed   = 0.0
+      @frames   = frames
+      @interval = interval
+      @frame    = 0
     end
 
     def focusable? = false
 
-    def on_tick(event)
-      @elapsed += event.delta
-      while @elapsed >= @interval
-        @elapsed -= @interval
-        self.frame = (frame + 1) % @frames.length
-      end
+    # Scheduled on mount so the timer's life matches the Sigil's place in
+    # the tree. Fires at most once per tick, so a stalled Spinner resumes
+    # from its current frame instead of fast-forwarding.
+    def on_mount
+      every(@interval) { self.frame = (frame + 1) % @frames.length }
     end
 
     def render(canvas:, theme:)

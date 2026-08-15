@@ -2,6 +2,8 @@
 
 module Thaum
   module Sigil
+    include Concerns::Scheduling
+
     def self.included(base) = base.extend(ClassMethods)
 
     # Class-level declarations mixed into every Sigil.

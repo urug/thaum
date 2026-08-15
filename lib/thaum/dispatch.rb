@@ -110,15 +110,26 @@ module Thaum
       true
     end
 
+    # Each node's scheduled timers advance immediately before its on_tick,
+    # driven by the framework rather than by a default on_tick body — so a
+    # node that overrides on_tick without calling super keeps its timers.
     def route_tick(app:, modal:, event:)
-      Thaum.safe_invoke("App#on_tick") { app.on_tick(event) }
+      tick_node(app, event, label: "App")
       Tree.walk(app) do |node|
         next unless node.is_a?(Sigil) || node.is_a?(Octagram)
 
-        Thaum.safe_invoke("#{node.class}#on_tick") { node.on_tick(event) }
+        tick_node(node, event, label: node.class)
       end
       # Modal Sigil ticks last, after the layout tree (per spec).
-      Thaum.safe_invoke("#{modal.class}#on_tick") { modal.on_tick(event) } if modal
+      tick_node(modal, event, label: modal.class) if modal
+    end
+
+    # advance_timers needs no safe_invoke — Timer wraps each callback
+    # itself, so only a framework bug could raise here and that should not
+    # be swallowed.
+    def tick_node(node, event, label:)
+      node.advance_timers(event.delta)
+      Thaum.safe_invoke("#{label}#on_tick") { node.on_tick(event) }
     end
 
     # Hit-test by absolute coords, set canvas-relative x/y on the event, and

@@ -7,6 +7,7 @@ module Thaum
     include Concerns::ContextUpdate
     include Concerns::Modal
     include Concerns::TabNavigation
+    include Concerns::Scheduling
 
     def self.included(base) = base.extend(ClassMethods)
 
