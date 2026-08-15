@@ -54,10 +54,15 @@ class TestMouseParsing < Minitest::Test
     assert_equal :scroll, ev.action
   end
 
-  def test_motion_without_button_is_dropped
-    # Cb = 35 = 32 (motion) | 3 (no button). Shouldn't occur under 1002
-    # tracking; if it does, the parser drops it.
-    assert_empty parse("\e[<35;7;8M")
+  def test_motion_without_button_is_a_move
+    # Cb = 35 = 32 (motion) | 3 (no button). Under any-event tracking
+    # (1003) this is a plain hover — the cursor moved with nothing held.
+    ev = parse("\e[<35;7;8M").first
+
+    assert_equal :move, ev.action
+    assert_nil ev.button
+    assert_equal 6, ev.abs_x
+    assert_equal 7, ev.abs_y
   end
 
   def test_drag_with_left_button

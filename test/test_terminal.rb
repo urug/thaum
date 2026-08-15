@@ -24,7 +24,7 @@ class TestTerminal < Minitest::Test
     @terminal.setup
     assert_includes @output.string, "\e[?2004h"
     assert_includes @output.string, "\e[?1006h"
-    assert_includes @output.string, "\e[?1002h"
+    assert_includes @output.string, "\e[?1003h"
   end
 
   def test_teardown_reverses_setup
@@ -33,7 +33,7 @@ class TestTerminal < Minitest::Test
     @output.rewind
     @terminal.teardown
     written = @output.string
-    assert_includes written, "\e[?1002l"
+    assert_includes written, "\e[?1003l"
     assert_includes written, "\e[?1006l"
     assert_includes written, "\e[?2004l"
     assert_includes written, "\e[?25h"

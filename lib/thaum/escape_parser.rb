@@ -190,11 +190,11 @@ module Thaum
         # value 3 historically means "unknown" — leave button nil.
         [button_from_bits(btn_bits), :release]
       elsif motion
-        # Under button-event tracking (1002), motion arrives only while a
-        # button is held → :drag. btn_bits == 3 (no button) shouldn't occur;
-        # drop it if it does.
+        # Under any-event tracking (1003) motion arrives with or without a
+        # button held: with one it's a drag, without one it's a plain move
+        # (hover). Hover is what Button and Tooltip react to.
         button = button_from_bits(btn_bits)
-        button ? [button, :drag] : [nil, :invalid]
+        button ? [button, :drag] : [nil, :move]
       else
         button = button_from_bits(btn_bits)
         return [nil, :invalid] unless button # btn_bits == 3 with no motion bit is unspecified

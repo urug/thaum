@@ -277,6 +277,75 @@ class TestHarnessIntegration < Minitest::Test
     end
   end
 
+  # Click-to-activate through the real path: hit-test → Button#on_mouse →
+  # emit → App#on_event, with hover/pressed visible in the rendered buffer.
+  class ButtonApp
+    include Thaum::App
+
+    attr_reader :presses, :button
+
+    def initialize
+      @presses = []
+      @button  = Thaum::Button.new(label: "Save")
+    end
+
+    def partition
+      vertical { region(height: :fill) { @button } }
+    end
+
+    def on_event(event)
+      @presses << event.label if event.is_a?(Thaum::Button::PressedEvent)
+    end
+  end
+
+  def test_click_activates_the_button_and_reaches_the_app
+    app = ButtonApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 1) do |h|
+      h.mouse(action: :press, button: :left, x: 4, y: 0)
+
+      assert_predicate app.button, :pressed?
+
+      h.mouse(action: :release, button: :left, x: 4, y: 0)
+
+      assert_equal ["Save"], app.presses
+      refute_predicate app.button, :pressed?
+    end
+  end
+
+  def test_hover_repaints_with_the_hover_background
+    app = ButtonApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 1) do |h|
+      refute_predicate app.button, :hovered?
+
+      before = h.frames
+      h.mouse(action: :move, button: nil, x: 4, y: 0)
+
+      assert_predicate app.button, :hovered?
+      assert_equal before + 1, h.frames
+      assert_equal Thaum::Themes::DEFAULT.hover, h.buffer.cell(x: 4, y: 0).style.bg
+    end
+  end
+
+  def test_press_then_drag_away_clears_the_stuck_press
+    app = ButtonApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 3) do |h|
+      h.mouse(action: :press, button: :left, x: 4, y: 0)
+
+      assert_predicate app.button, :pressed?
+
+      # Cursor leaves the button. Nothing reports that, and the release
+      # never arrives here — only the quiet-window timer recovers it.
+      h.tick(delta: Thaum::Button::STALE_AFTER)
+      h.tick(delta: Thaum::Button::STALE_AFTER)
+
+      refute_predicate app.button, :pressed?
+      assert_empty app.presses, "a press that never released must not activate"
+    end
+  end
+
   def test_paste_reaches_the_focused_sigil_and_bubbles_to_the_app
     app = PasteApp.new
 
