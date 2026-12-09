@@ -60,8 +60,8 @@ module Thaum
     # Octagram is detached, so repartitioning it does nothing.
     def repartition(rect: nil)
       target = rect || @rect
-      # A detached Octagram's subtree is already unmounted.
-      return if target.nil? || (is_a?(Octagram) && @thaum_app.nil?)
+      # A detached Octagram's subtree is already unmounted (see Lifecycle.detach).
+      return if target.nil? || (is_a?(Octagram) && @thaum_mounted == false)
 
       # The App, found via this node's dispatch role (App root or Octagram scope).
       app = thaum_app_ref || (is_a?(Octagram) ? @thaum_app : nil)
@@ -186,7 +186,7 @@ module Thaum
       # Focus repair needs the pre-change order to find a removed Sigil's neighbor.
       order_before  = app ? app.effective_focus_order : []
 
-      new_leaves    = Thaum.safe_invoke("#{self.class}#partition") { run_partition(rect:, collector: []) }
+      new_leaves    = partition_or_restore(rect)
       return unless new_leaves
 
       new_octagrams = collect_octagrams
@@ -213,8 +213,7 @@ module Thaum
       # receives the App's current context, if any.
       ((new_octagrams - old_octagrams) + (new_leaves - old_leaves)).each do |node|
         node.thaum_app = app if app
-        Lifecycle.mount(node)
-        app&.deliver_context(node)
+        app&.deliver_context(node) if Lifecycle.mount(node)
       end
 
       Thaum.safe_invoke("App#refocus") { app&.refocus(lost:, removed: old_leaves - new_leaves, order_before:) }

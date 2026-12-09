@@ -301,4 +301,104 @@ class TestRepartitionDetach < Minitest::Test
     assert_equal 1, err.scan("deferred repartitions").size, err
     assert_includes err, "TestRepartitionDetach::SpawnApp#repartition"
   end
+
+  # --- review follow-ups -------------------------------------------------
+
+  # A memoized Octagram partitions fresh leaves; a later sibling raises.
+  class FreshBox
+    include Thaum::Octagram
+
+    def partition
+      vertical { region(height: 1) { Thaum::Text.new(content: "fresh") } }
+    end
+  end
+
+  class HalfBuiltApp
+    include Thaum::App
+
+    attr_reader :box
+    attr_accessor :broken
+
+    def initialize = (@box = FreshBox.new)
+
+    def partition
+      vertical do
+        region(height: 1) { @box }
+        region(height: 1) { broken ? raise("boom") : Thaum::Text.new(content: "tail") }
+      end
+    end
+  end
+
+  def test_raising_partition_restores_children_that_already_re_partitioned
+    app = HalfBuiltApp.new
+    harness(app) do |h|
+      old_leaf = app.box.subtree_leaves.first
+      old_rect = old_leaf.rect
+      app.broken = true
+      capture_io { h.resize(20, 3) }
+
+      assert_equal [old_leaf], app.box.subtree_leaves
+      assert_same app.leaf_sigils, app.box.leaf_sigils
+      assert_equal old_rect, old_leaf.rect
+      assert_same app, app.leaf_sigils.first.thaum_app
+    end
+  end
+
+  def test_pass_that_raises_drops_repartitions_queued_during_it
+    app = GenApp.new
+    harness(app) do
+      app.define_singleton_method(:validate_focus_order_tree) { raise Thaum::FocusOrderError, "bad" }
+      app.gen = 2
+      assert_raises(Thaum::FocusOrderError) { app.repartition }
+
+      assert_empty app.instance_variable_get(:@deferred_repartitions)
+    end
+  end
+
+  def test_later_plain_request_keeps_an_earlier_explicit_rect
+    app = SwapApp.new
+    wide = Thaum::Rect.new(x: 0, y: 0, width: 40, height: 3)
+    harness(app) do
+      # C's on_mount runs inside swap!'s pass, so both requests are queued.
+      app.define_singleton_method(:swap!) do
+        @swapped = true
+        @c = Probe.new(:c, @log)
+        @c.define_singleton_method(:on_mount) do
+          @thaum_app.repartition(rect: wide)
+          @thaum_app.repartition
+        end
+        repartition
+      end
+      app.swap!
+
+      assert_equal wide, app.rect
+    end
+  end
+
+  def test_octagram_never_wired_to_an_app_can_repartition
+    box = Box.new([])
+    box.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 2))
+    box.grown = true
+    box.repartition
+
+    assert_equal [box.leaf1, box.leaf2], box.subtree_leaves
+  end
+
+  def test_already_mounted_sigil_entering_the_tree_gets_no_extra_on_update
+    app = SwapApp.new
+    harness(app) do
+      app.update_context(n: 1)
+      modal = Probe.new(:c, app.log)
+      app.show_modal(sigil: modal, width: 4, height: 1)
+      app.log.clear
+      app.define_singleton_method(:swap!) do
+        @swapped = true
+        @c = modal
+        repartition
+      end
+      app.swap!
+
+      assert_equal [%i[unmount b]], app.log
+    end
+  end
 end

@@ -8,11 +8,13 @@ module Thaum
   module Lifecycle
     module_function
 
+    # Returns true when this call mounted the node, false when it already was.
     def mount(node)
-      return if node.thaum_mounted
+      return false if node.thaum_mounted
 
       node.thaum_mounted = true
       Thaum.safe_invoke("#{node.class}#on_mount") { node.on_mount }
+      true
     end
 
     # Timers are cancelled and a Sigil's pointer state is reset even for a
@@ -32,8 +34,11 @@ module Thaum
     # Unmount and cut the node off from the App: a node that has left the
     # tree (repartitioned away, or a hidden/replaced modal) can no longer
     # emit into the App or repartition itself back in.
+    # thaum_mounted becomes false (never nil), which marks the node as
+    # detached rather than never mounted.
     def detach(node)
       unmount(node)
+      node.thaum_mounted  = false
       node.thaum_app      = nil
       node.handler_parent = nil
     end

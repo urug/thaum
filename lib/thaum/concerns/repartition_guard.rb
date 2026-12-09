@@ -28,6 +28,10 @@ module Thaum
           @repartitioning = true
           @tree_generation = tree_generation + 1
           pass.call
+        rescue StandardError
+          # Requests made during a failed pass are not replayed later.
+          @deferred_repartitions&.clear
+          raise
         ensure
           @repartitioning = false
         end
@@ -38,10 +42,10 @@ module Thaum
 
       private
 
-      # One entry per node; a later request replaces an earlier rect.
+      # One entry per node; an explicit rect survives a later plain request.
       def defer_repartition(node, rect)
         @deferred_repartitions ||= {}.compare_by_identity
-        @deferred_repartitions[node] = rect
+        @deferred_repartitions[node] = rect || @deferred_repartitions[node]
         nil
       end
 
@@ -54,6 +58,9 @@ module Thaum
 
           drop_deferred_repartitions(node)
         end
+      rescue StandardError
+        @deferred_repartitions.clear
+        raise
       ensure
         @draining_repartitions = false
       end
