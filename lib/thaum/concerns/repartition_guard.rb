@@ -20,7 +20,8 @@ module Thaum
 
       # Run `pass` for `node` now, then any repartitions requested during
       # it; or, when a pass is already running here, queue `node` (with the
-      # explicit rect it asked for, if any) for later.
+      # explicit rect it asked for, if any) for later. `pass` returns false
+      # when it was abandoned (its partition raised and was rolled back).
       def serialize_repartition(node, rect, &pass)
         return defer_repartition(node, rect) if @repartitioning
 
@@ -28,21 +29,26 @@ module Thaum
         begin
           @repartitioning = true
           @tree_generation = tree_generation + 1
-          pass.call
+          completed = pass.call
         rescue StandardError
-          # Requests made during a failed pass are not replayed later; ones
-          # queued before it (by an earlier pass) still run.
-          @deferred_repartitions&.keep_if { |n, _| queued_before&.key?(n) }
+          drop_repartitions_queued_since(queued_before)
           raise
         ensure
           @repartitioning = false
         end
+        drop_repartitions_queued_since(queued_before) unless completed
         # A deferred pass runs inside the drain below; it must not start a
         # drain of its own, or each pass nests one level deeper.
         run_deferred_repartitions unless @draining_repartitions
       end
 
       private
+
+      # Requests made during a failed pass are not replayed later; ones
+      # queued before it (by an earlier pass) still run.
+      def drop_repartitions_queued_since(queued_before)
+        @deferred_repartitions&.keep_if { |n, _| queued_before&.key?(n) }
+      end
 
       # One entry per node; an explicit rect survives a later plain request.
       def defer_repartition(node, rect)

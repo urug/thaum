@@ -188,7 +188,7 @@ module Thaum
       order_before  = app ? app.effective_focus_order : []
 
       new_leaves    = partition_or_restore(rect)
-      return unless new_leaves
+      return false unless new_leaves
 
       new_octagrams = collect_octagrams
       # Splice the new subtree into the App's leaf list (focus, hit-testing
@@ -226,6 +226,7 @@ module Thaum
       # Re-validate focus_order after structural change, from the App when
       # known: an ancestor's focus_order covers this subtree too.
       (app || self).validate_focus_order_tree
+      true
     end
 
     def horizontal(&) = divide_axis(:cols, &)
