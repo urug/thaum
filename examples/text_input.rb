@@ -5,6 +5,8 @@
 # Demonstrates Thaum::TextInput — a single-line editable field.
 # Type to insert, ←/→/home/end move the cursor, backspace/delete edit.
 # Enter submits: the value is echoed above and the field clears.
+# Pasting inserts at the cursor (line breaks become spaces), and non-ASCII
+# typing (é, 漢字) works.
 # Press esc to quit.
 
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)

@@ -38,6 +38,22 @@ class TestTextInputExample < Minitest::Test
     end
   end
 
+  def test_paste_inserts_at_cursor_with_line_breaks_as_spaces
+    Thaum::Test::Harness.run(TextInputApp.new, cols: 60, rows: 5) do |h|
+      h.type("[]").key(:left).paste("one\ntwo").key(:enter)
+
+      assert_equal ["[one two]"], h.app.submitted
+    end
+  end
+
+  def test_non_ascii_typing
+    Thaum::Test::Harness.run(TextInputApp.new, cols: 60, rows: 5) do |h|
+      h.type("héllo 漢字").key(:enter)
+
+      assert_includes h.text, "Hello, héllo 漢字!"
+    end
+  end
+
   def test_escape_quits
     Thaum::Test::Harness.run(TextInputApp.new, cols: 60, rows: 5) do |h|
       h.key(:escape)
