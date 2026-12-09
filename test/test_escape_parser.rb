@@ -325,17 +325,55 @@ class TestEscapeParser < Minitest::Test
     assert_equal "a\uFFFDb", event.text
   end
 
-  # --- Unterminated paste ---
+  # --- Paste markers split across parse() calls ---
+  # The InputReader only hides a split marker when the rest arrives within
+  # ESCAPE_TIMEOUT; on a slow link the parser sees the halves in separate calls.
 
-  def test_oversized_paste_is_flushed_and_input_resumes
+  def test_paste_end_marker_split_at_every_offset
+    (1...Thaum::EscapeParser::PASTE_END.bytesize).each do |cut|
+      head = Thaum::EscapeParser::PASTE_END.byteslice(0, cut)
+      tail = Thaum::EscapeParser::PASTE_END.byteslice(cut..)
+      parser = Thaum::EscapeParser.new
+      first = parser.parse("\e[200~abc#{head}")
+      second = parser.parse("#{tail}xy")
+      assert_equal [], first, "cut=#{cut}: nothing emitted before the marker completes"
+      assert_equal [paste("abc"), key(k: "x"), key(k: "y")], second, "cut=#{cut}"
+    end
+  end
+
+  def test_paste_end_marker_split_one_byte_per_call
+    parser = Thaum::EscapeParser.new
+    events = ["\e[200~ab", *Thaum::EscapeParser::PASTE_END.chars, "\r"].flat_map { |c| parser.parse(c) }
+    assert_equal [paste("ab"), key(k: :enter)], events
+  end
+
+  def test_partial_end_marker_that_does_not_complete_stays_in_the_paste
+    parser = Thaum::EscapeParser.new
+    assert_equal [], parser.parse("\e[200~a\e[20")
+    assert_equal [paste("a\e[20x")], parser.parse("x\e[201~")
+  end
+
+  # --- Stray paste-end ---
+
+  def test_stray_paste_end_is_dropped_not_escape
+    assert_equal [key(k: "a"), key(k: "b")], parse("a\e[201~b")
+  end
+
+  # --- Oversized paste ---
+  # Past MAX_PASTE_BYTES the buffer is flushed as a PasteEvent to bound
+  # memory, but the parser stays in paste mode: the rest of the paste must
+  # not be decoded as live keys (an Enter or a closing \e[201~ in pasted text
+  # would otherwise submit a form or dismiss a modal).
+
+  def test_oversized_paste_is_flushed_and_stays_in_paste_mode
     max = Thaum::EscapeParser::MAX_PASTE_BYTES
     parser = Thaum::EscapeParser.new
     events = parser.parse("\e[200~#{'x' * (max + 10)}".b)
     assert_equal 1, events.size, "paste flushed once it exceeds the cap"
     assert_instance_of Thaum::PasteEvent, events.first
     assert_operator events.first.text.bytesize, :>=, max
-    # The terminator never came; typed keys must reach the app again.
-    assert_equal [key(k: "a")], parser.parse("a")
+    assert_equal [paste("line2\rline3")], parser.parse("line2\rline3\e[201~")
+    assert_equal [key(k: "a")], parser.parse("a"), "keys decode again after \\e[201~"
   end
 
   def test_oversized_paste_flushed_across_reads
@@ -345,6 +383,22 @@ class TestEscapeParser < Minitest::Test
     events = parser.parse("yyyy".b)
     assert_equal 1, events.size
     assert_equal "#{'x' * (max - 1)}yyyy", events.first.text
-    assert_equal [key(k: "b")], parser.parse("b")
+    assert_equal [paste("b")], parser.parse("b\e[201~")
+  end
+
+  def test_oversized_flush_keeps_a_split_end_marker
+    max = Thaum::EscapeParser::MAX_PASTE_BYTES
+    parser = Thaum::EscapeParser.new
+    events = parser.parse("\e[200~#{'x' * max}\e[20".b)
+    assert_equal [paste("x" * max)], events
+    assert_equal [key(k: "z")], parser.parse("1~z")
+  end
+
+  def test_oversized_flush_keeps_a_split_utf8_character
+    max = Thaum::EscapeParser::MAX_PASTE_BYTES
+    parser = Thaum::EscapeParser.new
+    events = parser.parse("\e[200~#{'x' * max}\xC3".b)
+    assert_equal [paste("x" * max)], events
+    assert_equal [paste("\u00e9")], parser.parse("\xA9\e[201~".b)
   end
 end
