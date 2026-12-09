@@ -67,6 +67,8 @@ module Thaum
 
     # The pointer has moved off this Sigil: the next mouse event hit
     # something else, or nothing. Called by dispatch, never by the terminal.
+    # A modal hears it when the pointer leaves the modal rect; a modal that
+    # routes mouse events to inner Sigils itself must forward it to them.
     def on_mouse_leave; end
   end
 end

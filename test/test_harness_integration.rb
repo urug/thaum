@@ -425,6 +425,47 @@ class TestHarnessIntegration < Minitest::Test
     end
   end
 
+  # Out-of-rect events are eaten while a modal is up, so the modal Button
+  # never sees the :release of a press dragged outside. Dispatch must tell it
+  # the pointer left, or the stale press fires on a later release inside.
+  def test_modal_button_press_dragged_out_and_released_does_not_fire_later
+    app = ShortButtonApp.new
+    modal = Thaum::Button.new(label: "Delete")
+
+    Thaum::Test::Harness.run(app, cols: 40, rows: 20) do |h|
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+
+      h.mouse(action: :press, button: :left, x: 6, y: 6)
+      h.mouse(action: :drag, button: :left, x: 30, y: 15)
+      h.mouse(action: :release, button: :left, x: 30, y: 15)
+
+      refute_predicate modal, :pressed?
+
+      h.mouse(action: :press, button: :left, x: 30, y: 15)
+      h.mouse(action: :drag, button: :left, x: 6, y: 6)
+      h.mouse(action: :release, button: :left, x: 6, y: 6)
+
+      assert_empty app.presses, "a release with no press on the modal Button must not activate"
+    end
+  end
+
+  def test_moving_off_a_modal_button_clears_hover
+    app = ShortButtonApp.new
+    modal = Thaum::Button.new(label: "Delete")
+
+    Thaum::Test::Harness.run(app, cols: 40, rows: 20) do |h|
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+
+      h.mouse(action: :move, x: 6, y: 6)
+
+      assert_predicate modal, :hovered?
+
+      h.mouse(action: :move, x: 30, y: 15)
+
+      refute_predicate modal, :hovered?
+    end
+  end
+
   # The remembered mouse target can be repartitioned out of the tree between
   # two mouse events. A detached Sigil must not hear on_mouse_leave: its
   # thaum_app and handler chain are no longer live.
