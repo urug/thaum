@@ -39,6 +39,11 @@ module Thaum
     # press reports nothing until its release.
     def on_mouse_leave = clear_transient_state
 
+    # Unmounting (a hidden modal, a repartitioned-away leaf) detaches the
+    # Button, so dispatch forgets it rather than sending on_mouse_leave. A
+    # press held through the unmount must not survive to a later remount.
+    def on_unmount = clear_transient_state
+
     # A Button is the floor of click routing: it consumes every mouse event
     # that hit-tests to it rather than bubbling the ones it ignores.
     def on_mouse(event)

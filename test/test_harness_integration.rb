@@ -449,6 +449,26 @@ class TestHarnessIntegration < Minitest::Test
     end
   end
 
+  # Hiding the modal detaches it, so dispatch forgets it instead of sending
+  # on_mouse_leave. A press held through the hide must not survive to fire
+  # when the same Button is shown again.
+  def test_modal_button_hidden_mid_press_does_not_fire_when_reshown
+    app = ShortButtonApp.new
+    modal = Thaum::Button.new(label: "Delete")
+
+    Thaum::Test::Harness.run(app, cols: 40, rows: 20) do |h|
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      h.mouse(action: :press, button: :left, x: 6, y: 6)
+      h.key(:escape)
+      h.mouse(action: :release, button: :left, x: 30, y: 15)
+
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      h.mouse(action: :release, button: :left, x: 6, y: 6)
+
+      assert_empty app.presses, "a press held through hide_modal must not activate on re-show"
+    end
+  end
+
   def test_moving_off_a_modal_button_clears_hover
     app = ShortButtonApp.new
     modal = Thaum::Button.new(label: "Delete")
