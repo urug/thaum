@@ -36,7 +36,10 @@ module Thaum
       # mounted after update_context does not wait for the next update.
       def mount_node(node)
         @awaiting_mount&.delete(node)
-        deliver_context(node) if Lifecycle.mount(node)
+        return unless Lifecycle.mount(node)
+
+        deliver_context(node)
+        focus_after_mount(node) if node.is_a?(Sigil)
       end
 
       # No-op before the first update_context.

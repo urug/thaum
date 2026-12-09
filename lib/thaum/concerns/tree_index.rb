@@ -6,6 +6,44 @@ module Thaum
     # (@subtree_children). Layout#repartition uses them to diff a subtree
     # before and after re-partitioning and to resync the App afterwards.
     module TreeIndex
+      # Wire a nested plain Layout: remember the App it is in (an Octagram
+      # uses thaum_app) and its enclosing dispatch scope (the innermost
+      # Octagram, or the App), then wire its children to that scope.
+      def wire_plain_layout(handler_parent:, app:)
+        @thaum_layout_app   = app
+        @thaum_layout_scope = handler_parent
+        wire_handler_parents(handler_parent:, app:)
+      end
+
+      # The App this node repartitions under: itself, an Octagram's
+      # thaum_app, or the App a plain Layout was wired into.
+      def repartition_app = thaum_app_ref || (is_a?(Octagram) ? @thaum_app : @thaum_layout_app)
+
+      # A plain Layout removed from the tree (alone or with an enclosing
+      # Octagram) is not detached itself; it is just no longer reachable.
+      def removed_plain_layout?(app)
+        return false if app.nil? || app.equal?(self) || is_a?(Octagram)
+
+        !Tree.nodes(app).include?(self)
+      end
+
+      # A plain Layout is transparent: its children's handler parent is its
+      # own scope, not itself.
+      def child_handler_parent
+        plain = !thaum_app_ref && !is_a?(Octagram)
+        (plain && @thaum_layout_scope) || self
+      end
+
+      # Of the leaves and Octagrams that left this subtree, the ones that
+      # left the App's tree. One that moved into another subtree (a sibling
+      # Octagram took it) is still in the tree and stays mounted.
+      def left_tree(app, leaves, octagrams)
+        return [leaves, octagrams] if app.nil? || app.equal?(self) || (leaves.empty? && octagrams.empty?)
+
+        live = Tree.nodes(app)
+        [leaves.reject { |n| live.include?(n) }, octagrams.reject { |n| live.include?(n) }]
+      end
+
       # Rebuild leaf bookkeeping without re-running partition, recording the
       # same thing run_partition does: one @leaf_sigils array shared by the
       # whole tree, and each node's @subtree_leaves slice of it. Called on

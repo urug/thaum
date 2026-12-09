@@ -245,6 +245,17 @@ class TestSuspend < Minitest::Test
     assert_equal [["TSTP", Process.pid]], kill_calls
   end
 
+  # SIGTSTP resume repaints at once, like Ctrl-Z, rather than leaving the
+  # cleared alt screen blank until the next event arrives.
+  def test_sigtstp_sentinel_repaints_on_resume
+    renderer = Thaum::Test::CapturingRenderer.new
+    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
+                                 renderer:, cols: 80, rows: 24)
+    @queue.push(:resume)
+    kill_stub_in_place { runtime.process(:suspend) }
+    assert_equal 1, renderer.frames, "resume repaints"
+  end
+
   # Events queued around the suspend (an Action result, keys typed just
   # before Ctrl-Z) are delivered after resume, not thrown away. Only stale
   # :suspend / :resume sentinels are dropped.
