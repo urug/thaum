@@ -328,21 +328,100 @@ class TestHarnessIntegration < Minitest::Test
     end
   end
 
-  def test_press_then_drag_away_clears_the_stuck_press
+  # A stationary held press reports nothing between :press and :release, so
+  # a normal slow click spans several silent ticks.
+  def test_slow_click_held_through_silent_ticks_still_activates
     app = ButtonApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 1) do |h|
+      h.mouse(action: :press, button: :left, x: 4, y: 0)
+      4.times { h.tick(delta: 0.1) }
+
+      assert_predicate app.button, :pressed?, "a held press must stay pressed"
+
+      h.mouse(action: :release, button: :left, x: 4, y: 0)
+
+      assert_equal ["Save"], app.presses
+    end
+  end
+
+  # The Button sits on row 0 with nothing below it, so the cursor has
+  # somewhere to go that no Sigil claims.
+  class ShortButtonApp < ButtonApp
+    def partition
+      vertical { region(height: 1) { @button } }
+    end
+  end
+
+  # The :release of a dragged-away press is routed to whatever is under the
+  # cursor, so it never reaches the Button. Dispatch's on_mouse_leave clears
+  # the press on the first event that hits elsewhere.
+  def test_press_then_drag_away_clears_the_stuck_press
+    app = ShortButtonApp.new
 
     Thaum::Test::Harness.run(app, cols: 10, rows: 3) do |h|
       h.mouse(action: :press, button: :left, x: 4, y: 0)
 
       assert_predicate app.button, :pressed?
 
-      # Cursor leaves the button. Nothing reports that, and the release
-      # never arrives here — only the quiet-window timer recovers it.
-      h.tick(delta: Thaum::Button::STALE_AFTER)
-      h.tick(delta: Thaum::Button::STALE_AFTER)
+      h.mouse(action: :drag, button: :left, x: 4, y: 2)
 
       refute_predicate app.button, :pressed?
-      assert_empty app.presses, "a press that never released must not activate"
+      refute_predicate app.button, :hovered?
+
+      h.mouse(action: :release, button: :left, x: 4, y: 2)
+
+      assert_empty app.presses, "a press released elsewhere must not activate"
+    end
+  end
+
+  # Dragging back in does not resurrect a press that left: the release then
+  # lands on a Button that is no longer pressed.
+  def test_press_dragged_out_and_back_in_does_not_activate
+    app = ShortButtonApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 3) do |h|
+      h.mouse(action: :press, button: :left, x: 4, y: 0)
+      h.mouse(action: :drag, button: :left, x: 4, y: 2)
+      h.mouse(action: :drag, button: :left, x: 4, y: 0)
+      h.mouse(action: :release, button: :left, x: 4, y: 0)
+
+      assert_empty app.presses
+    end
+  end
+
+  def test_moving_off_the_button_clears_hover
+    app = ShortButtonApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 3) do |h|
+      h.mouse(action: :move, x: 4, y: 0)
+
+      assert_predicate app.button, :hovered?
+
+      4.times { h.tick(delta: 0.1) }
+
+      assert_predicate app.button, :hovered?, "a stationary cursor still hovers"
+
+      h.mouse(action: :move, x: 4, y: 2)
+
+      refute_predicate app.button, :hovered?
+    end
+  end
+
+  # A modal takes every mouse event, so the Button under it has lost the
+  # pointer even if the cursor never moved off its rect.
+  def test_opening_a_modal_clears_hover_on_the_button_beneath
+    app = ShortButtonApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 3) do |h|
+      h.mouse(action: :move, x: 4, y: 0)
+
+      assert_predicate app.button, :hovered?
+
+      app.show_modal(sigil: Thaum::Text.new(content: "hi"), width: 4, height: 1)
+      h.mouse(action: :move, x: 4, y: 0)
+
+      refute_predicate app.button, :hovered?
     end
   end
 

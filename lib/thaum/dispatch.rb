@@ -103,11 +103,27 @@ module Thaum
 
     def route_mouse(app:, modal:, event:)
       if modal
+        notify_mouse_leave(app: app, target: modal)
         dispatch_modal_mouse(modal: modal, event: event, rect: app.modal_rect)
       else
         dispatch_mouse_event(app: app, event: event)
       end
       true
+    end
+
+    # The terminal never reports "the cursor left this rect", and the
+    # :release of a press dragged elsewhere is routed to whatever is now
+    # underneath. Only dispatch sees every mouse event, so it tells the
+    # previous target when the pointer moves on: the next mouse event that
+    # hits a different Sigil (or none) calls the old one's on_mouse_leave.
+    def notify_mouse_leave(app:, target:)
+      previous = app.mouse_target
+      return if previous.equal?(target)
+
+      app.mouse_target = target
+      return unless previous.is_a?(Sigil)
+
+      Thaum.safe_invoke("#{previous.class}#on_mouse_leave") { previous.on_mouse_leave }
     end
 
     # Each node's scheduled timers advance immediately before its on_tick,
@@ -138,6 +154,7 @@ module Thaum
     # focus to the hit Sigil if focusable.
     def dispatch_mouse_event(app:, event:)
       hit = HitTest.hit(app: app, abs_x: event.abs_x, abs_y: event.abs_y)
+      notify_mouse_leave(app: app, target: hit)
       if hit
         r = hit.rect
         localized = event.with(x: event.abs_x - r.x, y: event.abs_y - r.y)

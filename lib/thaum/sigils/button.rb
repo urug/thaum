@@ -4,15 +4,11 @@ module Thaum
   # Clickable, focusable label. Activates on Enter/Space when focused, or on
   # a left click. Tracks hover and pressed state from mouse events, which
   # arrive only while the cursor is inside its rect (the dispatcher
-  # hit-tests before calling on_mouse).
+  # hit-tests before calling on_mouse), and drops both on on_mouse_leave.
   class Button
     include Sigil
 
     PressedEvent = Thaum::Event.define(:label)
-
-    # How long a window of mouse silence has to be before transient state is
-    # dropped. Checked on its own timer — see #on_mount.
-    STALE_AFTER = 0.2
 
     attr_reader :label
 
@@ -21,7 +17,6 @@ module Thaum
       @disabled   = disabled
       @hovered    = false
       @pressed    = false
-      @mouse_seen = false
     end
 
     def disabled?  = @disabled
@@ -38,23 +33,17 @@ module Thaum
       end
     end
 
-    # Two things go unreported by the terminal: "the cursor left this rect",
-    # and the :release of a press that was dragged elsewhere (the hit-test
-    # routes release to whatever rect is now under the cursor). Both look
-    # identical from here — mouse events simply stop arriving — so both are
-    # recovered by dropping the transient state after a full quiet window.
-    def on_mount
-      every(STALE_AFTER) do
-        @mouse_seen ? @mouse_seen = false : clear_transient_state
-      end
-    end
+    # The cursor left this rect, possibly mid-press: the :release of a press
+    # dragged elsewhere is routed to whatever is now underneath, so it will
+    # never arrive here. Mouse silence is not a signal: a held, stationary
+    # press reports nothing until its release.
+    def on_mouse_leave = clear_transient_state
 
     # A Button is the floor of click routing: it consumes every mouse event
     # that hit-tests to it rather than bubbling the ones it ignores.
     def on_mouse(event)
       return if disabled?
 
-      @mouse_seen = true
       case event.action
       when :move, :drag then set_state(hovered: true)
       when :press       then press if event.button == :left

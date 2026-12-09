@@ -250,40 +250,37 @@ class TestButtonWidget < Minitest::Test
     assert_equal before, b.renders, "hover is already set — nothing changed"
   end
 
-  # The hit-test routes :release to whatever rect is under the cursor, so a
-  # press-then-drag-away never delivers :release to the original button.
-  # Nothing reports "the cursor left" either. Both recover the same way.
-  def test_state_clears_when_mouse_events_stop
+  # Dispatch calls on_mouse_leave once the pointer hits something else;
+  # that is the only way a press dragged elsewhere ever clears.
+  def test_mouse_leave_clears_hover_and_press
     b = button(label: "OK")
     b.on_mouse(mouse(action: :press))
-
-    assert_predicate b, :pressed?
-
-    b.advance_timers(Thaum::Button::STALE_AFTER) # window in which we did see events
-    b.advance_timers(Thaum::Button::STALE_AFTER) # a whole window with none
+    b.on_mouse_leave
 
     refute_predicate b, :pressed?
     refute_predicate b, :hovered?
+
+    b.on_mouse(mouse(action: :release))
+
+    assert_empty b.emitted, "the press left — its release must not activate"
   end
 
-  def test_state_survives_while_mouse_events_keep_arriving
-    b = button(label: "OK")
-    b.on_mouse(mouse(action: :press))
-
-    4.times do
-      b.advance_timers(Thaum::Button::STALE_AFTER)
-      b.on_mouse(mouse(action: :move, button: nil))
-    end
-
-    assert_predicate b, :pressed?
-  end
-
-  def test_idle_button_does_not_request_renders
+  def test_mouse_leave_on_an_idle_button_does_not_request_a_render
     b = button(label: "OK")
     before = b.renders
-    5.times { b.advance_timers(Thaum::Button::STALE_AFTER) }
+    b.on_mouse_leave
 
     assert_equal before, b.renders
+  end
+
+  # Silence is not a signal: a held, stationary press reports nothing until
+  # its release, so Button keeps no timer that could expire it.
+  def test_mounting_schedules_no_timer
+    b = button(label: "OK")
+    b.on_mouse(mouse(action: :press))
+    b.advance_timers(10)
+
+    assert_predicate b, :pressed?
   end
 
   # --- Mouse rendering ---

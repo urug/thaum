@@ -64,5 +64,9 @@ module Thaum
     def on_blur; end
     def on_update(context); end
     def on_tick(event); end
+
+    # The pointer has moved off this Sigil: the next mouse event hit
+    # something else, or nothing. Called by dispatch, never by the terminal.
+    def on_mouse_leave; end
   end
 end
