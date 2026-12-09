@@ -43,9 +43,9 @@ module Thaum
       )
     end
 
-    # Re-run partition for this node's subtree using its current rect.
-    def repartition
-      return unless @rect
+    # Re-run partition for this subtree in its current rect, or a new one (resize).
+    def repartition(rect: nil)
+      return unless (@rect = rect || @rect)
 
       # The App, found via this node's dispatch role (App root or Octagram scope).
       app = thaum_app_ref || (is_a?(Octagram) ? @thaum_app : nil)

@@ -66,8 +66,8 @@ module Thaum
     def resize(event)
       @cols = event.width
       @rows = event.height
-      Thaum.safe_invoke("App#run_partition") do
-        @app.run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
+      Thaum.safe_invoke("App#repartition") do
+        @app.repartition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
       end
       Thaum.safe_invoke("App#recompute_modal_rect") { @app.recompute_modal_rect }
     end

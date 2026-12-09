@@ -131,8 +131,8 @@ module Thaum
 
       Thaum.safe_invoke("Terminal#setup(resume)") { terminal.setup }
       cols, rows = terminal.size
-      Thaum.safe_invoke("App#run_partition(resume)") do
-        app.run_partition(rect: Rect.new(x: 0, y: 0, width: cols, height: rows))
+      Thaum.safe_invoke("App#repartition(resume)") do
+        app.repartition(rect: Rect.new(x: 0, y: 0, width: cols, height: rows))
       end
       app.request_render
       [cols, rows]
