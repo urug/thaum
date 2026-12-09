@@ -5,20 +5,12 @@ module Thaum
   #
   # The parser is stateful: a paste payload that spans multiple parse()
   # calls (chunked reads from the InputReader) is accumulated across calls
-  # and emitted as a single PasteEvent once the closing \e[201~ marker
-  # arrives. The class-level .parse helper makes a fresh instance for
-  # one-shot use.
-  #
-  # Paste bytes are accumulated as BINARY (chunk boundaries can split a
-  # multi-byte character) and decoded once, as UTF-8 with invalid bytes
-  # scrubbed to U+FFFD, when the PasteEvent is emitted.
+  # in a PasteBuffer and emitted once the closing \e[201~ marker arrives.
+  # The class-level .parse helper makes a fresh instance for one-shot use.
   class EscapeParser
     PASTE_START = "\e[200~"
-    PASTE_END   = "\e[201~"
-    # A paste whose \e[201~ never arrives would otherwise swallow all later
-    # input. Once the buffer reaches this many bytes it is emitted as a
-    # PasteEvent and the parser leaves paste mode.
-    MAX_PASTE_BYTES = 1024 * 1024
+    PASTE_END   = PasteBuffer::END_MARKER
+    MAX_PASTE_BYTES = PasteBuffer::MAX_BYTES
 
     # Escape sequence byte codes
     ESC = 0x1b
@@ -34,14 +26,14 @@ module Thaum
     def self.parse(input) = new.parse(input)
 
     def initialize
-      @paste_buf = nil
+      @paste = nil # PasteBuffer while a bracketed paste is open
     end
 
     def parse(input)
       events = []
       i = 0
       while i < input.bytesize
-        if @paste_buf
+        if @paste
           i = collect_paste(input: input, i: i, events: events)
         elsif input.getbyte(i) == ESC
           i = parse_at_escape(input: input, i: i, events: events)
@@ -54,31 +46,44 @@ module Thaum
       events
     end
 
+    # True while a bracketed paste is open (\e[200~ seen, \e[201~ not yet).
+    def paste_pending? = !@paste.nil?
+
+    # Close an open paste without its \e[201~: emit whatever is buffered
+    # (nothing, if an oversized flush already sent it all) and leave paste
+    # mode, so the next bytes decode as keys again. A \e[201~ that turns up
+    # later is dropped as a stray. InputReader calls this when a paste goes
+    # idle; the parser itself has no clock. Returns the events (possibly []).
+    def end_paste
+      return [] unless @paste
+
+      events = []
+      @paste.finish(events)
+      @paste = nil
+      events
+    end
+
     private
 
-    # Inside a paste — look for PASTE_END from position i. Returns the
-    # index to resume parsing from (just past PASTE_END, or bytesize if
-    # the terminator hasn't arrived yet).
+    # Inside a paste. Returns the index to resume parsing from: just past
+    # PASTE_END, or bytesize if the paste is still open.
     def collect_paste(input:, i:, events:)
-      end_idx = input.byteindex(PASTE_END, i)
-      @paste_buf << input.byteslice(i, (end_idx || input.bytesize) - i)
-      emit_paste(events) if end_idx || @paste_buf.bytesize >= MAX_PASTE_BYTES
-      end_idx ? end_idx + PASTE_END.bytesize : input.bytesize
+      end_at = @paste.collect(input: input, i: i, events: events)
+      return input.bytesize unless end_at
+
+      @paste = nil
+      end_at
     end
 
-    def emit_paste(events)
-      text = @paste_buf.force_encoding(Encoding::UTF_8).scrub
-      events << PasteEvent.new(text: text)
-      @paste_buf = nil
-    end
-
-    # ESC at position i. Either paste-start, paste-end (stray — ignored as
-    # a bare :escape), or a normal escape sequence. Returns the next index.
+    # ESC at position i. Either paste-start, a stray paste-end (dropped: it
+    # carries no key, and decoding it as :escape would let a paste dismiss a
+    # modal), or a normal escape sequence. Returns the next index.
     def parse_at_escape(input:, i:, events:)
       if input.byteslice(i, PASTE_START.bytesize) == PASTE_START
-        @paste_buf = String.new(encoding: Encoding::BINARY)
+        @paste = PasteBuffer.new
         return i + PASTE_START.bytesize
       end
+      return i + PASTE_END.bytesize if input.byteslice(i, PASTE_END.bytesize) == PASTE_END
 
       event, consumed = parse_escape_at(input: input, i: i)
       events << event if event
