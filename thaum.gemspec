@@ -36,7 +36,5 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "concurrent-ruby", "~> 1.3"
-  spec.add_dependency "unicode-display_width", "~> 2.0"
-
-  spec.add_development_dependency "rubocop", "~> 1.0"
+  spec.add_dependency "unicode-display_width", "~> 3.0"
 end

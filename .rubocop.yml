@@ -29,9 +29,6 @@ Naming/AccessorMethodName:
   Exclude:
     - "lib/thaum/app.rb"
 
-Gemspec/DevelopmentDependencies:
-  Enabled: false
-
 Metrics/ClassLength:
   Max: 200
   Exclude:
