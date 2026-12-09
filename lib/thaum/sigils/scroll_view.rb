@@ -61,7 +61,7 @@ module Thaum
         text     = rows[file_row]
         break if text.nil?
 
-        sliced = slice_by_columns(str: text, start_col: @offset_x, max_cols: canvas.width)
+        sliced = Rendering::Glyphs.slice(text, start_col: @offset_x, max_cols: canvas.width)
         canvas.row(row_idx).text(content: sliced, fg: theme.fg)
       end
 
@@ -79,26 +79,6 @@ module Thaum
 
       widest = rows.map { |s| Thaum.display_width(s) }.max
       [widest - 1, 0].max
-    end
-
-    # Skip `start_col` display columns of input, then collect up to `max_cols`
-    # columns of output. Wide chars (display_width == 2) that straddle either
-    # edge are dropped to keep alignment honest.
-    def slice_by_columns(str:, start_col:, max_cols:)
-      return "" if str.nil? || str.empty?
-
-      result = +""
-      col    = 0
-      str.each_char do |ch|
-        w = Thaum.display_width(ch)
-        if col >= start_col
-          break if (col - start_col) + w > max_cols
-
-          result << ch
-        end
-        col += w
-      end
-      result
     end
 
     def draw_indicators(canvas:, theme:)

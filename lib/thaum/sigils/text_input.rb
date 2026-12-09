@@ -6,11 +6,13 @@ module Thaum
 
     SubmittedEvent = Thaum::Event.define(:value)
 
+    # +cursor+ counts grapheme clusters (what the user sees as characters),
+    # not codepoints: "👍🏽" is one step for the arrows and one backspace.
     attr_reader :value, :cursor
 
     def initialize(value: "")
       @value  = value.dup
-      @cursor = @value.length
+      @cursor = clusters.length
     end
 
     def clear
@@ -25,9 +27,9 @@ module Thaum
       when :backspace    then backspace
       when :delete       then delete_forward
       when :left         then @cursor = [@cursor - 1, 0].max
-      when :right        then @cursor = [@cursor + 1, @value.length].min
+      when :right        then @cursor = [@cursor + 1, clusters.length].min
       when :home         then @cursor = 0
-      when :end          then @cursor = @value.length
+      when :end          then @cursor = clusters.length
       when :enter        then emit SubmittedEvent.new(value: @value)
       else                    emit event
       end
@@ -42,53 +44,58 @@ module Thaum
     end
 
     def render(canvas:, theme:)
-      offset    = scroll_offset(canvas.width)
-      visible   = @value[offset..] || ""
-      cursor_x  = display_width(@value[offset...@cursor])
+      offset   = scroll_offset(canvas.width)
+      visible  = clusters[offset..] || []
+      cursor_x = Thaum.display_width(visible.take(@cursor - offset).join)
       canvas.fill(bg: theme.input_bg)
-      canvas.text(content: visible, fg: theme.fg, bg: theme.input_bg)
+      canvas.text(content: visible.join, fg: theme.fg, bg: theme.input_bg)
       canvas.cursor(x: cursor_x, y: 0) if focused?
     end
 
     private
 
-    def insert(char)
-      @value = @value[0...@cursor] + char + @value[@cursor..]
-      @cursor += char.length
+    def clusters = @value.grapheme_clusters
+
+    # Rebuilds the value from the clusters before the cursor, +text+, and
+    # the clusters from +cut+ on, leaving the cursor just after +text+.
+    # Text that fuses with its neighbors (a lone skin-tone modifier, a ZWJ)
+    # just forms a new cluster; the cursor lands on the nearest boundary.
+    def splice(text, before:, cut:)
+      parts  = clusters
+      suffix = parts[cut..].join
+      @value = parts[0...before].join + text + suffix
+      @cursor = [clusters.length - suffix.grapheme_clusters.length, 0].max
     end
+
+    def insert(text) = splice(text, before: @cursor, cut: @cursor)
 
     def backspace
       return if @cursor.zero?
 
-      @value = @value[0...(@cursor - 1)] + @value[@cursor..]
-      @cursor -= 1
+      splice("", before: @cursor - 1, cut: @cursor)
     end
 
     def delete_forward
-      return if @cursor >= @value.length
+      return if @cursor >= clusters.length
 
-      @value = @value[0...@cursor] + @value[(@cursor + 1)..]
+      splice("", before: @cursor, cut: @cursor + 1)
     end
 
-    # Keep the cursor inside the visible window, measured in display columns
-    # (not character indices) so wide chars (CJK, emoji) scroll correctly.
-    # When the prefix fits, no scroll. Otherwise drop leading chars until the
-    # cursor sits at column width-1.
+    # Index of the first visible cluster. Keeps the cursor inside the window,
+    # measured in drawn columns so wide clusters (CJK, emoji, ZWJ sequences)
+    # scroll correctly. When the prefix fits, no scroll. Otherwise drop
+    # leading clusters until the cursor sits at column width-1.
     def scroll_offset(width)
-      prefix_cols = display_width(@value[0...@cursor])
-      return 0 if prefix_cols < width
+      before = clusters.take(@cursor)
+      cols   = Thaum.display_width(before.join)
+      return 0 if cols < width
 
-      target = width - 1
-      chars  = @value.chars
       offset = 0
-      cols   = prefix_cols
-      while cols > target && offset < @cursor
-        cols -= Thaum.display_width(chars[offset])
+      while cols > width - 1 && offset < @cursor
+        cols -= Thaum.display_width(before[offset])
         offset += 1
       end
       offset
     end
-
-    def display_width(str) = Thaum.display_width(str || "")
   end
 end
