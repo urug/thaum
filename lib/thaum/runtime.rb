@@ -19,17 +19,17 @@ module Thaum
       @app.run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
       @app.wire_sigils
       @app.validate_focus_order_tree
-      Thaum.safe_invoke("App#on_mount") { @app.on_mount }
-      Tree.walk(@app) do |node|
-        next unless node.is_a?(Sigil) || node.is_a?(Octagram)
-
-        Thaum.safe_invoke("#{node.class}#on_mount") { node.on_mount }
+      nodes = []
+      Tree.walk(@app) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
+      @app.awaiting_mount(nodes) do
+        Thaum.safe_invoke("App#on_mount") { @app.on_mount }
+        # An on_mount may repartition: nodes it removes are skipped, and the
+        # ones it adds were mounted by that repartition.
+        Tree.walk_mounted(@app) do |node|
+          @app.mount_node(node) if node.is_a?(Sigil) || node.is_a?(Octagram)
+        end
       end
-      first = Thaum.safe_invoke("App#initial_focus") { @app.initial_focus }
-      if first
-        @app.set_initial_focus(first)
-        Thaum.safe_invoke("#{first.class}#on_focus") { first.on_focus }
-      end
+      seed_focus
       paint
     end
 
@@ -64,6 +64,17 @@ module Thaum
     end
 
     private
+
+    # Focus the App's initial_focus unless App#on_mount already chose one.
+    def seed_focus
+      return if @app.focused_sigil
+
+      first = Thaum.safe_invoke("App#initial_focus") { @app.initial_focus }
+      return unless first
+
+      @app.set_initial_focus(first)
+      Thaum.safe_invoke("#{first.class}#on_focus") { first.on_focus }
+    end
 
     def resize(event)
       @cols = event.width

@@ -22,6 +22,23 @@ module Thaum
         collector
       end
 
+      # Re-run partition for this subtree. If it raises, the error is logged,
+      # every Layout in the subtree gets its previous tree and rect back
+      # (children that already re-partitioned included), each Sigil its
+      # previous rect, and nil is returned.
+      def partition_or_restore(rect)
+        layouts = [self]
+        sigils  = []
+        Tree.walk(self) { |n| n.is_a?(Sigil) ? sigils << n : layouts << n }
+        saved = [layouts.map(&:partition_state), sigils.map(&:rect)]
+        result = Thaum.safe_invoke("#{self.class}#partition") { run_partition(rect:, collector: []) }
+        return result if result
+
+        layouts.zip(saved[0]) { |layout, state| layout.partition_state = state }
+        sigils.zip(saved[1]) { |sigil, r| sigil.rect = r }
+        nil
+      end
+
       # Walk this subtree and collect every Octagram node (excluding self).
       def collect_octagrams
         result = []
@@ -34,6 +51,13 @@ module Thaum
           end
         end
         result
+      end
+
+      # Framework-internal: the partition bookkeeping partition_or_restore saves.
+      def partition_state = [@rect, @leaf_sigils, @child_layouts, @subtree_children, @subtree_leaves]
+
+      def partition_state=(state)
+        @rect, @leaf_sigils, @child_layouts, @subtree_children, @subtree_leaves = state
       end
     end
   end

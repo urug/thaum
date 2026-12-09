@@ -132,8 +132,8 @@ module Thaum
     end
 
     # The remembered target may have been repartitioned out (or its modal
-    # hidden) since the last mouse event; a detached Sigil's app and handler
-    # chain are no longer live, so it is forgotten rather than notified.
+    # hidden) since the last mouse event; both detach it (thaum_app and
+    # handler_parent cleared), so it is forgotten rather than notified.
     # Walks only when the target changes, not per event.
     def mounted?(app:, sigil:)
       return true if sigil.equal?(app.modal_sigil)
@@ -147,7 +147,9 @@ module Thaum
     # node that overrides on_tick without calling super keeps its timers.
     def route_tick(app:, modal:, event:)
       tick_node(app, event, label: "App")
-      Tree.walk(app) do |node|
+      # A node repartitioned away mid-tick is skipped; one mounted mid-tick
+      # waits for the next tick (the delta predates it).
+      Tree.walk_mounted(app) do |node|
         next unless node.is_a?(Sigil) || node.is_a?(Octagram)
 
         tick_node(node, event, label: node.class)

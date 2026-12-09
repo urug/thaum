@@ -284,4 +284,95 @@ class TestResize < Minitest::Test
       assert_same second.probe, h.focused
     end
   end
+  # --- A raising partition keeps the previous tree ---
+
+  # Builds a fresh TextInput on every partition, but raises when narrow.
+  class FragileApp
+    include Thaum::App
+
+    def partition
+      raise "too narrow" if rect.width < 25
+
+      vertical { region(height: :fill) { Thaum::TextInput.new } }
+    end
+  end
+
+  def test_raising_partition_on_resize_keeps_the_previous_tree_and_focus
+    Thaum::Test::Harness.run(FragileApp.new, cols: 30, rows: 3) do |h|
+      old = h.focused
+      h.type("a")
+
+      _, err = capture_io { h.resize(20, 3) }
+
+      assert_equal 1, err.scan("too narrow").size
+      assert_equal [old], h.app.leaf_sigils
+      assert_equal [old], h.app.subtree_leaves
+      assert_same old, h.focused
+      h.type("b")
+      assert_equal "ab", old.value
+      assert_includes h.text, "ab"
+    end
+  end
+
+  def test_next_good_resize_recovers_after_a_raising_partition
+    Thaum::Test::Harness.run(FragileApp.new, cols: 30, rows: 3) do |h|
+      old = h.focused
+      capture_io { h.resize(20, 3) }
+      assert_equal [old], h.app.leaf_sigils
+
+      h.resize(40, 3)
+
+      refute_same old, h.focused
+      assert_same h.app.leaf_sigils.first, h.focused
+      assert_same h.app, h.focused.thaum_app
+    end
+  end
+
+  # An inset Octagram whose partition raises on demand.
+  class FragileInsetOctagram
+    include Thaum::Octagram
+
+    attr_accessor :broken
+    attr_reader :leaf
+
+    def initialize
+      super
+      @leaf = Probe.new
+    end
+
+    def partition
+      raise "boom partition" if broken
+
+      vertical { region(height: :fill) { @leaf } }
+    end
+
+    def partition_inset = { top: 1, bottom: 1, left: 1, right: 1 }
+  end
+
+  class InsetApp
+    include Thaum::App
+
+    attr_reader :oct
+
+    def partition
+      vertical { region(height: :fill) { @oct ||= FragileInsetOctagram.new } }
+    end
+  end
+
+  def test_raising_octagram_partition_does_not_compound_the_inset
+    Thaum::Test::Harness.run(InsetApp.new, cols: 10, rows: 5) do |h|
+      oct = h.app.oct
+      outer = Thaum::Rect.new(x: 0, y: 0, width: 10, height: 5)
+
+      oct.broken = true
+      _, err = capture_io { oct.repartition }
+      assert_match(/boom partition/, err)
+      assert_equal outer, oct.rect
+
+      oct.broken = false
+      oct.repartition
+      assert_equal outer, oct.rect
+      assert_equal Thaum::Rect.new(x: 1, y: 1, width: 8, height: 3), oct.leaf.rect
+    end
+  end
 end

@@ -1,0 +1,77 @@
+# frozen_string_literal: true
+
+module Thaum
+  module Concerns
+    # Serializes repartitions within one App (or root Layout): a repartition
+    # requested while another is running — from on_mount, on_unmount,
+    # on_focus — is queued and run once the running one finishes, so every
+    # pass diffs a settled tree. Also counts passes, so a walk that runs
+    # user callbacks can tell the tree changed under it (Tree.walk_mounted).
+    module RepartitionGuard
+      # Deferred passes drained after one top-level pass before the rest are
+      # dropped: an on_mount that always repartitions (with a partition that
+      # builds fresh nodes) would otherwise never settle.
+      MAX_DEFERRED_PASSES = 32
+
+      # Bumped on every repartition pass in this App (or root Layout).
+      def tree_generation = @tree_generation || 0
+
+      protected
+
+      # Run `pass` for `node` now, then any repartitions requested during
+      # it; or, when a pass is already running here, queue `node` (with the
+      # explicit rect it asked for, if any) for later.
+      def serialize_repartition(node, rect, &pass)
+        return defer_repartition(node, rect) if @repartitioning
+
+        queued_before = @deferred_repartitions&.dup
+        begin
+          @repartitioning = true
+          @tree_generation = tree_generation + 1
+          pass.call
+        rescue StandardError
+          # Requests made during a failed pass are not replayed later; ones
+          # queued before it (by an earlier pass) still run.
+          @deferred_repartitions&.keep_if { |n, _| queued_before&.key?(n) }
+          raise
+        ensure
+          @repartitioning = false
+        end
+        # A deferred pass runs inside the drain below; it must not start a
+        # drain of its own, or each pass nests one level deeper.
+        run_deferred_repartitions unless @draining_repartitions
+      end
+
+      private
+
+      # One entry per node; an explicit rect survives a later plain request.
+      def defer_repartition(node, rect)
+        @deferred_repartitions ||= {}.compare_by_identity
+        @deferred_repartitions[node] = rect || @deferred_repartitions[node]
+        nil
+      end
+
+      def run_deferred_repartitions
+        @draining_repartitions = true
+        passes = 0
+        while (entry = @deferred_repartitions&.shift)
+          node, rect = entry
+          next drop_deferred_repartitions(node) if (passes += 1) > MAX_DEFERRED_PASSES
+
+          # A queued pass's error is its own: logged, not raised out of the
+          # unrelated call that happens to drain the queue.
+          Thaum.safe_invoke("#{node.class}#repartition (queued)") { node.repartition(rect:) }
+        end
+      ensure
+        @draining_repartitions = false
+      end
+
+      def drop_deferred_repartitions(node)
+        @deferred_repartitions.clear
+        Thaum.warn_internal("dropped deferred repartitions after #{MAX_DEFERRED_PASSES} passes " \
+                            "(last: #{node.class}#repartition); does an on_mount always repartition?",
+                            level: :error)
+      end
+    end
+  end
+end
