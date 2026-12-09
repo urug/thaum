@@ -14,7 +14,9 @@ module Thaum
     # `repartition` (which resize and resume also run), or hiding or
     # replacing it as a modal — cancels all of its timers right after its
     # `on_unmount`, so timers scheduled in `on_mount` don't pile up across
-    # remounts.
+    # remounts. Schedule recurring timers in `on_mount`: one scheduled
+    # elsewhere (e.g. `initialize`) is cancelled at the first unmount and
+    # nothing recreates it.
     module Scheduling
       def scheduler = (@scheduler ||= Scheduler.new(owner: self))
 
