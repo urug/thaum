@@ -52,14 +52,23 @@ module Thaum
       def wide?(cluster) = width(cluster) == 2
 
       # Columns +str+ occupies once drawn. Control characters count as the
-      # 1-column placeholders sanitize draws in their place.
-      def string_width(str) = sanitize(str).each_grapheme_cluster.sum { |c| width(c) }
+      # 1-column placeholders sanitize draws in their place. ASCII, the
+      # common case for widget text, skips sanitize and the cluster walk:
+      # every ASCII byte, control or not, draws as exactly one column.
+      def string_width(str)
+        return str.bytesize if str.ascii_only?
+
+        sanitize(str).each_grapheme_cluster.sum { |c| width(c) }
+      end
 
       # The clusters of +str+ (sanitized) that lie wholly within columns
       # start_col...(start_col + max_cols). A wide cluster straddling either
       # edge is dropped rather than split; zero-width clusters are dropped
       # like each_cluster drops them.
       def slice(str, start_col:, max_cols:)
+        # Printable ASCII is one byte per column, so a byte slice is exact.
+        return str.byteslice(start_col, max_cols) || "" if str.ascii_only? && !str.match?(CONTROL)
+
         out = +""
         col = 0
         each_cluster(sanitize(str)) do |cluster, w|

@@ -34,6 +34,20 @@ class TestClusterWidth < Minitest::Test
     end
   end
 
+  # ASCII text is measured and sliced without walking clusters, but ASCII
+  # control characters still count as the placeholder glyphs Canvas draws.
+  def test_ascii_control_characters_count_as_placeholders
+    ["a\rb", "a\tb", "a\r\nb", "\e[2J"].each do |str|
+      assert_equal drawn_width(str), Thaum.display_width(str), str.inspect
+    end
+  end
+
+  def test_ascii_slice_replaces_control_characters
+    assert_equal "␉b␍", Thaum::Rendering::Glyphs.slice("a\tb\rc", start_col: 1, max_cols: 3)
+    assert_equal "bc", Thaum::Rendering::Glyphs.slice("abcdef", start_col: 1, max_cols: 2)
+    assert_equal "", Thaum::Rendering::Glyphs.slice("ab", start_col: 5, max_cols: 2)
+  end
+
   # --- TextInput ---
 
   def focused_input(value)
