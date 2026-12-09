@@ -46,6 +46,7 @@ class TestTextInputModifiedKeys < Minitest::Test
 
         assert_equal [event], emitted, "#{mods} #{char.inspect} should propagate"
         assert_equal "ab", i.value
+        assert_equal 2, i.cursor
       end
     end
   end
