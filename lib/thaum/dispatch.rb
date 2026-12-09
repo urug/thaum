@@ -103,8 +103,13 @@ module Thaum
 
     def route_mouse(app:, modal:, event:)
       if modal
-        notify_mouse_leave(app: app, target: modal)
-        dispatch_modal_mouse(modal: modal, event: event, rect: app.modal_rect)
+        rect = app.modal_rect
+        inside = rect && HitTest.point_in_rect?(x: event.abs_x, y: event.abs_y, rect: rect)
+        # Outside the rect the event is eaten, but the modal has still lost
+        # the pointer — a press dragged out must not survive to a later
+        # release inside.
+        notify_mouse_leave(app: app, target: inside ? modal : nil)
+        dispatch_modal_mouse(modal: modal, event: event, rect: rect) if inside
       else
         dispatch_mouse_event(app: app, event: event)
       end
@@ -176,11 +181,9 @@ module Thaum
       end
     end
 
-    # Route a MouseEvent to the modal Sigil, translating absolute coords to
-    # rect-relative. Out-of-bounds clicks are eaten.
+    # Route an in-rect MouseEvent to the modal Sigil, translating absolute
+    # coords to rect-relative. The caller eats out-of-bounds events.
     def dispatch_modal_mouse(modal:, event:, rect:)
-      return unless rect && HitTest.point_in_rect?(x: event.abs_x, y: event.abs_y, rect: rect)
-
       local = event.with(x: event.abs_x - rect.x, y: event.abs_y - rect.y)
       Thaum.safe_invoke("#{modal.class}#on_mouse") { modal.on_mouse(local) }
     end

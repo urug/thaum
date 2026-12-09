@@ -73,10 +73,11 @@ module Thaum
       lost = app&.release_focus(removed: old_leaves - new_leaves)
 
       # Fire on_unmount for removed Sigils and Octagrams, then cancel their
-      # timers — even when on_unmount raised.
+      # timers and drop pointer state — even when on_unmount raised.
       ((old_leaves - new_leaves) + (old_octagrams - new_octagrams)).each do |node|
         invoke_hook(node, :on_unmount)
         node.cancel_timers
+        invoke_hook(node, :reset_pointer_state) if node.is_a?(Sigil)
       end
 
       # Rewire handler parents across the (possibly restructured) subtree so
