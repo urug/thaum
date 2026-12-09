@@ -54,6 +54,16 @@ class TestGlyphsEncoding < Minitest::Test
     assert_same str, Glyphs.sanitize(str)
   end
 
+  def test_encoding_with_no_converter_does_not_raise
+    assert_equal "abc", Glyphs.sanitize("abc".dup.force_encoding(Encoding::UTF_7))
+    assert_equal "a\uFFFDb", Glyphs.sanitize("a\xFFb".dup.force_encoding(Encoding::UTF_7))
+  end
+
+  def test_ascii_only_latin1_controls_are_replaced
+    assert_equal "a␛", Glyphs.sanitize("a\e".encode(Encoding::ISO_8859_1))
+    assert_equal "a␛", Glyphs.sanitize("a\e".b)
+  end
+
   def test_canvas_draws_binary_utf8
     @canvas.text(content: "caf\xC3\xA9".b)
     assert_equal %w[c a f é], chars.first(4)
