@@ -43,7 +43,11 @@ module Thaum
       )
     end
 
-    # Re-run partition for this subtree in its current rect, or a new one (resize).
+    # Re-run partition for this subtree in its current rect. `rect:` is for
+    # the App root only (the run loop passes the new terminal size on resize
+    # and resume); a nested node's rect is allocated by its parent.
+    # Lifecycle callbacks are isolated so one raising Sigil cannot skip the
+    # wiring, mounts and refocus of the rest.
     def repartition(rect: nil)
       @rect = rect if rect
       return unless @rect
@@ -69,8 +73,8 @@ module Thaum
       lost = app&.release_focus(removed: old_leaves - new_leaves)
 
       # Fire on_unmount for removed Sigils and Octagrams.
-      (old_leaves - new_leaves).each(&:on_unmount)
-      (old_octagrams - new_octagrams).each(&:on_unmount)
+      (old_leaves - new_leaves).each { |s| invoke_hook(s, :on_unmount) }
+      (old_octagrams - new_octagrams).each { |o| invoke_hook(o, :on_unmount) }
 
       # Rewire handler parents across the (possibly restructured) subtree so
       # newly-added Octagrams and Sigils see the right chain BEFORE on_mount.
@@ -79,14 +83,14 @@ module Thaum
       # Fire on_mount for newly-added Sigils and Octagrams.
       (new_octagrams - old_octagrams).each do |o|
         o.thaum_app = app if app
-        o.on_mount
+        invoke_hook(o, :on_mount)
       end
       (new_leaves - old_leaves).each do |s|
         s.thaum_app = app if app
-        s.on_mount
+        invoke_hook(s, :on_mount)
       end
 
-      app&.refocus(lost:, removed: old_leaves - new_leaves, order_before:)
+      Thaum.safe_invoke("App#refocus") { app&.refocus(lost:, removed: old_leaves - new_leaves, order_before:) }
 
       # Re-validate focus_order after structural change, from the App when
       # known: an ancestor's focus_order covers this subtree too.
@@ -200,6 +204,8 @@ module Thaum
     def partition; end
 
     private
+
+    def invoke_hook(node, hook) = Thaum.safe_invoke("#{node.class}##{hook}") { node.public_send(hook) }
 
     def horizontal(&) = divide_axis(:cols, &)
     def vertical(&)   = divide_axis(:rows, &)

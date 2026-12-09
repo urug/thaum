@@ -99,4 +99,189 @@ class TestResize < Minitest::Test
       assert_equal 25, probe.rect.width
     end
   end
+
+  # --- A raising lifecycle callback must not skip the rest of the resize ---
+
+  # Raises from the named callback.
+  class Boom
+    include Thaum::Sigil
+
+    def initialize(hook)
+      super()
+      @hook = hook
+    end
+
+    def on_mount   = (@hook == :mount ? raise("boom mount") : nil)
+    def on_unmount = (@hook == :unmount ? raise("boom unmount") : nil)
+    def on_blur    = (@hook == :blur ? raise("boom blur") : nil)
+  end
+
+  # Builds a Boom plus a TextInput fresh on every partition call.
+  class BoomApp
+    include Thaum::App
+
+    def initialize(hook) = (@hook = hook)
+
+    def partition
+      vertical do
+        region(height: 1) { Boom.new(@hook) }
+        region(height: :fill) { Thaum::TextInput.new }
+      end
+    end
+
+    def initial_focus = leaf_sigils.last
+  end
+
+  %i[unmount mount].each do |hook|
+    define_method(:"test_raising_on_#{hook}_does_not_skip_wiring_or_refocus") do
+      # Mount fires at start too, so capture around the whole run.
+      _, err = capture_io do
+        Thaum::Test::Harness.run(BoomApp.new(hook), cols: 20, rows: 3) do |h|
+          h.resize(30, 4)
+
+          input = h.app.leaf_sigils.last
+          assert_same h.app, input.thaum_app
+          assert_same input, h.focused
+        end
+      end
+      assert_match(/boom #{hook}/, err)
+    end
+  end
+
+  def test_raising_on_blur_does_not_skip_wiring_or_refocus
+    app = BoomApp.new(:blur)
+    def app.initial_focus = leaf_sigils.first
+
+    Thaum::Test::Harness.run(app, cols: 20, rows: 3) do |h|
+      _, err = capture_io { h.resize(30, 4) }
+
+      assert_match(/boom blur/, err)
+      assert_same h.app, h.app.leaf_sigils.last.thaum_app
+      assert_same h.app.leaf_sigils.first, h.focused
+    end
+  end
+
+  # --- Focus position survives a resize that rebuilds every Sigil ---
+
+  # Three TextInputs, built fresh on every partition. When wide, a Button
+  # comes first, so the structure differs from the narrow layout.
+  class FormApp
+    include Thaum::App
+
+    def partition
+      vertical do
+        region(height: 1) { Thaum::Button.new(label: "go") } if rect.width > 50
+        3.times { region(height: 1) { Thaum::TextInput.new } }
+      end
+    end
+  end
+
+  def test_focus_keeps_its_position_when_resize_rebuilds_the_same_structure
+    Thaum::Test::Harness.run(FormApp.new, cols: 20, rows: 6) do |h|
+      h.key(:tab).key(:tab)
+      assert_same h.app.leaf_sigils[2], h.focused
+
+      h.resize(30, 6)
+
+      assert_same h.app.leaf_sigils[2], h.focused
+    end
+  end
+
+  def test_focus_falls_back_to_first_when_resize_changes_the_structure
+    Thaum::Test::Harness.run(FormApp.new, cols: 20, rows: 6) do |h|
+      h.key(:tab).key(:tab)
+
+      h.resize(60, 6)
+
+      assert_instance_of Thaum::Button, h.focused
+    end
+  end
+
+  # --- Resize revalidates focus_order, after the bookkeeping is done ---
+
+  # Adds a second focusable Sigil when wide, but focus_order omits it.
+  class StaleOrderApp
+    include Thaum::App
+
+    attr_reader :wide
+
+    def partition
+      vertical do
+        region(height: 1) { @narrow ||= Probe.new }
+        region(height: 1) { @wide ||= Probe.new } if rect.width > 50
+      end
+    end
+
+    def focus_order = [@narrow]
+  end
+
+  def test_resize_reports_a_stale_focus_order_after_mounting
+    Thaum::Test::Harness.run(StaleOrderApp.new, cols: 20, rows: 3) do |h|
+      _, err = capture_io { h.resize(60, 3) }
+
+      assert_match(/FocusOrderError/, err)
+      assert_same h.app, h.app.wide.thaum_app
+      assert_equal 1, h.app.wide.mounts
+    end
+  end
+
+  # --- Resize with a modal open ---
+
+  def test_resize_under_a_modal_repairs_the_focus_the_modal_restores
+    Thaum::Test::Harness.run(FreshApp.new, cols: 20, rows: 6) do |h|
+      old = h.focused
+      h.app.show_modal(sigil: Probe.new, width: 10, height: 3)
+
+      h.resize(30, 6)
+      h.app.hide_modal
+
+      refute_same old, h.focused
+      assert_same h.app.leaf_sigils.first, h.focused
+    end
+  end
+
+  # --- Resize with an Octagram rebuilt on every partition ---
+
+  class Panel
+    include Thaum::Octagram
+
+    attr_reader :probe, :mounts, :unmounts
+
+    def initialize
+      @mounts = 0
+      @unmounts = 0
+      @probe = Probe.new
+    end
+
+    def on_mount   = (@mounts += 1)
+    def on_unmount = (@unmounts += 1)
+
+    def partition
+      vertical { region(height: :fill) { @probe } }
+    end
+  end
+
+  class FreshPanelApp
+    include Thaum::App
+
+    attr_reader :panels
+
+    def partition
+      (@panels ||= []) << Panel.new
+      vertical { region(height: :fill) { @panels.last } }
+    end
+  end
+
+  def test_resize_remounts_a_rebuilt_octagram_and_wires_its_children
+    Thaum::Test::Harness.run(FreshPanelApp.new, cols: 20, rows: 3) do |h|
+      h.resize(30, 4)
+
+      first, second = h.app.panels
+      assert_equal [1, 1], [first.mounts, first.unmounts]
+      assert_equal [1, 0], [second.mounts, second.unmounts]
+      assert_same second, second.probe.handler_parent
+      assert_same h.app, second.probe.thaum_app
+      assert_same second.probe, h.focused
+    end
+  end
 end
