@@ -240,4 +240,52 @@ class TestTextInputWidget < Minitest::Test
     assert_equal "あ", i.value
     assert_equal 1, i.cursor, "cursor is a character index, not a column"
   end
+
+  # --- Paste ---
+
+  def paste(text) = Thaum::PasteEvent.new(text: text)
+
+  def test_paste_inserts_at_cursor
+    i = Thaum::TextInput.new(value: "hd")
+    i.on_key(Thaum::KeyEvent.new(key: :left))
+    i.on_paste(paste("ello worl"))
+    assert_equal "hello world", i.value
+    assert_equal 10, i.cursor
+  end
+
+  def test_paste_collapses_line_breaks_to_single_spaces
+    i = Thaum::TextInput.new
+    i.on_paste(paste("one\r\ntwo\n\nthree\rfour"))
+    assert_equal "one two three four", i.value
+  end
+
+  def test_paste_turns_tabs_into_spaces_and_drops_other_control_chars
+    i = Thaum::TextInput.new
+    i.on_paste(paste("a\tb\x03c\x7fd\ee"))
+    assert_equal "a bcde", i.value
+  end
+
+  def test_paste_is_consumed_not_bubbled
+    emitted = []
+    input.define_singleton_method(:emit) { |e| emitted << e }
+    input.on_paste(paste("hi"))
+    assert_empty emitted
+  end
+
+  def test_paste_of_only_control_chars_changes_nothing
+    i = Thaum::TextInput.new(value: "x")
+    i.on_paste(paste("\x03\x04"))
+    assert_equal "x", i.value
+    assert_equal 1, i.cursor
+  end
+
+  def test_parsed_non_ascii_paste_inserts_into_non_ascii_value
+    # End to end from raw terminal bytes: the harness's #paste builds a
+    # UTF-8 PasteEvent directly and would bypass the parser's decoding.
+    i = Thaum::TextInput.new(value: "naïve ")
+    event = Thaum::EscapeParser.parse("\e[200~caf\xC3\xA9\e[201~".b).first
+    i.on_paste(event)
+    assert_equal "naïve café", i.value
+    assert_equal 10, i.cursor
+  end
 end
