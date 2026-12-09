@@ -55,6 +55,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Now requires `unicode-display_width ~> 3.0` (was `~> 2.0`). Thaum pins v3's emoji handling off (`emoji: false`) and ambiguous width to 1, so widths no longer depend on the terminal (v3 otherwise guesses an emoji mode from `CI`, `TERM_PROGRAM` and `TERM`), and emoji sequences keep their 2.x widths (a VS16 emoji such as `❤️` is 1 column; ZWJ and skin-tone sequences are clamped to 2 by Canvas's per-cluster layout). Widths are unchanged from 2.x except U+2028 LINE SEPARATOR and U+2029 PARAGRAPH SEPARATOR, which are now 0 columns. Apps that also depend on a gem pinned to `unicode-display_width < 3` will need to update it.
 - Development: minitest 6 is supported (`thaum/minitest` works with minitest 5.16+ and 6.x; the suite's `Object#stub` now comes from the `minitest-mock` gem, which minitest 6 split out), RuboCop is declared only in the Gemfile and pinned to a minor (`~> 1.93.0`) so lint changes are deliberate, and `Gemspec/DevelopmentDependencies` is re-enabled.
 
+### Removed
+
+- `sig/thaum.rbs`, the unfilled bundler stub that declared only `Thaum::VERSION`. The gem no longer ships a `sig/` directory. It had no real signatures to offer RBS/Steep users and nothing type-checked it.
+
 ## [0.2.1] - 2026-06-17
 
 ### Fixed
