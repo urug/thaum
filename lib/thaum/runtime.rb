@@ -37,6 +37,8 @@ module Thaum
     def process(event)
       if event == :suspend
         @cols, @rows = Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
+        # Terminal#setup re-entered the alt screen, which cleared it.
+        @renderer.invalidate
         return
       end
       return if event == :resume

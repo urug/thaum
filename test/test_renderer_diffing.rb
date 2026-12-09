@@ -35,6 +35,20 @@ class TestRendererDiffing < Minitest::Test
     refute_includes @output.string, "Hello", "no cells changed → no chars should be written"
   end
 
+  def test_invalidate_forces_full_redraw_of_identical_buffer
+    b = buf(width: 5, height: 1)
+    canvas(b).text(content: "Hello")
+    @renderer.render(b)
+
+    reset_output
+    @renderer.invalidate
+    b2 = buf(width: 5, height: 1)
+    canvas(b2).text(content: "Hello")
+    @renderer.render(b2)
+
+    assert_includes @output.string, "Hello", "invalidate → every cell repainted"
+  end
+
   def test_second_render_with_one_cell_changed_only_emits_that_cell
     b = buf(width: 5, height: 1)
     canvas(b).text(content: "Hello")

@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `MouseEvent` with `action: :move` is now actually delivered. It was documented and parsed for, but unreachable: the terminal was put into button-event tracking (`\e[?1002h`), which only reports motion while a button is held, and the escape parser dropped button-less motion as invalid. Hover-driven Sigils were impossible as a result.
 - `Text#content=` now requests a render. It was a plain `attr_accessor`, so content set off the input path — from a timer callback or an `Action` — never repainted unless the caller also called `request_render` by hand.
 - `ProgressBar#value=` now requests a render. It was a plain `attr_accessor`, so a value set from an `Action` — off the input path, where nothing auto-dirties — never repainted.
+- The screen is fully repainted after resuming from suspend (Ctrl-Z, then `fg`). Resume re-enters the alternate screen, which clears it, but the renderer still diffed against the pre-suspend frame and wrote only the cells that had changed since — usually none — leaving the screen mostly blank. `Rendering::Renderer#invalidate` drops the previous frame, and the run loop calls it on resume. Resizing was unaffected: a size change already forces a full redraw.
 
 ### Changed
 

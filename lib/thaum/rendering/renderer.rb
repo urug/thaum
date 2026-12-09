@@ -11,6 +11,13 @@ module Thaum
         @capability = capability
       end
 
+      # Forget the previous frame so the next render repaints every cell.
+      # Call when the screen was cleared behind the renderer's back (e.g.
+      # re-entering the alt screen on resume from suspend).
+      def invalidate
+        @prev_buffer = nil
+      end
+
       def render(buffer)
         @out.clear
         full_redraw = @prev_buffer.nil? ||

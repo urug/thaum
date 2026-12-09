@@ -56,4 +56,43 @@ class TestRuntime < Minitest::Test
     rt.drain
     assert_equal %w[a b], app.keys
   end
+
+  # Terminal#setup on resume re-enters the alt screen, which clears it. The
+  # first frame after resume must repaint every cell, not diff against the
+  # pre-suspend frame the terminal no longer shows.
+  def test_first_paint_after_resume_is_a_full_redraw
+    out   = StringIO.new
+    app   = Probe.new
+    queue = Thread::Queue.new
+    rt = Thaum::Runtime.new(
+      app:, queue:,
+      terminal: Thaum::Test::FakeTerminal.new(cols: 20, rows: 5),
+      renderer: Thaum::Rendering::Renderer.new(output: out),
+      cols: 20, rows: 5
+    )
+    rt.start
+    assert_includes out.string, "hi"
+
+    out.truncate(0)
+    out.rewind
+    queue.push(:resume)
+    with_process_kill_stubbed { rt.process(:suspend) }
+    rt.process(Thaum::KeyEvent.new(key: "a"))
+
+    assert_includes out.string, "hi", "resume frame must repaint unchanged cells"
+  end
+
+  private
+
+  def with_process_kill_stubbed
+    prev_tstp = Signal.trap("TSTP", "DEFAULT")
+    Process.singleton_class.send(:alias_method, :__orig_kill, :kill)
+    Process.singleton_class.send(:define_method, :kill) { |_sig, _pid| nil }
+    yield
+  ensure
+    Process.singleton_class.send(:remove_method, :kill)
+    Process.singleton_class.send(:alias_method, :kill, :__orig_kill)
+    Process.singleton_class.send(:remove_method, :__orig_kill)
+    Signal.trap("TSTP", prev_tstp)
+  end
 end
