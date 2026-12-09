@@ -20,7 +20,7 @@ module Thaum
       Thaum::Action.queue = queue
       Thaum::Action.pool  = pool
 
-      install_traps(queue:, terminal:)
+      prev_traps = install_traps(queue:, terminal:)
       terminal.setup
       cols, rows = terminal.size
 
@@ -33,13 +33,24 @@ module Thaum
 
       runtime.run
     ensure
-      tick_task&.shutdown
-      input_reader&.stop
-      shutdown_pool(pool:)
+      teardown(terminal:, prev_traps:, tick_task:, input_reader:, pool:)
+      close_log_sink(sink)
+    end
+
+    # Undo everything run set up. The terminal goes first so a slow or failing
+    # step after it (reader join, pool drain) can't leave the user's shell in
+    # raw mode; the host's signal handlers come back next so a CLI that keeps
+    # running after Thaum.run gets Ctrl-Z and resize back. Each step is guarded
+    # so one failure doesn't skip the rest. The log sink is closed by the
+    # caller afterwards, so failures here still reach it.
+    def teardown(terminal:, prev_traps:, tick_task:, input_reader:, pool:)
+      Thaum.safe_invoke("Terminal#teardown") { terminal&.teardown }
+      Thaum.safe_invoke("RunLoop.restore_traps") { restore_traps(prev_traps) }
+      Thaum.safe_invoke("tick task shutdown") { tick_task&.shutdown }
+      Thaum.safe_invoke("InputReader#stop") { input_reader&.stop }
+      Thaum.safe_invoke("pool shutdown") { shutdown_pool(pool:) }
       Thaum::Action.queue = nil
       Thaum::Action.pool  = nil
-      terminal&.teardown
-      close_log_sink(sink)
     end
 
     # Open the log sink and make it the active sink for the run. Returns nil
@@ -69,14 +80,21 @@ module Thaum
       end
     end
 
+    # Install the run's signal traps. Returns the handlers they replaced, as
+    # { signal => handler }, for restore_traps.
     def install_traps(queue:, terminal:)
-      install_resize_trap(queue:, terminal:)
-      install_suspend_traps(queue:)
+      install_resize_trap(queue:, terminal:).merge(install_suspend_traps(queue:))
+    end
+
+    # Put back the handlers install_traps replaced. No-op when nil (setup
+    # failed before traps were installed).
+    def restore_traps(prev_traps)
+      prev_traps&.each { |sig, handler| Signal.trap(sig, handler) }
     end
 
     # Push a ResizeEvent on SIGWINCH.
     def install_resize_trap(queue:, terminal:)
-      Signal.trap("WINCH") do
+      prev = Signal.trap("WINCH") do
         w, h = terminal.size
         begin
           queue.push(ResizeEvent.new(width: w, height: h))
@@ -84,22 +102,24 @@ module Thaum
           nil
         end
       end
+      { "WINCH" => prev }
     end
 
     # Push :suspend / :resume sentinels onto the main queue from signal
     # handlers. The actual suspend dance happens in Suspender so the signal
     # handler stays minimal (signal-handler context has tight restrictions).
     def install_suspend_traps(queue:)
-      Signal.trap("TSTP") do
+      prev_tstp = Signal.trap("TSTP") do
         queue.push(:suspend)
       rescue ClosedQueueError
         nil
       end
-      Signal.trap("CONT") do
+      prev_cont = Signal.trap("CONT") do
         queue.push(:resume)
       rescue ClosedQueueError
         nil
       end
+      { "TSTP" => prev_tstp, "CONT" => prev_cont }
     end
 
     def shutdown_pool(pool:)
