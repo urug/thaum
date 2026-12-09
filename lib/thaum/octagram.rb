@@ -37,10 +37,10 @@ module Thaum
     def on_event(event) = emit(event)
 
     # Lifecycle — overridable.
-    def on_mount;             end
-    def on_unmount;           end
-    def on_update(context);   end
-    def on_tick(event);       end
+    def on_mount; end
+    def on_unmount; end
+    def on_update(context); end
+    def on_tick(event); end
 
     # Propagate an event to this Octagram's handler parent. Mirrors
     # Sigil#emit: drops framework-internal events and respects the

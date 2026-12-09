@@ -58,11 +58,11 @@ module Thaum
     def on_paste(event) = emit(event)
 
     # Lifecycle — override for side effects
-    def on_mount;             end
-    def on_unmount;           end
-    def on_focus;             end
-    def on_blur;              end
-    def on_update(context);   end
-    def on_tick(event);       end
+    def on_mount; end
+    def on_unmount; end
+    def on_focus; end
+    def on_blur; end
+    def on_update(context); end
+    def on_tick(event); end
   end
 end

@@ -69,13 +69,13 @@ module Thaum
 
     # --- Default App handlers (no-ops — App is top of dispatch chain) ---
 
-    def on_key(event);      end
-    def on_mouse(event);    end
-    def on_paste(event);    end
-    def on_resize(event);   end
-    def on_tick(event);     end
-    def on_mount;           end
-    def on_unmount;         end
+    def on_key(event); end
+    def on_mouse(event); end
+    def on_paste(event); end
+    def on_resize(event); end
+    def on_tick(event); end
+    def on_mount; end
+    def on_unmount; end
 
     def on_event(event)
       warn "[Thaum] unhandled event: #{event.class} #{event.inspect}"
