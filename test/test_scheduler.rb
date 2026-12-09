@@ -156,6 +156,34 @@ class TestScheduler < Minitest::Test
     assert_equal 0, @fired
   end
 
+  # --- cancel_all (unmount) ---
+
+  def test_cancel_all_cancels_and_drops_every_timer
+    timers = [@scheduler.every(0.5, &counting), @scheduler.after(0.5, &counting)]
+    @scheduler.cancel_all
+    @scheduler.advance(0.5)
+
+    assert_equal 0, @fired
+    assert_equal 0, @scheduler.count
+    assert timers.all?(&:cancelled?)
+  end
+
+  def test_cancel_all_from_a_callback_keeps_timers_scheduled_after_it
+    @scheduler.every(0.5) do
+      @scheduler.cancel_all # unmount…
+      @scheduler.every(0.5, &counting) # …and remount in the same callback
+    end
+    @scheduler.every(0.5, &counting) # cancelled before it advances
+    @scheduler.advance(0.5)
+
+    assert_equal 0, @fired
+    assert_equal 1, @scheduler.count
+
+    @scheduler.advance(0.5)
+
+    assert_equal 1, @fired
+  end
+
   # --- scheduling from inside a callback ---
 
   def test_timer_scheduled_from_a_callback_does_not_fire_in_the_same_advance

@@ -9,7 +9,7 @@ module Thaum
       # are required; x/y are optional terminal-absolute coords — when nil
       # the modal is centered on the current terminal size. Calling show_modal
       # while a modal is already active fires on_blur + on_unmount on the
-      # outgoing modal and replaces it. The previously-focused Sigil (from
+      # outgoing modal, cancels its timers, and replaces it. The previously-focused Sigil (from
       # before any modal was shown) is preserved so hide_modal can restore it.
       def show_modal(sigil:, width:, height:, x: nil, y: nil)
         replacing = !@modal_sigil.nil?
@@ -18,6 +18,7 @@ module Thaum
         if replacing
           Thaum.safe_invoke("#{@modal_sigil.class}#on_blur")    { @modal_sigil.on_blur }
           Thaum.safe_invoke("#{@modal_sigil.class}#on_unmount") { @modal_sigil.on_unmount }
+          @modal_sigil.cancel_timers
           @modal_sigil.thaum_app      = nil
           @modal_sigil.handler_parent = nil
           @modal_sigil.rect = nil
@@ -52,6 +53,7 @@ module Thaum
 
         Thaum.safe_invoke("#{sigil.class}#on_blur")    { sigil.on_blur }
         Thaum.safe_invoke("#{sigil.class}#on_unmount") { sigil.on_unmount }
+        sigil.cancel_timers
 
         @modal_sigil      = nil
         @modal_rect       = nil

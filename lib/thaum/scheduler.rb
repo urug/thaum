@@ -23,6 +23,17 @@ module Thaum
     # Live timer count.
     def count = @timers.size
 
+    # Cancel and drop every timer. Called by the framework when the owning
+    # node unmounts; any Timer an app still holds reports `cancelled?`.
+    # Safe from inside a timer callback: {#advance} iterates a snapshot and
+    # skips cancelled timers, and timers scheduled afterwards (a remount in
+    # the same callback) survive.
+    def cancel_all
+      @timers.each(&:cancel)
+      @timers.clear
+      nil
+    end
+
     # Advance every live timer, then drop the ones that retired or were
     # cancelled. Iterates a snapshot so a callback may schedule new timers
     # (they first advance on the *next* call) or cancel any timer,

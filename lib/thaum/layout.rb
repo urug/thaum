@@ -72,9 +72,12 @@ module Thaum
       # Blur a removed focused Sigil before it unmounts; refocus after mounts.
       lost = app&.release_focus(removed: old_leaves - new_leaves)
 
-      # Fire on_unmount for removed Sigils and Octagrams.
-      (old_leaves - new_leaves).each { |s| invoke_hook(s, :on_unmount) }
-      (old_octagrams - new_octagrams).each { |o| invoke_hook(o, :on_unmount) }
+      # Fire on_unmount for removed Sigils and Octagrams, then cancel their
+      # timers — even when on_unmount raised.
+      ((old_leaves - new_leaves) + (old_octagrams - new_octagrams)).each do |node|
+        invoke_hook(node, :on_unmount)
+        node.cancel_timers
+      end
 
       # Rewire handler parents across the (possibly restructured) subtree so
       # newly-added Octagrams and Sigils see the right chain BEFORE on_mount.
