@@ -63,8 +63,9 @@ module Thaum
       # A detached Octagram's subtree is already unmounted (see Lifecycle.detach).
       return if target.nil? || (is_a?(Octagram) && @thaum_mounted == false)
 
-      # The App, found via this node's dispatch role (App root or Octagram scope).
-      app = thaum_app_ref || (is_a?(Octagram) ? @thaum_app : nil)
+      app = repartition_app
+      return if removed_plain_layout?(app)
+
       # A deferred request keeps only an explicit rect: @rect is read when it runs.
       (app || self).serialize_repartition(self, rect) { repartition_pass(app, target) }
     end
@@ -167,7 +168,7 @@ module Thaum
           child.thaum_app      = app
           child.wire_handler_parents(handler_parent: child, app: app)
         else
-          child.wire_handler_parents(handler_parent:, app:) if child.respond_to?(:wire_handler_parents)
+          child.wire_plain_layout(handler_parent:, app:) if child.respond_to?(:wire_plain_layout)
         end
       end
     end
@@ -194,11 +195,12 @@ module Thaum
       # and ancestors' focus_order validation read it).
       app.reindex_leaves if app && !app.equal?(self)
 
+      removed_leaves, removed_octagrams = left_tree(app, old_leaves - new_leaves, old_octagrams - new_octagrams)
       # Leaves first, then Octagrams inner before outer (reverse pre-order).
-      removed = (old_leaves - new_leaves) + (old_octagrams - new_octagrams).reverse
+      removed = removed_leaves + removed_octagrams.reverse
 
       # Blur a removed focused Sigil before it unmounts; refocus after mounts.
-      lost = app&.release_focus(removed: old_leaves - new_leaves)
+      lost = app&.release_focus(removed: removed_leaves)
 
       # Fire on_unmount for removed Sigils and Octagrams (a removed
       # Octagram's descendants included), cancel their timers and reset
@@ -208,7 +210,7 @@ module Thaum
 
       # Rewire handler parents across the (possibly restructured) subtree so
       # newly-added Octagrams and Sigils see the right chain BEFORE on_mount.
-      wire_handler_parents(handler_parent: self, app: app) if app
+      wire_handler_parents(handler_parent: child_handler_parent, app: app) if app
 
       # Fire on_mount for newly-added Octagrams, then Sigils; each then
       # receives the App's current context, if any.
@@ -219,7 +221,7 @@ module Thaum
         added.each { |node| Lifecycle.mount(node) }
       end
 
-      Thaum.safe_invoke("App#refocus") { app&.refocus(lost:, removed: old_leaves - new_leaves, order_before:) }
+      Thaum.safe_invoke("App#refocus") { app&.refocus(lost:, removed: removed_leaves, order_before:) }
 
       # Re-validate focus_order after structural change, from the App when
       # known: an ancestor's focus_order covers this subtree too.

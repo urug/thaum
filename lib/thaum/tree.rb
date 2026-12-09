@@ -13,6 +13,13 @@ module Thaum
       end
     end
 
+    # Every node under root, as an identity Set.
+    def nodes(root)
+      set = Set.new.compare_by_identity
+      walk(root) { |n| set << n }
+      set
+    end
+
     # Like walk, for walks that run user callbacks (tick, update), any of
     # which may repartition. Visits the tree as it stood when the walk
     # began, skipping any node removed from `root`'s tree since; nodes

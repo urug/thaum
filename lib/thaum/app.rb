@@ -52,6 +52,14 @@ module Thaum
 
     def thaum_app_ref = self
 
+    # The run loop passes the terminal size on resize and resume. It is kept
+    # even when partition raises and the previous layout (and @rect) stay,
+    # so a centered modal still centers on the real screen.
+    def repartition(rect: nil)
+      @screen_rect = rect if rect
+      super
+    end
+
     # Used by the run loop to seed the initially-focused Sigil before
     # entering the main loop. Bypasses Focus#focus's mount check because
     # the mount pass has already run.

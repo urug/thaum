@@ -37,13 +37,17 @@ module Thaum
 
     # One event-loop iteration's worth of work.
     def process(event)
-      return suspend(group: false) if event == :suspend
       return if event == :resume
 
-      resize(event) if event.is_a?(ResizeEvent)
-      Dispatch.from_queue(app: @app, event:)
-      # Ctrl-Z: Dispatch only sets the flag (it has no queue or terminal).
-      suspend(group: true) if @app.suspend_requested?
+      if event == :suspend
+        suspend(group: false)
+      else
+        resize(event) if event.is_a?(ResizeEvent)
+        Dispatch.from_queue(app: @app, event:)
+        # Ctrl-Z: Dispatch only sets the flag (it has no queue or terminal).
+        suspend(group: true) if @app.suspend_requested?
+      end
+      # Both suspend paths repaint on resume (Terminal#setup cleared the screen).
       return unless @app.dirty?
 
       @app.clear_dirty
@@ -70,6 +74,8 @@ module Thaum
 
       first = Thaum.safe_invoke("App#initial_focus") { @app.initial_focus }
       return unless first
+      # A modal opened in App#on_mount holds focus; hide_modal restores this.
+      return @app.seed_focus_under_modal(first) if @app.modal_active?
 
       @app.set_initial_focus(first)
       Thaum.safe_invoke("#{first.class}#on_focus") { first.on_focus }

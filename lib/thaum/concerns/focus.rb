@@ -12,9 +12,24 @@ module Thaum
 
         old = @focused_sigil
         @focused_sigil = sigil
-        old&.on_blur
-        sigil&.on_focus
+        blur(old)
+        # Not mounted yet (focused from App#on_mount, or from an on_mount
+        # earlier in the same pass): on_focus waits for its on_mount.
+        if sigil && @awaiting_mount&.include?(sigil)
+          @focus_awaiting_mount = sigil
+        else
+          sigil&.on_focus
+        end
         request_render
+      end
+
+      # Framework-internal: called right after `sigil` mounts. Fires the
+      # on_focus that focus deferred, if the Sigil is still focused.
+      def focus_after_mount(sigil)
+        return unless @focus_awaiting_mount.equal?(sigil)
+
+        @focus_awaiting_mount = nil
+        Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus } if @focused_sigil.equal?(sigil)
       end
 
       def focus_next
@@ -54,7 +69,7 @@ module Thaum
         return unless lost && removed.include?(lost)
 
         @focused_sigil = nil
-        Thaum.safe_invoke("#{lost.class}#on_blur") { lost.on_blur }
+        Thaum.safe_invoke("#{lost.class}#on_blur") { blur(lost) }
         request_render
         lost
       end
@@ -74,6 +89,15 @@ module Thaum
       end
 
       private
+
+      # A Sigil whose on_focus is still waiting for its mount never got
+      # on_focus, so it gets no on_blur either.
+      def blur(sigil)
+        return unless sigil
+        return @focus_awaiting_mount = nil if @focus_awaiting_mount.equal?(sigil)
+
+        sigil.on_blur
+      end
 
       def focus_successor(lost:, removed:, order_before:)
         idx = order_before.index(lost) || -1

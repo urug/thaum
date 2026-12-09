@@ -49,14 +49,19 @@ module Thaum
         return unless sigil
 
         Thaum.safe_invoke("#{sigil.class}#on_blur") { sigil.on_blur }
-        Lifecycle.detach(sigil)
-
+        # Cleared before on_unmount, which may show the next modal.
         @modal_sigil      = nil
         @modal_rect       = nil
         @modal_centered   = false
         @modal_decl_w     = nil
         @modal_decl_h     = nil
+        Lifecycle.detach(sigil)
         sigil.rect = nil
+        # That next modal now holds focus; @previous_focus waits for it.
+        if @modal_sigil
+          request_render
+          return
+        end
 
         restored = @previous_focus
         @previous_focus = nil
@@ -70,6 +75,15 @@ module Thaum
       end
 
       def modal_active? = !@modal_sigil.nil?
+
+      # Framework-internal: the run loop's initial focus when App#on_mount
+      # opened a modal. Saved (without on_focus) for hide_modal to restore,
+      # unless a focus was already saved.
+      def seed_focus_under_modal(sigil)
+        return if @previous_focus
+
+        @previous_focus = sigil
+      end
 
       # Called by the framework on ResizeEvent after the layout repartitions.
       # Re-centers a default-centered modal on the new terminal dimensions.
@@ -88,7 +102,7 @@ module Thaum
       # run_partition to the terminal's dimensions). Overflow is allowed —
       # the Buffer drops out-of-bounds cells at paint time.
       def compute_modal_rect(width:, height:, x:, y:)
-        app_rect = @rect || Rect.new(x: 0, y: 0, width: 0, height: 0)
+        app_rect = @screen_rect || @rect || Rect.new(x: 0, y: 0, width: 0, height: 0)
         cx = x.nil? ? app_rect.x + ((app_rect.width  - width)  / 2) : x
         cy = y.nil? ? app_rect.y + ((app_rect.height - height) / 2) : y
         Rect.new(x: cx, y: cy, width: width, height: height)
