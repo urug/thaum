@@ -10,9 +10,10 @@ module Thaum
     #
     # Timers advance from the tick dispatch path, so they only run while the
     # app is running and ticking, and their resolution is bounded by the tick
-    # interval. A node removed from the layout tree by `repartition` stops
-    # being walked, so its timers go quiet and are collected with it — there
-    # is nothing to unregister.
+    # interval. Unmounting a node — removing it from the layout tree by
+    # `repartition`, or hiding or replacing it as a modal — cancels all of
+    # its timers right after its `on_unmount`, so timers scheduled in
+    # `on_mount` never outlive the mount and never pile up across remounts.
     module Scheduling
       def scheduler = (@scheduler ||= Scheduler.new(owner: self))
 
@@ -27,6 +28,11 @@ module Thaum
       # node's own timers. Skips building a Scheduler for nodes that never
       # scheduled anything.
       def advance_timers(delta) = @scheduler&.advance(delta)
+
+      # Framework-internal: called on unmount, after this node's
+      # `on_unmount`, so overriding `on_unmount` without `super` cannot leak
+      # a node's timers.
+      def cancel_timers = @scheduler&.cancel_all
     end
   end
 end
