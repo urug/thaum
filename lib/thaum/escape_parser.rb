@@ -89,7 +89,7 @@ module Thaum
         # Alt + whatever the next ground key produces (possibly multibyte)
         event, consumed = GroundKeys.decode_at(input, next_pos)
         if event
-          [KeyEvent.new(key: event.key, alt: true), 1 + consumed]
+          [KeyEvent.new(key: event.key, ctrl: event.ctrl, alt: true), 1 + consumed]
         else
           [KeyEvent.new(key: :escape), 1]
         end

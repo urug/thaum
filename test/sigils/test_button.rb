@@ -47,6 +47,19 @@ class TestButtonWidget < Minitest::Test
     assert_instance_of Thaum::Button::PressedEvent, emitted.first
   end
 
+  def test_modified_space_propagates_instead_of_pressing
+    # Ctrl-Space and Alt-Space are distinct keys an app may bind; they must
+    # not click the focused button.
+    [{ ctrl: true }, { alt: true }].each do |mods|
+      b = Thaum::Button.new(label: "OK")
+      emitted = []
+      b.define_singleton_method(:emit) { |e| emitted << e }
+      event = Thaum::KeyEvent.new(key: " ", **mods)
+      b.on_key(event)
+      assert_equal [event], emitted, "#{mods} should propagate"
+    end
+  end
+
   def test_disabled_does_not_emit_on_enter
     b = Thaum::Button.new(label: "OK", disabled: true)
     emitted = []

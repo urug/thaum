@@ -97,6 +97,11 @@ class TestEscapeParser < Minitest::Test
     assert_equal [key(k: "é", alt: true), key(k: "x")], parse("\eéx".b)
   end
 
+  def test_alt_ctrl_key_keeps_ctrl
+    assert_equal [key(k: " ", ctrl: true, alt: true), key(k: "c", ctrl: true, alt: true)],
+                 parse("\e\x00\e\x03")
+  end
+
   def test_invalid_lead_byte_is_dropped
     assert_equal [key(k: "a"), key(k: "b")], parse("a\xFFb".b)
   end

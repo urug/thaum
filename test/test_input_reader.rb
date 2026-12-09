@@ -229,4 +229,24 @@ class TestInputReader < Minitest::Test
     r.close
     assert_equal [Thaum::KeyEvent.new(key: "日")], drain
   end
+
+  def test_utf8_char_still_split_after_extends_run_out_is_carried_to_next_read
+    # Every chunk ends mid-character, so read_chunk exhausts
+    # MAX_ESCAPE_EXTENDS with a partial "日" still at the tail. Those bytes
+    # must be carried into the next read, not parsed (and dropped) now.
+    chunks = ["a\xE6".b, "\x97".b, "\xA5\xE6".b, "\x97".b, "\xA5\xE6".b, "\x97\xA5".b]
+    @reader = Thaum::InputReader.new(input: FakeIO.new(*chunks), queue: @queue)
+    @reader.start
+    @reader.stop
+    assert_equal [Thaum::KeyEvent.new(key: "a")] + Array.new(3) { Thaum::KeyEvent.new(key: "日") }, drain
+  end
+
+  def test_alt_prefix_is_carried_with_a_partial_char_after_extends_run_out
+    chunks = ["x\xE6".b, "\x97".b, "\xA5\xE6".b, "\x97".b, "\xA5\e\xC3".b, "\xA9".b]
+    @reader = Thaum::InputReader.new(input: FakeIO.new(*chunks), queue: @queue)
+    @reader.start
+    @reader.stop
+    assert_equal [Thaum::KeyEvent.new(key: "x"), Thaum::KeyEvent.new(key: "日"),
+                  Thaum::KeyEvent.new(key: "日"), Thaum::KeyEvent.new(key: "é", alt: true)], drain
+  end
 end

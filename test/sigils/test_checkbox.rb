@@ -43,6 +43,18 @@ class TestCheckboxWidget < Minitest::Test
     refute cb.checked?
   end
 
+  def test_modified_space_does_not_toggle
+    [{ ctrl: true }, { alt: true }].each do |mods|
+      cb = Thaum::Checkbox.new
+      emitted = []
+      cb.define_singleton_method(:emit) { |e| emitted << e }
+      event = Thaum::KeyEvent.new(key: " ", **mods)
+      cb.on_key(event)
+      refute cb.checked?, "#{mods} should not toggle"
+      assert_equal [event], emitted
+    end
+  end
+
   def test_enter_also_toggles
     cb = Thaum::Checkbox.new
     cb.on_key(key(:enter))

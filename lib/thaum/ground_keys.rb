@@ -68,19 +68,22 @@ module Thaum
       end
     end
 
-    # True when `bytes` ends partway through a multibyte character: a lead
-    # byte within the last few bytes whose sequence runs past the end.
-    def incomplete_utf8_tail?(bytes)
+    # True when `bytes` ends partway through a multibyte character.
+    def incomplete_utf8_tail?(bytes) = !incomplete_utf8_start(bytes).nil?
+
+    # Byte offset of a lead byte within the last few bytes whose sequence
+    # runs past the end of `bytes`, or nil when the tail is complete.
+    def incomplete_utf8_start(bytes)
       size = bytes.bytesize
-      start = [size - (MAX_UTF8_SEQUENCE - 1), 0].max
-      (size - 1).downto(start) do |i|
+      floor = [size - (MAX_UTF8_SEQUENCE - 1), 0].max
+      (size - 1).downto(floor) do |i|
         byte = bytes.getbyte(i)
         next if byte.between?(0x80, 0xBF) # continuation — keep looking for its lead
 
         len = utf8_sequence_length(byte)
-        return !len.nil? && i + len > size
+        return len && i + len > size ? i : nil
       end
-      false
+      nil
     end
   end
 end
