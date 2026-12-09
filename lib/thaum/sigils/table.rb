@@ -88,7 +88,7 @@ module Thaum
     def fit(str:, width:)
       return "" if width <= 0
 
-      w = str.display_width
+      w = Unicode::DisplayWidth.of(str)
       return str + (" " * (width - w)) if w <= width
 
       truncate_to_width(str: str, width: width)
@@ -98,7 +98,7 @@ module Thaum
       out  = +""
       cols = 0
       str.each_char do |c|
-        cw = c.display_width
+        cw = Unicode::DisplayWidth.of(c)
         break if cols + cw > width
 
         out << c
@@ -140,8 +140,8 @@ module Thaum
 
     def column_max_widths(col_count)
       Array.new(col_count) do |idx|
-        header_w = (headers[idx] || "").to_s.display_width
-        row_w    = rows.map { |r| (r[idx] || "").to_s.display_width }.max || 0
+        header_w = Unicode::DisplayWidth.of((headers[idx] || "").to_s)
+        row_w    = rows.map { |r| Unicode::DisplayWidth.of((r[idx] || "").to_s) }.max || 0
         [header_w, row_w].max
       end
     end

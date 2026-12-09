@@ -75,12 +75,12 @@ module Thaum
       offset = 0
       cols   = prefix_cols
       while cols > target && offset < @cursor
-        cols -= chars[offset].display_width
+        cols -= Unicode::DisplayWidth.of(chars[offset])
         offset += 1
       end
       offset
     end
 
-    def display_width(str) = (str || "").display_width
+    def display_width(str) = Unicode::DisplayWidth.of(str || "")
   end
 end
