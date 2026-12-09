@@ -2,6 +2,8 @@
 
 module Thaum
   module Layout
+    include Concerns::TreeIndex
+
     attr_reader :rect, :leaf_sigils, :subtree_leaves, :child_layouts, :subtree_children
 
     # Override on any Layout node (including App) to specify a Tab traversal
@@ -48,15 +50,19 @@ module Thaum
       # The App, found via this node's dispatch role (App root or Octagram scope).
       app = thaum_app_ref || (is_a?(Octagram) ? @thaum_app : nil)
 
-      old_leaves    = @leaf_sigils || []
+      # @subtree_leaves, not @leaf_sigils: on a nested node @leaf_sigils is
+      # the App's whole shared list, so diffing it would treat leaves
+      # outside this subtree as removed.
+      old_leaves    = @subtree_leaves || []
       old_octagrams = collect_octagrams
       # Focus repair needs the pre-change order to find a removed Sigil's neighbor.
       order_before  = app ? app.effective_focus_order : []
 
-      new_leaves = []
-      run_partition(rect: @rect, collector: new_leaves)
-
+      new_leaves    = run_partition(rect: @rect, collector: [])
       new_octagrams = collect_octagrams
+      # Splice the new subtree into the App's leaf list (focus, hit-testing
+      # and ancestors' focus_order validation read it).
+      app.reindex_leaves if app && !app.equal?(self)
 
       # Blur a removed focused Sigil before it unmounts; refocus after mounts.
       lost = app&.release_focus(removed: old_leaves - new_leaves)
@@ -81,22 +87,9 @@ module Thaum
 
       app&.refocus(lost:, removed: old_leaves - new_leaves, order_before:)
 
-      # Re-validate focus_order in this subtree after structural change.
-      validate_focus_order_tree
-    end
-
-    # Walk this subtree and collect every Octagram node (excluding self).
-    def collect_octagrams
-      result = []
-      (@subtree_children || []).each do |child|
-        if child.is_a?(Octagram)
-          result << child
-          result.concat(child.collect_octagrams)
-        elsif child.respond_to?(:collect_octagrams)
-          result.concat(child.collect_octagrams)
-        end
-      end
-      result
+      # Re-validate focus_order after structural change, from the App when
+      # known: an ancestor's focus_order covers this subtree too.
+      (app || self).validate_focus_order_tree
     end
 
     # Walk this Layout node and every descendant Layout, raising
