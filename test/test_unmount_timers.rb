@@ -78,6 +78,34 @@ class TestUnmountTimers < Minitest::Test
     end
   end
 
+  class RaisingBlinker < Blinker
+    def on_unmount = raise("boom unmount")
+  end
+
+  # Builds a fresh RaisingBlinker on every partition, so a resize unmounts
+  # the previous one.
+  class ResizingApp
+    include Thaum::App
+
+    attr_reader :built
+
+    def partition
+      (@built ||= []) << RaisingBlinker.new
+      vertical { region(height: 1) { @built.last } }
+    end
+  end
+
+  def test_resize_cancels_the_dropped_node_timers_even_when_on_unmount_raises
+    Thaum::Test::Harness.run(ResizingApp.new, cols: 20, rows: 3) do |h|
+      _, err = capture_io { h.resize(30, 4) }
+
+      assert_match(/boom unmount/, err)
+      dropped, current = h.app.built
+      assert_equal 0, dropped.scheduler.count
+      assert_equal 1, current.scheduler.count
+    end
+  end
+
   class ModalApp
     include Thaum::App
 
