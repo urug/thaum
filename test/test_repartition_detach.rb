@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "thaum/test"
+require "timeout"
 
 # A node repartitioned out of the tree is detached: its app and handler
 # chain are cleared (as hide_modal does), walks already in flight skip it,
@@ -267,5 +268,37 @@ class TestRepartitionDetach < Minitest::Test
       assert_equal %i[q3 r3], app.leaf_sigils.map(&:name)
       %i[q1 r1 q2 r2].each { |n| assert_nil app.sigils[n].thaum_app, "#{n} should be detached" }
     end
+  end
+
+  # Every mount asks for another repartition, and every partition builds a
+  # fresh Sigil, so the queue never empties on its own.
+  class Spawner
+    include Thaum::Sigil
+
+    def on_mount = @thaum_app.repartition
+    def render(canvas:, theme:) = canvas.text(content: "spawn", fg: theme.fg)
+  end
+
+  class SpawnApp
+    include Thaum::App
+
+    def partition
+      vertical { region(height: 1) { Spawner.new } }
+    end
+  end
+
+  def test_runaway_deferred_repartitions_are_capped_and_logged_once
+    app = SpawnApp.new
+    rendered = nil
+    _, err = capture_io do
+      Timeout.timeout(5) do
+        harness(app) { |h| rendered = h.text }
+      end
+    end
+
+    assert_includes rendered, "spawn"
+    assert_empty app.instance_variable_get(:@deferred_repartitions)
+    assert_equal 1, err.scan("deferred repartitions").size, err
+    assert_includes err, "TestRepartitionDetach::SpawnApp#repartition"
   end
 end

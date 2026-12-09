@@ -8,6 +8,11 @@ module Thaum
     # pass diffs a settled tree. Also counts passes, so a walk that runs
     # user callbacks can tell the tree changed under it (Tree.walk_mounted).
     module RepartitionGuard
+      # Deferred passes drained after one top-level pass before the rest are
+      # dropped: an on_mount that always repartitions (with a partition that
+      # builds fresh nodes) would otherwise never settle.
+      MAX_DEFERRED_PASSES = 32
+
       # Bumped on every repartition pass in this App (or root Layout).
       def tree_generation = @tree_generation || 0
 
@@ -26,7 +31,9 @@ module Thaum
         ensure
           @repartitioning = false
         end
-        run_deferred_repartitions
+        # A deferred pass runs inside the drain below; it must not start a
+        # drain of its own, or each pass nests one level deeper.
+        run_deferred_repartitions unless @draining_repartitions
       end
 
       private
@@ -39,10 +46,23 @@ module Thaum
       end
 
       def run_deferred_repartitions
+        @draining_repartitions = true
+        passes = 0
         while (entry = @deferred_repartitions&.shift)
           node, rect = entry
-          node.repartition(rect:)
+          next node.repartition(rect:) if (passes += 1) <= MAX_DEFERRED_PASSES
+
+          drop_deferred_repartitions(node)
         end
+      ensure
+        @draining_repartitions = false
+      end
+
+      def drop_deferred_repartitions(node)
+        @deferred_repartitions.clear
+        Thaum.warn_internal("dropped deferred repartitions after #{MAX_DEFERRED_PASSES} passes " \
+                            "(last: #{node.class}#repartition); does an on_mount always repartition?",
+                            level: :error)
       end
     end
   end
