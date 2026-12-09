@@ -203,6 +203,8 @@ class LogReaderApp
   end
 
   def on_key(event)
+    return if event.ctrl? || event.alt? # shortcuts are bare keys; Alt-F is not "f"
+
     case event.key
     when "/" then start_search
     when "f" then @view.cycle_min_level
