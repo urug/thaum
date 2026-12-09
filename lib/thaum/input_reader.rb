@@ -56,7 +56,8 @@ module Thaum
         push(@parser.parse(read_chunk))
       end
     rescue IOError
-      # input closed — exit cleanly
+      # input closed — deliver a paste still open at EOF, then exit cleanly
+      push(@parser.parse(take_carry) + @parser.end_paste)
     end
 
     def push(events) = events.each { |event| @queue.push(event) }

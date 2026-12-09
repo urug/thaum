@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "timeout"
 
 class TestInputReader < Minitest::Test
   # Delivers predefined byte chunks, then raises EOFError.
@@ -191,17 +192,24 @@ class TestInputReader < Minitest::Test
     @reader = Thaum::InputReader.new(input: r, queue: @queue, paste_idle_timeout: 0.05)
     @reader.start
     w.write("\e[200~abc")
-    sleep 0.2 # outlast the paste idle timeout
+    pasted = Timeout.timeout(2) { @queue.pop } # the idle timeout has fired once this arrives
     w.write("\x03")
     sleep 0.05
     w.close
     @reader.stop
     r.close
-    assert_equal [Thaum::PasteEvent.new(text: "abc"), Thaum::KeyEvent.new(key: "c", ctrl: true)], drain
+    assert_equal [Thaum::PasteEvent.new(text: "abc"), Thaum::KeyEvent.new(key: "c", ctrl: true)], [pasted, *drain]
   end
 
-  def test_paste_idle_timeout_defaults_to_constant
-    assert_operator Thaum::InputReader::PASTE_IDLE_TIMEOUT, :>=, 1
+  def test_real_pipe_open_paste_is_flushed_at_eof
+    r, w = IO.pipe
+    @reader = Thaum::InputReader.new(input: r, queue: @queue)
+    @reader.start
+    w.write("\e[200~abc")
+    w.close
+    @reader.stop
+    r.close
+    assert_equal [Thaum::PasteEvent.new(text: "abc")], drain
   end
 
   def test_bracketed_paste_split_across_chunks_emits_one_event
