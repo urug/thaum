@@ -21,7 +21,7 @@ module Thaum
     def on_key(event)
       key = event.key
       case key
-      when String        then insert(key) unless event.ctrl? || event.alt?
+      when String        then event.ctrl? || event.alt? ? emit(event) : insert(key) # Ctrl/Alt+char is a shortcut
       when :backspace    then backspace
       when :delete       then delete_forward
       when :left         then @cursor = [@cursor - 1, 0].max
