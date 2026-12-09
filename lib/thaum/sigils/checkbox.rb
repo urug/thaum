@@ -28,6 +28,8 @@ module Thaum
     end
 
     def on_key(event)
+      return emit(event) if event.ctrl? || event.alt? # Ctrl/Alt-Space are not activation
+
       case event.key
       when " ", :enter then toggle
       else emit(event)
