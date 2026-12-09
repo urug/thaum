@@ -3,6 +3,7 @@
 module Thaum
   module Layout
     include Concerns::TreeIndex
+    include Concerns::RepartitionGuard
 
     attr_reader :rect, :leaf_sigils, :subtree_leaves, :child_layouts, :subtree_children
 
@@ -55,55 +56,17 @@ module Thaum
     # A raising `partition` is logged and leaves the previous tree, rect and
     # focus in place. Lifecycle callbacks are isolated so one raising Sigil
     # cannot skip the wiring, mounts and refocus of the rest.
+    # Nested requests are deferred (see RepartitionGuard). A removed
+    # Octagram is detached, so repartitioning it does nothing.
     def repartition(rect: nil)
-      rect ||= @rect
-      return unless rect
+      target = rect || @rect
+      # A detached Octagram's subtree is already unmounted.
+      return if target.nil? || (is_a?(Octagram) && @thaum_app.nil?)
 
       # The App, found via this node's dispatch role (App root or Octagram scope).
       app = thaum_app_ref || (is_a?(Octagram) ? @thaum_app : nil)
-
-      # @subtree_leaves, not @leaf_sigils: on a nested node @leaf_sigils is
-      # the App's whole shared list, so diffing it would treat leaves
-      # outside this subtree as removed.
-      old_leaves    = @subtree_leaves || []
-      old_octagrams = collect_octagrams
-      # Focus repair needs the pre-change order to find a removed Sigil's neighbor.
-      order_before  = app ? app.effective_focus_order : []
-
-      new_leaves    = Thaum.safe_invoke("#{self.class}#partition") { run_partition(rect:, collector: []) }
-      return unless new_leaves
-
-      new_octagrams = collect_octagrams
-      # Splice the new subtree into the App's leaf list (focus, hit-testing
-      # and ancestors' focus_order validation read it).
-      app.reindex_leaves if app && !app.equal?(self)
-
-      # Blur a removed focused Sigil before it unmounts; refocus after mounts.
-      lost = app&.release_focus(removed: old_leaves - new_leaves)
-
-      # Fire on_unmount for removed Sigils and Octagrams, then cancel their
-      # timers and drop pointer state — even when on_unmount raised.
-      ((old_leaves - new_leaves) + (old_octagrams - new_octagrams)).each { |node| Lifecycle.unmount(node) }
-
-      # Rewire handler parents across the (possibly restructured) subtree so
-      # newly-added Octagrams and Sigils see the right chain BEFORE on_mount.
-      wire_handler_parents(handler_parent: self, app: app) if app
-
-      # Fire on_mount for newly-added Sigils and Octagrams.
-      (new_octagrams - old_octagrams).each do |o|
-        o.thaum_app = app if app
-        Lifecycle.mount(o)
-      end
-      (new_leaves - old_leaves).each do |s|
-        s.thaum_app = app if app
-        Lifecycle.mount(s)
-      end
-
-      Thaum.safe_invoke("App#refocus") { app&.refocus(lost:, removed: old_leaves - new_leaves, order_before:) }
-
-      # Re-validate focus_order after structural change, from the App when
-      # known: an ancestor's focus_order covers this subtree too.
-      (app || self).validate_focus_order_tree
+      # A deferred request keeps only an explicit rect: @rect is read when it runs.
+      (app || self).serialize_repartition(self, rect) { repartition_pass(app, target) }
     end
 
     # Walk this Layout node and every descendant Layout, raising
@@ -213,6 +176,53 @@ module Thaum
     def partition; end
 
     private
+
+    def repartition_pass(app, rect)
+      # @subtree_leaves, not @leaf_sigils: on a nested node @leaf_sigils is
+      # the App's whole shared list, so diffing it would treat leaves
+      # outside this subtree as removed.
+      old_leaves    = @subtree_leaves || []
+      old_octagrams = collect_octagrams
+      # Focus repair needs the pre-change order to find a removed Sigil's neighbor.
+      order_before  = app ? app.effective_focus_order : []
+
+      new_leaves    = Thaum.safe_invoke("#{self.class}#partition") { run_partition(rect:, collector: []) }
+      return unless new_leaves
+
+      new_octagrams = collect_octagrams
+      # Splice the new subtree into the App's leaf list (focus, hit-testing
+      # and ancestors' focus_order validation read it).
+      app.reindex_leaves if app && !app.equal?(self)
+
+      removed = (old_leaves - new_leaves) + (old_octagrams - new_octagrams)
+
+      # Blur a removed focused Sigil before it unmounts; refocus after mounts.
+      lost = app&.release_focus(removed: old_leaves - new_leaves)
+
+      # Fire on_unmount for removed Sigils and Octagrams (a removed
+      # Octagram's descendants included), cancel their timers and reset
+      # pointer state even when on_unmount raised, and detach them as
+      # hide_modal does.
+      removed.each { |node| Lifecycle.detach(node) }
+
+      # Rewire handler parents across the (possibly restructured) subtree so
+      # newly-added Octagrams and Sigils see the right chain BEFORE on_mount.
+      wire_handler_parents(handler_parent: self, app: app) if app
+
+      # Fire on_mount for newly-added Octagrams, then Sigils; each then
+      # receives the App's current context, if any.
+      ((new_octagrams - old_octagrams) + (new_leaves - old_leaves)).each do |node|
+        node.thaum_app = app if app
+        Lifecycle.mount(node)
+        app&.deliver_context(node)
+      end
+
+      Thaum.safe_invoke("App#refocus") { app&.refocus(lost:, removed: old_leaves - new_leaves, order_before:) }
+
+      # Re-validate focus_order after structural change, from the App when
+      # known: an ancestor's focus_order covers this subtree too.
+      (app || self).validate_focus_order_tree
+    end
 
     def horizontal(&) = divide_axis(:cols, &)
     def vertical(&)   = divide_axis(:rows, &)

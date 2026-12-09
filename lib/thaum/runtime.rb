@@ -20,7 +20,9 @@ module Thaum
       @app.wire_sigils
       @app.validate_focus_order_tree
       Thaum.safe_invoke("App#on_mount") { @app.on_mount }
-      Tree.walk(@app) do |node|
+      # An on_mount may repartition: nodes it removes are skipped, and the
+      # ones it adds were mounted by that repartition.
+      Tree.walk_mounted(@app) do |node|
         next unless node.is_a?(Sigil) || node.is_a?(Octagram)
 
         Lifecycle.mount(node)

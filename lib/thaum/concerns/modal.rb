@@ -17,9 +17,7 @@ module Thaum
 
         if replacing
           Thaum.safe_invoke("#{@modal_sigil.class}#on_blur") { @modal_sigil.on_blur }
-          Lifecycle.unmount(@modal_sigil)
-          @modal_sigil.thaum_app      = nil
-          @modal_sigil.handler_parent = nil
+          Lifecycle.detach(@modal_sigil)
           @modal_sigil.rect = nil
         elsif @focused_sigil
           # First modal — save the underlying focused Sigil and fire its on_blur.
@@ -51,15 +49,13 @@ module Thaum
         return unless sigil
 
         Thaum.safe_invoke("#{sigil.class}#on_blur") { sigil.on_blur }
-        Lifecycle.unmount(sigil)
+        Lifecycle.detach(sigil)
 
         @modal_sigil      = nil
         @modal_rect       = nil
         @modal_centered   = false
         @modal_decl_w     = nil
         @modal_decl_h     = nil
-        sigil.thaum_app      = nil
-        sigil.handler_parent = nil
         sigil.rect = nil
 
         restored = @previous_focus

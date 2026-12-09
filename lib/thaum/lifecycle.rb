@@ -28,5 +28,14 @@ module Thaum
 
       Thaum.safe_invoke("#{node.class}#reset_pointer_state") { node.reset_pointer_state }
     end
+
+    # Unmount and cut the node off from the App: a node that has left the
+    # tree (repartitioned away, or a hidden/replaced modal) can no longer
+    # emit into the App or repartition itself back in.
+    def detach(node)
+      unmount(node)
+      node.thaum_app      = nil
+      node.handler_parent = nil
+    end
   end
 end
