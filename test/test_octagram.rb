@@ -359,6 +359,37 @@ class TestOctagram < Minitest::Test
     assert_equal "bar", app.leaf.updates.first[:foo]
   end
 
+  def test_update_context_does_not_freeze_callers_nested_objects
+    app    = mount(TickingApp.new)
+    nested = { a: 1 }
+    list   = [1, [2]]
+    input  = { h: nested, l: list }
+
+    app.update_context(input)
+
+    refute_predicate input, :frozen?
+    refute_predicate nested, :frozen?
+    refute_predicate list, :frozen?
+    refute_predicate list[1], :frozen?
+  end
+
+  def test_update_context_hands_subscribers_a_deep_frozen_snapshot
+    app    = mount(TickingApp.new)
+    nested = { a: 1 }
+    list   = [1, [2]]
+
+    app.update_context(h: nested, l: list)
+    nested[:a] = 99
+    list[1] << 3
+
+    ctx = app.leaf.updates.first
+    assert_predicate ctx, :frozen?
+    assert_predicate ctx[:h], :frozen?
+    assert_predicate ctx[:l], :frozen?
+    assert_predicate ctx[:l][1], :frozen?
+    assert_equal({ h: { a: 1 }, l: [1, [2]] }, ctx)
+  end
+
   def test_octagram_on_update_fires_before_child_sigil_on_update
     order = []
     leaf_class = Class.new do

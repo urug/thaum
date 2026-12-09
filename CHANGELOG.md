@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `update_context` no longer freezes the caller's nested hashes and arrays. It copied only the top-level hash and then deep-froze in place, so after `update_context(a: h)` the caller's `h` was permanently frozen and later mutations raised `FrozenError`. Containers are now copied before freezing: subscribers still receive a deep-frozen snapshot, and the caller's objects are left alone.
 - `MouseEvent` with `action: :move` is now actually delivered. It was documented and parsed for, but unreachable: the terminal was put into button-event tracking (`\e[?1002h`), which only reports motion while a button is held, and the escape parser dropped button-less motion as invalid. Hover-driven Sigils were impossible as a result.
 - `Text#content=` now requests a render. It was a plain `attr_accessor`, so content set off the input path — from a timer callback or an `Action` — never repainted unless the caller also called `request_render` by hand.
 - `ProgressBar#value=` now requests a render. It was a plain `attr_accessor`, so a value set from an `Action` — off the input path, where nothing auto-dirties — never repainted.

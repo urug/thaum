@@ -6,7 +6,7 @@ module Thaum
       # --- Context ---
 
       def update_context(hash)
-        cloned = deep_freeze(hash.dup)
+        cloned = deep_frozen_copy(hash)
         @context = cloned
         @in_on_update = true
         begin
@@ -25,12 +25,16 @@ module Thaum
 
       private
 
-      def deep_freeze(obj)
+      # Subscribers get an immutable snapshot, decoupled from the caller:
+      # Hash and Array containers are copied before freezing, so the
+      # caller's own objects are never frozen and later mutations by the
+      # caller don't leak into the snapshot. Leaf values are shared as-is.
+      def deep_frozen_copy(obj)
         case obj
         when Hash
-          obj.transform_values! { |v| deep_freeze(v) }.freeze
+          obj.dup.transform_values! { |v| deep_frozen_copy(v) }.freeze
         when Array
-          obj.map! { |v| deep_freeze(v) }.freeze
+          obj.dup.map! { |v| deep_frozen_copy(v) }.freeze
         else
           obj
         end
