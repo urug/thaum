@@ -20,10 +20,10 @@ class TestUnmountTimers < Minitest::Test
   class Toggling
     include Thaum::App
 
-    attr_reader :button, :blinker
+    attr_reader :spinner, :blinker
 
     def initialize
-      @button  = Thaum::Button.new(label: "OK")
+      @spinner = Thaum::Spinner.new
       @blinker = Blinker.new
       @shown   = true
     end
@@ -32,7 +32,7 @@ class TestUnmountTimers < Minitest::Test
       vertical do
         region(height: 1) { Thaum::Text.new(content: "top") }
         if @shown
-          region(height: 1) { @button }
+          region(height: 1) { @spinner }
           region(height: 1) { @blinker }
         end
       end
@@ -44,7 +44,7 @@ class TestUnmountTimers < Minitest::Test
     end
   end
 
-  def test_hide_show_cycles_leave_one_button_timer
+  def test_hide_show_cycles_leave_one_spinner_timer
     Thaum::Test::Harness.run(Toggling.new) do |h|
       5.times do
         h.app.toggle!
@@ -53,7 +53,7 @@ class TestUnmountTimers < Minitest::Test
         h.tick
       end
 
-      assert_equal 1, h.app.button.scheduler.count
+      assert_equal 1, h.app.spinner.scheduler.count
     end
   end
 
@@ -61,7 +61,7 @@ class TestUnmountTimers < Minitest::Test
     Thaum::Test::Harness.run(Toggling.new) do |h|
       h.app.toggle!
 
-      assert_equal 0, h.app.button.scheduler.count
+      assert_equal 0, h.app.spinner.scheduler.count
       assert_equal 0, h.app.blinker.scheduler.count
     end
   end
