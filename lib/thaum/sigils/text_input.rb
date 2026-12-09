@@ -33,6 +33,14 @@ module Thaum
       end
     end
 
+    # Single-line input: line breaks (CRLF, CR, LF) collapse to one space per
+    # run, tabs become a space, and every other control character (C0, DEL,
+    # ESC) is dropped. The paste is consumed, not bubbled.
+    def on_paste(event)
+      text = event.text.gsub(/[\r\n]+/, " ").tr("\t", " ").gsub(/[[:cntrl:]]/, "")
+      insert(text) unless text.empty?
+    end
+
     def render(canvas:, theme:)
       offset    = scroll_offset(canvas.width)
       visible   = @value[offset..] || ""

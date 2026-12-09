@@ -8,9 +8,17 @@ module Thaum
   # and emitted as a single PasteEvent once the closing \e[201~ marker
   # arrives. The class-level .parse helper makes a fresh instance for
   # one-shot use.
+  #
+  # Paste bytes are accumulated as BINARY (chunk boundaries can split a
+  # multi-byte character) and decoded once, as UTF-8 with invalid bytes
+  # scrubbed to U+FFFD, when the PasteEvent is emitted.
   class EscapeParser
     PASTE_START = "\e[200~"
     PASTE_END   = "\e[201~"
+    # A paste whose \e[201~ never arrives would otherwise swallow all later
+    # input. Once the buffer reaches this many bytes it is emitted as a
+    # PasteEvent and the parser leaves paste mode.
+    MAX_PASTE_BYTES = 1024 * 1024
 
     # Escape sequence byte codes
     ESC = 0x1b
@@ -53,22 +61,22 @@ module Thaum
     # the terminator hasn't arrived yet).
     def collect_paste(input:, i:, events:)
       end_idx = input.byteindex(PASTE_END, i)
-      if end_idx
-        @paste_buf << input.byteslice(i, end_idx - i)
-        events << PasteEvent.new(text: @paste_buf)
-        @paste_buf = nil
-        end_idx + PASTE_END.bytesize
-      else
-        @paste_buf << input.byteslice(i, input.bytesize - i)
-        input.bytesize
-      end
+      @paste_buf << input.byteslice(i, (end_idx || input.bytesize) - i)
+      emit_paste(events) if end_idx || @paste_buf.bytesize >= MAX_PASTE_BYTES
+      end_idx ? end_idx + PASTE_END.bytesize : input.bytesize
+    end
+
+    def emit_paste(events)
+      text = @paste_buf.force_encoding(Encoding::UTF_8).scrub
+      events << PasteEvent.new(text: text)
+      @paste_buf = nil
     end
 
     # ESC at position i. Either paste-start, paste-end (stray — ignored as
     # a bare :escape), or a normal escape sequence. Returns the next index.
     def parse_at_escape(input:, i:, events:)
       if input.byteslice(i, PASTE_START.bytesize) == PASTE_START
-        @paste_buf = +""
+        @paste_buf = String.new(encoding: Encoding::BINARY)
         return i + PASTE_START.bytesize
       end
 

@@ -296,4 +296,55 @@ class TestEscapeParser < Minitest::Test
   def test_empty_paste
     assert_equal [paste("")], parse("\e[200~\e[201~")
   end
+
+  # --- Paste encoding ---
+  # readpartial returns BINARY (ASCII-8BIT) bytes. A PasteEvent must carry
+  # UTF-8 text, or inserting it into a UTF-8 string with non-ASCII raises
+  # Encoding::CompatibilityError. Equality alone can't catch this for ASCII
+  # bodies ("a" == "a".b), so assert on the encoding directly.
+
+  def test_paste_text_is_utf8
+    event = parse("\e[200~caf\xC3\xA9\e[201~".b).first
+    assert_equal Encoding::UTF_8, event.text.encoding
+    assert_equal "café", event.text
+    assert_equal "naïve café", +"naïve " << event.text
+  end
+
+  def test_paste_multibyte_char_split_across_reads_is_reassembled
+    parser = Thaum::EscapeParser.new
+    assert_equal [], parser.parse("\e[200~caf\xC3".b)
+    event = parser.parse("\xA9\e[201~".b).first
+    assert_equal "café", event.text
+    assert_predicate event.text, :valid_encoding?
+  end
+
+  def test_paste_with_invalid_utf8_is_scrubbed
+    event = parse("\e[200~a\xFFb\e[201~".b).first
+    assert_equal Encoding::UTF_8, event.text.encoding
+    assert_predicate event.text, :valid_encoding?
+    assert_equal "a\uFFFDb", event.text
+  end
+
+  # --- Unterminated paste ---
+
+  def test_oversized_paste_is_flushed_and_input_resumes
+    max = Thaum::EscapeParser::MAX_PASTE_BYTES
+    parser = Thaum::EscapeParser.new
+    events = parser.parse("\e[200~#{'x' * (max + 10)}".b)
+    assert_equal 1, events.size, "paste flushed once it exceeds the cap"
+    assert_instance_of Thaum::PasteEvent, events.first
+    assert_operator events.first.text.bytesize, :>=, max
+    # The terminator never came; typed keys must reach the app again.
+    assert_equal [key(k: "a")], parser.parse("a")
+  end
+
+  def test_oversized_paste_flushed_across_reads
+    max = Thaum::EscapeParser::MAX_PASTE_BYTES
+    parser = Thaum::EscapeParser.new
+    assert_equal [], parser.parse("\e[200~#{'x' * (max - 1)}".b)
+    events = parser.parse("yyyy".b)
+    assert_equal 1, events.size
+    assert_equal "#{'x' * (max - 1)}yyyy", events.first.text
+    assert_equal [key(k: "b")], parser.parse("b")
+  end
 end
