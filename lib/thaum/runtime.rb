@@ -5,8 +5,10 @@ module Thaum
   # Built with real collaborators by RunLoop.run and with fakes by
   # Thaum::Test::Harness. Holds the current terminal size.
   class Runtime
-    def initialize(app:, queue:, terminal:, renderer:, cols:, rows:)
+    # stop: is passed through to Suspender.suspend (nil = really stop).
+    def initialize(app:, queue:, terminal:, renderer:, cols:, rows:, stop: nil)
       @app      = app
+      @stop     = stop
       @queue    = queue
       @terminal = terminal
       @renderer = renderer
@@ -35,16 +37,13 @@ module Thaum
 
     # One event-loop iteration's worth of work.
     def process(event)
-      if event == :suspend
-        @cols, @rows = Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
-        # Terminal#setup re-entered the alt screen, which cleared it.
-        @renderer.invalidate
-        return
-      end
+      return suspend(group: false) if event == :suspend
       return if event == :resume
 
       resize(event) if event.is_a?(ResizeEvent)
       Dispatch.from_queue(app: @app, event:)
+      # Ctrl-Z: Dispatch only sets the flag (it has no queue or terminal).
+      suspend(group: true) if @app.suspend_requested?
       return unless @app.dirty?
 
       @app.clear_dirty
@@ -74,6 +73,21 @@ module Thaum
 
       @app.set_initial_focus(first)
       Thaum.safe_invoke("#{first.class}#on_focus") { first.on_focus }
+    end
+
+    # Shared by SIGTSTP (the :suspend sentinel) and Ctrl-Z (App flag).
+    # Events that queued up while suspended are processed afterwards.
+    def suspend(group:)
+      @app.clear_suspend_request
+      @cols, @rows, pending =
+        Suspender.suspend(app: @app, terminal: @terminal, queue: @queue, stop: @stop, group:)
+      # Terminal#setup re-entered the alt screen, which cleared it.
+      @renderer.invalidate
+      pending.each do |event|
+        break if @app.quit?
+
+        process(event)
+      end
     end
 
     def resize(event)

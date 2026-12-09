@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "thaum/test"
+require "minitest/mock"
 
 class TestHarness < Minitest::Test
   class CounterApp
@@ -56,6 +57,22 @@ class TestHarness < Minitest::Test
       before = h.frames
       h.tick           # TickEvent opts out of auto-dirty; CounterApp has no on_tick
       assert_equal before, h.frames
+    end
+  end
+
+  # Ctrl-Z in the harness simulates suspend + resume (terminal torn down and
+  # set up again, full repaint) without signalling the test process.
+  def test_ctrl_z_simulates_suspend_and_resume_without_stopping_the_process
+    kills = []
+    Process.stub(:kill, ->(*args) { kills << args }) do
+      Thaum::Test::Harness.run(CounterApp.new) do |h|
+        before = h.frames
+        h.key("z", ctrl: true)
+        assert_empty kills
+        assert_equal 1, h.suspensions
+        assert_equal before + 1, h.frames
+        assert h.running?
+      end
     end
   end
 

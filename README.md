@@ -96,6 +96,13 @@ HelloWorldApp.run
 
 `Thaum.run(app)` remains the primitive — use it directly when an app needs constructor arguments, e.g. `Thaum.run(LogReaderApp.new(path))`.
 
+Two keys are reserved and never reach a handler. **Ctrl-C** quits. **Ctrl-Z**
+suspends: Thaum restores the terminal and stops its process group, and `fg` brings it
+back with a full repaint. Raw mode turns off the terminal's own signal keys, so
+Thaum handles both itself. Neither can be intercepted. Without job control
+(no `SIGTSTP`, e.g. Windows) Ctrl-Z is delivered as an ordinary key
+(`key: "z", ctrl: true`).
+
 ## Examples
 
 The `examples/` directory has a runnable demo for every shipped sigil plus a few composed apps:
@@ -195,7 +202,9 @@ end
 Drive it with `key(:enter, ctrl: false, alt: false, shift: false)`, `type("text")`,
 `mouse(action: :press, button: :left, x:, y:)`, `paste("text")`, `tick(delta: 0.1)`,
 and `resize(cols, rows)`. Inspect with `text` (the screen as plain text), `buffer`,
-`frames` (the number of paints so far), `focused`, `app` and `running?`. Timers
+`frames` (the number of paints so far), `focused`, `app`, `running?` and
+`suspensions` (suspends such as a Ctrl-Z press, simulated as an immediate
+resume, so the test process is never stopped). Timers
 (`after`/`every`) advance only on `tick`, so they're deterministic under test. The
 block form restores the global `Thaum::Action` queue and pool when it exits. If
 you use `Harness.new` instead, call `close` yourself.

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "thaum/test"
+require "minitest/mock"
 
 class TestSuspend < Minitest::Test
   # Fake terminal that records setup/teardown calls and reports a configurable size.
@@ -162,18 +164,145 @@ class TestSuspend < Minitest::Test
     assert @app.dirty?
   end
 
-  def test_handle_suspend_drains_queue_until_resume
-    # Pre-load non-resume noise; handle_suspend should ignore it and keep
-    # popping until :resume.
+  def test_handle_suspend_drains_queue_until_resume_and_returns_the_events
+    # Events popped while waiting are handed back for the caller to process.
+    key = Thaum::KeyEvent.new(key: "x")
     @queue.push(:something_else)
-    @queue.push(Thaum::KeyEvent.new(key: "x"))
+    @queue.push(key)
     @queue.push(:resume)
 
-    kill_stub_in_place do
+    _, _, pending = kill_stub_in_place do
       Thaum::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
     end
 
+    assert_equal [:something_else, key], pending
     assert_equal 0, @queue.size, "queue should be drained up to and including :resume"
+  end
+
+  # Resume re-reads the terminal size, so a ResizeEvent from before the stop
+  # is stale; a second Ctrl-Z typed before the stop landed is already
+  # satisfied. Neither is replayed.
+  def test_drain_drops_stale_resizes_and_repeat_suspend_requests
+    key = Thaum::KeyEvent.new(key: "x")
+    @queue.push(Thaum::ResizeEvent.new(width: 100, height: 30))
+    @queue.push(Thaum::KeyEvent.new(key: "z", ctrl: true))
+    @queue.push(key)
+    @queue.push(:resume)
+
+    _, _, pending = kill_stub_in_place do
+      Thaum::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
+    end
+
+    assert_equal [key], pending
+  end
+
+  # Replay stops at quit, like Runtime#drain and #run do.
+  def test_replay_after_resume_stops_once_the_app_quits
+    received = []
+    @app.define_singleton_method(:on_key) { |e| received << e }
+    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
+                                 renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24)
+    @queue.push(Thaum::KeyEvent.new(key: "c", ctrl: true))
+    @queue.push(Thaum::KeyEvent.new(key: "d"))
+    @queue.push(:resume)
+
+    kill_stub_in_place { runtime.process(Thaum::KeyEvent.new(key: "z", ctrl: true)) }
+
+    assert @app.quit?
+    assert_empty received
+  end
+
+  # Raw mode disables ISIG, so Ctrl-Z arrives as a KeyEvent rather than
+  # SIGTSTP. Runtime must run the same suspend path as the signal does.
+  def test_ctrl_z_key_runs_the_suspend_path
+    renderer = Thaum::Test::CapturingRenderer.new
+    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
+                                 renderer:, cols: 80, rows: 24)
+    @queue.push(:resume)
+    kill_calls = []
+
+    kill_stub_in_place(kill_calls) do
+      runtime.process(Thaum::KeyEvent.new(key: "z", ctrl: true))
+    end
+
+    # The tty would have signalled the whole foreground process group, so a
+    # wrapper (make, rake, sh -c) stops too and the shell gets control back.
+    assert_equal [["TSTP", 0]], kill_calls
+    assert_equal 1, @terminal.teardown_calls
+    assert_equal 1, @terminal.setup_calls
+    assert_equal 1, renderer.invalidations
+    refute @app.suspend_requested?, "request should be consumed"
+    assert_equal 1, renderer.frames, "resume repaints"
+  end
+
+  # An external `kill -TSTP <pid>` targeted only us; keep it that way.
+  def test_sigtstp_sentinel_stops_only_this_process
+    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
+                                 renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24)
+    @queue.push(:resume)
+    kill_calls = []
+    kill_stub_in_place(kill_calls) { runtime.process(:suspend) }
+    assert_equal [["TSTP", Process.pid]], kill_calls
+  end
+
+  # Events queued around the suspend (an Action result, keys typed just
+  # before Ctrl-Z) are delivered after resume, not thrown away. Only stale
+  # :suspend / :resume sentinels are dropped.
+  def test_events_queued_during_suspend_are_delivered_after_resume
+    received = []
+    @app.define_singleton_method(:on_event) { |e| received << e }
+    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
+                                 renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24)
+    done = FetchDone.new(payload: 1)
+    @queue.push(done)
+    @queue.push(:suspend)
+    @queue.push(:resume)
+
+    kill_stub_in_place { runtime.process(Thaum::KeyEvent.new(key: "z", ctrl: true)) }
+
+    assert_equal [done], received
+    assert_equal 0, @queue.size
+  end
+
+  FetchDone = Thaum::Event.define(:payload)
+
+  # If the stop itself fails, the terminal still comes back and the TSTP
+  # trap is not left at DEFAULT.
+  def test_suspend_recovers_when_kill_raises
+    marker = proc {}
+    Signal.trap("TSTP", marker)
+    assert_output(nil, /Suspender.stop_process: Errno::EPERM/) do
+      Process.stub(:kill, ->(*) { raise Errno::EPERM }) do
+        Thaum::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
+      end
+    end
+    assert_equal 1, @terminal.setup_calls
+    assert_same marker, Signal.trap("TSTP", "DEFAULT")
+  end
+
+  # In an orphaned process group (no job-control shell above us) the kernel
+  # discards SIGTSTP, so no SIGCONT and no :resume ever arrive. kill(2) to
+  # self returns only after any stop has ended, so suspend must not wait
+  # forever with the terminal torn down.
+  def test_suspend_returns_when_the_stop_is_discarded
+    worker = Thread.new do
+      kill_stub_in_place { Thaum::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue) }
+    end
+    finished = worker.join(5)
+    worker.kill unless finished
+    assert finished, "suspend hung waiting for a :resume that never comes"
+    assert_equal 1, @terminal.setup_calls
+  end
+
+  # Windows: no TSTP/CONT, and Signal.trap would raise ArgumentError.
+  def test_install_suspend_traps_is_a_no_op_without_job_control
+    trapped = []
+    Signal.stub(:list, Signal.list.except("TSTP", "CONT")) do
+      Signal.stub(:trap, ->(sig, *) { trapped << sig }) do
+        assert_equal({}, Thaum::RunLoop.install_suspend_traps(queue: @queue))
+      end
+    end
+    assert_empty trapped
   end
 
   def test_install_suspend_traps_pushes_resume_on_sigcont
@@ -190,9 +319,12 @@ class TestSuspend < Minitest::Test
   private
 
   # Helper: stub Process.kill to a no-op for the duration of the block.
-  def kill_stub_in_place
+  def kill_stub_in_place(calls = [])
     Process.singleton_class.send(:alias_method, :__orig_kill, :kill)
-    Process.singleton_class.send(:define_method, :kill) { |_sig, _pid| nil }
+    Process.singleton_class.send(:define_method, :kill) do |sig, pid|
+      calls << [sig, pid]
+      nil
+    end
     yield
   ensure
     Process.singleton_class.send(:remove_method, :kill)

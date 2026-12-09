@@ -108,7 +108,10 @@ module Thaum
     # Push :suspend / :resume sentinels onto the main queue from signal
     # handlers. The actual suspend dance happens in Suspender so the signal
     # handler stays minimal (signal-handler context has tight restrictions).
+    # No-op without job control (e.g. Windows has neither signal).
     def install_suspend_traps(queue:)
+      return {} unless Signal.list.key?("TSTP")
+
       prev_tstp = Signal.trap("TSTP") do
         queue.push(:suspend)
       rescue ClosedQueueError
@@ -130,24 +133,28 @@ module Thaum
     end
   end
 
-  # Handles a dequeued :suspend sentinel: tear the terminal down, actually
-  # stop the process, then on resume re-setup, repartition with current
-  # size, and force a re-render. Drains stray sentinels that arrive
-  # between teardown and resume. Internal — not delivered to App handlers
-  # per the spec.
+  # Suspends the app: tear the terminal down, actually stop the process,
+  # then on resume re-setup, repartition with current size, and force a
+  # re-render. Internal — not delivered to App handlers per the spec.
   module Suspender
     module_function
 
-    def suspend(app:, terminal:, queue:)
+    RESUME_TIMEOUT = 0.5
+
+    # group: true (Ctrl-Z) stops the whole process group, as the tty would
+    # with ISIG on; false (an external SIGTSTP) stops only this process.
+    # stop: replaces the real stop-and-wait (stop_process). The test Harness
+    # passes one so a Ctrl-Z there doesn't stop the test runner.
+    #
+    # Returns [cols, rows, pending]: pending holds the events that were
+    # queued while waiting for :resume, for the caller to process.
+    def suspend(app:, terminal:, queue:, stop: nil, group: false)
       Thaum.safe_invoke("Terminal#teardown(suspend)") { terminal.teardown }
 
-      # Reset TSTP to default so kill("TSTP", pid) actually stops us.
-      prev_tstp = Signal.trap("TSTP", "DEFAULT")
-      Process.kill("TSTP", Process.pid)
-      # ── process is stopped here; resumes when shell sends SIGCONT ──
-      Signal.trap("TSTP", prev_tstp)
-
-      drain_until_resume(queue:)
+      pending = []
+      Thaum.safe_invoke("Suspender.stop_process") do
+        stop ? stop.call : pending = stop_process(queue:, group:)
+      end
 
       Thaum.safe_invoke("Terminal#setup(resume)") { terminal.setup }
       cols, rows = terminal.size
@@ -156,16 +163,47 @@ module Thaum
       end
       Thaum.safe_invoke("App#recompute_modal_rect(resume)") { app.recompute_modal_rect }
       app.request_render
-      [cols, rows]
+      [cols, rows, pending]
     end
 
-    def drain_until_resume(queue:)
-      loop do
-        msg = queue.pop
-        break if msg == :resume
-        # Ignore everything else during the suspended window — we
-        # re-render from scratch on resume anyway.
+    def stop_process(queue:, group: false)
+      # Reset TSTP to default so the kill actually stops us.
+      prev_tstp = Signal.trap("TSTP", "DEFAULT")
+      begin
+        Process.kill("TSTP", group ? 0 : Process.pid)
+        # ── process is stopped here; resumes when shell sends SIGCONT ──
+      ensure
+        Signal.trap("TSTP", prev_tstp)
       end
+
+      drain_until_resume(queue:)
+    end
+
+    # kill(2) to ourselves returns only once any stop has ended, so the
+    # CONT trap's :resume is due almost at once. When the stop was discarded
+    # (orphaned process group, no job-control shell) no :resume ever comes,
+    # so give up after RESUME_TIMEOUT rather than hang with the terminal
+    # torn down. A late :resume is a no-op in Runtime#process.
+    #
+    # Returns the events popped while waiting (Action results, keys typed
+    # just before the stop) so they are delivered rather than lost. Dropped:
+    # stale :suspend sentinels and repeat Ctrl-Z presses (this suspend
+    # already answered them), and ResizeEvents (resume re-reads the size).
+    def drain_until_resume(queue:, timeout: RESUME_TIMEOUT)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+      kept = []
+      loop do
+        left = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        msg = queue.pop(timeout: [left, 0].max)
+        break if msg.nil? || msg == :resume
+
+        kept << msg unless stale_during_suspend?(msg)
+      end
+      kept
+    end
+
+    def stale_during_suspend?(msg)
+      msg == :suspend || msg.is_a?(ResizeEvent) || Dispatch.suspend_shortcut?(msg)
     end
   end
 end

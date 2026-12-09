@@ -21,6 +21,10 @@ module Thaum
         app.quit
         return
       end
+      if suspend_shortcut?(event)
+        app.request_suspend
+        return
+      end
 
       modal = app.modal_sigil
       auto_dirty =
@@ -60,6 +64,13 @@ module Thaum
 
     def quit_shortcut?(event)
       event.is_a?(KeyEvent) && event.ctrl? && event.key == "c"
+    end
+
+    # Raw mode turns off ISIG, so the terminal delivers Ctrl-Z as a byte
+    # instead of sending SIGTSTP. Like Ctrl-C, it never reaches a handler.
+    # Without job control (no TSTP, e.g. Windows) it is an ordinary key.
+    def suspend_shortcut?(event)
+      event.is_a?(KeyEvent) && event.ctrl? && event.key == "z" && Signal.list.key?("TSTP")
     end
 
     def route_key(app:, modal:, event:)
