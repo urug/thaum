@@ -106,6 +106,22 @@ class TestClusterWidth < Minitest::Test
     assert_equal 2, input.cursor
   end
 
+  def test_text_input_cursor_follows_text_that_fuses_with_the_next_cluster
+    input = Thaum::TextInput.new(value: "\u0301x") # a lone combining acute
+    input.on_key(key(:home))
+    input.on_key(key("e")) # "e" + U+0301 fuse into one cluster, "é"
+    assert_equal 1, input.cursor
+    input.on_key(key("z"))
+    assert_equal "e\u0301zx", input.value
+  end
+
+  def test_text_input_cursor_follows_clusters_fused_by_backspace
+    input = Thaum::TextInput.new(value: "\u1100x\u1161") # Hangul L jamo, x, V jamo
+    input.on_key(key(:left))
+    input.on_key(key(:backspace)) # removing "x" fuses the jamo into "가"
+    assert_equal 1, input.cursor
+  end
+
   # --- StatusBar ---
 
   def test_status_bar_click_ranges_match_drawn_label

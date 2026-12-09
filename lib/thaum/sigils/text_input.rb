@@ -58,13 +58,25 @@ module Thaum
 
     # Rebuilds the value from the clusters before the cursor, +text+, and
     # the clusters from +cut+ on, leaving the cursor just after +text+.
-    # Text that fuses with its neighbors (a lone skin-tone modifier, a ZWJ)
-    # just forms a new cluster; the cursor lands on the nearest boundary.
+    # Text can fuse with its neighbors into one cluster (a combining mark
+    # typed before its base, jamo meeting after a backspace); the cursor
+    # then moves to the end of that cluster, never before it.
     def splice(text, before:, cut:)
       parts  = clusters
-      suffix = parts[cut..].join
-      @value = parts[0...before].join + text + suffix
-      @cursor = [clusters.length - suffix.grapheme_clusters.length, 0].max
+      head   = parts[0...before].join + text
+      @value = head + parts[cut..].join
+      @cursor = cluster_index_at(head.length)
+    end
+
+    # Number of clusters that start before codepoint offset +pos+: the
+    # cluster index of +pos+, rounded up when +pos+ falls inside a cluster.
+    def cluster_index_at(pos)
+      start = 0
+      clusters.count do |c|
+        starts_before = start < pos
+        start += c.length
+        starts_before
+      end
     end
 
     def insert(text) = splice(text, before: @cursor, cut: @cursor)
