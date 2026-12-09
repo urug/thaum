@@ -43,7 +43,42 @@ module Thaum
         (@leaf_sigils || []).find(&:focusable?)
       end
 
+      # Layout#repartition repairs focus in two steps so a removed Sigil is
+      # blurred before its on_unmount, and a newly added successor is focused
+      # only after it is wired and mounted.
+      #
+      # Step 1, before the removed Sigils unmount: if the focused Sigil was
+      # removed, blur it and return it (nil otherwise).
+      def release_focus(removed:)
+        lost = @focused_sigil
+        return unless lost && removed.include?(lost)
+
+        @focused_sigil = nil
+        lost.on_blur
+        request_render
+        lost
+      end
+
+      # Step 2, after the new Sigils mount: focus the next surviving Sigil
+      # after `lost` in `order_before` (the effective_focus_order captured
+      # before repartition), wrapping; else the first focusable in the new
+      # order; else nothing. While a modal is up, the saved focus it will
+      # restore is repaired the same way, without callbacks.
+      def refocus(lost:, removed:, order_before:)
+        if @previous_focus && removed.include?(@previous_focus)
+          @previous_focus = focus_successor(lost: @previous_focus, removed:, order_before:)
+        end
+        focus(focus_successor(lost:, removed:, order_before:)) if lost
+      end
+
       private
+
+      def focus_successor(lost:, removed:, order_before:)
+        idx = order_before.index(lost) || -1
+        rotated = order_before.rotate(idx + 1)
+        rotated.find { |s| !removed.include?(s) && focusable_and_mounted?(s) } ||
+          effective_focus_order.find { |s| focusable_and_mounted?(s) }
+      end
 
       def focusable_and_mounted?(sigil)
         sigil.focusable? && (@leaf_sigils || []).include?(sigil)
