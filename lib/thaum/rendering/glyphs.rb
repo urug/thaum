@@ -40,8 +40,9 @@ module Thaum
 
       # Columns one grapheme cluster occupies: 0, 1 or 2. A cluster is drawn
       # as a single glyph, so it is never wider than 2 even when the width
-      # library sums its codepoints higher (unicode-display_width 2.x measures
-      # a ZWJ emoji sequence as the sum of its parts, e.g. 6 for a family).
+      # library sums its codepoints higher (some unicode-display_width modes
+      # measure a ZWJ emoji sequence as the sum of its parts, e.g. 6 for a
+      # family).
       def width(cluster)
         return 1 if cluster.ascii_only? && cluster.length == 1
 
