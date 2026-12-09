@@ -121,9 +121,20 @@ module Thaum
       return if previous.equal?(target)
 
       app.mouse_target = target
-      return unless previous.is_a?(Sigil)
+      return unless previous.is_a?(Sigil) && mounted?(app: app, sigil: previous)
 
       Thaum.safe_invoke("#{previous.class}#on_mouse_leave") { previous.on_mouse_leave }
+    end
+
+    # The remembered target may have been repartitioned out (or its modal
+    # hidden) since the last mouse event; a detached Sigil's app and handler
+    # chain are no longer live, so it is forgotten rather than notified.
+    # Walks only when the target changes, not per event.
+    def mounted?(app:, sigil:)
+      return true if sigil.equal?(app.modal_sigil)
+
+      Tree.walk(app) { |node| return true if node.equal?(sigil) }
+      false
     end
 
     # Each node's scheduled timers advance immediately before its on_tick,

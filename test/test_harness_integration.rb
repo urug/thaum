@@ -425,6 +425,63 @@ class TestHarnessIntegration < Minitest::Test
     end
   end
 
+  # The remembered mouse target can be repartitioned out of the tree between
+  # two mouse events. A detached Sigil must not hear on_mouse_leave: its
+  # thaum_app and handler chain are no longer live.
+  class LeaveSwapApp
+    include Thaum::App
+
+    attr_reader :watcher
+
+    def initialize
+      @watcher     = LeaveWatcher.new
+      @replacement = Thaum::Text.new(content: "gone")
+      @swapped     = false
+    end
+
+    def swap!
+      @swapped = true
+      repartition
+    end
+
+    def partition
+      vertical { region(height: 1) { @swapped ? @replacement : @watcher } }
+    end
+
+    class LeaveWatcher
+      include Thaum::Sigil
+
+      attr_reader :leaves
+
+      def initialize = @leaves = 0
+      def on_mouse(_event) = nil
+      def on_mouse_leave = @leaves += 1
+    end
+  end
+
+  def test_mouse_leave_reaches_a_mounted_target
+    app = LeaveSwapApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 3) do |h|
+      h.mouse(action: :move, x: 4, y: 0)
+      h.mouse(action: :move, x: 4, y: 2)
+
+      assert_equal 1, app.watcher.leaves
+    end
+  end
+
+  def test_mouse_leave_skips_a_target_repartitioned_away
+    app = LeaveSwapApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 3) do |h|
+      h.mouse(action: :move, x: 4, y: 0)
+      app.swap!
+      h.mouse(action: :move, x: 4, y: 2)
+
+      assert_equal 0, app.watcher.leaves, "an unmounted Sigil must not hear on_mouse_leave"
+    end
+  end
+
   def test_paste_reaches_the_focused_sigil_and_bubbles_to_the_app
     app = PasteApp.new
 
