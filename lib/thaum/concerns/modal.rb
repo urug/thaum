@@ -19,6 +19,7 @@ module Thaum
           Thaum.safe_invoke("#{@modal_sigil.class}#on_blur")    { @modal_sigil.on_blur }
           Thaum.safe_invoke("#{@modal_sigil.class}#on_unmount") { @modal_sigil.on_unmount }
           @modal_sigil.cancel_timers
+          Thaum.safe_invoke("#{@modal_sigil.class}#reset_pointer_state") { @modal_sigil.reset_pointer_state }
           @modal_sigil.thaum_app      = nil
           @modal_sigil.handler_parent = nil
           @modal_sigil.rect = nil
@@ -54,6 +55,7 @@ module Thaum
         Thaum.safe_invoke("#{sigil.class}#on_blur")    { sigil.on_blur }
         Thaum.safe_invoke("#{sigil.class}#on_unmount") { sigil.on_unmount }
         sigil.cancel_timers
+        Thaum.safe_invoke("#{sigil.class}#reset_pointer_state") { sigil.reset_pointer_state }
 
         @modal_sigil      = nil
         @modal_rect       = nil

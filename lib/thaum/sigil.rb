@@ -70,5 +70,12 @@ module Thaum
     # A modal hears it when the pointer leaves the modal rect; a modal that
     # routes mouse events to inner Sigils itself must forward it to them.
     def on_mouse_leave; end
+
+    # Framework-internal: called on unmount, right after on_unmount and
+    # cancel_timers, so pointer state (a held press, a hover) can't survive
+    # to a remount even when on_unmount skips `super` or raises. Dispatch
+    # forgets a detached Sigil instead of sending on_mouse_leave. Override
+    # in a Sigil that tracks pointer state; the default does nothing.
+    def reset_pointer_state; end
   end
 end

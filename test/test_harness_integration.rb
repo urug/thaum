@@ -469,6 +469,83 @@ class TestHarnessIntegration < Minitest::Test
     end
   end
 
+  # Sigil docs invite overriding on_unmount, and an override need not call
+  # super. Clearing a held press must not depend on it.
+  class NoSuperButton < Thaum::Button
+    def on_unmount; end
+  end
+
+  def test_button_overriding_on_unmount_hidden_mid_press_does_not_fire_when_reshown
+    app = ShortButtonApp.new
+    modal = NoSuperButton.new(label: "Delete")
+
+    Thaum::Test::Harness.run(app, cols: 40, rows: 20) do |h|
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      h.mouse(action: :press, button: :left, x: 6, y: 6)
+      h.key(:escape)
+      h.mouse(action: :release, button: :left, x: 30, y: 15)
+
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      h.mouse(action: :release, button: :left, x: 6, y: 6)
+
+      assert_empty app.presses
+    end
+  end
+
+  def test_button_replaced_as_modal_mid_press_does_not_fire_when_reshown
+    app = ShortButtonApp.new
+    modal = NoSuperButton.new(label: "Delete")
+
+    Thaum::Test::Harness.run(app, cols: 40, rows: 20) do |h|
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      h.mouse(action: :press, button: :left, x: 6, y: 6)
+      app.show_modal(sigil: Thaum::Text.new(content: "other"), width: 10, height: 3, x: 5, y: 5)
+      h.mouse(action: :release, button: :left, x: 30, y: 15)
+
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      h.mouse(action: :release, button: :left, x: 6, y: 6)
+
+      assert_empty app.presses
+    end
+  end
+
+  # Repartition unmounts a leaf the same way hide_modal unmounts a modal.
+  class ToggleButtonApp < ButtonApp
+    def initialize
+      super
+      @button      = NoSuperButton.new(label: "Save")
+      @placeholder = Thaum::Text.new(content: "-")
+      @shown       = true
+    end
+
+    def toggle!
+      @shown = !@shown
+      repartition
+    end
+
+    def partition
+      vertical do
+        region(height: 1) { @shown ? @button : @placeholder }
+        region(height: :fill) { Thaum::Text.new(content: "") }
+      end
+    end
+  end
+
+  def test_button_repartitioned_away_mid_press_does_not_fire_when_back
+    app = ToggleButtonApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 3) do |h|
+      h.mouse(action: :press, button: :left, x: 4, y: 0)
+      app.toggle!
+      h.mouse(action: :release, button: :left, x: 4, y: 2)
+
+      app.toggle!
+      h.mouse(action: :release, button: :left, x: 4, y: 0)
+
+      assert_empty app.presses
+    end
+  end
+
   def test_moving_off_a_modal_button_clears_hover
     app = ShortButtonApp.new
     modal = Thaum::Button.new(label: "Delete")
