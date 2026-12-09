@@ -5,7 +5,7 @@ module Thaum
     # Drives a real app through the real Runtime with no TTY and no background
     # threads. Push input/ticks/resizes; assert on the rendered Buffer + state.
     class Harness
-      # Number of Ctrl-Z suspends simulated so far.
+      # Number of suspends simulated so far (Ctrl-Z, or a :suspend sentinel).
       attr_reader :app, :suspensions
 
       def self.run(app, cols: 80, rows: 24)

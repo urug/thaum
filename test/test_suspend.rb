@@ -164,18 +164,52 @@ class TestSuspend < Minitest::Test
     assert @app.dirty?
   end
 
-  def test_handle_suspend_drains_queue_until_resume
-    # Pre-load non-resume noise; handle_suspend should ignore it and keep
-    # popping until :resume.
+  def test_handle_suspend_drains_queue_until_resume_and_returns_the_events
+    # Events popped while waiting are handed back for the caller to process.
+    key = Thaum::KeyEvent.new(key: "x")
     @queue.push(:something_else)
-    @queue.push(Thaum::KeyEvent.new(key: "x"))
+    @queue.push(key)
     @queue.push(:resume)
 
-    kill_stub_in_place do
+    _, _, pending = kill_stub_in_place do
       Thaum::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
     end
 
+    assert_equal [:something_else, key], pending
     assert_equal 0, @queue.size, "queue should be drained up to and including :resume"
+  end
+
+  # Resume re-reads the terminal size, so a ResizeEvent from before the stop
+  # is stale; a second Ctrl-Z typed before the stop landed is already
+  # satisfied. Neither is replayed.
+  def test_drain_drops_stale_resizes_and_repeat_suspend_requests
+    key = Thaum::KeyEvent.new(key: "x")
+    @queue.push(Thaum::ResizeEvent.new(width: 100, height: 30))
+    @queue.push(Thaum::KeyEvent.new(key: "z", ctrl: true))
+    @queue.push(key)
+    @queue.push(:resume)
+
+    _, _, pending = kill_stub_in_place do
+      Thaum::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
+    end
+
+    assert_equal [key], pending
+  end
+
+  # Replay stops at quit, like Runtime#drain and #run do.
+  def test_replay_after_resume_stops_once_the_app_quits
+    received = []
+    @app.define_singleton_method(:on_key) { |e| received << e }
+    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
+                                 renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24)
+    @queue.push(Thaum::KeyEvent.new(key: "c", ctrl: true))
+    @queue.push(Thaum::KeyEvent.new(key: "d"))
+    @queue.push(:resume)
+
+    kill_stub_in_place { runtime.process(Thaum::KeyEvent.new(key: "z", ctrl: true)) }
+
+    assert @app.quit?
+    assert_empty received
   end
 
   # Raw mode disables ISIG, so Ctrl-Z arrives as a KeyEvent rather than

@@ -203,8 +203,8 @@ Drive it with `key(:enter, ctrl: false, alt: false, shift: false)`, `type("text"
 `mouse(action: :press, button: :left, x:, y:)`, `paste("text")`, `tick(delta: 0.1)`,
 and `resize(cols, rows)`. Inspect with `text` (the screen as plain text), `buffer`,
 `frames` (the number of paints so far), `focused`, `app`, `running?` and
-`suspensions` (Ctrl-Z presses, simulated as an immediate resume, so the test
-process is never stopped). Timers
+`suspensions` (suspends such as a Ctrl-Z press, simulated as an immediate
+resume, so the test process is never stopped). Timers
 (`after`/`every`) advance only on `tick`, so they're deterministic under test. The
 block form restores the global `Thaum::Action` queue and pool when it exits. If
 you use `Harness.new` instead, call `close` yourself.

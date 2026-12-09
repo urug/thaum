@@ -186,8 +186,9 @@ module Thaum
     # torn down. A late :resume is a no-op in Runtime#process.
     #
     # Returns the events popped while waiting (Action results, keys typed
-    # just before the stop) so they are delivered rather than lost. Stale
-    # :suspend sentinels are dropped.
+    # just before the stop) so they are delivered rather than lost. Dropped:
+    # stale :suspend sentinels and repeat Ctrl-Z presses (this suspend
+    # already answered them), and ResizeEvents (resume re-reads the size).
     def drain_until_resume(queue:, timeout: RESUME_TIMEOUT)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
       kept = []
@@ -196,9 +197,13 @@ module Thaum
         msg = queue.pop(timeout: [left, 0].max)
         break if msg.nil? || msg == :resume
 
-        kept << msg unless msg == :suspend
+        kept << msg unless stale_during_suspend?(msg)
       end
       kept
+    end
+
+    def stale_during_suspend?(msg)
+      msg == :suspend || msg.is_a?(ResizeEvent) || Dispatch.suspend_shortcut?(msg)
     end
   end
 end

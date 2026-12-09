@@ -83,7 +83,11 @@ module Thaum
         Suspender.suspend(app: @app, terminal: @terminal, queue: @queue, stop: @stop, group:)
       # Terminal#setup re-entered the alt screen, which cleared it.
       @renderer.invalidate
-      pending.each { |event| process(event) }
+      pending.each do |event|
+        break if @app.quit?
+
+        process(event)
+      end
     end
 
     def resize(event)
