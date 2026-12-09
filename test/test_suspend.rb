@@ -146,6 +146,16 @@ class TestSuspend < Minitest::Test
     assert_same fresh, @app.focused_sigil
   end
 
+  def test_handle_suspend_recenters_a_centered_modal_at_the_resumed_size
+    @app.show_modal(sigil: NoopSigil.new, width: 20, height: 10)
+    @terminal.size = [100, 30]
+
+    run_handle_suspend
+
+    assert_equal (100 - 20) / 2, @app.modal_rect.x
+    assert_equal (30 - 10) / 2, @app.modal_rect.y
+  end
+
   def test_handle_suspend_marks_app_dirty_for_full_redraw
     refute @app.dirty?
     run_handle_suspend
