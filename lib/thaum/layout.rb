@@ -45,13 +45,21 @@ module Thaum
     def repartition
       return unless @rect
 
+      # The App, found via this node's dispatch role (App root or Octagram scope).
+      app = thaum_app_ref || (is_a?(Octagram) ? @thaum_app : nil)
+
       old_leaves    = @leaf_sigils || []
       old_octagrams = collect_octagrams
+      # Focus repair needs the pre-change order to find a removed Sigil's neighbor.
+      order_before  = app ? app.effective_focus_order : []
 
       new_leaves = []
       run_partition(rect: @rect, collector: new_leaves)
 
       new_octagrams = collect_octagrams
+
+      # Move focus off removed Sigils before they unmount (blur precedes unmount).
+      app&.reconcile_focus(removed: old_leaves - new_leaves, order_before:)
 
       # Fire on_unmount for removed Sigils and Octagrams.
       (old_leaves - new_leaves).each(&:on_unmount)
@@ -59,9 +67,6 @@ module Thaum
 
       # Rewire handler parents across the (possibly restructured) subtree so
       # newly-added Octagrams and Sigils see the right chain BEFORE on_mount.
-      # Only rewires when we can identify this node's role in the dispatch
-      # chain — App (root) or Octagram (its own handler scope).
-      app = thaum_app_ref || (is_a?(Octagram) ? @thaum_app : nil)
       wire_handler_parents(handler_parent: self, app: app) if app
 
       # Fire on_mount for newly-added Sigils and Octagrams.
