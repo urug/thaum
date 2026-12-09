@@ -13,7 +13,8 @@ module Thaum
     # interval. Unmounting a node — removing it from the layout tree by
     # `repartition`, or hiding or replacing it as a modal — cancels all of
     # its timers right after its `on_unmount`, so timers scheduled in
-    # `on_mount` never outlive the mount and never pile up across remounts.
+    # `on_mount` don't pile up across remounts. (Resize and suspend/resume
+    # re-partition without the mount lifecycle, so they unmount nothing.)
     module Scheduling
       def scheduler = (@scheduler ||= Scheduler.new(owner: self))
 
