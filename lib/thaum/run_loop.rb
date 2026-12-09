@@ -108,7 +108,10 @@ module Thaum
     # Push :suspend / :resume sentinels onto the main queue from signal
     # handlers. The actual suspend dance happens in Suspender so the signal
     # handler stays minimal (signal-handler context has tight restrictions).
+    # No-op without job control (e.g. Windows has neither signal).
     def install_suspend_traps(queue:)
+      return {} unless Signal.list.key?("TSTP")
+
       prev_tstp = Signal.trap("TSTP") do
         queue.push(:suspend)
       rescue ClosedQueueError
@@ -138,16 +141,14 @@ module Thaum
   module Suspender
     module_function
 
-    def suspend(app:, terminal:, queue:)
+    RESUME_TIMEOUT = 0.5
+
+    # stop: replaces the real stop-and-wait (stop_process). The test Harness
+    # passes one so a Ctrl-Z there doesn't stop the test runner.
+    def suspend(app:, terminal:, queue:, stop: nil)
       Thaum.safe_invoke("Terminal#teardown(suspend)") { terminal.teardown }
 
-      # Reset TSTP to default so kill("TSTP", pid) actually stops us.
-      prev_tstp = Signal.trap("TSTP", "DEFAULT")
-      Process.kill("TSTP", Process.pid)
-      # ── process is stopped here; resumes when shell sends SIGCONT ──
-      Signal.trap("TSTP", prev_tstp)
-
-      drain_until_resume(queue:)
+      stop ? stop.call : stop_process(queue:)
 
       Thaum.safe_invoke("Terminal#setup(resume)") { terminal.setup }
       cols, rows = terminal.size
@@ -159,10 +160,27 @@ module Thaum
       [cols, rows]
     end
 
-    def drain_until_resume(queue:)
+    def stop_process(queue:)
+      # Reset TSTP to default so kill("TSTP", pid) actually stops us.
+      prev_tstp = Signal.trap("TSTP", "DEFAULT")
+      Process.kill("TSTP", Process.pid)
+      # ── process is stopped here; resumes when shell sends SIGCONT ──
+      Signal.trap("TSTP", prev_tstp)
+
+      drain_until_resume(queue:)
+    end
+
+    # kill(2) to ourselves returns only once any stop has ended, so the
+    # CONT trap's :resume is due almost at once. When the stop was discarded
+    # (orphaned process group, no job-control shell) no :resume ever comes,
+    # so give up after RESUME_TIMEOUT rather than hang with the terminal
+    # torn down. A late :resume is a no-op in Runtime#process.
+    def drain_until_resume(queue:, timeout: RESUME_TIMEOUT)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
       loop do
-        msg = queue.pop
-        break if msg == :resume
+        left = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        msg = queue.pop(timeout: [left, 0].max)
+        break if msg.nil? || msg == :resume
         # Ignore everything else during the suspended window — we
         # re-render from scratch on resume anyway.
       end

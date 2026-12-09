@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "thaum/test"
+require "minitest/mock"
 
 class TestSuspend < Minitest::Test
   # Fake terminal that records setup/teardown calls and reports a configurable size.
@@ -176,6 +178,52 @@ class TestSuspend < Minitest::Test
     assert_equal 0, @queue.size, "queue should be drained up to and including :resume"
   end
 
+  # Raw mode disables ISIG, so Ctrl-Z arrives as a KeyEvent rather than
+  # SIGTSTP. Runtime must run the same suspend path as the signal does.
+  def test_ctrl_z_key_runs_the_suspend_path
+    renderer = Thaum::Test::CapturingRenderer.new
+    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
+                                 renderer:, cols: 80, rows: 24)
+    @queue.push(:resume)
+    kill_calls = []
+
+    kill_stub_in_place(kill_calls) do
+      runtime.process(Thaum::KeyEvent.new(key: "z", ctrl: true))
+    end
+
+    assert_equal [["TSTP", Process.pid]], kill_calls
+    assert_equal 1, @terminal.teardown_calls
+    assert_equal 1, @terminal.setup_calls
+    assert_equal 1, renderer.invalidations
+    refute @app.suspend_requested?, "request should be consumed"
+    assert_equal 1, renderer.frames, "resume repaints"
+  end
+
+  # In an orphaned process group (no job-control shell above us) the kernel
+  # discards SIGTSTP, so no SIGCONT and no :resume ever arrive. kill(2) to
+  # self returns only after any stop has ended, so suspend must not wait
+  # forever with the terminal torn down.
+  def test_suspend_returns_when_the_stop_is_discarded
+    worker = Thread.new do
+      kill_stub_in_place { Thaum::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue) }
+    end
+    finished = worker.join(5)
+    worker.kill unless finished
+    assert finished, "suspend hung waiting for a :resume that never comes"
+    assert_equal 1, @terminal.setup_calls
+  end
+
+  # Windows: no TSTP/CONT, and Signal.trap would raise ArgumentError.
+  def test_install_suspend_traps_is_a_no_op_without_job_control
+    trapped = []
+    Signal.stub(:list, Signal.list.except("TSTP", "CONT")) do
+      Signal.stub(:trap, ->(sig, *) { trapped << sig }) do
+        assert_equal({}, Thaum::RunLoop.install_suspend_traps(queue: @queue))
+      end
+    end
+    assert_empty trapped
+  end
+
   def test_install_suspend_traps_pushes_resume_on_sigcont
     # SIGCONT is harmless to deliver to ourselves (we're not stopped), so we
     # use it to prove install_suspend_traps wires a queue-push handler.
@@ -190,9 +238,12 @@ class TestSuspend < Minitest::Test
   private
 
   # Helper: stub Process.kill to a no-op for the duration of the block.
-  def kill_stub_in_place
+  def kill_stub_in_place(calls = [])
     Process.singleton_class.send(:alias_method, :__orig_kill, :kill)
-    Process.singleton_class.send(:define_method, :kill) { |_sig, _pid| nil }
+    Process.singleton_class.send(:define_method, :kill) do |sig, pid|
+      calls << [sig, pid]
+      nil
+    end
     yield
   ensure
     Process.singleton_class.send(:remove_method, :kill)

@@ -5,7 +5,8 @@ module Thaum
     # Drives a real app through the real Runtime with no TTY and no background
     # threads. Push input/ticks/resizes; assert on the rendered Buffer + state.
     class Harness
-      attr_reader :app
+      # Number of Ctrl-Z suspends simulated so far.
+      attr_reader :app, :suspensions
 
       def self.run(app, cols: 80, rows: 24)
         harness = new(app, cols:, rows:)
@@ -19,6 +20,7 @@ module Thaum
         @queue = Thread::Queue.new
         @time  = 0.0
         @renderer = CapturingRenderer.new
+        @suspensions = 0
 
         @prev_action_queue = Thaum::Action.queue
         @prev_action_pool  = Thaum::Action.pool
@@ -28,7 +30,9 @@ module Thaum
         @runtime = Runtime.new(
           app:, queue: @queue,
           terminal: FakeTerminal.new(cols:, rows:),
-          renderer: @renderer, cols:, rows:
+          renderer: @renderer, cols:, rows:,
+          # Ctrl-Z: resume immediately instead of stopping the test process.
+          stop: -> { @suspensions += 1 }
         )
         @runtime.start
       end

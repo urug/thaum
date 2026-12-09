@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "minitest/mock"
 
 class TestDispatch < Minitest::Test
   FakeEvent = Thaum::Event.define(:payload)
@@ -79,6 +80,33 @@ class TestDispatch < Minitest::Test
 
     assert @app.quit?
     assert_empty received
+  end
+
+  def test_ctrl_z_requests_suspend_without_dispatch
+    evt = Thaum::KeyEvent.new(key: "z", ctrl: true)
+    Thaum::Dispatch.from_queue(app: @app, event: evt)
+    assert @app.suspend_requested?
+    assert_empty @app.keys_received
+  end
+
+  def test_ctrl_z_requests_suspend_even_when_sigil_is_focused
+    received = []
+    @app.sigil.define_singleton_method(:on_key) { |e| received << e }
+    @app.instance_variable_set(:@focused_sigil, @app.sigil)
+
+    Thaum::Dispatch.from_queue(app: @app, event: Thaum::KeyEvent.new(key: "z", ctrl: true))
+
+    assert @app.suspend_requested?
+    assert_empty received
+  end
+
+  # No job control (e.g. Windows): Ctrl-Z is just a key.
+  def test_ctrl_z_dispatches_normally_without_job_control
+    evt = Thaum::KeyEvent.new(key: "z", ctrl: true)
+    list = Signal.list.except("TSTP")
+    Signal.stub(:list, list) { Thaum::Dispatch.from_queue(app: @app, event: evt) }
+    refute @app.suspend_requested?
+    assert_equal [evt], @app.keys_received
   end
 
   def test_plain_c_still_dispatches_normally

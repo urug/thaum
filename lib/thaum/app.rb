@@ -29,6 +29,14 @@ module Thaum
     def quit = (@quit_requested = true)
     def quit? = @quit_requested
 
+    # --- Suspend (Ctrl-Z) ---
+
+    # Set by Dispatch on Ctrl-Z; Runtime consumes it and runs the same
+    # suspend choreography as a SIGTSTP.
+    def request_suspend = (@suspend_requested = true)
+    def suspend_requested? = @suspend_requested
+    def clear_suspend_request = (@suspend_requested = false)
+
     # --- Render dirty flag ---
 
     def request_render = (@dirty = true)
