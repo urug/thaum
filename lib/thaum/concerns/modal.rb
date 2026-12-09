@@ -37,7 +37,7 @@ module Thaum
         sigil.handler_parent = self
         sigil.rect = rect
 
-        Lifecycle.mount(sigil)
+        mount_node(sigil)
         Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus }
 
         request_render

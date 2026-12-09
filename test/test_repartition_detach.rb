@@ -401,4 +401,173 @@ class TestRepartitionDetach < Minitest::Test
       assert_equal [%i[unmount b]], app.log
     end
   end
+
+  # --- second review round -------------------------------------------------
+
+  # swap! replaces B with C and D; C's on_mount pushes a new context.
+  class PairApp
+    include Thaum::App
+
+    attr_reader :log, :c, :d
+
+    def initialize
+      @log = []
+      @b = Probe.new(:b, @log)
+      @swapped = false
+    end
+
+    def swap!
+      @swapped = true
+      @c = Probe.new(:c, @log)
+      @d = Probe.new(:d, @log)
+      app = self
+      @c.define_singleton_method(:on_mount) do
+        super()
+        app.update_context(n: 2)
+      end
+      repartition
+    end
+
+    def partition
+      vertical do
+        if @swapped
+          region(height: 1) { @c }
+          region(height: 1) { @d }
+        else
+          region(height: 1) { @b }
+        end
+      end
+    end
+  end
+
+  def test_update_context_from_on_mount_skips_nodes_not_yet_mounted
+    app = PairApp.new
+    harness(app) do
+      app.update_context(n: 1)
+      app.log.clear
+      app.swap!
+
+      d_events = app.log.select { |e| e[1] == :d }
+
+      assert_equal [%i[mount d], [:update, :d, 2]], d_events
+    end
+  end
+
+  def test_modal_shown_after_update_context_gets_it_after_on_mount
+    app = SwapApp.new
+    harness(app) do
+      app.update_context(n: 3)
+      app.log.clear
+      app.show_modal(sigil: Probe.new(:m, app.log), width: 4, height: 1)
+
+      assert_equal [%i[mount m], [:update, :m, 3]], app.log
+    end
+  end
+
+  # update_context in App#on_mount runs before the startup mount walk.
+  class EarlyContextApp
+    include Thaum::App
+
+    attr_reader :log
+
+    def initialize
+      @log = []
+      @a = Probe.new(:a, @log)
+    end
+
+    def on_mount = update_context(n: 7)
+
+    def partition
+      vertical { region(height: 1) { @a } }
+    end
+  end
+
+  def test_context_set_in_app_on_mount_reaches_sigils_after_their_on_mount
+    app = EarlyContextApp.new
+    harness(app) do
+      assert_equal [%i[mount a], [:update, :a, 7]], app.log
+    end
+  end
+
+  # Q's on_mount queues an App repartition; once armed, the second
+  # validation (the queued pass, not the outer one) raises.
+  class QueuedFailApp < GenApp
+    attr_accessor :fail_next_validation
+
+    def validate_focus_order_tree
+      if fail_next_validation
+        @validations = (@validations || 0) + 1
+        raise Thaum::FocusOrderError, "queued pass broke focus_order" if @validations == 2
+      end
+      super
+    end
+  end
+
+  def test_queued_pass_that_raises_is_logged_not_raised_from_the_outer_call
+    app = QueuedFailApp.new
+    harness(app) do
+      app.fail_next_validation = true
+      app.gen = 2
+      _, err = capture_io { app.repartition }
+
+      assert_includes err, "queued pass broke focus_order"
+      assert_empty app.instance_variable_get(:@deferred_repartitions)
+    end
+  end
+
+  class Inner
+    include Thaum::Octagram
+
+    def initialize(log) = (@log = log)
+    def on_unmount = @log << %i[unmount inner]
+
+    def partition
+      vertical { region(height: 1) { Thaum::Text.new(content: "i") } }
+    end
+  end
+
+  class Outer
+    include Thaum::Octagram
+
+    def initialize(log)
+      @log = log
+      @inner = Inner.new(log)
+    end
+
+    def on_unmount = @log << %i[unmount outer]
+
+    def partition
+      vertical { region(height: 1) { @inner } }
+    end
+  end
+
+  class NestApp
+    include Thaum::App
+
+    attr_reader :log
+    attr_accessor :shown
+
+    def initialize
+      @log = []
+      @outer = Outer.new(@log)
+      @shown = true
+    end
+
+    def partition
+      vertical do
+        region(height: 1) { @outer } if shown
+        region(height: 1) { Thaum::Text.new(content: "x") }
+      end
+    end
+  end
+
+  def test_removed_octagrams_unmount_inner_before_outer
+    app = NestApp.new
+    harness(app) do
+      app.shown = false
+      app.repartition
+
+      assert_equal [%i[unmount inner], %i[unmount outer]], app.log
+    end
+  end
 end

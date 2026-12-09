@@ -194,7 +194,8 @@ module Thaum
       # and ancestors' focus_order validation read it).
       app.reindex_leaves if app && !app.equal?(self)
 
-      removed = (old_leaves - new_leaves) + (old_octagrams - new_octagrams)
+      # Leaves first, then Octagrams inner before outer (reverse pre-order).
+      removed = (old_leaves - new_leaves) + (old_octagrams - new_octagrams).reverse
 
       # Blur a removed focused Sigil before it unmounts; refocus after mounts.
       lost = app&.release_focus(removed: old_leaves - new_leaves)
@@ -211,9 +212,11 @@ module Thaum
 
       # Fire on_mount for newly-added Octagrams, then Sigils; each then
       # receives the App's current context, if any.
-      ((new_octagrams - old_octagrams) + (new_leaves - old_leaves)).each do |node|
-        node.thaum_app = app if app
-        app&.deliver_context(node) if Lifecycle.mount(node)
+      added = (new_octagrams - old_octagrams) + (new_leaves - old_leaves)
+      if app
+        app.awaiting_mount(added) { added.each { |node| app.mount_node(node) } }
+      else
+        added.each { |node| Lifecycle.mount(node) }
       end
 
       Thaum.safe_invoke("App#refocus") { app&.refocus(lost:, removed: old_leaves - new_leaves, order_before:) }

@@ -19,13 +19,15 @@ module Thaum
       @app.run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
       @app.wire_sigils
       @app.validate_focus_order_tree
-      Thaum.safe_invoke("App#on_mount") { @app.on_mount }
-      # An on_mount may repartition: nodes it removes are skipped, and the
-      # ones it adds were mounted by that repartition.
-      Tree.walk_mounted(@app) do |node|
-        next unless node.is_a?(Sigil) || node.is_a?(Octagram)
-
-        Lifecycle.mount(node)
+      nodes = []
+      Tree.walk(@app) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
+      @app.awaiting_mount(nodes) do
+        Thaum.safe_invoke("App#on_mount") { @app.on_mount }
+        # An on_mount may repartition: nodes it removes are skipped, and the
+        # ones it adds were mounted by that repartition.
+        Tree.walk_mounted(@app) do |node|
+          @app.mount_node(node) if node.is_a?(Sigil) || node.is_a?(Octagram)
+        end
       end
       seed_focus
       paint

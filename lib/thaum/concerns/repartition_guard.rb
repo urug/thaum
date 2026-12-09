@@ -24,13 +24,15 @@ module Thaum
       def serialize_repartition(node, rect, &pass)
         return defer_repartition(node, rect) if @repartitioning
 
+        queued_before = @deferred_repartitions&.dup
         begin
           @repartitioning = true
           @tree_generation = tree_generation + 1
           pass.call
         rescue StandardError
-          # Requests made during a failed pass are not replayed later.
-          @deferred_repartitions&.clear
+          # Requests made during a failed pass are not replayed later; ones
+          # queued before it (by an earlier pass) still run.
+          @deferred_repartitions&.keep_if { |n, _| queued_before&.key?(n) }
           raise
         ensure
           @repartitioning = false
@@ -54,13 +56,12 @@ module Thaum
         passes = 0
         while (entry = @deferred_repartitions&.shift)
           node, rect = entry
-          next node.repartition(rect:) if (passes += 1) <= MAX_DEFERRED_PASSES
+          next drop_deferred_repartitions(node) if (passes += 1) > MAX_DEFERRED_PASSES
 
-          drop_deferred_repartitions(node)
+          # A queued pass's error is its own: logged, not raised out of the
+          # unrelated call that happens to drain the queue.
+          Thaum.safe_invoke("#{node.class}#repartition (queued)") { node.repartition(rect:) }
         end
-      rescue StandardError
-        @deferred_repartitions.clear
-        raise
       ensure
         @draining_repartitions = false
       end

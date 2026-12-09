@@ -19,9 +19,27 @@ module Thaum
         request_render
       end
 
-      # Called by repartition right after a node's on_mount, so a node added
-      # after update_context starts from the current context instead of
-      # waiting for the next update. No-op before the first update_context.
+      # Framework-internal. Mount `nodes` inside the block, each through
+      # mount_node. Until its turn a node is skipped by update_context, so an
+      # update pushed from an earlier on_mount reaches it after its own
+      # on_mount, once, rather than before it and again after.
+      def awaiting_mount(nodes)
+        @awaiting_mount ||= Set.new.compare_by_identity
+        added = nodes.reject { |n| @awaiting_mount.include?(n) }
+        @awaiting_mount.merge(added)
+        yield
+      ensure
+        @awaiting_mount.subtract(added)
+      end
+
+      # Mount `node`, then hand it the current context, if any — so a node
+      # mounted after update_context does not wait for the next update.
+      def mount_node(node)
+        @awaiting_mount&.delete(node)
+        deliver_context(node) if Lifecycle.mount(node)
+      end
+
+      # No-op before the first update_context.
       def deliver_context(node)
         return unless @context
 
@@ -36,11 +54,14 @@ module Thaum
 
       private
 
-      # An on_update that repartitions must not reach the nodes it removed;
-      # the nodes it mounted get this context from deliver_context instead.
+      # An on_update that repartitions must not reach the nodes it removed,
+      # and a node still awaiting its mount (an update pushed from another
+      # node's on_mount) waits for mount_node to deliver the context.
       def deliver_update(context)
         Tree.walk_mounted(self) do |node|
-          node.on_update(context) if node.is_a?(Sigil) || node.is_a?(Octagram)
+          next unless node.is_a?(Sigil) || node.is_a?(Octagram)
+
+          node.on_update(context) unless @awaiting_mount&.include?(node)
         end
       end
 
