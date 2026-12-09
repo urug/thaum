@@ -46,7 +46,7 @@ module Thaum
         break if x >= width
 
         label = label(seg)
-        label_w = Unicode::DisplayWidth.of(label)
+        label_w = Thaum.display_width(label)
         start = x
         canvas.text(content: label, x: x, fg: theme.fg, bg: theme.bar_bg)
         x += label_w
@@ -61,7 +61,7 @@ module Thaum
       return 0 if x >= width
 
       canvas.text(content: @separator, x: x, fg: theme.dim, bg: theme.bar_bg)
-      Unicode::DisplayWidth.of(@separator)
+      Thaum.display_width(@separator)
     end
 
     def label(seg)

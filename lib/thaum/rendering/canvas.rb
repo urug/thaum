@@ -63,7 +63,7 @@ module Thaum
 
       def measure(content:, wrap: :none, width: @rect.width)
         lines = wrap == :none ? [content.to_s] : wrap_lines(text: content.to_s, width: width)
-        { width: lines.map { |s| Unicode::DisplayWidth.of(s) }.max || 0, height: lines.size }
+        { width: lines.map { |s| Thaum.display_width(s) }.max || 0, height: lines.size }
       end
 
       def row(n)
@@ -137,7 +137,7 @@ module Thaum
 
           bx = align_offset(line: line, available_width: @rect.width - x, align: align, x: x)
           line.each_char do |char|
-            w = Unicode::DisplayWidth.of(char)
+            w = Thaum.display_width(char)
             break if bx + w > right_edge
 
             cy    = @rect.y + row_y
@@ -163,7 +163,7 @@ module Thaum
       def draw_styled_runs(runs:, x:, y:, align:)
         return if y >= @rect.height
 
-        total_w = runs.sum { |str, _style| Unicode::DisplayWidth.of(str) }
+        total_w = runs.sum { |str, _style| Thaum.display_width(str) }
         bx = case align
              when :center then @rect.x + [(@rect.width - total_w) / 2, 0].max
              when :right  then @rect.x + [@rect.width - total_w, 0].max
@@ -174,7 +174,7 @@ module Thaum
 
         runs.each do |str, style|
           str.each_char do |char|
-            w = Unicode::DisplayWidth.of(char)
+            w = Thaum.display_width(char)
             break if bx + w > right_edge
 
             @buffer.set(x: bx, y: row_y, char: char, style: style)
@@ -189,8 +189,8 @@ module Thaum
         # Origin of the content area is @rect.x + x; alignment is relative to
         # available_width (the offset content area), so center/right add x too.
         case align
-        when :center then @rect.x + x + [(available_width - Unicode::DisplayWidth.of(line)) / 2, 0].max
-        when :right  then @rect.x + x + [available_width - Unicode::DisplayWidth.of(line), 0].max
+        when :center then @rect.x + x + [(available_width - Thaum.display_width(line)) / 2, 0].max
+        when :right  then @rect.x + x + [available_width - Thaum.display_width(line), 0].max
         else              @rect.x + x # :left
         end
       end
@@ -205,7 +205,7 @@ module Thaum
           words.each do |word|
             if line.empty?
               line << word
-            elsif Unicode::DisplayWidth.of(line) + 1 + Unicode::DisplayWidth.of(word) <= width
+            elsif Thaum.display_width(line) + 1 + Thaum.display_width(word) <= width
               line << " " << word
             else
               lines << line

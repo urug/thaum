@@ -242,7 +242,7 @@ class TestTableWidget < Minitest::Test
     t.render(canvas: canvas, theme: theme)
     line = buffer.row_text(y: 2)
     # The rendered cells + 2 separator spaces must fit within WIDTH
-    assert_operator Unicode::DisplayWidth.of(line), :<=, WIDTH
+    assert_operator Thaum.display_width(line), :<=, WIDTH
   end
 
   def test_empty_rows_renders_header_and_separator_without_error

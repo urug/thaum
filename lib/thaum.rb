@@ -4,6 +4,7 @@ require "concurrent"
 require "unicode/display_width"
 
 require_relative "thaum/version"
+require_relative "thaum/display_width"
 require_relative "thaum/rendering/style"
 require_relative "thaum/rendering/cell"
 require_relative "thaum/rect"
