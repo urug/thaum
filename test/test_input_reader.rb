@@ -183,6 +183,27 @@ class TestInputReader < Minitest::Test
     assert_equal [Thaum::PasteEvent.new(text: "hello")], drain
   end
 
+  def test_real_pipe_unterminated_paste_ends_after_idle_timeout
+    # A terminal that sends \e[200~ and never \e[201~ must not trap input in
+    # paste mode: in raw mode Ctrl-C is just \x03, and inside a paste it would
+    # be swallowed as text, so the user could never quit.
+    r, w = IO.pipe
+    @reader = Thaum::InputReader.new(input: r, queue: @queue, paste_idle_timeout: 0.05)
+    @reader.start
+    w.write("\e[200~abc")
+    sleep 0.2 # outlast the paste idle timeout
+    w.write("\x03")
+    sleep 0.05
+    w.close
+    @reader.stop
+    r.close
+    assert_equal [Thaum::PasteEvent.new(text: "abc"), Thaum::KeyEvent.new(key: "c", ctrl: true)], drain
+  end
+
+  def test_paste_idle_timeout_defaults_to_constant
+    assert_operator Thaum::InputReader::PASTE_IDLE_TIMEOUT, :>=, 1
+  end
+
   def test_bracketed_paste_split_across_chunks_emits_one_event
     # "\e[200~hel" in chunk 1, "lo\e[201~" in chunk 2 — the stateful parser
     # must accumulate across reads and emit one PasteEvent at the end.

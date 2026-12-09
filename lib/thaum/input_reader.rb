@@ -5,6 +5,9 @@ module Thaum
   class InputReader
     ESCAPE_TIMEOUT = 0.05 # seconds to wait after a bare \e before treating it as Escape
     MAX_ESCAPE_EXTENDS = 4 # cap extend reads so malformed input can't hang the reader
+    # Seconds of silence after which an open bracketed paste is ended without
+    # its \e[201~. See #run.
+    PASTE_IDLE_TIMEOUT = 1.0
 
     ESC = "\e"
     CSI_INTRO   = 0x5b  # '[' — Control Sequence Introducer
@@ -13,10 +16,11 @@ module Thaum
     CSI_FINAL_RANGE  = 0x40..0x7e # any byte in this range terminates a CSI
     SGR_MOUSE_FINAL  = [0x4d, 0x6d].freeze # 'M' / 'm' terminate an SGR mouse sequence
 
-    def initialize(input:, queue:, parser: EscapeParser.new)
+    def initialize(input:, queue:, parser: EscapeParser.new, paste_idle_timeout: PASTE_IDLE_TIMEOUT)
       @input  = input
       @queue  = queue
       @parser = parser
+      @paste_idle_timeout = paste_idle_timeout
       @thread = nil
       @carry  = "".b # partial UTF-8 character held back from the previous read
     end
@@ -44,11 +48,32 @@ module Thaum
 
     def run
       loop do
-        bytes = read_chunk
-        @parser.parse(bytes).each { |event| @queue.push(event) }
+        if paste_idle?
+          push(@parser.parse(take_carry) + @parser.end_paste)
+          next
+        end
+
+        push(@parser.parse(read_chunk))
       end
     rescue IOError
       # input closed — exit cleanly
+    end
+
+    def push(events) = events.each { |event| @queue.push(event) }
+
+    # An open bracketed paste with no bytes for @paste_idle_timeout is ended
+    # without its \e[201~. A terminal that never sends the terminator would
+    # otherwise keep the parser in paste mode for good, and in raw mode Ctrl-C
+    # (\x03) and Ctrl-Z (\x1a) are plain bytes it would swallow as paste text,
+    # so the user could neither quit nor suspend.
+    def paste_idle?
+      @parser.paste_pending? && !@input.wait_readable(@paste_idle_timeout)
+    end
+
+    def take_carry
+      carry = @carry
+      @carry = "".b
+      carry
     end
 
     def read_chunk

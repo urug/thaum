@@ -401,4 +401,41 @@ class TestEscapeParser < Minitest::Test
     assert_equal [paste("x" * max)], events
     assert_equal [paste("\u00e9")], parser.parse("\xA9\e[201~".b)
   end
+
+  # --- Ending a paste early (InputReader's idle timeout) ---
+
+  def test_end_paste_flushes_and_leaves_paste_mode
+    parser = Thaum::EscapeParser.new
+    assert_equal [], parser.parse("\e[200~abc")
+    assert parser.paste_pending?
+    assert_equal [paste("abc")], parser.end_paste
+    refute parser.paste_pending?
+    assert_equal [key(k: "c", ctrl: true)], parser.parse("\x03")
+  end
+
+  def test_end_paste_emits_held_partial_marker_as_text
+    parser = Thaum::EscapeParser.new
+    parser.parse("\e[200~a\e[20")
+    assert_equal [paste("a\e[20")], parser.end_paste
+  end
+
+  def test_end_paste_after_oversized_flush_with_nothing_buffered_emits_nothing
+    parser = Thaum::EscapeParser.new
+    parser.parse("\e[200~#{'x' * Thaum::EscapeParser::MAX_PASTE_BYTES}".b)
+    assert_equal [], parser.end_paste
+    refute parser.paste_pending?
+  end
+
+  def test_end_paste_outside_a_paste_is_a_noop
+    parser = Thaum::EscapeParser.new
+    refute parser.paste_pending?
+    assert_equal [], parser.end_paste
+  end
+
+  def test_late_paste_end_after_end_paste_is_dropped
+    parser = Thaum::EscapeParser.new
+    parser.parse("\e[200~abc")
+    parser.end_paste
+    assert_equal [key(k: "d")], parser.parse("d\e[201~")
+  end
 end
