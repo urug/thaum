@@ -77,7 +77,7 @@ module Thaum
     def max_x
       return 0 if rows.empty?
 
-      widest = rows.map(&:display_width).max
+      widest = rows.map { |s| Thaum.display_width(s) }.max
       [widest - 1, 0].max
     end
 
@@ -90,7 +90,7 @@ module Thaum
       result = +""
       col    = 0
       str.each_char do |ch|
-        w = ch.display_width
+        w = Thaum.display_width(ch)
         if col >= start_col
           break if (col - start_col) + w > max_cols
 
