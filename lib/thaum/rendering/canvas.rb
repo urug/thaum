@@ -29,15 +29,24 @@ module Thaum
       def width  = @rect.width
       def height = @rect.height
 
+      # Fills the local region (x, y, width, height), clipped to this canvas.
       def fill(char: " ", fg: nil, bg: nil, x: 0, y: 0, width: @rect.width, height: @rect.height)
-        height.times do |dy|
-          width.times do |dx|
-            cx = @rect.x + x + dx
-            cy = @rect.y + y + dy
+        char = Glyphs.sanitize(char)
+        cols = [x, 0].max...[x + width, @rect.width].min
+        rows = [y, 0].max...[y + height, @rect.height].min
+        rows.each do |ly|
+          cols.each do |lx|
+            cx = @rect.x + lx
+            cy = @rect.y + ly
             @buffer.set(x: cx, y: cy, char: char, style: blend_style(cx: cx, cy: cy, fg: fg, bg: bg))
           end
         end
       end
+
+      # Draws text at local (x, y). Content is laid out per grapheme cluster
+      # and clipped to this canvas on every side. Control characters are
+      # replaced with visible placeholders (see Glyphs.sanitize) so content
+      # can never write raw escape sequences to the terminal.
 
       def text(content:, fg: nil, bg: nil, x: 0, y: 0, align: :left, wrap: :none, **_opts)
         if content.is_a?(Array)
@@ -62,8 +71,8 @@ module Thaum
       end
 
       def measure(content:, wrap: :none, width: @rect.width)
-        lines = wrap == :none ? [content.to_s] : wrap_lines(text: content.to_s, width: width)
-        { width: lines.map { |s| Thaum.display_width(s) }.max || 0, height: lines.size }
+        lines = layout_lines(content: content.to_s, wrap: wrap, width: width)
+        { width: lines.map { |line| Glyphs.string_width(line) }.max || 0, height: lines.size }
       end
 
       def row(n)
@@ -127,26 +136,42 @@ module Thaum
         end
       end
 
+      # wrap: :none keeps the content on one line, so a newline in it is
+      # sanitized to a placeholder. Any other wrap mode breaks on newlines
+      # and whitespace first, then sanitizes what is left.
+      def layout_lines(content:, wrap:, width:)
+        return [Glyphs.sanitize(content)] if wrap == :none
+
+        wrap_lines(text: content, width: width)
+      end
+
       def draw_string_text(content:, x:, y:, align:, wrap:, fg:, bg:)
-        lines = wrap == :none ? [content] : wrap_lines(text: content, width: @rect.width - x)
-        right_edge = @rect.x + @rect.width
+        lines = layout_lines(content: content, wrap: wrap, width: @rect.width - x)
 
         lines.each_with_index do |line, dy|
           row_y = y + dy
+          next if row_y.negative?
           break if row_y >= @rect.height
 
+          cy = @rect.y + row_y
           bx = align_offset(line: line, available_width: @rect.width - x, align: align, x: x)
-          line.each_char do |char|
-            w = Thaum.display_width(char)
-            break if bx + w > right_edge
-
-            cy    = @rect.y + row_y
-            style = blend_style(cx: bx, cy: cy, fg: fg, bg: bg)
-            @buffer.set(x: bx,     y: cy, char: char, style: style)
-            @buffer.set(x: bx + 1, y: cy, char: "",   style: style) if w == 2
-            bx += w
-          end
+          draw_clusters(str: line, bx: bx, cy: cy) { |cx| blend_style(cx: cx, cy: cy, fg: fg, bg: bg) }
         end
+      end
+
+      # Writes str's clusters left to right from buffer column bx on buffer
+      # row cy, keeping only those that fit wholly inside this canvas: a wide
+      # glyph straddling either edge is dropped. The block gives each glyph's
+      # style. Returns the column after the last cluster considered.
+      def draw_clusters(str:, bx:, cy:)
+        right_edge = @rect.x + @rect.width
+        Glyphs.each_cluster(str) do |cluster, w|
+          break if bx + w > right_edge
+
+          @buffer.set(x: bx, y: cy, char: cluster, style: yield(bx)) if bx >= @rect.x
+          bx += w
+        end
+        bx
       end
 
       # Compose a Style by overlaying explicitly-set fg/bg onto the cell's
@@ -161,9 +186,10 @@ module Thaum
       end
 
       def draw_styled_runs(runs:, x:, y:, align:)
-        return if y >= @rect.height
+        return if y.negative? || y >= @rect.height
 
-        total_w = runs.sum { |str, _style| Thaum.display_width(str) }
+        runs    = runs.map { |str, style| [Glyphs.sanitize(str.to_s), style] }
+        total_w = runs.sum { |str, _style| Glyphs.string_width(str) }
         bx = case align
              when :center then @rect.x + [(@rect.width - total_w) / 2, 0].max
              when :right  then @rect.x + [@rect.width - total_w, 0].max
@@ -173,14 +199,7 @@ module Thaum
         right_edge = @rect.x + @rect.width
 
         runs.each do |str, style|
-          str.each_char do |char|
-            w = Thaum.display_width(char)
-            break if bx + w > right_edge
-
-            @buffer.set(x: bx, y: row_y, char: char, style: style)
-            @buffer.set(x: bx + 1, y: row_y, char: "", style: style) if w == 2
-            bx += w
-          end
+          bx = draw_clusters(str: str, bx: bx, cy: row_y) { style }
           break if bx >= right_edge
         end
       end
@@ -189,8 +208,8 @@ module Thaum
         # Origin of the content area is @rect.x + x; alignment is relative to
         # available_width (the offset content area), so center/right add x too.
         case align
-        when :center then @rect.x + x + [(available_width - Thaum.display_width(line)) / 2, 0].max
-        when :right  then @rect.x + x + [available_width - Thaum.display_width(line), 0].max
+        when :center then @rect.x + x + [(available_width - Glyphs.string_width(line)) / 2, 0].max
+        when :right  then @rect.x + x + [available_width - Glyphs.string_width(line), 0].max
         else              @rect.x + x # :left
         end
       end
@@ -200,12 +219,12 @@ module Thaum
 
         lines = []
         text.each_line(chomp: true) do |para|
-          words = para.split
+          words = para.split.map { |word| Glyphs.sanitize(word) }
           line  = +""
           words.each do |word|
             if line.empty?
               line << word
-            elsif Thaum.display_width(line) + 1 + Thaum.display_width(word) <= width
+            elsif Glyphs.string_width(line) + 1 + Glyphs.string_width(word) <= width
               line << " " << word
             else
               lines << line
