@@ -20,6 +20,10 @@ module Thaum
 
     attr_reader :in_on_update, :modal_sigil, :modal_rect
 
+    # The Sigil (or modal) the last mouse event was dispatched to, so
+    # Dispatch can call on_mouse_leave when the pointer moves on.
+    attr_accessor :mouse_target
+
     # --- Quit ---
 
     def quit = (@quit_requested = true)
