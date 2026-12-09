@@ -13,11 +13,13 @@ class TestDisplayWidth < Minitest::Test
   VS16 = "️"
   ZWJ  = "‍"
 
+  # Each sequence is one grapheme cluster, drawn as one glyph, so its width
+  # is that glyph's 1 or 2 columns, never the sum of its codepoints.
   EMOJI_SEQUENCES = {
-    "VS16 heart" => "❤#{VS16}",
-    "keycap" => "1#{VS16}⃣",
-    "ZWJ family" => "\u{1F468}#{ZWJ}\u{1F469}#{ZWJ}\u{1F467}",
-    "skin tone" => "\u{1F44D}\u{1F3FD}"
+    "VS16 heart" => ["❤#{VS16}", 1],
+    "keycap" => ["1#{VS16}⃣", 1],
+    "ZWJ family" => ["\u{1F468}#{ZWJ}\u{1F469}#{ZWJ}\u{1F467}", 2],
+    "skin tone" => ["\u{1F44D}\u{1F3FD}", 2]
   }.freeze
 
   def setup
@@ -35,10 +37,9 @@ class TestDisplayWidth < Minitest::Test
     @restore.call
   end
 
-  def test_string_width_equals_sum_of_codepoint_widths
-    EMOJI_SEQUENCES.each do |label, str|
-      per_char = str.each_char.sum { |c| Thaum.display_width(c) }
-      assert_equal per_char, Thaum.display_width(str), "#{label} (#{str.inspect})"
+  def test_emoji_sequence_width_is_pinned_per_cluster
+    EMOJI_SEQUENCES.each do |label, (str, width)|
+      assert_equal width, Thaum.display_width(str), "#{label} (#{str.inspect})"
     end
   end
 

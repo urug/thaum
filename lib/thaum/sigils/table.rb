@@ -95,17 +95,8 @@ module Thaum
     end
 
     def truncate_to_width(str:, width:)
-      out  = +""
-      cols = 0
-      str.each_char do |c|
-        cw = Thaum.display_width(c)
-        break if cols + cw > width
-
-        out << c
-        cols += cw
-      end
-      out << (" " * (width - cols)) if cols < width
-      out
+      out = Rendering::Glyphs.slice(str, start_col: 0, max_cols: width)
+      out + (" " * (width - Thaum.display_width(out)))
     end
 
     def visible_offset(canvas)

@@ -5,9 +5,9 @@ module Thaum
     # Turns strings into the units a terminal cell grid holds: grapheme
     # clusters, each 1 or 2 columns wide, with no control characters.
     #
-    # Every width measurement in the rendering layer goes through here, and
-    # from here through Thaum.display_width, where the unicode-display_width
-    # options are set.
+    # Every width measurement in thaum goes through here (Thaum.display_width
+    # delegates to string_width), and from here through Thaum.library_width,
+    # where the unicode-display_width options are set.
     module Glyphs
       # The right half of a wide glyph. Buffer#set writes it; nothing else should.
       CONTINUATION = ""
@@ -76,12 +76,39 @@ module Thaum
       def width(cluster)
         return 1 if cluster.ascii_only? && cluster.length == 1
 
-        Thaum.display_width(cluster).clamp(0, 2)
+        Thaum.library_width(cluster).clamp(0, 2)
       end
 
       def wide?(cluster) = width(cluster) == 2
 
-      def string_width(str) = str.each_grapheme_cluster.sum { |c| width(c) }
+      # Columns +str+ occupies once drawn. Control characters count as the
+      # 1-column placeholders sanitize draws in their place. ASCII, the
+      # common case for widget text, skips sanitize and the cluster walk:
+      # every ASCII byte, control or not, draws as exactly one column.
+      def string_width(str)
+        return str.bytesize if str.ascii_only?
+
+        sanitize(str).each_grapheme_cluster.sum { |c| width(c) }
+      end
+
+      # The clusters of +str+ (sanitized) that lie wholly within columns
+      # start_col...(start_col + max_cols). A wide cluster straddling either
+      # edge is dropped rather than split; zero-width clusters are dropped
+      # like each_cluster drops them.
+      def slice(str, start_col:, max_cols:)
+        # Printable ASCII is one byte per column, so a byte slice is exact.
+        return str.byteslice(start_col, max_cols) || "" if str.ascii_only? && !str.match?(CONTROL)
+
+        out = +""
+        col = 0
+        each_cluster(sanitize(str)) do |cluster, w|
+          break if col + w > start_col + max_cols
+
+          out << cluster if col >= start_col
+          col += w
+        end
+        out
+      end
 
       # Yields each drawable cluster with its width. Zero-width clusters (a
       # combining mark with no base, a lone ZWJ) have no cell to live in and
