@@ -517,7 +517,7 @@ class TestOctagram < Minitest::Test
     app = mount(app_class.new)
     # First mount: simulate framework mount pass for the subtree.
     Thaum::Tree.walk(app) do |node|
-      node.on_mount if node.is_a?(Thaum::Sigil) || node.is_a?(Thaum::Octagram)
+      Thaum::Lifecycle.mount(node) if node.is_a?(Thaum::Sigil) || node.is_a?(Thaum::Octagram)
     end
     assert_equal 1, app.oct.mounted
     assert_equal 1, app.leaf.mounted
@@ -556,7 +556,7 @@ class TestOctagram < Minitest::Test
 
     app = mount(app_class.new)
     Thaum::Tree.walk(app) do |node|
-      node.on_mount if node.is_a?(Thaum::Sigil) || node.is_a?(Thaum::Octagram)
+      Thaum::Lifecycle.mount(node) if node.is_a?(Thaum::Sigil) || node.is_a?(Thaum::Octagram)
     end
     assert_equal 0, app.oct.mounted
     assert_equal 0, app.leaf.mounted

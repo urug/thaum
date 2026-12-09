@@ -74,11 +74,7 @@ module Thaum
 
       # Fire on_unmount for removed Sigils and Octagrams, then cancel their
       # timers and drop pointer state — even when on_unmount raised.
-      ((old_leaves - new_leaves) + (old_octagrams - new_octagrams)).each do |node|
-        invoke_hook(node, :on_unmount)
-        node.cancel_timers
-        invoke_hook(node, :reset_pointer_state) if node.is_a?(Sigil)
-      end
+      ((old_leaves - new_leaves) + (old_octagrams - new_octagrams)).each { |node| Lifecycle.unmount(node) }
 
       # Rewire handler parents across the (possibly restructured) subtree so
       # newly-added Octagrams and Sigils see the right chain BEFORE on_mount.
@@ -87,11 +83,11 @@ module Thaum
       # Fire on_mount for newly-added Sigils and Octagrams.
       (new_octagrams - old_octagrams).each do |o|
         o.thaum_app = app if app
-        invoke_hook(o, :on_mount)
+        Lifecycle.mount(o)
       end
       (new_leaves - old_leaves).each do |s|
         s.thaum_app = app if app
-        invoke_hook(s, :on_mount)
+        Lifecycle.mount(s)
       end
 
       Thaum.safe_invoke("App#refocus") { app&.refocus(lost:, removed: old_leaves - new_leaves, order_before:) }
@@ -208,8 +204,6 @@ module Thaum
     def partition; end
 
     private
-
-    def invoke_hook(node, hook) = Thaum.safe_invoke("#{node.class}##{hook}") { node.public_send(hook) }
 
     def horizontal(&) = divide_axis(:cols, &)
     def vertical(&)   = divide_axis(:rows, &)

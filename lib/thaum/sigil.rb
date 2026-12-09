@@ -28,7 +28,7 @@ module Thaum
       end
     end
 
-    attr_accessor :rect, :thaum_app, :handler_parent
+    attr_accessor :rect, :thaum_app, :handler_parent, :thaum_mounted
 
     # The safe-nav `&.` makes `focused_sigil` nil when no app is set; nil.equal?(self) is false.
     def focused?    = @thaum_app&.focused_sigil.equal?(self)

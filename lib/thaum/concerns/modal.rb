@@ -16,10 +16,8 @@ module Thaum
         centered  = x.nil? && y.nil?
 
         if replacing
-          Thaum.safe_invoke("#{@modal_sigil.class}#on_blur")    { @modal_sigil.on_blur }
-          Thaum.safe_invoke("#{@modal_sigil.class}#on_unmount") { @modal_sigil.on_unmount }
-          @modal_sigil.cancel_timers
-          Thaum.safe_invoke("#{@modal_sigil.class}#reset_pointer_state") { @modal_sigil.reset_pointer_state }
+          Thaum.safe_invoke("#{@modal_sigil.class}#on_blur") { @modal_sigil.on_blur }
+          Lifecycle.unmount(@modal_sigil)
           @modal_sigil.thaum_app      = nil
           @modal_sigil.handler_parent = nil
           @modal_sigil.rect = nil
@@ -41,7 +39,7 @@ module Thaum
         sigil.handler_parent = self
         sigil.rect = rect
 
-        Thaum.safe_invoke("#{sigil.class}#on_mount") { sigil.on_mount }
+        Lifecycle.mount(sigil)
         Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus }
 
         request_render
@@ -52,10 +50,8 @@ module Thaum
         sigil = @modal_sigil
         return unless sigil
 
-        Thaum.safe_invoke("#{sigil.class}#on_blur")    { sigil.on_blur }
-        Thaum.safe_invoke("#{sigil.class}#on_unmount") { sigil.on_unmount }
-        sigil.cancel_timers
-        Thaum.safe_invoke("#{sigil.class}#reset_pointer_state") { sigil.reset_pointer_state }
+        Thaum.safe_invoke("#{sigil.class}#on_blur") { sigil.on_blur }
+        Lifecycle.unmount(sigil)
 
         @modal_sigil      = nil
         @modal_rect       = nil

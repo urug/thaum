@@ -23,13 +23,9 @@ module Thaum
       Tree.walk(@app) do |node|
         next unless node.is_a?(Sigil) || node.is_a?(Octagram)
 
-        Thaum.safe_invoke("#{node.class}#on_mount") { node.on_mount }
+        Lifecycle.mount(node)
       end
-      first = Thaum.safe_invoke("App#initial_focus") { @app.initial_focus }
-      if first
-        @app.set_initial_focus(first)
-        Thaum.safe_invoke("#{first.class}#on_focus") { first.on_focus }
-      end
+      seed_focus
       paint
     end
 
@@ -64,6 +60,17 @@ module Thaum
     end
 
     private
+
+    # Focus the App's initial_focus unless App#on_mount already chose one.
+    def seed_focus
+      return if @app.focused_sigil
+
+      first = Thaum.safe_invoke("App#initial_focus") { @app.initial_focus }
+      return unless first
+
+      @app.set_initial_focus(first)
+      Thaum.safe_invoke("#{first.class}#on_focus") { first.on_focus }
+    end
 
     def resize(event)
       @cols = event.width

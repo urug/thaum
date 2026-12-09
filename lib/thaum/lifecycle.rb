@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+module Thaum
+  # Framework-internal mount/unmount for Sigils and Octagrams. Tracks
+  # whether each node is mounted so on_mount fires once per stay in the
+  # tree, however many paths reach it (startup walk, repartition, modal),
+  # and on_unmount fires only for a node that was mounted.
+  module Lifecycle
+    module_function
+
+    def mount(node)
+      return if node.thaum_mounted
+
+      node.thaum_mounted = true
+      Thaum.safe_invoke("#{node.class}#on_mount") { node.on_mount }
+    end
+
+    # Timers are cancelled and a Sigil's pointer state is reset even for a
+    # node that never mounted: leaving the tree always ends them, even when
+    # on_unmount raises.
+    def unmount(node)
+      if node.thaum_mounted
+        node.thaum_mounted = false
+        Thaum.safe_invoke("#{node.class}#on_unmount") { node.on_unmount }
+      end
+      node.cancel_timers
+      return unless node.is_a?(Sigil)
+
+      Thaum.safe_invoke("#{node.class}#reset_pointer_state") { node.reset_pointer_state }
+    end
+  end
+end

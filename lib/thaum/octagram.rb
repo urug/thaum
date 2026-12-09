@@ -12,7 +12,7 @@ module Thaum
     include Layout
     include Concerns::Scheduling
 
-    attr_accessor :thaum_app, :handler_parent
+    attr_accessor :thaum_app, :handler_parent, :thaum_mounted
 
     # Marker so the framework's tree-walks can distinguish Octagrams
     # from plain Layouts (which don't participate in event dispatch).
