@@ -58,8 +58,8 @@ module Thaum
 
       new_octagrams = collect_octagrams
 
-      # Move focus off removed Sigils before they unmount (blur precedes unmount).
-      app&.reconcile_focus(removed: old_leaves - new_leaves, order_before:)
+      # Blur a removed focused Sigil before it unmounts; refocus after mounts.
+      lost = app&.release_focus(removed: old_leaves - new_leaves)
 
       # Fire on_unmount for removed Sigils and Octagrams.
       (old_leaves - new_leaves).each(&:on_unmount)
@@ -79,7 +79,7 @@ module Thaum
         s.on_mount
       end
 
-      @leaf_sigils = new_leaves
+      app&.refocus(lost:, removed: old_leaves - new_leaves, order_before:)
 
       # Re-validate focus_order in this subtree after structural change.
       validate_focus_order_tree

@@ -19,7 +19,8 @@ class TestFocusRemoval < Minitest::Test
     end
 
     def on_key(event)    = (@keys << event.key)
-    def on_focus         = (@log << [:focus, @name])
+    def on_mount         = (@log << [:mount, @name])
+    def on_focus         = (@log << [:focus, @name, !thaum_app.nil?])
     def on_blur          = (@log << [:blur, @name])
     def on_unmount       = (@log << [:unmount, @name])
     def inspect          = "#<Probe #{@name}>"
@@ -44,7 +45,16 @@ class TestFocusRemoval < Minitest::Test
       repartition
     end
 
+    # Replace every probe with a fresh one, as a partition that builds new
+    # Sigils each time would.
+    def replace_all
+      @fresh = Probe.new(:fresh, @log)
+      repartition
+    end
+
     def partition
+      return vertical { region(height: :fill) { @fresh } } if @fresh
+
       vertical do
         [@a, @b, @c].each do |probe|
           region(height: 1) { probe } unless @hidden.include?(probe.name)
@@ -69,7 +79,7 @@ class TestFocusRemoval < Minitest::Test
 
       assert_equal "", app.a.keys, "removed sigil must not receive keys"
       assert_equal "z", app.b.keys
-      assert_equal [%i[blur a], %i[focus b], %i[unmount a]], app.log
+      assert_equal [%i[blur a], %i[unmount a], [:focus, :b, true]], app.log
     end
   end
 
@@ -108,6 +118,19 @@ class TestFocusRemoval < Minitest::Test
 
       assert_same app.a, h.focused
       assert_equal [%i[unmount b]], app.log
+    end
+  end
+
+  def test_focus_falling_back_to_a_new_sigil_waits_until_it_is_mounted
+    app = ListApp.new
+
+    Thaum::Test::Harness.run(app, cols: 10, rows: 3) do |h|
+      app.log.clear
+      app.replace_all
+
+      assert_equal "fresh", h.focused.name.to_s
+      assert_equal [%i[blur a], %i[unmount a], %i[unmount b], %i[unmount c],
+                    %i[mount fresh], [:focus, :fresh, true]], app.log
     end
   end
 

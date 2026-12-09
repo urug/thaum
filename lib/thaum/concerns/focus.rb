@@ -43,21 +43,32 @@ module Thaum
         (@leaf_sigils || []).find(&:focusable?)
       end
 
-      # Called by Layout#repartition, before the removed Sigils' on_unmount,
-      # so focus never stays on a Sigil that has left the tree. `order_before`
-      # is the effective_focus_order captured before the repartition. Focus
-      # moves to the next surviving Sigil after the removed one in that order
-      # (wrapping), else the first of the new order, else nil. While a modal
-      # is up, the saved focus it will restore is repaired the same way.
-      def reconcile_focus(removed:, order_before:)
-        return if removed.empty?
+      # Layout#repartition repairs focus in two steps so a removed Sigil is
+      # blurred before its on_unmount, and a newly added successor is focused
+      # only after it is wired and mounted.
+      #
+      # Step 1, before the removed Sigils unmount: if the focused Sigil was
+      # removed, blur it and return it (nil otherwise).
+      def release_focus(removed:)
+        lost = @focused_sigil
+        return unless lost && removed.include?(lost)
 
+        @focused_sigil = nil
+        lost.on_blur
+        request_render
+        lost
+      end
+
+      # Step 2, after the new Sigils mount: focus the next surviving Sigil
+      # after `lost` in `order_before` (the effective_focus_order captured
+      # before repartition), wrapping; else the first focusable in the new
+      # order; else nothing. While a modal is up, the saved focus it will
+      # restore is repaired the same way, without callbacks.
+      def refocus(lost:, removed:, order_before:)
         if @previous_focus && removed.include?(@previous_focus)
           @previous_focus = focus_successor(lost: @previous_focus, removed:, order_before:)
         end
-        return unless @focused_sigil && removed.include?(@focused_sigil)
-
-        focus(focus_successor(lost: @focused_sigil, removed:, order_before:))
+        focus(focus_successor(lost:, removed:, order_before:)) if lost
       end
 
       private
