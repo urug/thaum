@@ -290,7 +290,7 @@ class TestFocus < Minitest::Test
 
     def partition
       vertical do
-        region(height: 1)    { @outer_leaf }
+        region(height: 1) { @outer_leaf }
         region(height: :fill) { @oct }
       end
     end
