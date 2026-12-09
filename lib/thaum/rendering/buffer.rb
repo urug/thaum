@@ -24,15 +24,31 @@ module Thaum
         @cells[y].map(&:char).join
       end
 
+      # Writes one glyph (a grapheme cluster) at (x, y). A wide glyph also
+      # claims x + 1, which holds a Glyphs::CONTINUATION cell; a wide glyph
+      # with no room for its right half becomes " ".
+      #
+      # Overwriting either half of an existing wide glyph blanks the other
+      # half to " ", keeping its style. Otherwise the terminal would draw a
+      # 2-column glyph into a 1-column slot and shift the rest of the row.
       def set(x:, y:, char:, style: nil)
         return unless cover?(x:, y:)
 
-        current = @cells[y][x]
+        row  = @cells[y]
+        wide = Glyphs.wide?(char)
+        if wide && x + 1 >= @width
+          char = " "
+          wide = false
+        end
+        release_orphans(row: row, first: x, last: wide ? x + 1 : x)
+
+        current = row[x]
         # When both the existing and incoming chars are box-drawing glyphs,
         # merge their segments so adjacent borders form correct junctions.
         # For any other pair, the new char wins (existing behavior).
         resolved = BoxDrawing.merge(existing: current.char, incoming: char)
-        @cells[y][x] = current.with(char: resolved, style: style || current.style)
+        row[x] = current.with(char: resolved, style: style || current.style)
+        row[x + 1] = row[x + 1].with(char: Glyphs::CONTINUATION, style: row[x].style) if wide
       end
 
       def cover?(x:, y:)
@@ -53,6 +69,16 @@ module Thaum
       end
 
       private
+
+      # Cells first..last are about to be overwritten. A continuation at
+      # `first` loses its glyph at first - 1; a glyph at `last` loses its
+      # continuation at last + 1. Blank whichever half is left behind.
+      def release_orphans(row:, first:, last:)
+        row[first - 1] = row[first - 1].with(char: " ") if first.positive? && row[first].char == Glyphs::CONTINUATION
+        return unless last + 1 < @width && row[last + 1].char == Glyphs::CONTINUATION
+
+        row[last + 1] = row[last + 1].with(char: " ")
+      end
 
       def ansi_row(y)
         out = +""
