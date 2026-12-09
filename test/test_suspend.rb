@@ -191,12 +191,59 @@ class TestSuspend < Minitest::Test
       runtime.process(Thaum::KeyEvent.new(key: "z", ctrl: true))
     end
 
-    assert_equal [["TSTP", Process.pid]], kill_calls
+    # The tty would have signalled the whole foreground process group, so a
+    # wrapper (make, rake, sh -c) stops too and the shell gets control back.
+    assert_equal [["TSTP", 0]], kill_calls
     assert_equal 1, @terminal.teardown_calls
     assert_equal 1, @terminal.setup_calls
     assert_equal 1, renderer.invalidations
     refute @app.suspend_requested?, "request should be consumed"
     assert_equal 1, renderer.frames, "resume repaints"
+  end
+
+  # An external `kill -TSTP <pid>` targeted only us; keep it that way.
+  def test_sigtstp_sentinel_stops_only_this_process
+    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
+                                 renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24)
+    @queue.push(:resume)
+    kill_calls = []
+    kill_stub_in_place(kill_calls) { runtime.process(:suspend) }
+    assert_equal [["TSTP", Process.pid]], kill_calls
+  end
+
+  # Events queued around the suspend (an Action result, keys typed just
+  # before Ctrl-Z) are delivered after resume, not thrown away. Only stale
+  # :suspend / :resume sentinels are dropped.
+  def test_events_queued_during_suspend_are_delivered_after_resume
+    received = []
+    @app.define_singleton_method(:on_event) { |e| received << e }
+    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
+                                 renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24)
+    done = FetchDone.new(payload: 1)
+    @queue.push(done)
+    @queue.push(:suspend)
+    @queue.push(:resume)
+
+    kill_stub_in_place { runtime.process(Thaum::KeyEvent.new(key: "z", ctrl: true)) }
+
+    assert_equal [done], received
+    assert_equal 0, @queue.size
+  end
+
+  FetchDone = Thaum::Event.define(:payload)
+
+  # If the stop itself fails, the terminal still comes back and the TSTP
+  # trap is not left at DEFAULT.
+  def test_suspend_recovers_when_kill_raises
+    marker = proc {}
+    Signal.trap("TSTP", marker)
+    assert_output(nil, /Suspender.stop_process: Errno::EPERM/) do
+      Process.stub(:kill, ->(*) { raise Errno::EPERM }) do
+        Thaum::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
+      end
+    end
+    assert_equal 1, @terminal.setup_calls
+    assert_same marker, Signal.trap("TSTP", "DEFAULT")
   end
 
   # In an orphaned process group (no job-control shell above us) the kernel

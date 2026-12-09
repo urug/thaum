@@ -3,6 +3,8 @@
 require "test_helper"
 require "fileutils"
 require "io/console"
+require "rbconfig"
+require "shellwords"
 require "tmpdir"
 
 # End to end: an interactive bash runs a Thaum app in a real PTY, as a
@@ -42,10 +44,7 @@ class TestSuspendPty < Minitest::Test
   end
 
   def test_ctrl_z_stops_the_app_and_fg_resumes_it
-    pid_file = File.join(@dir, "pid")
-    @writer.write("ruby -I #{LIB} #{FIXTURE} #{pid_file}\n")
-    wait_for("the app to start") { @output.include?(ALT_SCREEN_ON) && File.size?(pid_file) }
-    @app_pid = Integer(File.read(pid_file))
+    start_app
 
     @writer.write("\x1a")
     wait_for("the app to stop") { state(@app_pid).start_with?("T") }
@@ -59,7 +58,39 @@ class TestSuspendPty < Minitest::Test
     wait_for("the app to exit") { state(@app_pid).empty? }
   end
 
+  # Under a wrapper that forks rather than execs ruby (make, rake, sh -c),
+  # the shell only gets its prompt back once the wrapper stops too, as it
+  # would if the tty had sent SIGTSTP to the foreground process group.
+  def test_ctrl_z_stops_a_wrapper_process_too
+    start_app { |cmd| "sh -c #{Shellwords.escape("#{cmd}; true")}" }
+    wrapper = Integer(`ps -o ppid= -p #{@app_pid}`.strip)
+
+    @writer.write("\x1a")
+    wait_for("the wrapper to stop") { state(wrapper).start_with?("T") }
+    wait_for("the app to stop") { state(@app_pid).start_with?("T") }
+
+    @output.clear
+    @writer.write("fg\n")
+    wait_for("the app to resume and repaint") { @output.include?(ALT_SCREEN_ON) && @output.include?("ready") }
+
+    @writer.write("q")
+    wait_for("the app to exit") { state(@app_pid).empty? }
+  end
+
   private
+
+  # Types the command into the shell and waits for the first paint. The
+  # block can wrap the command.
+  def start_app
+    pid_file = File.join(@dir, "pid")
+    cmd = Shellwords.join([RbConfig.ruby, "-I", LIB, FIXTURE, pid_file])
+    cmd = yield(cmd) if block_given?
+    @writer.write("#{cmd}\n")
+    wait_for("the app to start") do
+      @output.include?(ALT_SCREEN_ON) && @output.include?("ready") && File.size?(pid_file)
+    end
+    @app_pid = Integer(File.read(pid_file))
+  end
 
   def pty_available?
     require "pty"

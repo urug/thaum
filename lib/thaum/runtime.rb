@@ -37,13 +37,13 @@ module Thaum
 
     # One event-loop iteration's worth of work.
     def process(event)
-      return suspend if event == :suspend
+      return suspend(group: false) if event == :suspend
       return if event == :resume
 
       resize(event) if event.is_a?(ResizeEvent)
       Dispatch.from_queue(app: @app, event:)
       # Ctrl-Z: Dispatch only sets the flag (it has no queue or terminal).
-      suspend if @app.suspend_requested?
+      suspend(group: true) if @app.suspend_requested?
       return unless @app.dirty?
 
       @app.clear_dirty
@@ -76,11 +76,14 @@ module Thaum
     end
 
     # Shared by SIGTSTP (the :suspend sentinel) and Ctrl-Z (App flag).
-    def suspend
+    # Events that queued up while suspended are processed afterwards.
+    def suspend(group:)
       @app.clear_suspend_request
-      @cols, @rows = Suspender.suspend(app: @app, terminal: @terminal, queue: @queue, stop: @stop)
+      @cols, @rows, pending =
+        Suspender.suspend(app: @app, terminal: @terminal, queue: @queue, stop: @stop, group:)
       # Terminal#setup re-entered the alt screen, which cleared it.
       @renderer.invalidate
+      pending.each { |event| process(event) }
     end
 
     def resize(event)

@@ -97,7 +97,7 @@ HelloWorldApp.run
 `Thaum.run(app)` remains the primitive — use it directly when an app needs constructor arguments, e.g. `Thaum.run(LogReaderApp.new(path))`.
 
 Two keys are reserved and never reach a handler. **Ctrl-C** quits. **Ctrl-Z**
-suspends: Thaum restores the terminal and stops the process, and `fg` brings it
+suspends: Thaum restores the terminal and stops its process group, and `fg` brings it
 back with a full repaint. Raw mode turns off the terminal's own signal keys, so
 Thaum handles both itself. Neither can be intercepted. Without job control
 (no `SIGTSTP`, e.g. Windows) Ctrl-Z is delivered as an ordinary key
