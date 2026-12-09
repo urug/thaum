@@ -12,8 +12,11 @@ module Thaum
     def focus_order = nil
 
     # Called by the run loop (or repartition) to assign geometry and walk the partition tree.
-    # Returns the flat list of leaf Sigils in render order.
+    # Returns the flat list of leaf Sigils in render order. If `partition`
+    # raises, this node's previous tree and rect are restored before the
+    # exception propagates.
     def run_partition(rect:, collector: nil)
+      previous = [@rect, @leaf_sigils, @child_layouts, @subtree_children, @subtree_leaves]
       @rect = rect
       collector ||= []
       start = collector.size
@@ -27,6 +30,9 @@ module Thaum
       @rect = rect
       @subtree_leaves = collector[start..] || []
       collector
+    rescue StandardError
+      @rect, @leaf_sigils, @child_layouts, @subtree_children, @subtree_leaves = previous
+      raise
     end
 
     # Override on Octagram (or any Layout) to inset the rect that this
@@ -46,11 +52,12 @@ module Thaum
     # Re-run partition for this subtree in its current rect. `rect:` is for
     # the App root only (the run loop passes the new terminal size on resize
     # and resume); a nested node's rect is allocated by its parent.
-    # Lifecycle callbacks are isolated so one raising Sigil cannot skip the
-    # wiring, mounts and refocus of the rest.
+    # A raising `partition` is logged and leaves the previous tree, rect and
+    # focus in place. Lifecycle callbacks are isolated so one raising Sigil
+    # cannot skip the wiring, mounts and refocus of the rest.
     def repartition(rect: nil)
-      @rect = rect if rect
-      return unless @rect
+      rect ||= @rect
+      return unless rect
 
       # The App, found via this node's dispatch role (App root or Octagram scope).
       app = thaum_app_ref || (is_a?(Octagram) ? @thaum_app : nil)
@@ -63,7 +70,9 @@ module Thaum
       # Focus repair needs the pre-change order to find a removed Sigil's neighbor.
       order_before  = app ? app.effective_focus_order : []
 
-      new_leaves    = run_partition(rect: @rect, collector: [])
+      new_leaves    = Thaum.safe_invoke("#{self.class}#partition") { run_partition(rect:, collector: []) }
+      return unless new_leaves
+
       new_octagrams = collect_octagrams
       # Splice the new subtree into the App's leaf list (focus, hit-testing
       # and ancestors' focus_order validation read it).
