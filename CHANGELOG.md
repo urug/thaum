@@ -51,6 +51,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A focused `Button` now paints `theme.hover` as its background instead of `theme.pressed`, so focused, hovered, and pressed are three visually distinct states rather than two.
 - `Spinner` now drives its animation with a scheduled `every` timer registered in `on_mount`, instead of accumulating deltas in `on_tick`. Behavior change: after a long stall a Spinner resumes from its current frame rather than fast-forwarding through the frames it missed.
 
+### Removed
+
+- `sig/thaum.rbs`, the unfilled bundler stub that declared only `Thaum::VERSION`. The gem no longer ships a `sig/` directory. It had no real signatures to offer RBS/Steep users and nothing type-checked it.
+
 ## [0.2.1] - 2026-06-17
 
 ### Fixed
