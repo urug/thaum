@@ -25,11 +25,41 @@ module Thaum
       # DEL → "␡", C1 → U+FFFD "�". Replacing rather than dropping keeps the
       # content's length honest and makes the stray byte visible to whoever
       # is debugging it.
+      #
+      # The result is valid UTF-8, or ASCII-only in an ASCII-compatible
+      # encoding; see utf8.
       def sanitize(str)
+        str = utf8(str)
         return str unless str.match?(CONTROL)
 
         str.gsub(CONTROL) { |c| placeholder(c.ord) }
       end
+
+      # Returns str as valid UTF-8, with invalid or unmappable bytes replaced
+      # by U+FFFD. BINARY is what IO#read(n) and #readpartial return, so its
+      # bytes are taken to be UTF-8; any other encoding is transcoded, and one
+      # Ruby can't transcode (a dummy encoding such as UTF-7) is treated like
+      # BINARY. A string that is already valid UTF-8, or ASCII-only in an
+      # ASCII-compatible encoding, is returned as is (keeping its encoding)
+      # without allocating: this runs on every string drawn, every frame.
+      def utf8(str)
+        enc = str.encoding
+        if enc == Encoding::UTF_8
+          str.valid_encoding? ? str : str.scrub
+        elsif str.ascii_only?
+          str
+        elsif enc == Encoding::BINARY
+          bytes_as_utf8(str)
+        else
+          begin
+            str.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
+          rescue Encoding::ConverterNotFoundError
+            bytes_as_utf8(str)
+          end
+        end
+      end
+
+      def bytes_as_utf8(str) = str.dup.force_encoding(Encoding::UTF_8).scrub
 
       def placeholder(ord)
         if ord < 0x20 then (0x2400 + ord).chr(Encoding::UTF_8)

@@ -215,6 +215,7 @@ module Thaum
       end
 
       def wrap_lines(text:, width:)
+        text = Glyphs.utf8(text)
         return [text] if width <= 0
 
         lines = []
