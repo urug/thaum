@@ -191,4 +191,42 @@ class TestInputReader < Minitest::Test
     @reader.stop
     assert_equal [Thaum::PasteEvent.new(text: "hello")], drain
   end
+
+  def test_utf8_char_split_across_chunks_emits_one_event
+    # "h\xC3" then "\xA9": the chunk boundary falls inside "é". read_chunk
+    # must extend so the parser sees the whole sequence.
+    @reader = Thaum::InputReader.new(input: FakeIO.new("h\xC3".b, "\xA9".b), queue: @queue)
+    @reader.start
+    @reader.stop
+    assert_equal [Thaum::KeyEvent.new(key: "h"), Thaum::KeyEvent.new(key: "é")], drain
+  end
+
+  def test_utf8_char_split_after_complete_escape_sequence_emits_one_event
+    # The trailing partial char follows a complete CSI, so the escape check
+    # alone would not extend.
+    @reader = Thaum::InputReader.new(input: FakeIO.new("\e[A\xF0\x9F".b, "\x99\x82".b), queue: @queue)
+    @reader.start
+    @reader.stop
+    assert_equal [Thaum::KeyEvent.new(key: :up), Thaum::KeyEvent.new(key: "🙂")], drain
+  end
+
+  def test_alt_utf8_char_split_after_lead_byte_emits_one_event
+    @reader = Thaum::InputReader.new(input: FakeIO.new("\e\xC3".b, "\xA9".b), queue: @queue)
+    @reader.start
+    @reader.stop
+    assert_equal [Thaum::KeyEvent.new(key: "é", alt: true)], drain
+  end
+
+  def test_real_pipe_utf8_split_across_reads_emits_one_event
+    r, w = IO.pipe
+    @reader = Thaum::InputReader.new(input: r, queue: @queue)
+    @reader.start
+    w.write("\xE6\x97".b)
+    sleep 0.01 # let the reader hit its wait_readable extend loop
+    w.write("\xA5".b)
+    w.close
+    @reader.stop
+    r.close
+    assert_equal [Thaum::KeyEvent.new(key: "日")], drain
+  end
 end

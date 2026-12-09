@@ -61,6 +61,63 @@ class TestEscapeParser < Minitest::Test
     assert_equal [key(k: "z", ctrl: true)], parse("\x1a")
   end
 
+  # --- Remaining C0 controls (ctrl-space, ctrl-\\ ] ^ _) ---
+
+  def test_nul_is_ctrl_space
+    assert_equal [key(k: " ", ctrl: true)], parse("\x00")
+  end
+
+  def test_fs_gs_rs_us_are_ctrl_punctuation
+    assert_equal [key(k: "\\", ctrl: true), key(k: "]", ctrl: true),
+                  key(k: "^", ctrl: true), key(k: "_", ctrl: true)],
+                 parse("\x1c\x1d\x1e\x1f")
+  end
+
+  # --- UTF-8 ---
+
+  def test_two_byte_utf8_char
+    assert_equal %w[h é l l o].map { |c| key(k: c) }, parse("héllo".b)
+  end
+
+  def test_decoded_char_is_utf8_encoded
+    event = parse("é".b).first
+    assert_equal Encoding::UTF_8, event.key.encoding
+    assert_equal "é", event.key
+  end
+
+  def test_three_byte_utf8_char
+    assert_equal [key(k: "日"), key(k: "€")], parse("日€".b)
+  end
+
+  def test_four_byte_utf8_char
+    assert_equal [key(k: "🙂")], parse("🙂".b)
+  end
+
+  def test_alt_utf8_char
+    assert_equal [key(k: "é", alt: true), key(k: "x")], parse("\eéx".b)
+  end
+
+  def test_invalid_lead_byte_is_dropped
+    assert_equal [key(k: "a"), key(k: "b")], parse("a\xFFb".b)
+  end
+
+  def test_stray_continuation_byte_is_dropped
+    assert_equal [key(k: "a"), key(k: "b")], parse("a\x80b".b)
+  end
+
+  def test_lead_byte_with_missing_continuation_drops_only_the_lead
+    assert_equal [key(k: "a"), key(k: "b")], parse("a\xC3b".b)
+  end
+
+  def test_overlong_encoding_is_dropped
+    # 0xC0 0xAF is an overlong "/" — invalid UTF-8; neither byte is a key.
+    assert_equal [key(k: "a")], parse("a\xC0\xAF".b)
+  end
+
+  def test_truncated_trailing_sequence_does_not_raise
+    assert_equal [key(k: "a")], parse("a\xE6\x97".b)
+  end
+
   # --- Escape alone ---
 
   def test_escape_key

@@ -53,18 +53,21 @@ module Thaum
     def read_chunk
       bytes = @input.readpartial(1024)
       # The chunk may end in the middle of an escape sequence (a bare ESC, or
-      # an in-progress CSI/SS3/mouse sequence whose final byte hasn't arrived).
-      # Extend the read while that's the case and more bytes are available,
-      # bounded by MAX_ESCAPE_EXTENDS so malformed input can't hang the reader.
+      # an in-progress CSI/SS3/mouse sequence whose final byte hasn't arrived)
+      # or in the middle of a multibyte UTF-8 character. Extend the read while
+      # that's the case and more bytes are available, bounded by MAX_ESCAPE_EXTENDS
+      # so malformed input can't hang the reader.
       # A genuinely-bare ESC keypress resolves to :escape once wait_readable
       # times out (no more bytes) and we return what we have.
       extends = 0
-      while pending_escape?(bytes) && extends < MAX_ESCAPE_EXTENDS && @input.wait_readable(ESCAPE_TIMEOUT)
+      while pending?(bytes) && extends < MAX_ESCAPE_EXTENDS && @input.wait_readable(ESCAPE_TIMEOUT)
         bytes += @input.readpartial(1024)
         extends += 1
       end
       bytes
     end
+
+    def pending?(bytes) = pending_escape?(bytes) || GroundKeys.incomplete_utf8_tail?(bytes)
 
     # True when `bytes` ends with an incomplete escape sequence — a trailing
     # ESC that the parser cannot yet dispatch as a complete sequence. Covers
@@ -93,7 +96,7 @@ module Thaum
       case tail.getbyte(1)
       when CSI_INTRO then incomplete_csi_tail?(tail)
       when SS3_INTRO then tail.bytesize < 3 # \eO needs exactly one more byte
-      else false # \e + ground byte (Alt+key) is complete in two bytes
+      else false # \e + ground key (Alt+key); a split multibyte key is caught by GroundKeys.incomplete_utf8_tail?
       end
     end
 

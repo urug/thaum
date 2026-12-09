@@ -12,17 +12,6 @@ module Thaum
     PASTE_START = "\e[200~"
     PASTE_END   = "\e[201~"
 
-    # Ground state byte codes
-    CR = 0x0d     # Carriage return
-    LF = 0x0a     # Line feed
-    TAB = 0x09    # Tab
-    DEL = 0x7f    # Delete
-    BS = 0x08     # Backspace
-    CTRL_START = 0x01
-    CTRL_END = 0x1a
-    PRINTABLE_START = 0x20
-    PRINTABLE_END = 0x7e
-
     # Escape sequence byte codes
     ESC = 0x1b
     SGR_MOUSE_MARKER = 0x3c  # '<' for SGR mouse introducer
@@ -49,9 +38,9 @@ module Thaum
         elsif input.getbyte(i) == ESC
           i = parse_at_escape(input: input, i: i, events: events)
         else
-          event = parse_ground(input.getbyte(i))
+          event, consumed = GroundKeys.decode_at(input, i)
           events << event if event
-          i += 1
+          i += consumed
         end
       end
       events
@@ -97,10 +86,10 @@ module Thaum
       when Seq::CSI_UP.getbyte(1) then parse_csi_at(input: input, i: i)   # Control Sequence Introducer (CSI): 0x5b [
       when Seq::SS3_UP.getbyte(1) then parse_ss3_at(input: input, i: i)   # Single Shift 3 (SS3): 0x4f O
       else
-        # Alt + whatever the next ground byte produces
-        event = parse_ground(input.getbyte(next_pos))
+        # Alt + whatever the next ground key produces (possibly multibyte)
+        event, consumed = GroundKeys.decode_at(input, next_pos)
         if event
-          [KeyEvent.new(key: event.key, alt: true), 2]
+          [KeyEvent.new(key: event.key, alt: true), 1 + consumed]
         else
           [KeyEvent.new(key: :escape), 1]
         end
@@ -233,21 +222,6 @@ module Thaum
         else
           KeyEvent.new(key: key)
         end
-      end
-    end
-
-    def parse_ground(byte)
-      case byte
-      when CR, LF
-        KeyEvent.new(key: :enter)
-      when TAB
-        KeyEvent.new(key: :tab)
-      when DEL, BS
-        KeyEvent.new(key: :backspace)
-      when CTRL_START..CTRL_END
-        KeyEvent.new(key: (byte + 96).chr, ctrl: true)
-      when PRINTABLE_START..PRINTABLE_END
-        KeyEvent.new(key: byte.chr)
       end
     end
 
