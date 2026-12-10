@@ -375,4 +375,118 @@ class TestResize < Minitest::Test
       assert_equal Thaum::Rect.new(x: 1, y: 1, width: 8, height: 3), oct.leaf.rect
     end
   end
+  # --- After a failed resize the App still tracks the terminal size ---
+
+  # Raises when narrow until told to cope.
+  class CopingApp
+    include Thaum::App
+
+    attr_accessor :coping
+    attr_reader :input
+
+    def partition
+      raise "too narrow" if rect.width < 25 && !coping
+
+      vertical { region(height: :fill) { @input ||= Thaum::TextInput.new } }
+    end
+  end
+
+  def test_plain_repartition_after_a_failed_resize_uses_the_new_terminal_size
+    app = CopingApp.new
+    Thaum::Test::Harness.run(app, cols: 30, rows: 3) do |h|
+      capture_io { h.resize(20, 3) }
+
+      app.coping = true
+      app.repartition
+
+      assert_equal Thaum::Rect.new(x: 0, y: 0, width: 20, height: 3), app.input.rect
+    end
+  end
+
+  # --- A failed partition drops the repartitions requested during it ---
+
+  class CountingOctagram
+    include Thaum::Octagram
+
+    attr_reader :passes
+
+    def partition
+      @passes = (@passes || 0) + 1
+      vertical { region(height: :fill) { @leaf ||= Probe.new } }
+    end
+  end
+
+  class RequestThenRaiseApp
+    include Thaum::App
+
+    attr_accessor :broken
+    attr_reader :inner
+
+    def initialize = (@inner = CountingOctagram.new)
+
+    def partition
+      if broken
+        @inner.repartition # deferred: a pass is running
+        raise "boom"
+      end
+      vertical { region(height: :fill) { @inner } }
+    end
+  end
+
+  def test_repartitions_requested_by_a_raising_partition_are_not_replayed
+    app = RequestThenRaiseApp.new
+    Thaum::Test::Harness.run(app, cols: 20, rows: 3) do
+      before = app.inner.passes
+      app.broken = true
+
+      _, err = capture_io { app.repartition }
+
+      assert_match(/boom/, err)
+      assert_equal before, app.inner.passes
+      assert_empty app.instance_variable_get(:@deferred_repartitions)
+    end
+  end
+
+  # --- Restore paths that only matter for reused nodes ---
+
+  # A memoized Sigil fills the width; a later sibling raises on demand.
+  class ReusedLeafApp
+    include Thaum::App
+
+    attr_accessor :broken
+    attr_reader :probe
+
+    def partition
+      horizontal do
+        region(width: :fill) { @probe ||= Probe.new }
+        region(width: 1) { broken ? raise("boom") : (@tail ||= Probe.new) }
+      end
+    end
+  end
+
+  def test_failed_resize_restores_the_rect_of_a_sigil_it_placed_again
+    app = ReusedLeafApp.new
+    Thaum::Test::Harness.run(app, cols: 30, rows: 3) do |h|
+      old_rect = app.probe.rect
+      app.broken = true
+
+      capture_io { h.resize(50, 3) }
+
+      assert_equal old_rect, app.probe.rect
+    end
+  end
+
+  def test_run_partition_that_raises_restores_the_previous_tree
+    app = ReusedLeafApp.new
+    rect = Thaum::Rect.new(x: 0, y: 0, width: 30, height: 3)
+    leaves = app.run_partition(rect:)
+    app.broken = true
+
+    assert_raises(RuntimeError) { app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 50, height: 3)) }
+
+    assert_same leaves, app.leaf_sigils
+    assert_equal leaves, app.subtree_leaves
+    assert_equal rect, app.rect
+    assert_equal leaves, app.subtree_children
+  end
 end

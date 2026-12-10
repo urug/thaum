@@ -54,10 +54,11 @@ module Thaum
 
     # The run loop passes the terminal size on resize and resume. It is kept
     # even when partition raises and the previous layout (and @rect) stay,
-    # so a centered modal still centers on the real screen.
+    # so a centered modal still centers on the real screen, and a later
+    # plain repartition lays out at that size rather than the stale @rect.
     def repartition(rect: nil)
       @screen_rect = rect if rect
-      super
+      super(rect: rect || @screen_rect)
     end
 
     # Used by the run loop to seed the initially-focused Sigil before
