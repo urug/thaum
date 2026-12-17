@@ -11,20 +11,15 @@ module Thaum
       # while a modal is already active fires on_blur + on_unmount on the
       # outgoing modal, cancels its timers, and replaces it. The previously-focused Sigil (from
       # before any modal was shown) is preserved so hide_modal can restore it.
+      #
+      # Ignored (returns nil) when called from the on_blur or on_unmount of
+      # what another show_modal is replacing or covering: that call's modal
+      # is the one that ends up shown.
       def show_modal(sigil:, width:, height:, x: nil, y: nil)
-        replacing = !@modal_sigil.nil?
-        centered  = x.nil? && y.nil?
+        return if @making_way_for_modal
 
-        if replacing
-          Thaum.safe_invoke("#{@modal_sigil.class}#on_blur") { @modal_sigil.on_blur }
-          Lifecycle.detach(@modal_sigil)
-          @modal_sigil.rect = nil
-        elsif @focused_sigil
-          # First modal — save the underlying focused Sigil and fire its on_blur.
-          @previous_focus = @focused_sigil
-          Thaum.safe_invoke("#{@focused_sigil.class}#on_blur") { @focused_sigil.on_blur }
-          @focused_sigil = nil
-        end
+        centered = x.nil? && y.nil?
+        make_way_for_modal
 
         rect = compute_modal_rect(width: width, height: height, x: x, y: y)
 
@@ -46,29 +41,19 @@ module Thaum
 
       def hide_modal
         sigil = @modal_sigil
-        return unless sigil
+        return if sigil.nil? || @making_way_for_modal
 
+        # Cleared before any callback: on_blur and on_unmount may call
+        # hide_modal (now a no-op) or show the next modal.
+        clear_modal_state
         Thaum.safe_invoke("#{sigil.class}#on_blur") { sigil.on_blur }
-        # Cleared before on_unmount, which may show the next modal.
-        @modal_sigil      = nil
-        @modal_rect       = nil
-        @modal_centered   = false
-        @modal_decl_w     = nil
-        @modal_decl_h     = nil
-        Lifecycle.detach(sigil)
-        sigil.rect = nil
-        # That next modal now holds focus; @previous_focus waits for it.
-        if @modal_sigil
-          request_render
-          return
+        # Unless on_blur showed this same Sigil again, so it never left.
+        unless sigil.equal?(@modal_sigil)
+          Lifecycle.detach(sigil)
+          sigil.rect = nil
         end
-
-        restored = @previous_focus
-        @previous_focus = nil
-        if restored && focusable_and_mounted?(restored)
-          @focused_sigil = restored
-          Thaum.safe_invoke("#{restored.class}#on_focus") { restored.on_focus }
-        end
+        # A next modal now holds focus; @previous_focus waits for it.
+        restore_previous_focus unless @modal_sigil
 
         request_render
         nil
@@ -96,6 +81,44 @@ module Thaum
       end
 
       private
+
+      # Blur and detach the active modal, or save and blur the focused Sigil
+      # under a first one. Until this returns, show_modal, hide_modal and
+      # focus do nothing, so these callbacks can't recurse or leave behind a
+      # modal the incoming one would overwrite.
+      def make_way_for_modal
+        @making_way_for_modal = true
+        if (outgoing = @modal_sigil)
+          Thaum.safe_invoke("#{outgoing.class}#on_blur") { outgoing.on_blur }
+          Lifecycle.detach(outgoing)
+          outgoing.rect = nil
+        elsif (covered = @focused_sigil)
+          @previous_focus = covered
+          @focused_sigil  = nil
+          Thaum.safe_invoke("#{covered.class}#on_blur") { covered.on_blur }
+        end
+      ensure
+        @making_way_for_modal = false
+      end
+
+      def clear_modal_state
+        @modal_sigil    = nil
+        @modal_rect     = nil
+        @modal_centered = false
+        @modal_decl_w   = nil
+        @modal_decl_h   = nil
+      end
+
+      # A focus the closing modal's callbacks already set wins over the
+      # saved one.
+      def restore_previous_focus
+        restored = @previous_focus
+        @previous_focus = nil
+        return if @focused_sigil || !restored || !focusable_and_mounted?(restored)
+
+        @focused_sigil = restored
+        Thaum.safe_invoke("#{restored.class}#on_focus") { restored.on_focus }
+      end
 
       # Compute the modal's terminal-absolute rect from declared size + optional
       # x/y. When x/y are nil, centers on the App's current rect (set by
