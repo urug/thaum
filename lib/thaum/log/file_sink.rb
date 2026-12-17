@@ -27,8 +27,10 @@ module Thaum
       end
 
       def close
-        @io&.close
-        @io = nil
+        @mutex.synchronize do
+          @io&.close
+          @io = nil
+        end
       end
     end
   end

@@ -67,6 +67,7 @@ module Thaum
     SS3_DOWN  = "\eOB"
     SS3_RIGHT = "\eOC"
     SS3_LEFT  = "\eOD"
+    SS3_KEYPAD_ENTER = "\eOM" # application keypad mode
 
     # Tilde input sequences (\e[ + code + ~)
     # F6-F8 skip 16 because some terminals use it for a modifier variant.

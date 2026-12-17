@@ -149,14 +149,45 @@ end
 
 `Text#content`, `ProgressBar#value`, `Spinner#frame` and `StatusBar#segments` are declared this way.
 
+### Hover
+
+The app repaints by itself after a key, a paste, and a mouse press, release,
+drag or scroll, but not after a mouse `:move`: one arrives for every cell the
+pointer crosses. Code that changes what is drawn in response to a `:move` has to
+ask for the repaint, with a `rerenders_on` attribute or `request_render`. That
+covers `on_mouse`, `on_mouse_leave`, an `on_event` handling something they
+emitted, and a `repartition` made from any of them:
+
+```ruby
+class HoverLabel
+  include Thaum::Sigil
+
+  rerenders_on :hovered
+
+  def on_mouse(event)
+    self.hovered = true if event.action == :move
+  end
+
+  def on_mouse_leave = self.hovered = false
+
+  def render(canvas:, theme:)
+    canvas.text(content: "hover me", fg: hovered ? theme.accent : theme.fg)
+  end
+end
+```
+
+`Button` already does this.
+
 ## Testing
 
 ### End-to-end: `Thaum::Test::Harness`
 
 `require "thaum/test"` gives you a headless harness that drives a real app
 through the real run loop with no TTY and no background threads (a fake
-terminal, a synchronous event queue, and `Action`s run inline). Push input,
-then assert on the rendered screen and the app's state:
+terminal, a synchronous event queue, and `Action`s run inline). As in production,
+an `Action` that raises is reported (to stderr, or the log when one is active)
+and not raised into the handler that called it. Push input, then assert on the
+rendered screen and the app's state:
 
 ```ruby
 require "minitest/autorun"

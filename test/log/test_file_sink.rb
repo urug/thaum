@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "minitest/mock"
 require "tmpdir"
 
 class TestFileSink < Minitest::Test
@@ -53,5 +54,38 @@ class TestFileSink < Minitest::Test
     sink.close
     assert_nil sink.write("after close") # does not raise
     assert_equal "", File.read(@path)
+  end
+
+  # An IO whose write parks until released, to hold a write in progress.
+  class ParkedIO
+    attr_accessor :sync
+    attr_reader :started, :release, :calls
+
+    def initialize
+      @started = Thread::Queue.new
+      @release = Thread::Queue.new
+      @calls   = []
+    end
+
+    def write(_line)
+      @started << true
+      @release.pop
+      @calls << :written
+    end
+
+    def close = @calls << :closed
+  end
+
+  def test_close_waits_for_a_write_in_progress
+    io = ParkedIO.new
+    sink = File.stub(:open, io) { Thaum::Log::FileSink.new(@path).open }
+    writer = Thread.new { sink.write("from a pool thread") }
+    io.started.pop
+    closer = Thread.new { sink.close }
+    Thread.pass until closer.stop? # blocked on the write, or already finished
+    io.release << true
+    [writer, closer].each(&:join)
+
+    assert_equal %i[written closed], io.calls
   end
 end

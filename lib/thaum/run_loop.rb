@@ -63,21 +63,19 @@ module Thaum
       Log.sink = sink
     end
 
-    # Close the sink and deactivate it. No-op when nil (logging was off).
+    # Deactivate the sink, then close it. In that order because an Action that
+    # outlived the pool shutdown may still fail: a closed sink drops what it is
+    # given, while no sink sends it to stderr. No-op when nil (logging was off).
     def close_log_sink(sink)
       return if sink.nil?
 
-      sink.close
       Log.sink = nil
+      sink.close
     end
 
     def build_tick_task(queue:, interval:)
-      last_tick = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      Concurrent::TimerTask.new(execution_interval: interval) do
-        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        queue.push(TickEvent.new(time: now, delta: now - last_tick))
-        last_tick = now
-      end
+      clock = TickClock.new(queue:)
+      Concurrent::TimerTask.new(execution_interval: interval) { clock.request }
     end
 
     # Install the run's signal traps. Returns the handlers they replaced, as
@@ -189,6 +187,7 @@ module Thaum
     # just before the stop) so they are delivered rather than lost. Dropped:
     # stale :suspend sentinels and repeat Ctrl-Z presses (this suspend
     # already answered them), and ResizeEvents (resume re-reads the size).
+    # A TickClock must be kept: no tick is queued again until it is taken.
     def drain_until_resume(queue:, timeout: RESUME_TIMEOUT)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
       kept = []

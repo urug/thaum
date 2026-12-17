@@ -45,6 +45,19 @@ class TestRunLoopSink < Minitest::Test
     assert_nil sink.write("after close") # closed: no raise
   end
 
+  # An Action that outlives the pool shutdown can fail while the sink closes.
+  # Writes to a closed sink are dropped, so it must already be inactive.
+  def test_warning_raised_while_the_sink_closes_goes_to_stderr
+    sink = Thaum::RunLoop.open_log_sink(@path)
+    sink.define_singleton_method(:close) do
+      super()
+      Thaum.warn_internal("late failure", level: :error)
+    end
+
+    err = capture_io { Thaum::RunLoop.close_log_sink(sink) }.last
+    assert_match(/late failure/, err)
+  end
+
   def test_close_log_sink_is_a_noop_when_nil
     Thaum::RunLoop.close_log_sink(nil) # must not raise
     assert_nil Thaum::Log.sink

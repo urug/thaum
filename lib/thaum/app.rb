@@ -78,7 +78,9 @@ module Thaum
       # can therefore reach App#on_event so apps can react to modal events.
       return if @modal_sigil && event.is_a?(KeyEvent) && event.key == :tab
 
-      handle_tab_cycle(event) if event.is_a?(KeyEvent) && event.key == :tab
+      if event.is_a?(KeyEvent) && event.key == :tab
+        Thaum.safe_invoke("App#handle_tab_cycle") { handle_tab_cycle(event) }
+      end
 
       Dispatch.invoke_handler(target: self, event:, label: "App##{handler_name_for(event)}")
     end
