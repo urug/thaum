@@ -225,6 +225,110 @@ class TestEscapeParser < Minitest::Test
     assert_equal [key(k: "A", alt: true)], parse("\eA")
   end
 
+  # --- Unrecognized sequences ---
+  # :escape quits apps and dismisses modals, so it may only come from a lone
+  # ESC. A complete sequence we don't decode is consumed whole; the trailing
+  # "x" proves nothing of it was left behind (or over-consumed).
+
+  {
+    "CSI-u" => "\e[97;5u", "rxvt shift-up" => "\e[a", "f13" => "\e[25~", "keypad 5" => "\e[E",
+    "modifyOtherKeys" => "\e[27;5;13~", "focus-in" => "\e[I", "focus-out" => "\e[O",
+    "cursor position" => "\e[12;40R", "device attributes" => "\e[?1;2c", "mode report" => "\e[?2026;2$y",
+    "linux console f1" => "\e[[A", "unmodified CSI P" => "\e[P", "malformed mouse" => "\e[<x",
+    "rxvt ctrl-up" => "\eOa", "keypad 5 (SS3)" => "\eOu", "modified SS3" => "\eO1;2P",
+    "OSC ended by BEL" => "\e]11;rgb:0000/0000/0000\a", "OSC ended by ST" => "\e]11;rgb:0000/0000/0000\e\\",
+    "OSC with UTF-8" => "\e]2;caf\u00e9\a"
+  }.each do |name, bytes|
+    define_method("test_unrecognized_#{name.gsub(/\W+/, '_')}_is_consumed") do
+      assert_equal [key(k: "x")], parse("#{bytes}x".b)
+    end
+  end
+
+  def test_truncated_csi_is_dropped_not_escape
+    assert_equal [], parse("\e[1;5")
+  end
+
+  def test_csi_interrupted_by_another_sequence_keeps_the_second
+    assert_equal [key(k: :up)], parse("\e[1;5\e[A")
+  end
+
+  # --- Alt + a key that also introduces a sequence ---
+
+  def test_alt_introducer_keys_alone
+    assert_equal [key(k: "[", alt: true)], parse("\e[")
+    assert_equal [key(k: "O", alt: true)], parse("\eO")
+    assert_equal [key(k: "]", alt: true)], parse("\e]")
+  end
+
+  def test_alt_introducer_keys_followed_by_a_sequence
+    assert_equal [key(k: "[", alt: true), key(k: :up)], parse("\e[\e[A")
+    assert_equal [key(k: "O", alt: true), key(k: :up)], parse("\eO\e[A")
+  end
+
+  def test_alt_bracket_followed_by_unterminated_text_stays_typed
+    assert_equal [key(k: "]", alt: true), key(k: "1"), key(k: :enter)], parse("\e]1\r")
+  end
+
+  def test_alt_bracket_then_alt_backslash_is_not_an_empty_osc
+    assert_equal [key(k: "]", alt: true), key(k: "\\", alt: true)], parse("\e]\e\\")
+  end
+
+  # --- ESC-prefixed sequences (Alt + special key) ---
+
+  def test_esc_prefixed_sequence_is_alt
+    assert_equal [key(k: :up, alt: true)], parse("\e\e[A")
+    assert_equal [key(k: :f1, alt: true)], parse("\e\eOP")
+    assert_equal [key(k: :up, alt: true, ctrl: true)], parse("\e\e[1;5A")
+  end
+
+  def test_esc_prefixed_unrecognized_sequence_is_consumed
+    assert_equal [key(k: "x")], parse("\e\e[25~x")
+  end
+
+  def test_double_escape_is_two_escapes
+    assert_equal [key(k: :escape), key(k: :escape)], parse("\e\e")
+  end
+
+  def test_escape_then_esc_prefixed_sequence_keeps_the_escape
+    assert_equal [key(k: :escape), key(k: :up, alt: true)], parse("\e\e\e[A")
+  end
+
+  def test_escape_then_mouse_report_stays_escape
+    # Mouse motion is always reported, so Escape pressed while the pointer
+    # moves arrives glued to a report.
+    events = parse("\e\e[<35;7;8M")
+    assert_equal key(k: :escape), events.first
+    assert_equal [:move], events.drop(1).map(&:action)
+  end
+
+  def test_escape_then_paste_stays_escape
+    assert_equal [key(k: :escape), paste("hi")], parse("\e\e[200~hi\e[201~")
+    assert_equal [key(k: :escape)], parse("\e\e[201~")
+  end
+
+  def test_escape_then_osc_reply_stays_escape
+    assert_equal [key(k: :escape)], parse("\e\e]11;rgb:0/0/0\a")
+  end
+
+  # --- Keypad Enter and modified F1-F4 ---
+
+  def test_keypad_enter
+    assert_equal [key(k: :enter)], parse("\eOM")
+  end
+
+  def test_modified_f1_to_f4
+    assert_equal [key(k: :f1, shift: true)], parse("\e[1;2P")
+    assert_equal [key(k: :f2, alt: true)], parse("\e[1;3Q")
+    assert_equal [key(k: :f3, ctrl: true)], parse("\e[1;5R")
+    assert_equal [key(k: :f4, shift: true, ctrl: true)], parse("\e[1;6S")
+  end
+
+  def test_cursor_position_on_row_one_is_not_f3
+    # Same final byte as modified F3; only 2..16 are modifier values.
+    assert_equal [], parse("\e[1;1R")
+    assert_equal [], parse("\e[1;40R")
+  end
+
   # --- Modified arrow keys ---
 
   def test_shift_up

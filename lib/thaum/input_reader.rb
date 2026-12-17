@@ -12,9 +12,12 @@ module Thaum
     ESC = "\e"
     CSI_INTRO   = 0x5b  # '[' — Control Sequence Introducer
     SS3_INTRO   = 0x4f  # 'O' — Single Shift 3
+    OSC_INTRO   = 0x5d  # ']' — Operating System Command
     SGR_MOUSE_MARKER = 0x3c # '<' — SGR mouse introducer
     CSI_FINAL_RANGE  = 0x40..0x7e # any byte in this range terminates a CSI
     SGR_MOUSE_FINAL  = [0x4d, 0x6d].freeze # 'M' / 'm' terminate an SGR mouse sequence
+    # Requires the leading digit of a numbered OSC reply, so a plain Alt-] isn't delayed.
+    UNTERMINATED_OSC = /\A\e\]\d[^\x00-\x1f]*\z/
 
     def initialize(input:, queue:, parser: EscapeParser.new, paste_idle_timeout: PASTE_IDLE_TIMEOUT)
       @input  = input
@@ -111,10 +114,11 @@ module Thaum
 
     # True when `bytes` ends with an incomplete escape sequence — a trailing
     # ESC that the parser cannot yet dispatch as a complete sequence. Covers
-    # the three forms the parser recognizes: CSI (\e[ … final byte 0x40–0x7e,
+    # the forms the parser recognizes: CSI (\e[ … final byte 0x40–0x7e,
     # with SGR mouse \e[< … terminated by M/m), SS3 (\eO needs one more byte),
-    # and a lone trailing ESC. A complete bracketed-paste START (\e[200~) is
-    # NOT pending — paste accumulation is handled statefully by the parser.
+    # OSC (\e] … BEL or ST), and a lone trailing ESC. A complete
+    # bracketed-paste START (\e[200~) is NOT pending — paste accumulation is
+    # handled statefully by the parser.
     def pending_escape?(bytes)
       esc = bytes.byterindex(ESC)
       return false if esc.nil?
@@ -136,6 +140,7 @@ module Thaum
       case tail.getbyte(1)
       when CSI_INTRO then incomplete_csi_tail?(tail)
       when SS3_INTRO then tail.bytesize < 3 # \eO needs exactly one more byte
+      when OSC_INTRO then tail.b.match?(UNTERMINATED_OSC)
       else false # \e + ground key (Alt+key); a split multibyte key is caught by GroundKeys.incomplete_utf8_tail?
       end
     end
@@ -143,7 +148,7 @@ module Thaum
     # `tail` begins with \e[. SGR mouse (\e[<) terminates on M/m; a plain CSI
     # terminates on any byte in 0x40–0x7e. Incomplete until that final byte.
     def incomplete_csi_tail?(tail)
-      return true if tail.bytesize == 2 # just "\e[" so far
+      return true if ["\e[", "\e[["].include?(tail) # "\e[[" is a Linux console F1-F5 missing its last byte
 
       sgr = tail.getbyte(2) == SGR_MOUSE_MARKER
       body_start = sgr ? 3 : 2

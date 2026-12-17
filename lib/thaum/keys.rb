@@ -49,7 +49,12 @@ module Thaum
       Seq::SS3_UP[-1] => :up,
       Seq::SS3_DOWN[-1] => :down,
       Seq::SS3_RIGHT[-1] => :right,
-      Seq::SS3_LEFT[-1] => :left
+      Seq::SS3_LEFT[-1] => :left,
+      Seq::SS3_KEYPAD_ENTER[-1] => :enter
     }.freeze
+
+    # F1-F4 with a modifier switch from SS3 to CSI: \e[1; + modifier + final byte
+    # e.g. shift-F1 → \e[1;2P. Without the modifier these finals are not keys.
+    CSI_MODIFIED = SS3.slice("P", "Q", "R", "S").freeze
   end
 end
