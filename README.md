@@ -155,8 +155,10 @@ end
 
 `require "thaum/test"` gives you a headless harness that drives a real app
 through the real run loop with no TTY and no background threads (a fake
-terminal, a synchronous event queue, and `Action`s run inline). Push input,
-then assert on the rendered screen and the app's state:
+terminal, a synchronous event queue, and `Action`s run inline). As in production,
+an `Action` that raises is reported (to stderr, or the log when one is active)
+and not raised into the handler that called it. Push input, then assert on the
+rendered screen and the app's state:
 
 ```ruby
 require "minitest/autorun"

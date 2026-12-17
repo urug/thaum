@@ -63,12 +63,14 @@ module Thaum
       Log.sink = sink
     end
 
-    # Close the sink and deactivate it. No-op when nil (logging was off).
+    # Deactivate the sink, then close it. In that order because an Action that
+    # outlived the pool shutdown may still fail: a closed sink drops what it is
+    # given, while no sink sends it to stderr. No-op when nil (logging was off).
     def close_log_sink(sink)
       return if sink.nil?
 
-      sink.close
       Log.sink = nil
+      sink.close
     end
 
     def build_tick_task(queue:, interval:)

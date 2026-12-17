@@ -76,6 +76,29 @@ class TestHarness < Minitest::Test
     end
   end
 
+  class FailingAction
+    include Thaum::Action
+
+    def explode = raise("kaboom")
+  end
+
+  class FailingActionApp < CounterApp
+    def on_key(_event)
+      FailingAction.explode
+      @count += 1
+    end
+  end
+
+  # As in production: the Action's error is reported under its own name and
+  # the handler that started it carries on.
+  def test_failing_action_is_reported_without_interrupting_the_handler
+    app = FailingActionApp.new
+    err = capture_io { Thaum::Test::Harness.run(app) { |h| h.key("x") } }.last
+
+    assert_match(/unhandled exception in TestHarness::FailingAction#explode: RuntimeError: kaboom/, err)
+    assert_equal 1, app.count
+  end
+
   def test_close_restores_action_globals
     h = Thaum::Test::Harness.new(CounterApp.new)
     h.close
