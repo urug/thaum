@@ -6,7 +6,7 @@ module Thaum
       # --- Focus ---
 
       def focus(sigil)
-        return if @modal_sigil
+        return if @modal_sigil || @making_way_for_modal
         return if @focused_sigil.equal?(sigil)
         return if sigil && !focusable_and_mounted?(sigil)
 
