@@ -35,9 +35,10 @@ Behavior:
 - **Plain-text lines.** Format is `HH:MM:SS.mmm LEVEL  message` — readable with
   `tail -f` and no companion at all; the reader example just colorizes it.
 - **Internal warnings route here too.** While a sink is active, the framework's own
-  warnings — handler exceptions caught by `Thaum.safe_invoke` (ERROR) and
-  emit-guard warnings (WARN) — go to the log file instead of corrupting the screen
-  via stderr. With no sink, stderr behavior is unchanged.
+  warnings — exceptions from handlers and `Thaum::Action` methods caught by
+  `Thaum.safe_invoke` (ERROR) and emit-guard warnings (WARN) — go to the log file
+  instead of corrupting the screen via stderr. With no sink, stderr behavior is
+  unchanged.
 
 ## The console examples
 

@@ -10,6 +10,8 @@ module Thaum
   #   - A fresh instance is built with an argless `new`, so Actions must not
   #     require constructor arguments.
   #   - The method runs fire-and-forget; its return value is discarded.
+  #   - An exception it raises is reported like a handler's (Thaum.safe_invoke:
+  #     the log when active, else stderr); the caller never sees it.
   #   - Use {#emit} to push results back to the run loop as events.
   #   - Calling a promoted method outside a running Thaum app (no pool) raises
   #     {Thaum::Error}.
@@ -40,7 +42,10 @@ module Thaum
                   "Thaum::Action method called outside a running Thaum app (no thread pool available)"
           end
 
-          pool.post { new.public_send(name, *args, **kwargs) }
+          # Guarded inside the task: the pool itself discards exceptions.
+          pool.post do
+            Thaum.safe_invoke("#{self}##{name}") { new.public_send(name, *args, **kwargs) }
+          end
         end
       end
     end
