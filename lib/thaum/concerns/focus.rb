@@ -12,13 +12,13 @@ module Thaum
 
         old = @focused_sigil
         @focused_sigil = sigil
-        blur(old)
+        Thaum.safe_invoke("#{old.class}#on_blur") { blur(old) }
         # Not mounted yet (focused from App#on_mount, or from an on_mount
         # earlier in the same pass): on_focus waits for its on_mount.
         if sigil && @awaiting_mount&.include?(sigil)
           @focus_awaiting_mount = sigil
-        else
-          sigil&.on_focus
+        elsif sigil
+          Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus }
         end
         request_render
       end
