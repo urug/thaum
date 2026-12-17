@@ -72,12 +72,8 @@ module Thaum
     end
 
     def build_tick_task(queue:, interval:)
-      last_tick = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      Concurrent::TimerTask.new(execution_interval: interval) do
-        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        queue.push(TickEvent.new(time: now, delta: now - last_tick))
-        last_tick = now
-      end
+      clock = TickClock.new(queue:)
+      Concurrent::TimerTask.new(execution_interval: interval) { clock.request }
     end
 
     # Install the run's signal traps. Returns the handlers they replaced, as
@@ -189,6 +185,7 @@ module Thaum
     # just before the stop) so they are delivered rather than lost. Dropped:
     # stale :suspend sentinels and repeat Ctrl-Z presses (this suspend
     # already answered them), and ResizeEvents (resume re-reads the size).
+    # A TickClock must be kept: no tick is queued again until it is taken.
     def drain_until_resume(queue:, timeout: RESUME_TIMEOUT)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
       kept = []

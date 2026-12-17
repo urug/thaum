@@ -38,6 +38,7 @@ module Thaum
     # One event-loop iteration's worth of work.
     def process(event)
       return if event == :resume
+      return event.take { |tick| process(tick) } if event.is_a?(TickClock)
 
       if event == :suspend
         suspend(group: false)
@@ -48,10 +49,7 @@ module Thaum
         suspend(group: true) if @app.suspend_requested?
       end
       # Both suspend paths repaint on resume (Terminal#setup cleared the screen).
-      return unless @app.dirty?
-
-      @app.clear_dirty
-      Thaum.safe_invoke("render") { paint }
+      paint_if_dirty
     end
 
     # Process every queued event without blocking; stop when empty or quit.
@@ -103,6 +101,13 @@ module Thaum
         @app.repartition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
       end
       Thaum.safe_invoke("App#recompute_modal_rect") { @app.recompute_modal_rect }
+    end
+
+    def paint_if_dirty
+      return unless @app.dirty?
+
+      @app.clear_dirty
+      Thaum.safe_invoke("render") { paint }
     end
 
     def paint
