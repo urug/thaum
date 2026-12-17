@@ -19,9 +19,16 @@ module Thaum
     SGR_MOUSE_RELEASE = 0x6d # 'm'
     CSI_FINAL_START = 0x40
     CSI_FINAL_END = 0x7e
-    SGR_DIGIT_START = 0x30   # '0'
-    SGR_DIGIT_END = 0x39     # '9'
-    SGR_SEP = 0x3b           # ';'
+    CSI_PARAMS = 0x20..0x3f  # parameter and intermediate bytes
+    SGR_PARAMS = 0x30..0x3b  # digits, ':' and ';'
+    LINUX_FKEY_MARKER = 0x5b # second '[' of the Linux console's \e[[A
+    LINUX_FKEYS = 0x41..0x45 # 'A'-'E', F1-F5
+    OSC_INTRO = 0x5d         # ']' for Operating System Command
+    OSC_BODY = 0x20..0xff
+    BEL = 0x07
+    # "1;" + modifier. Limited to the xterm modifier values because a cursor
+    # position reply (\e[row;colR) shares its final byte with modified F3.
+    KEY_MODIFIER_PARAMS = /\A1;([2-9]|1[0-6])\z/
 
     def self.parse(input) = new.parse(input)
 
@@ -90,64 +97,77 @@ module Thaum
       i + consumed
     end
 
-    # Returns [KeyEvent, bytes_consumed] starting from position i (the ESC byte).
+    # Returns [event or nil, bytes_consumed] starting from position i (the ESC
+    # byte). nil means "consume silently": a sequence we don't decode must not
+    # turn into :escape, which quits apps and dismisses modals.
     def parse_escape_at(input:, i:)
-      next_pos = i + 1
-      return [KeyEvent.new(key: :escape), 1] if next_pos >= input.bytesize
+      sequence = parse_sequence_at(input: input, i: i)
+      return sequence if sequence
+      return [KeyEvent.new(key: :escape), 1] if i + 1 >= input.bytesize
 
-      case input.getbyte(next_pos)
+      # Alt + whatever the next ground key produces (possibly multibyte). That
+      # includes Alt-[, Alt-O and Alt-] when no sequence follows them.
+      event, consumed = GroundKeys.decode_at(input, i + 1)
+      event ? [event.with(alt: true), 1 + consumed] : [KeyEvent.new(key: :escape), 1]
+    end
+
+    # nil when the bytes at i don't form a sequence.
+    def parse_sequence_at(input:, i:)
+      case input.getbyte(i + 1)
       when Seq::CSI_UP.getbyte(1) then parse_csi_at(input: input, i: i)   # Control Sequence Introducer (CSI): 0x5b [
       when Seq::SS3_UP.getbyte(1) then parse_ss3_at(input: input, i: i)   # Single Shift 3 (SS3): 0x4f O
-      else
-        # Alt + whatever the next ground key produces (possibly multibyte)
-        event, consumed = GroundKeys.decode_at(input, next_pos)
-        if event
-          [KeyEvent.new(key: event.key, ctrl: event.ctrl, alt: true), 1 + consumed]
-        else
-          [KeyEvent.new(key: :escape), 1]
-        end
+      when OSC_INTRO then parse_osc_at(input: input, i: i)
+      when ESC then parse_alt_sequence_at(input: input, i: i)
       end
+    end
+
+    # ESC ESC [ … / ESC ESC O …: Alt + special key, as rxvt and "Option as
+    # Meta" terminals send it. A mouse report or paste marker is not a key, so
+    # an ESC before one is a real Escape press that arrived in the same read.
+    def parse_alt_sequence_at(input:, i:)
+      start = i + 1
+      return if [ESC, OSC_INTRO].include?(input.getbyte(start + 1)) || input.getbyte(start + 2) == SGR_MOUSE_MARKER
+      return if [PASTE_START, PASTE_END].include?(input.byteslice(start, PASTE_START.bytesize))
+
+      event, consumed = parse_sequence_at(input: input, i: start)
+      consumed && [event&.with(alt: true), 1 + consumed]
     end
 
     # i points to ESC; input[i+1] == '[' (Control Sequence Introducer).
     def parse_csi_at(input:, i:)
       # SGR mouse: ESC [ < Cb ; Cx ; Cy (M|m)
-      return parse_sgr_mouse_at(input: input, i: i) if input.getbyte(i + 2) == SGR_MOUSE_MARKER
+      mouse = parse_sgr_mouse_at(input: input, i: i) if input.getbyte(i + 2) == SGR_MOUSE_MARKER
+      return mouse if mouse
 
-      j = i + 2
-      params_start = j
-      while j < input.bytesize
-        b = input.getbyte(j)
-        if b.between?(CSI_FINAL_START, CSI_FINAL_END)
-          params = input.byteslice(params_start, j - params_start)
-          final  = b.chr
-          return [decode_csi(params: params, final: final), j - i + 1]
-        end
-        j += 1
+      # Linux console F1-F5: the second '[' is not a final byte here.
+      return [nil, 4] if input.getbyte(i + 2) == LINUX_FKEY_MARKER && LINUX_FKEYS.cover?(input.getbyte(i + 3))
+
+      j = skip_bytes(input: input, from: i + 2, range: CSI_PARAMS)
+      if input.getbyte(j)&.between?(CSI_FINAL_START, CSI_FINAL_END)
+        params = input.byteslice(i + 2, j - i - 2)
+        return [decode_csi(params: params, final: input.getbyte(j).chr), j - i + 1]
       end
-      [KeyEvent.new(key: :escape), 1]
+
+      # Cut short (torn read, or another ESC): drop what there is of it.
+      j > i + 2 ? [nil, j - i] : nil
+    end
+
+    # Index of the first byte at or after `from` that is outside `range`.
+    def skip_bytes(input:, from:, range:)
+      from += 1 while from < input.bytesize && range.cover?(input.getbyte(from))
+      from
     end
 
     # i points to ESC; input[i+1] == '['; input[i+2] == '<'. Scan to the
-    # final byte (M or m) and decode an SGR mouse event.
+    # final byte (M or m) and decode an SGR mouse event. nil if malformed.
     def parse_sgr_mouse_at(input:, i:)
-      j = i + 3
-      params_start = j
-      while j < input.bytesize
-        b = input.getbyte(j)
-        if [SGR_MOUSE_PRESS, SGR_MOUSE_RELEASE].include?(b)
-          params = input.byteslice(params_start, j - params_start)
-          final  = b.chr
-          # Well-formed SGR sequence — consume it whether or not we emit.
-          # decode_sgr_mouse returns nil for events we intentionally drop.
-          return [decode_sgr_mouse(params: params, final: final), j - i + 1]
-        end
-        # SGR mouse params are digits and ';'. Bail out if we see anything else.
-        break unless b.between?(SGR_DIGIT_START, SGR_DIGIT_END) || b == SGR_SEP
+      j = skip_bytes(input: input, from: i + 3, range: SGR_PARAMS)
+      return unless [SGR_MOUSE_PRESS, SGR_MOUSE_RELEASE].include?(input.getbyte(j))
 
-        j += 1
-      end
-      [KeyEvent.new(key: :escape), 1]
+      # Well-formed SGR sequence — consume it whether or not we emit.
+      # decode_sgr_mouse returns nil for events we intentionally drop.
+      params = input.byteslice(i + 3, j - i - 3)
+      [decode_sgr_mouse(params: params, final: input.getbyte(j).chr), j - i + 1]
     end
 
     def decode_sgr_mouse(params:, final:)
@@ -205,15 +225,28 @@ module Thaum
       end
     end
 
-    # i points to ESC; input[i+1] == 'O' (Single Shift 3).
+    # i points to ESC; input[i+1] == 'O' (Single Shift 3). Some terminals put
+    # modifier digits before the final byte (\eO2P); those are not decoded.
     def parse_ss3_at(input:, i:)
-      pos = i + 2
-      return [KeyEvent.new(key: :escape), 1] if pos >= input.bytesize
+      j = skip_bytes(input: input, from: i + 2, range: SGR_PARAMS)
+      return unless input.getbyte(j)&.between?(CSI_FINAL_START, CSI_FINAL_END)
 
-      key = Keys::SS3[input.getbyte(pos).chr]
-      key ? [KeyEvent.new(key: key), 3] : [KeyEvent.new(key: :escape), 1]
+      key = Keys::SS3[input.getbyte(j).chr] if j == i + 2
+      [key && KeyEvent.new(key: key), j - i + 1]
     end
 
+    # i points to ESC; input[i+1] == ']' (Operating System Command): a reply
+    # such as the background color, ended by BEL or ST (ESC \). Never a key.
+    # nil without a body and terminator, so Alt-] followed by typing still works.
+    def parse_osc_at(input:, i:)
+      j = skip_bytes(input: input, from: i + 2, range: OSC_BODY)
+      return if j == i + 2
+      return [nil, j - i + 1] if input.getbyte(j) == BEL
+
+      [nil, j - i + 2] if input.byteslice(j, 2) == "\e\\"
+    end
+
+    # nil for a sequence we don't decode.
     def decode_csi(params:, final:)
       case final
       when Seq::CSI_SHIFT_TAB[-1]
@@ -221,13 +254,14 @@ module Thaum
       when "~"
         parts = params.split(";")
         key   = Keys::TILDE[parts[0].to_i]
-        return KeyEvent.new(key: :escape) unless key
+        return unless key
 
         mod = parts[1]&.to_i
         mod ? KeyEvent.new(key: key, **modifier_flags(mod)) : KeyEvent.new(key: key)
       else
         key = Keys::CSI[final]
-        return KeyEvent.new(key: :escape) unless key
+        key ||= Keys::CSI_MODIFIED[final] if params.match?(KEY_MODIFIER_PARAMS)
+        return unless key
 
         if params.include?(";")
           mod = params.split(";")[1]&.to_i

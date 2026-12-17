@@ -174,6 +174,31 @@ class TestInputReader < Minitest::Test
     assert_equal [Thaum::KeyEvent.new(key: :escape)], drain
   end
 
+  def test_real_pipe_unrecognized_sequences_do_not_emit_escape
+    r, w = IO.pipe
+    @reader = Thaum::InputReader.new(input: r, queue: @queue)
+    @reader.start
+    w.write("\e[97;5u\e[a\e[25~\eOu\e[[Ax")
+    w.close
+    @reader.stop
+    r.close
+    assert_equal [Thaum::KeyEvent.new(key: "x")], drain
+  end
+
+  def test_osc_reply_split_across_chunks_is_consumed
+    @reader = Thaum::InputReader.new(input: FakeIO.new("\e]11;rgb:00", "00/0000/0000\e", "\\x"), queue: @queue)
+    @reader.start
+    @reader.stop
+    assert_equal [Thaum::KeyEvent.new(key: "x")], drain
+  end
+
+  def test_linux_console_function_key_split_across_chunks_is_consumed
+    @reader = Thaum::InputReader.new(input: FakeIO.new("\e[[", "Ax"), queue: @queue)
+    @reader.start
+    @reader.stop
+    assert_equal [Thaum::KeyEvent.new(key: "x")], drain
+  end
+
   def test_bracketed_paste_end_marker_split_across_chunks_emits_one_event
     # The closing \e[201~ marker is split: "...lo\e[20" then "1~". The marker
     # head ends mid-CSI, so read_chunk extends and the parser sees a complete
