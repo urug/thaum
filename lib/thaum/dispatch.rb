@@ -14,8 +14,8 @@ module Thaum
     module_function
 
     # Route one event popped off the main queue. Sets the dirty flag for
-    # every routed event that does not opt out (TickEvent and unknown
-    # objects are the only opt-outs).
+    # every routed event that does not opt out (TickEvent, a :move
+    # MouseEvent and unknown objects do).
     def from_queue(app:, event:)
       if quit_shortcut?(event)
         app.quit
@@ -124,7 +124,9 @@ module Thaum
       else
         dispatch_mouse_event(app: app, event: event)
       end
-      true
+      # One :move arrives per cell crossed, and most change nothing. A
+      # handler that does change state on one requests its own render.
+      event.action != :move
     end
 
     # The terminal never reports "the cursor left this rect", and the
