@@ -52,7 +52,10 @@ module Thaum
     # Rendering — override in subclass
     def render(canvas:, theme:); end
 
-    # Terminal event handlers — defaults propagate via emit
+    # Terminal event handlers — defaults propagate via emit. The app repaints
+    # after each of these events except a :move MouseEvent: an on_mouse that
+    # changes state on :move must call request_render (or set a rerenders_on
+    # attribute).
     def on_key(event)   = emit(event)
     def on_mouse(event) = emit(event)
     def on_paste(event) = emit(event)
@@ -69,6 +72,7 @@ module Thaum
     # something else, or nothing. Called by dispatch, never by the terminal.
     # A modal hears it when the pointer leaves the modal rect; a modal that
     # routes mouse events to inner Sigils itself must forward it to them.
+    # Usually triggered by a :move, so it too must request its own render.
     def on_mouse_leave; end
 
     # Framework-internal: called on unmount, right after on_unmount and
