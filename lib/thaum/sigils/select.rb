@@ -32,9 +32,10 @@ module Thaum
         item = items[item_idx] or next
         row  = canvas.row(row_idx) or break
 
-        bg = item_idx == cursor ? theme.selection : theme.bg
-        fg = item_idx == cursor ? theme.selection_fg : theme.fg
-        row.fill(bg: bg)
+        selected = item_idx == cursor
+        bg = selected ? theme.selection : theme.bg
+        fg = selected ? theme.selection_fg : theme.fg
+        row.fill(fg: fg, bg: bg, highlight: selected)
         row.text(content: item.to_s, fg: fg, bg: bg)
       end
     end

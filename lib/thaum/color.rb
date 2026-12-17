@@ -27,6 +27,11 @@ module Thaum
       bright_white: { rgb: [255, 255, 255], fg: 97, bg: 107 }
     }.freeze
 
+    # Channel levels of the xterm 256-color cube (unevenly spaced) and gray ramp.
+    CUBE_LEVELS = [0, 95, 135, 175, 215, 255].freeze
+    GRAY_LEVELS = (8..238).step(10).to_a.freeze
+    private_constant :CUBE_LEVELS, :GRAY_LEVELS
+
     def self.detect(env)
       return :none if no_color?(env)
 
@@ -44,18 +49,23 @@ module Thaum
       !value.nil? && !value.empty?
     end
 
-    def self.to_escape(color, capability:, base:)
+    # against: the background a foreground is drawn on. At 16 colors, a hex
+    # foreground that would get the same named color as a hex background
+    # takes the next nearest one instead, so the text stays readable.
+    def self.to_escape(color, capability:, base:, against: nil)
       return "" if capability == :none
       return "" if color.nil?
 
       if color.is_a?(Array)
         hex, fallback = color
-        return capability == :ansi ? to_escape(fallback, capability:, base:) : to_escape(hex, capability:, base:)
+        return to_escape(fallback, capability:, base:) if capability == :ansi
+
+        return to_escape(hex, capability:, base:, against:)
       end
 
       case color
       when Symbol then named_escape(name: color, base: base)
-      when String then hex_escape(hex: color, capability: capability, base: base)
+      when String then hex_escape(hex: color, capability: capability, base: base, against: against)
       else ""
       end
     end
@@ -69,36 +79,63 @@ module Thaum
       "\e[#{code}m"
     end
 
-    def self.hex_escape(hex:, capability:, base:)
+    def self.hex_escape(hex:, capability:, base:, against: nil)
       return "" unless hex.match?(HEX_COLOR_PATTERN)
 
-      r = hex[1..2].to_i(16)
-      g = hex[3..4].to_i(16)
-      b = hex[5..6].to_i(16)
-
+      r, g, b = hex_rgb(hex)
       case capability
       when :truecolor then "\e[#{base};2;#{r};#{g};#{b}m"
       when :"256"     then "\e[#{base};5;#{hex_to_256(r: r, g: g, b: b)}m"
-      when :ansi      then named_escape(name: hex_to_ansi(r: r, g: g, b: b), base: base)
+      when :ansi      then named_escape(name: hex_to_ansi(r: r, g: g, b: b, avoid: ansi_name(against)), base: base)
       else ""
       end
     end
 
-    def self.hex_to_256(r:, g:, b:) # rubocop:disable Naming/VariableNumber
-      # 6x6x6 color cube: 16 + 36*r6 + 6*g6 + b6
-      r6 = (r * 5.0 / 255).round
-      g6 = (g * 5.0 / 255).round
-      b6 = (b * 5.0 / 255).round
-      16 + (36 * r6) + (6 * g6) + b6
+    def self.hex_rgb(hex) = [hex[1..2], hex[3..4], hex[5..6]].map { |pair| pair.to_i(16) }
+
+    # Named color a background gets at 16 colors; nil for anything else.
+    def self.ansi_name(color)
+      return color if ANSI_16.key?(color)
+      return ansi_name(color[1]) if color.is_a?(Array)
+      return unless color.is_a?(String) && color.match?(HEX_COLOR_PATTERN)
+
+      r, g, b = hex_rgb(color)
+      hex_to_ansi(r: r, g: g, b: b)
     end
 
-    def self.hex_to_ansi(r:, g:, b:)
-      ANSI_16.min_by do |_name, info|
+    # Nearest entry in the fixed part of the xterm palette: the 6x6x6 cube
+    # (16-231) or the gray ramp (232-255).
+    def self.hex_to_256(r:, g:, b:) # rubocop:disable Naming/VariableNumber
+      rgb = [r, g, b]
+      [nearest_cube_entry(rgb), nearest_gray_entry(rgb)].min_by do |_index, entry|
+        rgb.zip(entry).sum { |want, have| (want - have)**2 }
+      end.first
+    end
+
+    # Both return [palette index, [r, g, b]].
+    def self.nearest_cube_entry(rgb)
+      steps = rgb.map { |channel| nearest_step(CUBE_LEVELS, channel) }
+      [16 + (36 * steps[0]) + (6 * steps[1]) + steps[2], CUBE_LEVELS.values_at(*steps)]
+    end
+
+    # The gray nearest the channel mean is the nearest gray.
+    def self.nearest_gray_entry(rgb)
+      step = nearest_step(GRAY_LEVELS, rgb.sum / 3.0)
+      [232 + step, [GRAY_LEVELS[step]] * 3]
+    end
+
+    def self.nearest_step(levels, value)
+      levels.each_index.min_by { |idx| (levels[idx] - value).abs }
+    end
+
+    def self.hex_to_ansi(r:, g:, b:, avoid: nil)
+      ANSI_16.except(avoid).min_by do |_name, info|
         ar, ag, ab = info[:rgb]
         ((r - ar)**2) + ((g - ag)**2) + ((b - ab)**2)
       end.first
     end
 
-    private_class_method :no_color?, :named_escape, :hex_escape, :hex_to_256, :hex_to_ansi # rubocop:disable Naming/VariableNumber
+    private_class_method :no_color?, :named_escape, :hex_escape, :hex_to_256, :hex_to_ansi, # rubocop:disable Naming/VariableNumber
+                         :hex_rgb, :ansi_name, :nearest_cube_entry, :nearest_gray_entry, :nearest_step
   end
 end

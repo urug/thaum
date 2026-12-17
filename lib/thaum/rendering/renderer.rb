@@ -4,6 +4,10 @@ module Thaum
   # Renders a Buffer to a terminal output stream using ANSI escape sequences.
   module Rendering
     class Renderer
+      # Capabilities whose palette can make a highlighted cell look like its
+      # neighbors, so highlight is drawn as reverse video.
+      REVERSE_HIGHLIGHT = %i[ansi none].freeze
+
       def initialize(output: $stdout, capability: :truecolor)
         @output = output
         @out = +""
@@ -97,7 +101,10 @@ module Thaum
         @out << Seq::DIM       if style.dim
         @out << Seq::ITALIC    if style.italic
         @out << Seq::UNDERLINE if style.underline
-        @out << Color.to_escape(style.fg, capability: @capability, base: 38) if style.fg
+        @out << Seq::REVERSE   if style.highlight && REVERSE_HIGHLIGHT.include?(@capability)
+        # A cell whose fg is its bg (a solid block) keeps that color.
+        against = style.bg unless style.fg == style.bg
+        @out << Color.to_escape(style.fg, capability: @capability, base: 38, against: against) if style.fg
         @out << Color.to_escape(style.bg, capability: @capability, base: 48) if style.bg
       end
     end

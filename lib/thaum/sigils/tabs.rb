@@ -49,9 +49,10 @@ module Thaum
     def draw_tab(canvas:, label:, idx:, x:, theme:)
       cell  = " #{label} "
       width = Thaum.display_width(cell)
-      bg    = idx == @active ? theme.selection : theme.bar_bg
-      fg    = idx == @active ? theme.selection_fg : theme.fg
-      canvas.fill(bg: bg, x: x, width: width)
+      active = idx == @active
+      bg     = active ? theme.selection : theme.bar_bg
+      fg     = active ? theme.selection_fg : theme.fg
+      canvas.fill(fg: fg, bg: bg, x: x, width: width, highlight: active)
       canvas.text(content: cell, x: x, fg: fg, bg: bg)
       width
     end

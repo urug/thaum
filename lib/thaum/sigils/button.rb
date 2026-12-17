@@ -57,7 +57,7 @@ module Thaum
 
     def render(canvas:, theme:)
       fg, bg = colors(theme)
-      canvas.fill(bg: bg) if bg
+      canvas.fill(fg: fg, bg: bg, highlight: true) if bg
       canvas.text(content: @label, fg: fg, bg: bg, align: :center)
     end
 

@@ -174,4 +174,56 @@ class TestRenderer < Minitest::Test
     resets = @output.string.scan("\e[0m").size
     assert resets <= 1, "plain buffer should have at most 1 reset (trailing), got #{resets}"
   end
+
+  # --- Style: highlight ---
+
+  def highlighted_output(capability)
+    out = StringIO.new
+    b = buf(width: 1, height: 1)
+    b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(fg: "#cdd6f4", bg: "#313244", highlight: true))
+    Thaum::Rendering::Renderer.new(output: out, capability: capability).render(b)
+    out.string
+  end
+
+  def test_highlight_reverses_video_at_16_colors_and_without_color
+    assert_includes highlighted_output(:ansi), "\e[7m"
+    assert_includes highlighted_output(:none), "\e[7m"
+  end
+
+  def test_highlight_changes_nothing_at_truecolor_and_256_colors
+    refute_includes highlighted_output(:truecolor), "\e[7m"
+    refute_includes highlighted_output(:"256"), "\e[7m"
+  end
+
+  # --- Style: colors at 16 colors ---
+
+  def test_text_never_takes_the_named_color_of_its_background_at_16_colors
+    out = StringIO.new
+    b = buf(width: 1, height: 1)
+    b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(fg: "#616e88", bg: "#2e3440"))
+    Thaum::Rendering::Renderer.new(output: out, capability: :ansi).render(b)
+
+    assert_includes out.string, "\e[100m"
+    refute_includes out.string, "\e[90m"
+  end
+
+  def test_a_cell_whose_fg_and_bg_are_the_same_color_keeps_it_at_16_colors
+    out = StringIO.new
+    b = buf(width: 1, height: 1)
+    b.set(x: 0, y: 0, char: " ", style: Thaum::Rendering::Style.new(fg: "#89b4fa", bg: "#89b4fa", highlight: true))
+    Thaum::Rendering::Renderer.new(output: out, capability: :ansi).render(b)
+
+    assert_includes out.string, "\e[37m"
+    assert_includes out.string, "\e[47m"
+  end
+
+  def test_highlight_ends_at_the_first_cell_without_it
+    out = StringIO.new
+    b = buf(width: 2, height: 1)
+    b.set(x: 0, y: 0, char: "A", style: Thaum::Rendering::Style.new(highlight: true))
+    b.set(x: 1, y: 0, char: "B", style: Thaum::Rendering::Style.new)
+    Thaum::Rendering::Renderer.new(output: out, capability: :none).render(b)
+
+    assert_includes out.string, "\e[7mA\e[0mB"
+  end
 end

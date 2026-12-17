@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/terminal_palette"
 
 class TestColor < Minitest::Test
+  include TerminalPalette
+
   # --- Capability detection ---
 
   def test_detect_truecolor_via_colorterm
@@ -61,6 +64,38 @@ class TestColor < Minitest::Test
     assert_match(/\A\e\[38;5;\d+m\z/, out)
   end
 
+  def test_hex_on_256_maps_every_cube_level_to_its_own_index
+    [0x00, 0x5f, 0x87, 0xaf, 0xd7, 0xff].each_with_index do |level, idx|
+      hex = hex_string([level, 0, 0])
+
+      assert_equal "\e[48;5;#{16 + (36 * idx)}m", Thaum::Color.to_escape(hex, capability: :"256", base: 48), hex
+    end
+  end
+
+  def test_hex_on_256_uses_the_gray_ramp
+    assert_equal "\e[48;5;232m", Thaum::Color.to_escape("#080808", capability: :"256", base: 48)
+    assert_equal "\e[48;5;235m", Thaum::Color.to_escape("#1e1e2e", capability: :"256", base: 48)
+    assert_equal "\e[48;5;237m", Thaum::Color.to_escape("#313244", capability: :"256", base: 48)
+    assert_equal "\e[48;5;255m", Thaum::Color.to_escape("#eeeeee", capability: :"256", base: 48)
+  end
+
+  def test_hex_on_256_keeps_black_and_white_at_the_cube_corners
+    assert_equal "\e[48;5;16m",  Thaum::Color.to_escape("#000000", capability: :"256", base: 48)
+    assert_equal "\e[48;5;231m", Thaum::Color.to_escape("#ffffff", capability: :"256", base: 48)
+  end
+
+  # Compares distances, not indices: some colors are equally far from two entries.
+  def test_hex_on_256_is_never_farther_than_the_nearest_palette_entry
+    levels = (0..255).step(15).to_a
+    levels.product(levels, levels) do |rgb|
+      hex    = hex_string(rgb)
+      chosen = Thaum::Color.to_escape(hex, capability: :"256", base: 48)[/5;(\d+)m/, 1].to_i
+      best   = XTERM_256.each_value.map { |entry| distance(entry, rgb) }.min
+
+      assert_equal best, distance(XTERM_256.fetch(chosen), rgb), "#{hex} mapped to #{chosen}"
+    end
+  end
+
   # --- to_escape: ansi capability ---
 
   def test_hex_on_ansi_maps_to_nearest_named
@@ -74,6 +109,27 @@ class TestColor < Minitest::Test
 
   def test_hex_on_ansi_black_maps_to_black
     assert_equal "\e[30m", Thaum::Color.to_escape("#000000", capability: :ansi, base: 38)
+  end
+
+  def test_hex_on_ansi_avoids_the_named_color_of_against
+    assert_equal "\e[90m", Thaum::Color.to_escape("#616e88", capability: :ansi, base: 38)
+    refute_equal "\e[90m", Thaum::Color.to_escape("#616e88", capability: :ansi, base: 38, against: "#2e3440")
+  end
+
+  def test_against_accepts_a_named_background_or_a_fallback_pair
+    refute_equal "\e[90m", Thaum::Color.to_escape("#616e88", capability: :ansi, base: 38, against: :bright_black)
+    refute_equal "\e[90m",
+                 Thaum::Color.to_escape("#616e88", capability: :ansi, base: 38, against: ["#000000", :bright_black])
+  end
+
+  def test_against_changes_nothing_when_the_colors_already_differ
+    assert_equal Thaum::Color.to_escape("#cdd6f4", capability: :ansi, base: 38),
+                 Thaum::Color.to_escape("#cdd6f4", capability: :ansi, base: 38, against: "#1e1e2e")
+  end
+
+  def test_against_changes_nothing_above_16_colors
+    assert_equal Thaum::Color.to_escape("#616e88", capability: :"256", base: 38),
+                 Thaum::Color.to_escape("#616e88", capability: :"256", base: 38, against: "#2e3440")
   end
 
   # --- to_escape: none capability ---
@@ -121,4 +177,8 @@ class TestColor < Minitest::Test
     assert_equal "", Thaum::Color.to_escape("not a color", capability: :truecolor, base: 38)
     assert_equal "", Thaum::Color.to_escape(nil, capability: :truecolor, base: 38)
   end
+
+  private
+
+  def distance(one, other) = one.zip(other).sum { |a, b| (a - b)**2 }
 end

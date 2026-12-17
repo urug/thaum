@@ -75,7 +75,7 @@ module Thaum
         selected = file_idx == @cursor
         bg = selected ? theme.selection : theme.bg
         fg = selected ? theme.selection_fg : theme.fg
-        row.fill(bg: bg)
+        row.fill(fg: fg, bg: bg, highlight: selected)
         row.text(content: format_cells(cells: row_data, widths: widths), fg: fg, bg: bg)
       end
     end

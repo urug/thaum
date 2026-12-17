@@ -28,6 +28,7 @@ module Thaum
     DIM       = "\e[2m"
     ITALIC    = "\e[3m"
     UNDERLINE = "\e[4m"
+    REVERSE   = "\e[7m"
 
     # Select Graphic Rendition (SGR) named color codes
     FG = {
