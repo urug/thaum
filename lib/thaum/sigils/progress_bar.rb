@@ -51,7 +51,7 @@ module Thaum
 
     def render_determinate(canvas:, theme:)
       filled = (@value.clamp(0.0, 1.0) * canvas.width).round
-      canvas.fill(bg: theme.accent, width: filled) if filled.positive?
+      canvas.fill(fg: theme.accent, bg: theme.accent, width: filled, highlight: true) if filled.positive?
     end
 
     def render_indeterminate(canvas:, theme:)
@@ -59,7 +59,7 @@ module Thaum
       start = (@offset % span) - INDETERMINATE_BLOCK_WIDTH
       x     = [start, 0].max
       w     = [INDETERMINATE_BLOCK_WIDTH - (x - start), canvas.width - x].min
-      canvas.fill(bg: theme.accent, x: x, width: w) if w.positive?
+      canvas.fill(fg: theme.accent, bg: theme.accent, x: x, width: w, highlight: true) if w.positive?
     end
   end
 end

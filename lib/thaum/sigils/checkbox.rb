@@ -39,7 +39,7 @@ module Thaum
     def render(canvas:, theme:)
       canvas.fill(bg: theme.bg)
       fg = focused? ? theme.accent : theme.fg
-      canvas.text(content: "#{mark} #{@label}".rstrip, fg: fg, bg: theme.bg)
+      canvas.text(content: "#{mark} #{@label}".rstrip, fg: fg, bg: theme.bg, highlight: focused?)
     end
 
     private

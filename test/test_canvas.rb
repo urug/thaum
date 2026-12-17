@@ -235,4 +235,27 @@ class TestCanvas < Minitest::Test
     assert_equal 6, result[:width]
     assert_equal 1, result[:height]
   end
+
+  def test_fill_and_text_set_highlight
+    @canvas.fill(bg: :blue, width: 2, highlight: true)
+    @canvas.text(content: "x", x: 3, highlight: true)
+
+    assert @buf.cell(x: 1, y: 0).style.highlight
+    assert @buf.cell(x: 3, y: 0).style.highlight
+    refute @buf.cell(x: 2, y: 0).style.highlight
+  end
+
+  def test_drawing_without_highlight_keeps_the_cells_highlight
+    @canvas.fill(bg: :blue, highlight: true)
+    @canvas.text(content: "x", fg: :white)
+
+    assert @buf.cell(x: 0, y: 0).style.highlight
+  end
+
+  def test_highlight_false_clears_it
+    @canvas.fill(bg: :blue, highlight: true)
+    @canvas.fill(bg: :blue, highlight: false)
+
+    refute @buf.cell(x: 0, y: 0).style.highlight
+  end
 end

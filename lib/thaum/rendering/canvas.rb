@@ -30,7 +30,8 @@ module Thaum
       def height = @rect.height
 
       # Fills the local region (x, y, width, height), clipped to this canvas.
-      def fill(char: " ", fg: nil, bg: nil, x: 0, y: 0, width: @rect.width, height: @rect.height)
+      # highlight: true or false sets Style#highlight; nil keeps each cell's.
+      def fill(char: " ", fg: nil, bg: nil, x: 0, y: 0, width: @rect.width, height: @rect.height, highlight: nil)
         char = Glyphs.sanitize(char)
         cols = [x, 0].max...[x + width, @rect.width].min
         rows = [y, 0].max...[y + height, @rect.height].min
@@ -38,7 +39,8 @@ module Thaum
           cols.each do |lx|
             cx = @rect.x + lx
             cy = @rect.y + ly
-            @buffer.set(x: cx, y: cy, char: char, style: blend_style(cx: cx, cy: cy, fg: fg, bg: bg))
+            @buffer.set(x: cx, y: cy, char: char,
+                        style: blend_style(cx: cx, cy: cy, fg: fg, bg: bg, highlight: highlight))
           end
         end
       end
@@ -48,11 +50,12 @@ module Thaum
       # replaced with visible placeholders (see Glyphs.sanitize) so content
       # can never write raw escape sequences to the terminal.
 
-      def text(content:, fg: nil, bg: nil, x: 0, y: 0, align: :left, wrap: :none, **_opts)
+      def text(content:, fg: nil, bg: nil, x: 0, y: 0, align: :left, wrap: :none, highlight: nil, **_opts)
         if content.is_a?(Array)
           draw_styled_runs(runs: content, x: x, y: y, align: align)
         else
-          draw_string_text(content: content.to_s, x: x, y: y, align: align, wrap: wrap, fg: fg, bg: bg)
+          draw_string_text(content: content.to_s, x: x, y: y, align: align, wrap: wrap,
+                           style: { fg: fg, bg: bg, highlight: highlight })
         end
       end
 
@@ -145,7 +148,7 @@ module Thaum
         wrap_lines(text: content, width: width)
       end
 
-      def draw_string_text(content:, x:, y:, align:, wrap:, fg:, bg:)
+      def draw_string_text(content:, x:, y:, align:, wrap:, style:)
         lines = layout_lines(content: content, wrap: wrap, width: @rect.width - x)
 
         lines.each_with_index do |line, dy|
@@ -155,7 +158,7 @@ module Thaum
 
           cy = @rect.y + row_y
           bx = align_offset(line: line, available_width: @rect.width - x, align: align, x: x)
-          draw_clusters(str: line, bx: bx, cy: cy) { |cx| blend_style(cx: cx, cy: cy, fg: fg, bg: bg) }
+          draw_clusters(str: line, bx: bx, cy: cy) { |cx| blend_style(cx: cx, cy: cy, **style) }
         end
       end
 
@@ -177,12 +180,13 @@ module Thaum
       # Compose a Style by overlaying explicitly-set fg/bg onto the cell's
       # current style. nil means "inherit." This makes layered draws compose:
       # fill bg, then text fg, keeps bg. Per DECISIONS.md 2026-06-10.
-      def blend_style(cx:, cy:, fg:, bg:)
-        return nil if fg.nil? && bg.nil?
-        return Style.new(fg: fg, bg: bg) unless @buffer.cover?(x: cx, y: cy)
+      def blend_style(cx:, cy:, fg:, bg:, highlight: nil)
+        return nil if fg.nil? && bg.nil? && highlight.nil?
+        return Style.new(fg: fg, bg: bg, highlight: highlight || false) unless @buffer.cover?(x: cx, y: cy)
 
         existing = @buffer.cell(x: cx, y: cy).style
-        existing.with(fg: fg || existing.fg, bg: bg || existing.bg)
+        existing.with(fg: fg || existing.fg, bg: bg || existing.bg,
+                      highlight: highlight.nil? ? existing.highlight : highlight)
       end
 
       def draw_styled_runs(runs:, x:, y:, align:)
