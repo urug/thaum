@@ -200,8 +200,8 @@ class TestTreeViewAsync < Minitest::Test
     press(:right)
     @tree.roots = [@after]
 
-    refute @tree.loading?(@remote)
     refute @tree.loaded(@remote, kids("a"))
+    refute @tree.loading?(@remote)
     assert_nil @remote.children
     assert_equal [@after], @tree.visible_nodes
   end
@@ -227,6 +227,39 @@ class TestTreeViewAsync < Minitest::Test
     refute @tree.loaded(@remote, kids("a"))
     assert_nil fresh.children
     refute @tree.loading?(fresh)
+  end
+
+  # Copilot on #66: a pending node removed by roots= and put back as the same
+  # object must not get a second request whose result races the first.
+  def test_a_node_removed_and_reinserted_while_loading_keeps_its_one_request
+    press(:right)
+    @tree.roots = [@after]
+    @tree.roots = [@remote, @after]
+    @tree.expand(@remote)
+
+    assert_equal [@remote], @requests, "no second fetch while the first is in flight"
+    assert @tree.loaded(@remote, kids("a"))
+    assert_equal %w[a], @remote.children.map(&:label)
+  end
+
+  # Navigation must not scan the rows for the cursor on every keypress.
+  def test_moving_the_cursor_does_not_scan_the_rows
+    many  = Array.new(2_000) { |i| Node.new(label: "n#{i}", children: []) }
+    t     = Thaum::TreeView.new(roots: many)
+    calls = 0
+    many.each do |n|
+      n.define_singleton_method(:equal?) do |other|
+        calls += 1
+        super(other)
+      end
+    end
+    t.current = many[1_500]
+    t.visible_nodes # build the row cache
+    calls = 0 # current= walks the tree once; count only the keypresses
+
+    10.times { t.on_key(Thaum::KeyEvent.new(key: :down)) }
+    assert_same many[1_510], t.current
+    assert_operator calls, :<, 100
   end
 
   # The guard holds even when the node leaves without roots= (roots mutated

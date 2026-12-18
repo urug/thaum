@@ -42,15 +42,11 @@ module Thaum
 
       def loading_nodes = @loading_nodes ||= Set.new.compare_by_identity
 
-      # After roots=: a load for a node that left the tree can't land.
-      # finish_loading checks this too; pruning keeps the set from growing.
-      def forget_detached_loads
-        @loading_nodes = Set.new.compare_by_identity.merge(loading_nodes.select { |n| path_of(n) })
-      end
-
       # Ends node's load; true when the result should be applied. A node no
       # longer in the tree (its roots were replaced, say) is detached, and
-      # its late result is dropped rather than written into it.
+      # its late result is dropped rather than written into it. roots= leaves
+      # the load pending, so a node put back before its result arrives still
+      # has exactly one request in flight, and takes that result.
       def finish_loading(node)
         loading_nodes.delete?(node) && !path_of(node).nil?
       end

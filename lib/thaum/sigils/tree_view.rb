@@ -132,7 +132,6 @@ module Thaum
       @roots    = new_roots
       @expanded = kept.expanded
       @current  = kept.current
-      forget_detached_loads
       invalidate_rows
       @offset = @offset.clamp(0, [visible_rows.length - @height, 0].max)
       @follow = true
@@ -228,9 +227,8 @@ module Thaum
     end
 
     def move(delta)
-      rows  = node_rows
-      index = rows.index { |r| r.node.equal?(@current) } || 0
-      move_to((index + delta).clamp(0, [rows.length - 1, 0].max))
+      index = row_cache.node_index(@current) || 0
+      move_to((index + delta).clamp(0, [node_rows.length - 1, 0].max))
     end
 
     def move_to(index)
@@ -327,9 +325,10 @@ module Thaum
 
     # The rows a tree shows, flattened in display order, and the index of the
     # first row for each Node. Built in one walk of the expanded Nodes. A
-    # loading node that is expanded gets a placeholder row (node: nil).
+    # loading node that is expanded gets a placeholder row (node: nil);
+    # node_rows and node_index leave placeholders out, for the cursor.
     class Rows
-      attr_reader :list
+      attr_reader :list, :node_rows
 
       def initialize(roots:, expanded:, loading:)
         @expanded = expanded
@@ -339,11 +338,14 @@ module Thaum
         @list  = list.freeze
         @index = {}.compare_by_identity
         list.each_with_index { |row, i| @index[row.node] ||= i if row.node }
+        @node_rows  = list.select(&:node).freeze
+        @node_index = {}.compare_by_identity
+        @node_rows.each_with_index { |row, i| @node_index[row.node] ||= i }
       end
 
       def index(node) = @index[node]
 
-      def node_rows = @node_rows ||= @list.select(&:node).freeze
+      def node_index(node) = @node_index[node]
 
       private
 
