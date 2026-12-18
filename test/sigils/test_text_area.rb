@@ -305,6 +305,8 @@ class TestTextArea < Minitest::Test
     assert_equal [5, 1], cursor
   end
 
+  # One horizontal offset for the whole view, as in a non-wrapping editor:
+  # "short" ends before column 6, so its row is blank.
   def test_scrolls_horizontally_to_keep_cursor_visible
     a = focused(area(value: "short\nabcdefghijklmno"))
     buffer, cursor = render(a, width: 10, height: 2)
