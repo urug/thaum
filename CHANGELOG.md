@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `StatusBar#segments=` no longer repaints when assigned an equal value. After mutating `segments` in place, call `request_render`.
 - Mouse tracking is any-event, so `on_mouse` now receives `:move` whenever the pointer moves. A handler that treats every mouse event as a press or drag must check `event.action`.
 - Placing one Sigil instance in two regions of the same `partition` raises `LayoutError` (it used to leave the first region blank). Give each region its own instance, e.g. with `sigil(key) { ... }`.
+- A `partition` that raises no longer propagates out of an explicit `repartition`: the error is logged and the previous tree, rect and focus are kept. Code that rescued around `repartition` stops seeing the error; check the log (`Thaum.run(app, log: path)`) instead.
 
 ### Added
 
