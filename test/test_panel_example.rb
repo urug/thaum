@@ -11,7 +11,7 @@ class TestPanelExample < Minitest::Test
 
   def test_renders_the_joined_grid
     run_app do |h|
-      assert_snapshot(actual: h.text, name: "panel_example")
+      assert_snapshot(actual: h.text, name: "panel/example")
       rows = h.text.split("\n")
       assert_match(/\A┌ Languages ─+┬ Options ─+┐\z/, rows[0])
       assert(rows.any? { |row| row =~ /\A├ Detail ─+┼ Keys ─+┤\z/ })

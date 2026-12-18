@@ -38,7 +38,7 @@ class TestPanel < Minitest::Test
   def test_title_sits_in_the_top_edge
     panel = Thaum::Panel.new(child: text("body"), title: "Box")
     run_host(fill(panel), cols: 12, rows: 4) do |h|
-      assert_snapshot(actual: h.text, name: "panel_titled")
+      assert_snapshot(actual: h.text, name: "panel/titled")
       assert_equal "┌ Box ─────┐", rows_of(h).first
     end
   end
@@ -185,7 +185,7 @@ class TestPanel < Minitest::Test
       end
     end
     run_host(layout, cols: 7, rows: 5) do |h|
-      assert_snapshot(actual: h.text, name: "panel_grid")
+      assert_snapshot(actual: h.text, name: "panel/grid")
       assert_equal ["┌──┬──┐", "│1 │2 │", "├──┼──┤", "│3 │4 │", "└──┴──┘"], rows_of(h)
     end
   end
