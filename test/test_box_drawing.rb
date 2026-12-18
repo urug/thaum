@@ -287,16 +287,22 @@ class TestBoxDrawing < Minitest::Test
     assert_equal "╔", M.merge(existing: "┃", incoming: "╔")
   end
 
-  # Merge is a per-direction max, so it is symmetric; only the
-  # incoming-wins fallback depends on order.
-  def test_merge_is_commutative_wherever_a_glyph_exists
+  # Every pair, both orders, against the table: the glyph for the
+  # per-direction max, or for that with heavy drawn light. Only a pair
+  # with neither falls back to the incoming char, so only it depends on
+  # order.
+  def test_every_pair_merges_to_the_table_glyph_in_either_order
     M::SEGMENTS.keys.repeated_permutation(2).each do |a, b|
-      ab = M.merge(existing: a, incoming: b)
-      ba = M.merge(existing: b, incoming: a)
-      next if ab == b && ba == a && a != b && M::SEGMENTS[a] != M::SEGMENTS[b]
+      expected = table_glyph(a, b)
 
-      assert_equal ab, ba, "#{a} + #{b}"
+      assert_equal expected || b, M.merge(existing: a, incoming: b), "#{a} + #{b}"
+      assert_equal expected || a, M.merge(existing: b, incoming: a), "#{b} + #{a}" if expected
     end
+  end
+
+  def table_glyph(a, b)
+    merged = [M::SEGMENTS[a], M::SEGMENTS[b]].transpose.map(&:max)
+    M::GLYPH_FROM_SEGMENTS[merged] || M::GLYPH_FROM_SEGMENTS[merged.map { |w| w == 2 ? 1 : w }]
   end
 
   def test_same_direction_heavy_meets_double_promotes_to_double
