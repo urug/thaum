@@ -61,6 +61,7 @@ require_relative "thaum/sigils/progress_bar"
 require_relative "thaum/sigils/checkbox"
 require_relative "thaum/sigils/status_bar"
 require_relative "thaum/sigils/tabs"
+require_relative "thaum/codex/events"
 require_relative "thaum/codex"
 
 module Thaum

@@ -15,6 +15,114 @@ module Thaum
       base.extend(ClassMethods)
     end
 
+    # Most entries `history` keeps; the oldest is dropped past this.
+    HISTORY_LIMIT = 100
+
+    # --- Queries ---
+
+    def current_page_name = (@current_page_name ||= self.class.page_names.first)
+
+    # The current page instance, built on its first visit.
+    def current_page
+      name = current_page_name or return
+      codex_built_pages[name] ||= build_page(name)
+    end
+
+    # Page names, oldest first, excluding the current page.
+    def history = codex_history.dup
+
+    def first_page? = at_end?(:first)
+    def last_page?  = at_end?(:last)
+
+    # --- Verbs (each returns the new page's name, or nil when it did not turn) ---
+
+    def turn_to(page:, remember: true)
+      ensure_page!(page)
+      turn(page, push: remember)
+    end
+
+    def turn_next  = turn_by(1)
+    def turn_prev  = turn_by(-1)
+    def turn_first = turn(self.class.page_names.first, push: true)
+    def turn_last  = turn(self.class.page_names.last, push: true)
+
+    def back
+      dest = codex_history.last or return
+
+      codex_history.pop
+      change_page(current_page_name, dest, push: false)
+      dest
+    end
+
+    # --- Hooks ---
+
+    # Runs after every turn, before TurnedEvent is emitted. Override to
+    # update chrome.
+    def on_turned(from:, to:); end
+
+    # The default background: the current page filling the Codex's rect.
+    def partition
+      vertical { region(height: :fill) { current_page } }
+    end
+
+    private
+
+    def codex_built_pages = (@codex_built_pages ||= {})
+    def codex_history     = (@codex_history ||= [])
+
+    def build_page(name)
+      source = self.class.codex_page_table.fetch(name)
+      source.is_a?(Proc) ? instance_exec(&source) : source.new
+    end
+
+    def ensure_page!(name)
+      names = self.class.page_names
+      return if names.include?(name)
+
+      raise MissingPageError, "#{self.class.codex_label} has no page #{name.inspect}; " \
+                              "declared pages: #{names.inspect}"
+    end
+
+    def at_end?(which)
+      names = self.class.page_names
+      !self.class.wraps_around? && !names.empty? && current_page_name == names.public_send(which)
+    end
+
+    def turn_by(delta)
+      names = self.class.page_names
+      idx = names.index(current_page_name) or return
+      target = idx + delta
+      target %= names.size if self.class.wraps_around?
+      return unless target.between?(0, names.size - 1)
+
+      turn(names[target], push: true)
+    end
+
+    def turn(dest, push:)
+      return if dest.nil? || dest == current_page_name
+
+      change_page(current_page_name, dest, push:)
+      dest
+    end
+
+    # Make `dest` current. Before the first mount this only sets the start
+    # page: no history, no repartition, no hook, no event.
+    def change_page(from, dest, push:)
+      return @current_page_name = dest if @thaum_mounted.nil?
+
+      push_history(from) if push
+      @current_page_name = dest
+      repartition
+      @thaum_app&.request_render
+      Thaum.safe_invoke("#{self.class}#on_turned") { on_turned(from:, to: dest) }
+      emit(TurnedEvent.new(from:, to: dest))
+    end
+
+    def push_history(name)
+      codex_history << name
+      codex_history.shift while codex_history.size > HISTORY_LIMIT
+    end
+
     # Page declarations, recorded on the class.
     module ClassMethods
       # Declare pages by class, built with no arguments on first visit.
