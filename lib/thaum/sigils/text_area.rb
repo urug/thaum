@@ -37,6 +37,7 @@ module Thaum
       @row = @lines.length - 1
       @col = clusters(@row).length
       @goal = nil
+      request_render
     end
 
     def clear = self.value = ""
@@ -68,7 +69,9 @@ module Thaum
     end
 
     def render(canvas:, theme:)
-      @page = [canvas.height, 1].max
+      return unless canvas.width.positive? && canvas.height.positive?
+
+      @page = canvas.height
       scroll_into_view(canvas.width, canvas.height)
       canvas.fill(bg: theme.input_bg)
       canvas.height.times do |y|

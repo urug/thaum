@@ -72,6 +72,15 @@ class TestTextArea < Minitest::Test
     assert_equal [1, 3], a.cursor
   end
 
+  def test_value_setter_and_clear_request_a_render
+    a = area(value: "x")
+    renders = 0
+    a.define_singleton_method(:request_render) { renders += 1 }
+    a.value = "y"
+    a.clear
+    assert_equal 2, renders
+  end
+
   # --- Editing ---
 
   def test_typing_inserts_at_cursor
@@ -234,6 +243,17 @@ class TestTextArea < Minitest::Test
     assert_equal "a", a.value
   end
 
+  # Shift is not a shortcut modifier here (Shift+letter inserts), so
+  # Shift-Enter starts a line like Enter. Apps can make it a submit key.
+  def test_shift_enter_inserts_a_newline_unless_it_is_a_submit_key
+    assert_equal "a\n", press(area(value: "a"), key(:enter, shift: true)).value
+
+    a = area(value: "a", submit_keys: [key(:enter, shift: true)])
+    emitted = recording_emits(a)
+    press(a, key(:enter, shift: true))
+    assert_equal [Thaum::TextArea::SubmittedEvent.new(value: "a")], emitted
+  end
+
   def test_tab_and_modified_chars_bubble_without_editing
     a = area(value: "a")
     emitted = recording_emits(a)
@@ -312,6 +332,16 @@ class TestTextArea < Minitest::Test
     buffer, cursor = render(a, width: 10, height: 2)
     assert_snapshot(actual: buffer.to_text_snapshot, name: "text_area/scrolled_right")
     assert_equal [9, 1], cursor
+  end
+
+  def test_zero_sized_region_sets_no_cursor
+    a = focused(area(value: "ab\ncd"))
+    [[0, 3], [3, 0]].each do |width, height|
+      buffer = Thaum::Rendering::Buffer.new(width: 10, height: 3)
+      canvas = Thaum::Rendering::Canvas.new(buffer:, rect: Thaum::Rect.new(x: 5, y: 1, width:, height:))
+      a.render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+      assert_nil buffer.cursor, "#{width}x#{height} region must not place the cursor"
+    end
   end
 
   def test_cursor_after_wide_characters
