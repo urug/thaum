@@ -16,7 +16,7 @@ Compose full-screen TUI apps from a few parts:
 
 - **App** — top-level container that owns layout, focus, and event handling
 - **Layout** — vertical/horizontal split DSL (`region(height: 3)`, `region(width: :fill)`, …)
-- **Sigil** — focusable, renderable leaf component (`Text`, `TextInput`, `Select`, `Button`, `ScrollView`, `Table`, `Spinner`, `ProgressBar`, `Checkbox`, `Tabs`, `StatusBar`, `Spacer`)
+- **Sigil** — focusable, renderable leaf component (`Text`, `TextInput`, `TextArea`, `Select`, `Button`, `ScrollView`, `Table`, `Spinner`, `ProgressBar`, `Checkbox`, `Tabs`, `StatusBar`, `Spacer`)
 - **Octagram** — composite that contains sigils and presents itself as a distributable component
 
 Features:
@@ -123,7 +123,7 @@ bundle exec ruby examples/octagram_picker.rb # picker packaged as an Octagram
 bundle exec ruby examples/codex.rb           # pages, history, consult/answer
 ```
 
-Per-sigil demos: `text.rb`, `text_input.rb`, `select.rb`, `checkbox.rb`, `tabs.rb`, `spinner.rb`, `progress_bar.rb`, `scroll_view.rb`, `table.rb`, `status_bar.rb` (`Button` is covered by `button_mouse.rb`).
+Per-sigil demos: `text.rb`, `text_input.rb`, `text_area.rb`, `select.rb`, `checkbox.rb`, `tabs.rb`, `spinner.rb`, `progress_bar.rb`, `scroll_view.rb`, `table.rb`, `status_bar.rb` (`Button` is covered by `button_mouse.rb`).
 
 The `Thaum.log` dev log console (`examples/log_reader.rb` + `examples/log_generator.rb`) is documented in [docs/logging.md](docs/logging.md).
 
