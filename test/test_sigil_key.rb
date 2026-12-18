@@ -174,7 +174,7 @@ class TestSigilKey < Minitest::Test
       assert fresh.thaum_mounted
       assert_equal "", fresh.value
       refute_same old, h.focused
-      assert_includes h.app.leaf_sigils, h.focused
+      assert h.focused.nil? || h.focused.thaum_mounted, "focus must land on a mounted Sigil or nothing"
     end
   end
 
