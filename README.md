@@ -189,7 +189,8 @@ token or a raw color. A token is a Symbol naming a `Theme` member, such as
 render, so switching themes recolors them. A raw color is a `"#rrggbb"` String
 or a `["#rrggbb", :ansi_name]` pair, where the ANSI name is used at 16 colors.
 `LogView#append(style:)` takes a `Rendering::Style`, or a token used as the
-foreground.
+foreground. A Text over a colored surface can match it with `bg:` (e.g.
+`Text.new(content: "Ready", bg: :bar_bg)`), and `fg:` sets its text color.
 
 `Canvas` and `Rendering::Style` have no theme, so they only take raw colors.
 There, a Symbol is an ANSI color name (`Style.new(fg: :red)`). In a Sigil
