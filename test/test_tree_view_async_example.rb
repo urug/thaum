@@ -9,6 +9,7 @@ require_relative "../examples/tree_view_async"
 class TestTreeViewAsyncExample < Minitest::Test
   # Holds posted Action work until run_all, so a test can look at the tree
   # while a load is still in flight. The Harness's own pool runs it inline.
+  # Mimics only `post { }`, the one call Thaum::Action makes on its pool.
   class DeferredPool
     def initialize = @jobs = []
     def post(&job) = @jobs << job
