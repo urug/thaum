@@ -18,11 +18,14 @@ module Thaum
       # rather than by expecting the block to re-run. A block that raises
       # caches nothing. A key left out of a pass keeps its instance, so a
       # conditionally shown node comes back with its state; `forget` drops one.
+      #
+      # Without a block it only looks the key up, so a handler can write
+      # `sigil(:name).value`. Looking up a key that isn't built yet (or was
+      # forgotten) raises KeyError.
       def sigil(key)
-        raise ArgumentError, "sigil(#{key.inspect}) needs a block that builds the node" unless block_given?
-
         @thaum_sigils ||= {}
         return @thaum_sigils[key] if @thaum_sigils.key?(key)
+        raise KeyError, "sigil(#{key.inspect}) isn't built yet: pass a block the first time" unless block_given?
 
         @thaum_sigils[key] = yield
       end

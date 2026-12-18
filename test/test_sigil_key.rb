@@ -191,9 +191,23 @@ class TestSigilKey < Minitest::Test
     end
   end
 
-  def test_block_is_required
-    app = KeyedApp.new
+  def test_lookup_without_a_block_returns_the_built_instance
+    Thaum::Test::Harness.run(KeyedApp.new, cols: 20, rows: 3) do |h|
+      assert_same h.app.leaf_sigils.first, h.app.send(:sigil, :name)
+    end
+  end
 
-    assert_raises(ArgumentError) { app.send(:sigil, :x) }
+  def test_lookup_of_an_unbuilt_key_raises_key_error
+    error = assert_raises(KeyError) { KeyedApp.new.send(:sigil, :missing) }
+
+    assert_includes error.message, "sigil(:missing) isn't built yet"
+  end
+
+  def test_lookup_after_forget_raises_key_error
+    Thaum::Test::Harness.run(KeyedApp.new, cols: 20, rows: 3) do |h|
+      h.app.reset_name!
+
+      assert_raises(KeyError) { h.app.send(:sigil, :name) }
+    end
   end
 end
