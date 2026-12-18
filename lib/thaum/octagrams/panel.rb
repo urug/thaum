@@ -30,6 +30,10 @@ module Thaum
   # full-width Panel), this Panel puts the tee (┴, ├) in its own edge: it
   # reads the rects of the joined Panels that touch its side (#neighbors)
   # at render time, so the tee follows the seam through every resize.
+  #
+  # Opting in on one side only draws the shared edge twice (┌──┐──┐). After
+  # each partition the tree is checked and a one-sided join is logged once
+  # through Thaum.warn_internal (see Concerns::PanelJoins).
   class Panel
     include Octagram
 
@@ -124,6 +128,17 @@ module Thaum
     # The abutting Panels that join back across +side+: the ones whose
     # lines this Panel's seam on that side meets.
     def neighbors(side) = abutting(side).select { |other| other.join.include?(OPPOSITE.fetch(side)) }
+
+    # True the first time it is asked for a side, false after: the join
+    # check (Concerns::PanelJoins) logs each one-sided join once for this
+    # Panel's lifetime, however many partitions see it.
+    def first_join_warning?(side)
+      @warned_joins ||= []
+      return false if @warned_joins.include?(side)
+
+      @warned_joins << side
+      true
+    end
 
     # True while the focused Sigil is inside this Panel.
     def focus_within?

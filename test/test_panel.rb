@@ -368,9 +368,12 @@ class TestPanel < Minitest::Test
     left  = Thaum::Panel.new(child: text(""), join: %i[right bottom])
     right = Thaum::Panel.new(child: text(""), join: :left)
     lower = Thaum::Panel.new(child: text(""), join: :top)
-    run_host(stacked_over(lower, [[4, left], [:fill, right]], upper_height: 3), cols: 7, rows: 6) do |h|
-      assert_equal "├──┴──┐", rows_of(h)[3]
-    end
+    err = capture_io do
+      run_host(stacked_over(lower, [[4, left], [:fill, right]], upper_height: 3), cols: 7, rows: 6) do |h|
+        assert_equal "├──┴──┐", rows_of(h)[3]
+      end
+    end.last
+    assert_match(/join: :top, but the Panel above it \(Thaum::Panel\) has no join: :bottom/, err)
   end
 
   # Only the tier directly above counts: the top tier's seam stops at the
@@ -431,9 +434,11 @@ class TestPanel < Minitest::Test
     left  = Thaum::Panel.new(child: text(""), join: %i[right bottom])
     right = Thaum::Panel.new(child: text(""), join: :left)
     lower = Thaum::Panel.new(child: text(""), join: :top)
-    run_host(stacked_over(lower, [[4, left], [:fill, right]], upper_height: 3), cols: 7, rows: 6) do |_h|
-      assert_equal [left, right], lower.abutting(:top)
-      assert_equal [left], lower.neighbors(:top)
+    capture_io do
+      run_host(stacked_over(lower, [[4, left], [:fill, right]], upper_height: 3), cols: 7, rows: 6) do |_h|
+        assert_equal [left, right], lower.abutting(:top)
+        assert_equal [left], lower.neighbors(:top)
+      end
     end
   end
 
