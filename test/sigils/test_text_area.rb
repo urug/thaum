@@ -1,0 +1,390 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "thaum/minitest"
+
+class TestTextArea < Minitest::Test
+  def key(name, **) = Thaum::KeyEvent.new(key: name, **)
+  def paste(text) = Thaum::PasteEvent.new(text: text)
+
+  def area(value: "", **)
+    Thaum::TextArea.new(value: value, **)
+  end
+
+  def press(area, *keys)
+    keys.each { |k| area.on_key(k.is_a?(Thaum::KeyEvent) ? k : key(k)) }
+    area
+  end
+
+  def type(area, string)
+    string.each_char { |c| area.on_key(key(c)) }
+    area
+  end
+
+  def recording_emits(area)
+    emitted = []
+    area.define_singleton_method(:emit) { |e| emitted << e }
+    emitted
+  end
+
+  def focused(area)
+    area.define_singleton_method(:focused?) { true }
+    area
+  end
+
+  # Renders into a fresh width x height buffer; returns [buffer, cursor].
+  def render(area, width: 10, height: 3)
+    buffer = Thaum::Rendering::Buffer.new(width: width, height: height)
+    canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width:, height:))
+    area.render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+    [buffer, buffer.cursor]
+  end
+
+  # --- State ---
+
+  def test_default_is_empty_with_cursor_at_origin
+    a = area
+    assert_equal "", a.value
+    assert_equal [0, 0], a.cursor
+  end
+
+  def test_initial_value_places_cursor_at_end_of_last_line
+    a = area(value: "ab\ncde")
+    assert_equal "ab\ncde", a.value
+    assert_equal [1, 3], a.cursor
+  end
+
+  def test_initial_value_normalizes_crlf_and_cr
+    assert_equal "a\nb\nc", area(value: "a\r\nb\rc").value
+  end
+
+  def test_clear
+    a = area(value: "ab\ncd")
+    a.clear
+    assert_equal "", a.value
+    assert_equal [0, 0], a.cursor
+  end
+
+  def test_value_setter_replaces_and_moves_cursor_to_end
+    a = area(value: "x")
+    a.value = "one\ntwo"
+    assert_equal "one\ntwo", a.value
+    assert_equal [1, 3], a.cursor
+  end
+
+  def test_value_setter_and_clear_request_a_render
+    a = area(value: "x")
+    renders = 0
+    a.define_singleton_method(:request_render) { renders += 1 }
+    a.value = "y"
+    a.clear
+    assert_equal 2, renders
+  end
+
+  # --- Editing ---
+
+  def test_typing_inserts_at_cursor
+    assert_equal "ab", type(area, "ab").value
+  end
+
+  def test_enter_splits_the_line
+    a = press(area(value: "abcd"), :left, :left, :enter)
+    assert_equal "ab\ncd", a.value
+    assert_equal [1, 0], a.cursor
+  end
+
+  def test_backspace_at_line_start_joins_with_previous_line
+    a = press(area(value: "ab\ncd"), :home, :backspace)
+    assert_equal "abcd", a.value
+    assert_equal [0, 2], a.cursor
+  end
+
+  def test_backspace_at_document_start_is_noop
+    a = press(area(value: "ab"), :home, :backspace)
+    assert_equal "ab", a.value
+    assert_equal [0, 0], a.cursor
+  end
+
+  def test_delete_at_line_end_joins_next_line
+    a = press(area(value: "ab\ncd"), :up, :end, :delete)
+    assert_equal "abcd", a.value
+    assert_equal [0, 2], a.cursor
+  end
+
+  def test_delete_at_document_end_is_noop
+    a = press(area(value: "ab"), :delete)
+    assert_equal "ab", a.value
+  end
+
+  def test_backspace_removes_whole_grapheme_cluster
+    a = press(area(value: "a👍🏽"), :backspace)
+    assert_equal "a", a.value
+    assert_equal [0, 1], a.cursor
+  end
+
+  # --- Horizontal navigation ---
+
+  def test_left_at_line_start_goes_to_end_of_previous_line
+    a = press(area(value: "ab\ncd"), :home, :left)
+    assert_equal [0, 2], a.cursor
+  end
+
+  def test_right_at_line_end_goes_to_start_of_next_line
+    a = press(area(value: "ab\ncd"), :up, :end, :right)
+    assert_equal [1, 0], a.cursor
+  end
+
+  def test_left_and_right_clamp_at_document_edges
+    a = area(value: "ab")
+    press(a, :right)
+    assert_equal [0, 2], a.cursor
+    press(a, :home, :left)
+    assert_equal [0, 0], a.cursor
+  end
+
+  def test_home_and_end_move_within_the_line
+    a = press(area(value: "ab\ncde"), :home)
+    assert_equal [1, 0], a.cursor
+    press(a, :end)
+    assert_equal [1, 3], a.cursor
+  end
+
+  def test_ctrl_home_and_ctrl_end_move_to_document_edges
+    a = press(area(value: "ab\ncde\nf"), key(:home, ctrl: true))
+    assert_equal [0, 0], a.cursor
+    press(a, key(:end, ctrl: true))
+    assert_equal [2, 1], a.cursor
+  end
+
+  # --- Vertical navigation ---
+
+  def test_up_and_down_keep_the_column
+    a = press(area(value: "abcd\nefgh"), :left, :up)
+    assert_equal [0, 3], a.cursor
+    press(a, :down)
+    assert_equal [1, 3], a.cursor
+  end
+
+  def test_vertical_moves_remember_the_goal_column_across_short_lines
+    a = press(area(value: "abcdef\nab\nabcdef"), :up, :up, :end, :down)
+    assert_equal [1, 2], a.cursor
+    press(a, :down)
+    assert_equal [2, 6], a.cursor
+  end
+
+  def test_horizontal_move_resets_the_goal_column
+    a = press(area(value: "abcdef\nab\nabcdef"), :up, :up, :end, :down, :left, :down)
+    assert_equal [2, 1], a.cursor
+  end
+
+  def test_up_on_first_line_goes_to_line_start
+    a = press(area(value: "abc\nd"), :up, :up)
+    assert_equal [0, 0], a.cursor
+  end
+
+  def test_down_on_last_line_goes_to_line_end
+    a = press(area(value: "abc"), :home, :down)
+    assert_equal [0, 3], a.cursor
+  end
+
+  def test_goal_column_is_measured_in_display_columns
+    # Cursor after "ab" (column 2) moving onto "漢字" (2 cols each) lands
+    # after 漢 (column 2), cluster index 1.
+    a = press(area(value: "漢字\nabcd"), :home, :right, :right, :up)
+    assert_equal [0, 1], a.cursor
+  end
+
+  def test_goal_column_inside_a_wide_char_lands_before_it
+    # Column 1 falls inside 漢 (columns 0-1): cursor goes before it.
+    a = press(area(value: "漢字\nabcd"), :home, :right, :up)
+    assert_equal [0, 0], a.cursor
+  end
+
+  def test_page_down_and_up_move_by_viewport_height
+    a = area(value: (1..10).to_a.join("
+"))
+    press(a, key(:home, ctrl: true))
+    render(a, height: 3)
+    press(a, :page_down)
+    assert_equal 3, a.cursor[0]
+    press(a, :page_up)
+    assert_equal 0, a.cursor[0]
+  end
+
+  # --- Submit and bubbling ---
+
+  def test_ctrl_s_emits_submitted_event_with_value
+    a = area(value: "a\nb")
+    emitted = recording_emits(a)
+    press(a, key("s", ctrl: true))
+    assert_equal [Thaum::TextArea::SubmittedEvent.new(value: "a\nb")], emitted
+    assert_equal "a\nb", a.value
+  end
+
+  def test_alt_enter_submits_instead_of_inserting
+    a = area(value: "a")
+    emitted = recording_emits(a)
+    press(a, key(:enter, alt: true))
+    assert_equal [Thaum::TextArea::SubmittedEvent.new(value: "a")], emitted
+  end
+
+  def test_submit_keys_are_configurable
+    a = area(value: "a", submit_keys: [key("d", ctrl: true)])
+    emitted = recording_emits(a)
+    press(a, key("s", ctrl: true), key("d", ctrl: true))
+    assert_equal [key("s", ctrl: true), Thaum::TextArea::SubmittedEvent.new(value: "a")], emitted
+  end
+
+  def test_empty_submit_keys_disable_submit
+    a = area(value: "a", submit_keys: [])
+    emitted = recording_emits(a)
+    press(a, key(:enter, alt: true))
+    assert_equal [key(:enter, alt: true)], emitted
+    assert_equal "a", a.value
+  end
+
+  # Shift is not a shortcut modifier here (Shift+letter inserts), so
+  # Shift-Enter starts a line like Enter. Apps can make it a submit key.
+  def test_shift_enter_inserts_a_newline_unless_it_is_a_submit_key
+    assert_equal "a\n", press(area(value: "a"), key(:enter, shift: true)).value
+
+    a = area(value: "a", submit_keys: [key(:enter, shift: true)])
+    emitted = recording_emits(a)
+    press(a, key(:enter, shift: true))
+    assert_equal [Thaum::TextArea::SubmittedEvent.new(value: "a")], emitted
+  end
+
+  def test_tab_and_modified_chars_bubble_without_editing
+    a = area(value: "a")
+    emitted = recording_emits(a)
+    keys = [key(:tab), key("x", ctrl: true), key("x", alt: true), key(:f1)]
+    press(a, *keys)
+    assert_equal keys, emitted
+    assert_equal "a", a.value
+  end
+
+  # --- Paste ---
+
+  def test_paste_with_newlines_inserts_lines_at_cursor
+    a = press(area(value: "[]"), :left)
+    a.on_paste(paste("one\r\ntwo\rthree"))
+    assert_equal "[one\ntwo\nthree]", a.value
+    assert_equal [2, 5], a.cursor
+  end
+
+  def test_paste_turns_tabs_into_spaces_and_drops_other_controls
+    a = area
+    a.on_paste(paste("a\tb\x03c\ed"))
+    assert_equal "a bcd", a.value
+  end
+
+  def test_paste_is_consumed
+    a = area
+    emitted = recording_emits(a)
+    a.on_paste(paste("hi"))
+    assert_empty emitted
+  end
+
+  # --- Rendering ---
+
+  def test_renders_lines
+    buffer, = render(area(value: "ab\ncd"), height: 3)
+    assert_snapshot(actual: buffer.to_text_snapshot, name: "text_area/lines")
+  end
+
+  def test_cursor_only_when_focused
+    a = area(value: "ab\ncd")
+    _, cursor = render(a)
+    assert_nil cursor
+    _, cursor = render(focused(a))
+    assert_equal [2, 1], cursor
+  end
+
+  def test_scrolls_down_to_keep_cursor_visible
+    a = focused(area(value: (1..6).map { |n| "line#{n}" }.join("\n")))
+    buffer, cursor = render(a, height: 3)
+    assert_snapshot(actual: buffer.to_text_snapshot, name: "text_area/scrolled_to_bottom")
+    assert_equal [5, 2], cursor
+  end
+
+  def test_scrolls_back_up_when_cursor_moves_above_viewport
+    a = focused(area(value: (1..6).map { |n| "line#{n}" }.join("\n")))
+    render(a, height: 3)
+    press(a, key(:home, ctrl: true))
+    buffer, cursor = render(a, height: 3)
+    assert_equal "line1     ", buffer.row_text(y: 0)
+    assert_equal [0, 0], cursor
+  end
+
+  def test_scroll_position_is_sticky_while_cursor_stays_in_view
+    a = focused(area(value: (1..6).map { |n| "line#{n}" }.join("\n")))
+    render(a, height: 3)
+    press(a, :up)
+    buffer, cursor = render(a, height: 3)
+    assert_equal "line4     ", buffer.row_text(y: 0)
+    assert_equal [5, 1], cursor
+  end
+
+  # One horizontal offset for the whole view, as in a non-wrapping editor:
+  # "short" ends before column 6, so its row is blank.
+  def test_scrolls_horizontally_to_keep_cursor_visible
+    a = focused(area(value: "short\nabcdefghijklmno"))
+    buffer, cursor = render(a, width: 10, height: 2)
+    assert_snapshot(actual: buffer.to_text_snapshot, name: "text_area/scrolled_right")
+    assert_equal [9, 1], cursor
+  end
+
+  def test_zero_sized_region_sets_no_cursor
+    a = focused(area(value: "ab\ncd"))
+    [[0, 3], [3, 0]].each do |width, height|
+      buffer = Thaum::Rendering::Buffer.new(width: 10, height: 3)
+      canvas = Thaum::Rendering::Canvas.new(buffer:, rect: Thaum::Rect.new(x: 5, y: 1, width:, height:))
+      a.render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+      assert_nil buffer.cursor, "#{width}x#{height} region must not place the cursor"
+    end
+  end
+
+  def test_cursor_after_wide_characters
+    _, cursor = render(focused(area(value: "漢字😀")), width: 10, height: 1)
+    assert_equal [6, 0], cursor
+  end
+
+  def test_horizontal_scroll_keeps_wide_chars_aligned
+    # 6 wide chars = 12 cols in a 10-wide viewport, cursor at the end.
+    # The window starts at column 3, inside あ-pair "い" (cols 2-3); it is
+    # dropped and the next char draws at its true column.
+    a = focused(area(value: "あいうえおか"))
+    buffer, cursor = render(a, width: 10, height: 1)
+    assert_equal [9, 0], cursor
+    assert_equal " うえおか ", buffer.row_text(y: 0)
+  end
+
+  # --- Mouse ---
+
+  def click(area, x:, y:)
+    area.on_mouse(Thaum::MouseEvent.new(button: :left, action: :press, x: x, y: y, abs_x: x, abs_y: y))
+  end
+
+  def test_click_places_cursor
+    a = area(value: "abc\ndefgh")
+    render(a)
+    click(a, x: 2, y: 0)
+    assert_equal [0, 2], a.cursor
+  end
+
+  def test_click_past_line_end_goes_to_line_end_and_below_text_to_last_line
+    a = area(value: "abc\nde")
+    render(a, height: 5)
+    click(a, x: 8, y: 0)
+    assert_equal [0, 3], a.cursor
+    click(a, x: 1, y: 4)
+    assert_equal [1, 1], a.cursor
+  end
+
+  def test_click_accounts_for_scroll_and_wide_chars
+    a = focused(area(value: (1..5).map { |n| "漢字#{n}" }.join("\n")))
+    render(a, height: 2) # shows lines 4-5
+    click(a, x: 3, y: 0) # column 3 is the right half of 字 on line 4
+    assert_equal [3, 1], a.cursor
+  end
+end
