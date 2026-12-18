@@ -17,7 +17,7 @@ Compose full-screen TUI apps from a few parts:
 - **App** — top-level container that owns layout, focus, and event handling
 - **Layout** — vertical/horizontal split DSL (`region(height: 3)`, `region(width: :fill)`, …)
 - **Sigil** — focusable, renderable leaf component (`Text`, `TextInput`, `TextArea`, `Select`, `Button`, `ScrollView`, `Table`, `Spinner`, `ProgressBar`, `Checkbox`, `Tabs`, `StatusBar`, `Spacer`, `TreeView`, `LogView`)
-- **Octagram** — composite that contains sigils and presents itself as a distributable component
+- **Octagram** — composite that contains sigils and presents itself as a distributable component (stock: `Panel`, a titled border around one child; Panels that line up as a grid share edges with `join:`, but a seam that ends mid-edge gets no T-junction)
 
 Features:
 
@@ -122,6 +122,7 @@ bundle exec ruby examples/layout_demo.rb     # nested Layout DSL + border juncti
 bundle exec ruby examples/octagram_picker.rb # picker packaged as an Octagram
 bundle exec ruby examples/keyed_sigils.rb    # sigil(key) keeps state across repartitions
 bundle exec ruby examples/codex.rb           # pages, history, consult/answer
+bundle exec ruby examples/panel.rb           # Panel borders, joined junctions, focus accent
 ```
 
 Per-sigil demos: `text.rb`, `text_input.rb`, `text_area.rb`, `select.rb`, `checkbox.rb`, `tabs.rb`, `spinner.rb`, `progress_bar.rb`, `scroll_view.rb`, `table.rb`, `status_bar.rb`, `log_view.rb` (`Button` is covered by `button_mouse.rb`).
