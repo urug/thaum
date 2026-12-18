@@ -6,46 +6,37 @@ module Thaum
   module Split
     module_function
 
+    # One Rect per spec, laid along `axis` (:cols splits width, :rows
+    # height). :fill regions share what fixed and percentage regions leave;
+    # the remainder of that share goes to the last :fill region.
     def rects(parent:, axis:, specs:)
-      parent_rect = parent
+      key         = axis == :cols ? :width : :height
+      total       = axis == :cols ? parent.width : parent.height
+      fixed_total = specs.sum { |s| integer_size(val: s[:opts][key], total: total) || 0 }
+      fill_count  = specs.count { |s| s[:opts][key] == :fill }
+      fill_size   = fill_count.positive? ? (total - fixed_total) / fill_count : 0
+      leftover    = fill_count.positive? ? (total - fixed_total) % fill_count : 0
+
+      offset = axis == :cols ? parent.x : parent.y
+      specs.each_with_index.map do |spec, i|
+        fill_index = specs[0..i].count { |s| s[:opts][key] == :fill } - 1
+        last_fill  = fill_index >= 0 && fill_index == fill_count - 1
+
+        size = resolved_size(val: spec[:opts][key], total: total, fill_size: fill_size,
+                             extra: last_fill ? leftover : 0)
+        size = apply_min_max(size: size, min: spec[:opts][:min], max: spec[:opts][:max])
+        r = slice(parent: parent, axis: axis, offset: offset, size: size)
+        offset += size
+        r
+      end
+    end
+
+    # The Rect at `offset` along `axis`, `size` long, spanning `parent` across it.
+    def slice(parent:, axis:, offset:, size:)
       if axis == :cols
-        total       = parent_rect.width
-        fixed_total = specs.sum { |s| integer_size(val: s[:opts][:width], total: total) || 0 }
-        fill_count  = specs.count { |s| s[:opts][:width] == :fill }
-        fill_size   = fill_count.positive? ? (total - fixed_total) / fill_count : 0
-        leftover    = fill_count.positive? ? (total - fixed_total) % fill_count : 0
-
-        x = parent_rect.x
-        specs.each_with_index.map do |spec, i|
-          fill_index = specs[0..i].count { |s| s[:opts][:width] == :fill } - 1
-          last_fill  = fill_index >= 0 && fill_index == fill_count - 1
-
-          w = resolved_size(val: spec[:opts][:width], total: total, fill_size: fill_size,
-                            extra: last_fill ? leftover : 0)
-          w = apply_min_max(size: w, min: spec[:opts][:min], max: spec[:opts][:max])
-          r = Rect.new(x: x, y: parent_rect.y, width: w, height: parent_rect.height)
-          x += w
-          r
-        end
+        Rect.new(x: offset, y: parent.y, width: size, height: parent.height)
       else
-        total       = parent_rect.height
-        fixed_total = specs.sum { |s| integer_size(val: s[:opts][:height], total: total) || 0 }
-        fill_count  = specs.count { |s| s[:opts][:height] == :fill }
-        fill_size   = fill_count.positive? ? (total - fixed_total) / fill_count : 0
-        leftover    = fill_count.positive? ? (total - fixed_total) % fill_count : 0
-
-        y = parent_rect.y
-        specs.each_with_index.map do |spec, i|
-          fill_index = specs[0..i].count { |s| s[:opts][:height] == :fill } - 1
-          last_fill  = fill_index >= 0 && fill_index == fill_count - 1
-
-          h = resolved_size(val: spec[:opts][:height], total: total, fill_size: fill_size,
-                            extra: last_fill ? leftover : 0)
-          h = apply_min_max(size: h, min: spec[:opts][:min], max: spec[:opts][:max])
-          r = Rect.new(x: parent_rect.x, y: y, width: parent_rect.width, height: h)
-          y += h
-          r
-        end
+        Rect.new(x: parent.x, y: offset, width: parent.width, height: size)
       end
     end
 
@@ -71,6 +62,6 @@ module Thaum
       [size, 0].max
     end
 
-    private_class_method :integer_size, :resolved_size, :apply_min_max
+    private_class_method :slice, :integer_size, :resolved_size, :apply_min_max
   end
 end
