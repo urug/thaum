@@ -427,6 +427,32 @@ class TestPanel < Minitest::Test
     end
   end
 
+  def test_abutting_includes_panels_that_do_not_join_back
+    left  = Thaum::Panel.new(child: text(""), join: %i[right bottom])
+    right = Thaum::Panel.new(child: text(""), join: :left)
+    lower = Thaum::Panel.new(child: text(""), join: :top)
+    run_host(stacked_over(lower, [[4, left], [:fill, right]], upper_height: 3), cols: 7, rows: 6) do |_h|
+      assert_equal [left, right], lower.abutting(:top)
+      assert_equal [left], lower.neighbors(:top)
+    end
+  end
+
+  # A zero-width rect touches its own left side; it isn't its own neighbor.
+  def test_a_collapsed_panel_does_not_abut_itself
+    squeezed = Thaum::Panel.new(child: text(""), join: %i[left right])
+    filler   = text("")
+    layout = proc do
+      horizontal do
+        region(width: 0)     { squeezed }
+        region(width: :fill) { filler }
+      end
+    end
+    run_host(layout, cols: 5, rows: 3) do |_h|
+      assert_equal 0, squeezed.rect.width
+      assert_empty squeezed.abutting(:left)
+    end
+  end
+
   def test_an_unmounted_panel_has_no_neighbors
     assert_empty Thaum::Panel.new(child: text(""), join: :top).neighbors(:top)
   end

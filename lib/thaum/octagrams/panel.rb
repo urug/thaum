@@ -109,15 +109,21 @@ module Thaum
       draw_title(canvas: canvas, theme: theme, lit: lit)
     end
 
-    # The other Panels mounted in the same App whose rect abuts this
-    # Panel's +side+ and that join back across it. Mutual opt-in, touching
-    # rects and the live App tree are all required, so a removed Panel's
-    # stale rect never counts.
-    def neighbors(side)
+    # The other Panels in this Panel's App whose rect touches its +side+
+    # and shares some of its length, joined or not. Read from the live
+    # tree, so a Panel that repartition removed never counts; [] before
+    # this Panel has an App and a rect.
+    def abutting(side)
       return [] if @thaum_app.nil? || @rect.nil?
 
-      @thaum_app.collect_octagrams.select { |other| joined_across?(other, side) }
+      @thaum_app.collect_octagrams.select do |other|
+        other.is_a?(Panel) && !other.equal?(self) && !other.rect.nil? && abuts?(other.rect, side)
+      end
     end
+
+    # The abutting Panels that join back across +side+: the ones whose
+    # lines this Panel's seam on that side meets.
+    def neighbors(side) = abutting(side).select { |other| other.join.include?(OPPOSITE.fetch(side)) }
 
     # True while the focused Sigil is inside this Panel.
     def focus_within?
@@ -219,11 +225,6 @@ module Thaum
 
       origin = span(@rect, axis).first
       lines.map { |at| at - origin }.grep(0...length).uniq
-    end
-
-    def joined_across?(other, side)
-      other.is_a?(Panel) && !other.equal?(self) && !other.rect.nil? &&
-        other.join.include?(OPPOSITE.fetch(side)) && abuts?(other.rect, side)
     end
 
     # +other+ touches this Panel's +side+ and shares some of its length.
