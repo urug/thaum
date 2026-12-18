@@ -124,11 +124,16 @@ module Thaum
 
         starts << break_at(starts.last, i)
         @after_space = nil
-        Thaum.display_width(parts[starts.last...i].join) + w
+        carried = Thaum.display_width(parts[starts.last...i].join)
+        return carried + w unless carried + w > @width && i > starts.last
+
+        starts << i # the word carried past the space still overflows
+        w
       end
 
       # Where the row that cluster +i+ overflows should end: after its last
-      # whitespace under :word, else just before +i+.
+      # whitespace under :word, else just before +i+. The word carried to the
+      # new row may still not fit with +i+; place then breaks again before +i+.
       def break_at(row_start, i)
         @after_space && @after_space > row_start ? @after_space : i
       end

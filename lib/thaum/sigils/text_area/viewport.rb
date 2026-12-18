@@ -48,9 +48,12 @@ module Thaum
 
       # Follows the cursor unless the wheel has taken over; then only keeps
       # the top in range, since the height or width may have changed since.
+      # A wrapped view never scrolls sideways, even if wrap was turned on
+      # while the wheel had stopped it following.
       def place_view(width, height)
         return scroll_into_view(width, height) if @follow
 
+        @left = 0 if wrapping?
         self.top_row = top_row.clamp(0, last_top)
       end
 

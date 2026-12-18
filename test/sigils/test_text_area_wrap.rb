@@ -140,6 +140,13 @@ class TestTextAreaWrap < Minitest::Test
     assert_equal ["abcd", "efgh", "ij  ", "kl  "], rows(buffer)
   end
 
+  # After breaking at the space, "abc" + 漢 is still 5 columns: 漢 must
+  # start its own row rather than be clipped off the end of "abc".
+  def test_word_wrap_char_breaks_a_carried_word_that_still_does_not_fit
+    buffer, = render(area(value: " abc漢z", wrap: :word), width: 4, height: 3)
+    assert_equal ["", "abc", "漢z"], rows(buffer).map(&:rstrip)
+  end
+
   def test_word_wrap_keeps_every_character
     a = area(value: "a  b   c", wrap: :word)
     render(a, width: 3)
@@ -301,6 +308,19 @@ class TestTextAreaWrap < Minitest::Test
     wheel(a, :up)
     buffer, = render(a, width: 4, height: 2)
     assert_equal %w[ijkl mnop], rows(buffer)
+  end
+
+  # The wheel stops render from following the cursor; turning wrap on
+  # must still drop the horizontal scroll a :none view had.
+  def test_enabling_wrap_after_the_wheel_drops_the_horizontal_scroll
+    a = area(value: "abcdefghijkl", wrap: :none)
+    render(a, width: 4, height: 3) # scrolled right to the cursor
+    wheel(a, :down)
+    a.wrap = :char
+    buffer, = render(a, width: 4, height: 3)
+    assert_equal %w[abcd efgh ijkl], rows(buffer)
+    click(a, x: 1, y: 0)
+    assert_equal [0, 1], a.cursor
   end
 
   # --- Recompute ---
