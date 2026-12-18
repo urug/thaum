@@ -132,6 +132,52 @@ class TestSigilKey < Minitest::Test
     end
   end
 
+  class TrackedInput < Thaum::TextInput
+    attr_reader :unmounts
+
+    def initialize(...)
+      super
+      @unmounts = 0
+    end
+
+    def on_unmount = (@unmounts += 1)
+  end
+
+  class ResetApp
+    include Thaum::App
+
+    def partition
+      vertical do
+        region(height: 1) { sigil(:name) { TrackedInput.new } }
+        region(height: 1) { sigil(:ok) { Thaum::Button.new(label: "OK") } }
+      end
+    end
+
+    def reset_form
+      forget(:name)
+      repartition
+    end
+  end
+
+  def test_forget_and_repartition_resets_a_typed_field
+    Thaum::Test::Harness.run(ResetApp.new, cols: 20, rows: 3) do |h|
+      old = h.app.leaf_sigils.first
+      h.app.focus(old)
+      h.type("Ada")
+
+      h.app.reset_form
+      fresh = h.app.leaf_sigils.first
+
+      refute_same old, fresh
+      assert_equal 1, old.unmounts
+      refute old.thaum_mounted
+      assert fresh.thaum_mounted
+      assert_equal "", fresh.value
+      refute_same old, h.focused
+      assert_includes h.app.leaf_sigils, h.focused
+    end
+  end
+
   def test_cache_is_per_layout_node_and_works_for_octagrams
     Thaum::Test::Harness.run(TwoPanelApp.new, cols: 20, rows: 3) do |h|
       left, right = h.app.leaf_sigils
