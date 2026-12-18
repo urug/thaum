@@ -51,4 +51,15 @@ class TestThemeTokens < Minitest::Test
       assert_raises(ArgumentError, value.inspect) { Theme.check_color!(value, name: "Thing bg:") }
     end
   end
+
+  # A pair's first element is a hex String, not another color.
+  def test_check_color_rejects_a_nested_pair
+    assert_raises(ArgumentError) { Theme.check_color!([["#ff0000", :red], :red], name: "Thing bg:") }
+  end
+
+  def test_check_color_rejects_a_self_referencing_pair
+    pair = []
+    pair << pair << :red
+    assert_raises(ArgumentError) { Theme.check_color!(pair, name: "Thing bg:") }
+  end
 end
