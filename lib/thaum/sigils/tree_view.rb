@@ -12,6 +12,10 @@ module Thaum
   # a leaf. A loader that raises is reported and leaves the node unloaded, so
   # the next expand tries again.
   #
+  # The visible rows are cached. Expanding, collapsing and setting `current`
+  # refresh them; after changing Nodes in place (adding or removing children,
+  # reordering roots), call `invalidate_rows`.
+  #
   # Up/Down/Home/End/PageUp/PageDown move. Right expands a branch, or steps
   # into its first child if already open. Left collapses, or jumps to the
   # parent. Enter toggles a branch and emits SelectedEvent on a leaf. A click
@@ -55,9 +59,18 @@ module Thaum
     end
 
     # Index of the cursor among the visible rows.
-    def cursor = visible_rows.index { |r| r.node.equal?(@current) } || 0
+    def cursor = row_cache.index(@current) || 0
 
     def visible_nodes = visible_rows.map(&:node)
+
+    # Drop the cached rows so the next read rebuilds them from the Nodes, and
+    # request a render. Call it after changing Nodes in place. Internally,
+    # anything that changes @expanded, or the children of an expanded Node,
+    # must call it too: the cache reads both.
+    def invalidate_rows
+      @row_cache = nil
+      request_render
+    end
 
     def expanded?(node) = @expanded.include?(node)
 
@@ -71,7 +84,7 @@ module Thaum
       path[0...-1].each { |ancestor| @expanded << ancestor }
       @current = node
       @follow  = true
-      request_render
+      invalidate_rows
     end
 
     # Programmatic expand/collapse; neither emits ToggledEvent. Each returns
@@ -79,10 +92,13 @@ module Thaum
     def expand(node)
       return false if expanded?(node) || !expandable?(node) || !load(node)
 
-      request_render # a node that loaded empty is now a leaf: its glyph changes
-      return false if node.children.empty?
+      if node.children.empty?
+        request_render # a node that loaded empty is now a leaf: its glyph changes
+        return false
+      end
 
       @expanded << node
+      invalidate_rows
       true
     end
 
@@ -91,7 +107,7 @@ module Thaum
 
       @current = node if path_of(@current)&.any? { |n| n.equal?(node) }
       @expanded.delete(node)
-      request_render
+      invalidate_rows
       true
     end
 
@@ -138,22 +154,9 @@ module Thaum
 
     private
 
-    def visible_rows
-      rows = []
-      append_rows(rows: rows, nodes: roots, depth: 0, guides: [])
-      rows
-    end
+    def row_cache = @row_cache ||= Rows.new(roots: roots, expanded: @expanded)
 
-    def append_rows(rows:, nodes:, depth:, guides:)
-      nodes.each_with_index do |node, i|
-        last = i == nodes.length - 1
-        rows << Row.new(node: node, depth: depth, guides: guides, last: last)
-        next unless expanded?(node) && node.children
-
-        child_guides = depth.zero? ? [] : guides + [!last]
-        append_rows(rows: rows, nodes: node.children, depth: depth + 1, guides: child_guides)
-      end
-    end
+    def visible_rows = row_cache.list
 
     # Nodes from a root down to target, searching only loaded children.
     def path_of(target, nodes = roots, trail = [])
@@ -271,5 +274,36 @@ module Thaum
         line.text(content: label, x: Thaum.display_width(prefix), fg: theme.fg, bg: theme.bg)
       end
     end
+
+    # The rows a tree shows, flattened in display order, and the index of the
+    # first row for each Node. Built in one walk of the expanded Nodes.
+    class Rows
+      attr_reader :list
+
+      def initialize(roots:, expanded:)
+        @expanded = expanded
+        list = []
+        append(list: list, nodes: roots, depth: 0, guides: [])
+        @list  = list.freeze
+        @index = {}.compare_by_identity
+        list.each_with_index { |row, i| @index[row.node] ||= i }
+      end
+
+      def index(node) = @index[node]
+
+      private
+
+      def append(list:, nodes:, depth:, guides:)
+        nodes.each_with_index do |node, i|
+          last = i == nodes.length - 1
+          list << Row.new(node: node, depth: depth, guides: guides, last: last)
+          next unless @expanded.include?(node) && node.children
+
+          child_guides = depth.zero? ? [] : guides + [!last]
+          append(list: list, nodes: node.children, depth: depth + 1, guides: child_guides)
+        end
+      end
+    end
+    private_constant :Rows
   end
 end

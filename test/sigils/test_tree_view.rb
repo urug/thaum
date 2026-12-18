@@ -406,6 +406,78 @@ class TestTreeView < Minitest::Test
     assert_equal 1, renders
   end
 
+  # --- Row cache ---
+  #
+  # Each invalidation test reads the rows first, so a cache that isn't
+  # dropped would serve the old ones.
+
+  def test_a_keypress_and_render_reuse_the_visible_rows
+    tree.expand(node("src"))
+    walks = 0
+    rows_class = Thaum::TreeView.const_get(:Rows)
+    original = rows_class.method(:new)
+    rows_class.define_singleton_method(:new) { |**kw| (walks += 1) && original.call(**kw) }
+    press(:down)
+    tree.render(canvas: canvas, theme: theme)
+    press(:up)
+    tree.render(canvas: canvas, theme: theme)
+    assert_equal 1, walks
+  ensure
+    rows_class.singleton_class.remove_method(:new)
+  end
+
+  def test_expand_refreshes_the_rows
+    labels_shown
+    tree.expand(node("src"))
+    assert_equal %w[src lib main.rb test README], labels_shown
+  end
+
+  def test_collapse_refreshes_the_rows
+    tree.expand(node("src"))
+    labels_shown
+    tree.collapse(node("src"))
+    assert_equal %w[src test README], labels_shown
+  end
+
+  def test_setting_current_refreshes_the_rows_and_the_cursor
+    labels_shown
+    tree.current = node("src", "lib", "b.rb")
+    assert_equal %w[src lib a.rb b.rb main.rb test README], labels_shown
+    assert_equal 3, tree.cursor
+  end
+
+  def test_lazy_children_appear_once_loaded
+    lazy = Node.new(label: "lazy")
+    t = Thaum::TreeView.new(roots: [lazy], children_for: ->(_) { [Node.new(label: "kid", children: [])] })
+    t.visible_nodes
+    t.expand(lazy)
+    assert_equal %w[lazy kid], t.visible_nodes.map(&:label)
+  end
+
+  def test_invalidate_rows_picks_up_nodes_changed_in_place
+    tree.expand(node("src"))
+    labels_shown
+    node("src").children << Node.new(label: "new.rb", children: [])
+    renders = 0
+    tree.define_singleton_method(:request_render) { renders += 1 }
+    tree.invalidate_rows
+    assert_equal %w[src lib main.rb new.rb test README], labels_shown
+    assert_equal 1, renders
+  end
+
+  def test_visible_nodes_cannot_be_used_to_change_the_rows
+    tree.visible_nodes.clear
+    assert_equal %w[src test README], labels_shown
+  end
+
+  def test_cursor_finds_the_first_row_of_a_node_shown_twice
+    shared = Node.new(label: "shared", children: [])
+    t = Thaum::TreeView.new(roots: [Node.new(label: "a", children: [shared]), shared])
+    t.expand(t.roots.first)
+    t.current = shared
+    assert_equal 1, t.cursor
+  end
+
   # --- Scrolling ---
 
   def deep_tree
