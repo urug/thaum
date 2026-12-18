@@ -760,6 +760,27 @@ class TestPanel < Minitest::Test
     end
   end
 
+  # A Panel below 2x2 draws no border, so it has no outline to continue:
+  # focus inside it leaves its neighbor's edge plain.
+  def test_a_panel_too_small_for_a_border_accents_no_seam
+    box   = Thaum::Checkbox.new(label: "b")
+    left  = Thaum::Panel.new(child: text("a"), join: :right)
+    right = Thaum::Panel.new(child: box, join: :left)
+    layout = proc do
+      horizontal do
+        region(width: 4)     { left }
+        region(width: :fill) { right }
+      end
+    end
+    run_host(layout, cols: 5, rows: 3) do |h|
+      theme = h.app.theme
+      assert_same box, h.focused
+      3.times do |y|
+        assert_equal theme.border, h.buffer.cell(x: 3, y: y).style.fg, "edge cell (3, #{y})"
+      end
+    end
+  end
+
   # Off the grid, the lower Panel's mid-edge ┴ is on the focused upper
   # Panel's outline, and the rest of the lower Panel's top edge is not.
   def test_a_mid_edge_tee_is_accented_on_the_focused_panels_outline

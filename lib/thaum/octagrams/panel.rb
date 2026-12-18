@@ -149,6 +149,10 @@ module Thaum
 
     protected
 
+    # True when this Panel has a rect of at least 2x2, the smallest that
+    # render draws a border in.
+    def bordered? = !@rect.nil? && @rect.width >= 2 && @rect.height >= 2
+
     # The rect this Panel's outline traces, in screen cells: its own rect,
     # plus the seam its neighbor draws on a :left or :bottom join.
     def outline_rect
@@ -162,7 +166,7 @@ module Thaum
     # horizontal ones for :y. The top and right edges are always drawn;
     # below 2x2, render draws no border, so there are none.
     def edge_lines(axis)
-      return [] if @rect.width < 2 || @rect.height < 2
+      return [] unless bordered?
 
       first, last = span(@rect, axis)
       if axis == :x
@@ -211,12 +215,13 @@ module Thaum
     # Seams are drawn by one Panel only, so a focused neighbor's outline
     # can run over this Panel's cells. The Panels enclosing the focused
     # Sigil are its handler_parent chain; those that are joined Panels
-    # give the outlines this Panel accents where it draws on them.
+    # give the outlines this Panel accents where it draws on them. A Panel
+    # below 2x2 draws no border, so it has no outline to continue.
     def neighbor_outlines
       node = @thaum_app&.focused_sigil&.handler_parent
       outlines = []
       while node.is_a?(Octagram)
-        outlines << node.outline_rect if node.is_a?(Panel) && node.rect && !node.join.empty?
+        outlines << node.outline_rect if node.is_a?(Panel) && node.bordered? && !node.join.empty?
         node = node.handler_parent
       end
       outlines
