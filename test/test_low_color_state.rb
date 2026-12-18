@@ -47,6 +47,15 @@ class TestLowColorState < Minitest::Test
     assert_empty(invisible { |second| Thaum::Select.new(items: %w[x x], cursor: second ? 1 : 0) })
   end
 
+  def test_tree_view_cursor_row_is_visible
+    result = invisible do |second|
+      tree = Thaum::TreeView.new(roots: Thaum::TreeView.from_hash("x" => nil, "y" => nil))
+      tree.on_key(Thaum::KeyEvent.new(key: :down)) if second
+      tree
+    end
+    assert_empty result
+  end
+
   def test_table_selected_row_is_visible
     result = invisible(height: 4) do |second|
       table = Thaum::Table.new(headers: %w[h], rows: [%w[x], %w[x]], widths: [1])
