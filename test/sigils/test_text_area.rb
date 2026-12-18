@@ -419,4 +419,146 @@ class TestTextArea < Minitest::Test
     click(a, x: 3, y: 0) # column 3 is the right half of 字 on line 4
     assert_equal [3, 1], a.cursor
   end
+
+  # --- Wheel ---
+
+  def wheel(area, direction, times: 1)
+    times.times do
+      event = Thaum::MouseEvent.new(button: :"wheel_#{direction}", action: :scroll, x: 0, y: 0, abs_x: 0, abs_y: 0)
+      area.on_mouse(event)
+    end
+    area
+  end
+
+  def ten_lines = (0..9).map { |n| "line#{n}" }.join("\n")
+
+  def top_line(buffer) = buffer.row_text(y: 0).rstrip
+
+  def test_wheel_is_consumed
+    a = area(value: ten_lines)
+    emitted = recording_emits(a)
+    wheel(a, :up)
+    wheel(a, :down)
+    assert_empty emitted
+  end
+
+  def test_wheel_up_scrolls_the_view_without_moving_the_cursor
+    a = area(value: ten_lines)
+    render(a) # cursor on line 9: shows 7-9
+    buffer, = render(wheel(a, :up))
+    assert_equal "line4", top_line(buffer)
+    assert_equal [9, 5], a.cursor
+  end
+
+  def test_wheel_down_scrolls_the_view_without_moving_the_cursor
+    a = press(area(value: ten_lines), key(:home, ctrl: true))
+    render(a)
+    buffer, = render(wheel(a, :down))
+    assert_equal "line3", top_line(buffer)
+    assert_equal [0, 0], a.cursor
+  end
+
+  def test_wheel_stops_at_the_first_line
+    a = area(value: ten_lines)
+    render(a)
+    buffer, = render(wheel(a, :up, times: 4))
+    assert_equal "line0", top_line(buffer)
+  end
+
+  def test_wheel_down_after_overshooting_the_first_line
+    a = area(value: ten_lines)
+    render(a)
+    buffer, = render(wheel(wheel(a, :up, times: 4), :down))
+    assert_equal "line3", top_line(buffer)
+  end
+
+  def test_a_taller_view_after_wheeling_still_ends_at_the_last_line
+    a = press(area(value: ten_lines), key(:home, ctrl: true))
+    render(a)
+    wheel(a, :down, times: 4)
+    buffer, = render(a, height: 5)
+    assert_equal "line5", top_line(buffer)
+  end
+
+  def test_click_after_wheeling_places_the_cursor_in_the_scrolled_view
+    a = press(area(value: ten_lines), key(:home, ctrl: true))
+    render(a)
+    render(wheel(a, :down))
+    click(a, x: 2, y: 1)
+    assert_equal [4, 2], a.cursor
+  end
+
+  def test_wheel_stops_at_the_last_page
+    a = press(area(value: ten_lines), key(:home, ctrl: true))
+    render(a)
+    buffer, = render(wheel(a, :down, times: 4))
+    assert_equal "line7", top_line(buffer)
+  end
+
+  def test_wheel_up_and_back_down_after_stopping_at_the_last_page
+    a = press(area(value: ten_lines), key(:home, ctrl: true))
+    render(a)
+    buffer, = render(wheel(wheel(a, :down, times: 4), :up))
+    assert_equal "line4", top_line(buffer)
+  end
+
+  def test_wheeled_cursor_out_of_view_is_hidden
+    a = focused(area(value: ten_lines))
+    render(a)
+    _, cursor = render(wheel(a, :up, times: 3))
+    assert_nil cursor
+  end
+
+  def test_a_cursor_key_after_wheeling_scrolls_back_to_the_cursor
+    a = area(value: ten_lines)
+    render(a)
+    wheel(a, :up, times: 3)
+    buffer, = render(press(a, :left))
+    assert_equal "line7", top_line(buffer)
+  end
+
+  def test_typing_after_wheeling_scrolls_back_to_the_cursor
+    a = area(value: ten_lines)
+    render(a)
+    wheel(a, :up, times: 3)
+    buffer, = render(type(a, "x"))
+    assert_equal "line7", top_line(buffer)
+  end
+
+  def test_paste_after_wheeling_scrolls_back_to_the_cursor
+    a = area(value: ten_lines)
+    render(a)
+    wheel(a, :up, times: 3)
+    a.on_paste(paste("x"))
+    buffer, = render(a)
+    assert_equal "line7", top_line(buffer)
+  end
+
+  def test_setting_the_value_after_wheeling_scrolls_back_to_the_cursor
+    a = area(value: ten_lines)
+    render(a)
+    wheel(a, :up, times: 3)
+    a.value = ten_lines
+    buffer, = render(a)
+    assert_equal "line7", top_line(buffer)
+  end
+
+  def test_a_click_after_wheeling_scrolls_back_to_the_cursor
+    a = focused(area(value: "#{"s\n" * 9}#{'x' * 30}"))
+    render(a) # cursor at the end of the long last line: scrolled right
+    wheel(a, :up)
+    click(a, x: 0, y: 0) # line 4 is shorter than the horizontal scroll
+    _, cursor = render(a)
+    assert_equal [4, 1], a.cursor
+    assert_equal [0, 0], cursor # hidden if the view stayed scrolled right
+  end
+
+  def test_a_bubbled_key_after_wheeling_keeps_the_scroll
+    a = area(value: ten_lines)
+    recording_emits(a)
+    render(a)
+    wheel(a, :up, times: 3)
+    buffer, = render(press(a, :tab))
+    assert_equal "line0", top_line(buffer)
+  end
 end

@@ -1,15 +1,22 @@
 # frozen_string_literal: true
 
+require_relative "text_area/viewport"
+
 module Thaum
   # Multi-line editable text. Enter inserts a line break; a key from
   # +submit_keys+ (Ctrl-S or Alt-Enter by default) emits SubmittedEvent.
   # Tab and other Ctrl/Alt-modified characters bubble, so focus traversal
   # and app shortcuts keep working. Lines do not wrap: the view scrolls
-  # both ways to keep the cursor visible.
+  # both ways to keep the cursor visible. The wheel scrolls the view and
+  # may leave the cursor out of sight; the next key that moves or edits
+  # the cursor scrolls back to it.
   class TextArea
     include Sigil
+    include Viewport
 
     SubmittedEvent = Thaum::Event.define(:value)
+
+    WHEEL_STEP = ScrollView::WHEEL_STEP
 
     DEFAULT_SUBMIT_KEYS = [
       KeyEvent.new(key: "s", ctrl: true),
@@ -30,6 +37,7 @@ module Thaum
       @top  = 0 # first visible line
       @left = 0 # first visible display column
       @page = 1 # viewport height at the last render, for page up/down
+      @follow = true # false once the wheel scrolls; render then keeps @top
       self.value = value
     end
 
@@ -42,6 +50,7 @@ module Thaum
       @row = @lines.length - 1
       @col = clusters(@row).length
       @goal = nil
+      @follow = true
       request_render
     end
 
@@ -67,25 +76,31 @@ module Thaum
     end
 
     def on_mouse(event)
-      return emit(event) unless event.action == :press && event.button == :left
+      case event.button
+      when :wheel_up   then scroll_lines(-WHEEL_STEP)
+      when :wheel_down then scroll_lines(WHEEL_STEP)
+      else
+        return emit(event) unless event.action == :press && event.button == :left
 
-      @row  = (@top + event.y).clamp(0, @lines.length - 1)
-      @col  = index_at_column(@row, @left + event.x)
-      @goal = nil
+        @row  = (@top + event.y).clamp(0, @lines.length - 1)
+        @col  = index_at_column(@row, @left + event.x)
+        @goal = nil
+        @follow = true
+      end
     end
 
     def render(canvas:, theme:)
       return unless canvas.width.positive? && canvas.height.positive?
 
       @page = canvas.height
-      scroll_into_view(canvas.width, canvas.height)
+      place_view(canvas.width, canvas.height)
       canvas.fill(bg: theme.input_bg)
       canvas.height.times do |y|
         line = @lines[@top + y] or break
         x, visible = visible_slice(line, canvas.width)
         canvas.text(content: visible, x: x, y: y, fg: theme.fg, bg: theme.input_bg)
       end
-      canvas.cursor(x: cursor_column - @left, y: @row - @top) if focused?
+      draw_cursor(canvas) if focused?
     end
 
     private
@@ -120,7 +135,8 @@ module Thaum
 
     def insert_or_bubble(event) = plain?(event) ? insert(event.key) : emit(event)
 
-    # Returns nil for keys TextArea does not handle, so they bubble.
+    # Returns nil for keys TextArea does not handle, so they bubble. A
+    # handled key brings the view back to the cursor after the wheel.
     def handle_named_key(event)
       case event.key
       when :enter     then plain?(event) ? insert("\n") : return
@@ -136,7 +152,7 @@ module Thaum
       when :end       then event.ctrl? ? place_at_end(@lines.length - 1) : place_at_end(@row)
       else return
       end
-      true
+      @follow = true
     end
 
     def place(row, col)
@@ -213,7 +229,10 @@ module Thaum
       end
     end
 
-    def insert(text) = splice(text, before: @col, cut: @col)
+    def insert(text)
+      @follow = true
+      splice(text, before: @col, cut: @col)
+    end
 
     def backspace
       if @col.positive?
@@ -238,39 +257,6 @@ module Thaum
       @lines[@row] = @lines[@row] + @lines.delete_at(@row + 1)
       @col  = cluster_index_at(@row, seam)
       @goal = nil
-    end
-
-    # Moves the window the least distance that puts the cursor inside it.
-    # The cursor may sit one column past the last character, so it needs
-    # a column of its own at the right edge.
-    def scroll_into_view(width, height)
-      @top  = @row if @row < @top
-      @top  = @row - height + 1 if @row >= @top + height
-      col   = cursor_column
-      @left = col if col < @left
-      @left = col - width + 1 if col >= @left + width
-      @top  = @top.clamp(0, [@lines.length - 1, 0].max)
-      @left = [@left, 0].max
-    end
-
-    # The part of +line+ inside columns @left...@left + width, and the x to
-    # draw it at. A wide character straddling the left edge is dropped and
-    # the rest keeps its true column, so it lines up with the cursor.
-    def visible_slice(line, width)
-      col = 0
-      x   = nil
-      out = +""
-      line.each_grapheme_cluster do |c|
-        w = Thaum.display_width(c)
-        if col >= @left
-          break if col + w > @left + width
-
-          x ||= col - @left
-          out << c
-        end
-        col += w
-      end
-      [x || 0, out]
     end
   end
 end

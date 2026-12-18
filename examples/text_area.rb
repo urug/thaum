@@ -5,7 +5,8 @@
 # Demonstrates Thaum::TextArea — a multi-line editable field.
 # Type to insert, Enter starts a new line, arrows/home/end/page up/down
 # move (up and down remember the column), ctrl-home/end jump to the ends.
-# Paste keeps its line breaks. Click to place the cursor.
+# Paste keeps its line breaks. Click to place the cursor. The wheel
+# scrolls the view; the next key scrolls back to the cursor.
 # Ctrl-S (or Alt-Enter) submits: the app records the note and clears the
 # field — TextArea itself never clears on submit.
 # Press esc to quit.
