@@ -159,6 +159,7 @@ class TestCodexRequests < Minitest::Test
 
       assert_equal :y, inner.current_page_name
       assert_equal :inner, outer.current_page_name
+      assert_same inner.current_page, h.focused
       # The inner TurnedEvent bubbles through the outer Codex to the App.
       assert_includes h.app.turned_events.map { |e| [e.from, e.to] }, %i[x y]
     end
@@ -174,6 +175,26 @@ class TestCodexRequests < Minitest::Test
 
       assert_equal :picked, got
       assert_equal :home, outer.current_page_name
+    end
+  end
+
+  def test_a_trip_waits_while_its_codex_is_out_of_sight
+    run_book(Outer.new) do |h|
+      outer = h.app.codex
+      outer.turn_to(page: :inner)
+      inner = outer.current_page
+      got = nil
+      inner.consult(page: :y) { |v| got = v }
+      outer.turn_to(page: :home)
+
+      refute inner.thaum_mounted
+      assert_predicate inner, :consulting?
+      outer.back
+
+      assert_equal :y, inner.current_page_name
+      assert_equal :x, inner.answer(:later)
+      assert_equal :later, got
+      assert_equal %i[home], outer.history
     end
   end
 

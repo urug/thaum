@@ -83,9 +83,11 @@ module Thaum
     # focusable. Otherwise nil, and the App's usual rule applies. Asking at
     # refocus time, not at turn time, keeps it right when a turn's
     # repartition is deferred or a modal holds the focus.
-    # Relies on a hidden page's (stale) subtree_leaves never holding the
-    # lost Sigil, which fails only if one Sigil instance is shared by two
-    # pages; then the wrong page could claim.
+    # page_holding reads each built page's subtree_leaves as of its last
+    # partition. That is deliberate: a page just turned away is detached
+    # but still lists the lost Sigil, which is how the left page is found.
+    # It fails only if one Sigil instance is shared by two pages; then the
+    # wrong page could claim.
     def claim_focus(lost)
       left  = page_holding(lost) or return
       shown = shown_page_name
@@ -191,6 +193,8 @@ module Thaum
     # Make `dest` current. Before the first mount this only sets the start
     # page: no history, no repartition, no hook, no event.
     def change_page(from, dest, push:)
+      # nil = never mounted; Lifecycle.detach sets false, so a Codex taken
+      # out of sight still records history and runs its hook.
       return @current_page_name = dest if @thaum_mounted.nil?
 
       push_history(from) if push
