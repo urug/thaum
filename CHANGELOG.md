@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `Terminal` saves and restores the tty state of its own `input:`. `setup` ran `stty -g` and `teardown` ran `stty` against the process's stdin, so a Terminal built on another tty (a PTY, say) was left in raw mode after `teardown`, and the process's own terminal was set to whatever state it had at `setup`. Both now go through `IO#console_mode` on `input:`, with no `stty` subprocess; the restore applies at once (`TCSANOW`) instead of waiting for pending output to drain as `stty` did.
+
 ## [0.3.0] - 2026-12-18
 
 ### Upgrading from 0.2
@@ -18,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `StatusBar#segments=` no longer repaints when assigned an equal value. After mutating `segments` in place, call `request_render`.
 - Mouse tracking is any-event, so `on_mouse` now receives `:move` whenever the pointer moves. A handler that treats every mouse event as a press or drag must check `event.action`.
 - Placing one Sigil instance in two regions of the same `partition` raises `LayoutError` (it used to leave the first region blank). Give each region its own instance, e.g. with `sigil(key) { ... }`.
+- A `partition` that raises no longer propagates out of an explicit `repartition`: the error is logged and the previous tree, rect and focus are kept. Code that rescued around `repartition` stops seeing the error; check the log (`Thaum.run(app, log: path)`) instead.
 
 ### Added
 

@@ -7,8 +7,6 @@ require "io/console"
 # discipline would swallow 0x13 as XOFF and freeze output instead. Check in
 # a real PTY that raw mode (IO#raw!, as Terminal#setup sets it) lets the
 # byte through and that the parser decodes it as the key TextArea matches.
-# Terminal#setup itself is not used: its stty save/restore runs against the
-# process's stdin, which here is the test runner's terminal.
 class TestTextAreaSubmitKeys < Minitest::Test
   def test_ctrl_s_reaches_the_app_as_a_ctrl_key_in_raw_mode
     begin
