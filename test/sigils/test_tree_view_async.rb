@@ -131,6 +131,26 @@ class TestTreeViewAsync < Minitest::Test
     refute_includes rows_text, "└── … loading"
   end
 
+  # Rows already built while the node was loading (a render, a keypress)
+  # must not hide the children that arrive later.
+  def test_loaded_children_replace_rows_built_while_loading
+    press(:right)
+    assert_equal [@remote, @after], @tree.visible_nodes
+    rows_text
+
+    @tree.loaded(@remote, kids("a"))
+    assert_equal %w[remote a after], @tree.visible_nodes.map(&:label)
+    assert_equal ["▾ remote", "└── a", "  after"], rows_text.first(3)
+  end
+
+  def test_load_failed_removes_the_placeholder_from_rows_built_while_loading
+    press(:right)
+    assert_includes rows_text, "└── … loading"
+
+    @tree.load_failed(@remote)
+    refute_includes rows_text, "└── … loading"
+  end
+
   def test_loaded_requests_a_render
     press(:right)
     renders = 0
