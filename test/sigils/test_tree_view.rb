@@ -1,0 +1,417 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "thaum/minitest"
+
+class TestTreeView < Minitest::Test
+  include Thaum::SnapshotMatcher
+
+  Node = Thaum::TreeView::Node
+
+  WIDTH  = 16
+  HEIGHT = 8
+
+  def buffer = @buffer ||= Thaum::Rendering::Buffer.new(width: WIDTH, height: HEIGHT)
+
+  def canvas(height: HEIGHT)
+    Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width: WIDTH, height: height))
+  end
+
+  def theme = @theme ||= Thaum::Themes::DEFAULT
+
+  # src/
+  #   lib/
+  #     a.rb
+  #     b.rb
+  #   main.rb
+  # test/
+  #   t.rb
+  # README
+  def roots
+    @roots ||= Thaum::TreeView.from_hash(
+      "src" => { "lib" => { "a.rb" => nil, "b.rb" => nil }, "main.rb" => nil },
+      "test" => { "t.rb" => nil },
+      "README" => nil
+    )
+  end
+
+  def tree(**) = @tree ||= Thaum::TreeView.new(roots: roots, **)
+
+  def press(key, view = tree) = view.on_key(Thaum::KeyEvent.new(key: key))
+
+  def click(x:, y:, view: tree, button: :left, action: :press)
+    view.on_mouse(Thaum::MouseEvent.new(button: button, action: action, x: x, y: y, abs_x: x, abs_y: y))
+  end
+
+  def capture(view = tree)
+    emitted = []
+    view.define_singleton_method(:emit) { |e| emitted << e }
+    emitted
+  end
+
+  def node(*labels)
+    labels.reduce(nil) do |parent, label|
+      (parent ? parent.children : roots).find { |n| n.label == label }
+    end
+  end
+
+  def labels_shown = tree.visible_nodes.map(&:label)
+
+  # --- from_hash ---
+
+  def test_from_hash_builds_nodes_with_empty_children_for_leaves
+    assert_equal %w[src test README], roots.map(&:label)
+    assert_equal [], node("README").children
+    assert_equal %w[a.rb b.rb], node("src", "lib").children.map(&:label)
+  end
+
+  def test_from_hash_accepts_an_array_of_leaf_labels
+    built = Thaum::TreeView.from_hash("docs" => %w[one two])
+    assert_equal %w[one two], built.first.children.map(&:label)
+    assert_equal [], built.first.children.first.children
+  end
+
+  # --- State ---
+
+  def test_starts_collapsed_with_cursor_on_first_root
+    assert_equal %w[src test README], labels_shown
+    assert_equal 0, tree.cursor
+    assert_same node("src"), tree.current
+  end
+
+  def test_empty_tree
+    t = Thaum::TreeView.new(roots: [])
+    assert_nil t.current
+    assert_equal 0, t.cursor
+    t.on_key(Thaum::KeyEvent.new(key: :down))
+    t.on_key(Thaum::KeyEvent.new(key: :right))
+    t.on_key(Thaum::KeyEvent.new(key: :left))
+    t.render(canvas: canvas, theme: theme)
+    assert_nil t.current
+  end
+
+  # --- Navigation ---
+
+  def test_down_and_up_move_through_visible_rows_and_clamp
+    press(:down)
+    assert_same node("test"), tree.current
+    press(:down)
+    press(:down)
+    assert_same node("README"), tree.current
+    press(:up)
+    press(:up)
+    press(:up)
+    assert_same node("src"), tree.current
+  end
+
+  def test_home_and_end
+    press(:end)
+    assert_same node("README"), tree.current
+    press(:home)
+    assert_same node("src"), tree.current
+  end
+
+  def test_right_expands_a_collapsed_branch_and_keeps_the_cursor
+    press(:right)
+    assert tree.expanded?(node("src"))
+    assert_equal %w[src lib main.rb test README], labels_shown
+    assert_same node("src"), tree.current
+  end
+
+  def test_right_on_an_expanded_branch_steps_into_its_first_child
+    press(:right)
+    press(:right)
+    assert_same node("src", "lib"), tree.current
+  end
+
+  def test_right_on_a_leaf_does_nothing
+    press(:end)
+    press(:right)
+    assert_same node("README"), tree.current
+  end
+
+  def test_left_collapses_an_expanded_branch
+    press(:right)
+    press(:left)
+    refute tree.expanded?(node("src"))
+    assert_same node("src"), tree.current
+  end
+
+  def test_left_on_a_child_jumps_to_its_parent
+    press(:right)
+    press(:right)
+    press(:down) # main.rb
+    press(:left)
+    assert_same node("src"), tree.current
+    assert tree.expanded?(node("src"))
+  end
+
+  def test_cursor_follows_its_node_when_a_branch_above_expands
+    press(:down) # test
+    tree.expand(node("src"))
+    assert_same node("test"), tree.current
+    assert_equal 3, tree.cursor
+  end
+
+  def test_collapsing_an_ancestor_of_the_cursor_moves_the_cursor_to_it
+    tree.expand(node("src"))
+    tree.expand(node("src", "lib"))
+    tree.current = node("src", "lib", "b.rb")
+    tree.collapse(node("src"))
+    assert_same node("src"), tree.current
+  end
+
+  def test_setting_current_expands_its_ancestors
+    tree.current = node("src", "lib", "a.rb")
+    assert_equal %w[src lib a.rb b.rb main.rb test README], labels_shown
+    assert_equal 2, tree.cursor
+  end
+
+  def test_setting_current_to_a_foreign_node_raises
+    assert_raises(ArgumentError) { tree.current = Node.new(label: "stray", children: []) }
+  end
+
+  def test_page_down_and_page_up_clamp
+    press(:page_down)
+    assert_same node("README"), tree.current
+    press(:page_up)
+    assert_same node("src"), tree.current
+  end
+
+  def test_enter_toggles_a_branch
+    press(:enter)
+    assert tree.expanded?(node("src"))
+    press(:enter)
+    refute tree.expanded?(node("src"))
+  end
+
+  # --- Events ---
+
+  def test_enter_on_a_leaf_emits_selected_with_the_node_path
+    emitted = capture
+    tree.expand(node("src"))
+    tree.expand(node("src", "lib"))
+    tree.current = node("src", "lib", "b.rb")
+    press(:enter)
+    assert_equal 1, emitted.size
+    event = emitted.first
+    assert_instance_of Thaum::TreeView::SelectedEvent, event
+    assert_same node("src", "lib", "b.rb"), event.node
+    assert_equal [node("src"), node("src", "lib"), node("src", "lib", "b.rb")], event.path
+    assert(event.path.zip([node("src"), node("src", "lib"), node("src", "lib", "b.rb")]).all? { |a, b| a.equal?(b) })
+  end
+
+  def test_expand_and_collapse_emit_toggled
+    emitted = capture
+    press(:right)
+    press(:left)
+    assert_equal([[node("src"), true], [node("src"), false]], emitted.map { |e| [e.node, e.expanded] })
+    assert(emitted.all?(Thaum::TreeView::ToggledEvent))
+  end
+
+  def test_unhandled_key_propagates
+    emitted = capture
+    evt = Thaum::KeyEvent.new(key: :f1)
+    tree.on_key(evt)
+    assert_equal [evt], emitted
+  end
+
+  # --- Lazy loading ---
+
+  def test_children_for_loads_once_on_first_expand
+    calls = []
+    lazy = Node.new(label: "lazy")
+    t = Thaum::TreeView.new(roots: [lazy], children_for: lambda { |n|
+      calls << n
+      [Node.new(label: "kid", children: [])]
+    })
+    t.on_key(Thaum::KeyEvent.new(key: :right))
+    t.on_key(Thaum::KeyEvent.new(key: :left))
+    t.on_key(Thaum::KeyEvent.new(key: :right))
+    assert_equal 1, calls.size
+    assert_same lazy, calls.first
+    assert_equal %w[lazy kid], t.visible_nodes.map(&:label)
+  end
+
+  def test_unloaded_node_without_a_loader_is_a_leaf
+    t = Thaum::TreeView.new(roots: [Node.new(label: "x")])
+    refute t.expandable?(t.current)
+  end
+
+  def test_unloaded_node_with_a_loader_is_expandable_until_it_loads_empty
+    t = Thaum::TreeView.new(roots: [Node.new(label: "x")], children_for: ->(_) { [] })
+    assert t.expandable?(t.current)
+    t.on_key(Thaum::KeyEvent.new(key: :right))
+    refute t.expandable?(t.current)
+    refute t.expanded?(t.current)
+  end
+
+  def test_a_raising_loader_leaves_the_node_unloaded_and_retries
+    attempts = 0
+    lazy = Node.new(label: "flaky")
+    t = Thaum::TreeView.new(roots: [lazy], children_for: lambda { |_|
+      attempts += 1
+      raise "boom" if attempts == 1
+
+      [Node.new(label: "kid", children: [])]
+    })
+    _out, err = capture_io { t.on_key(Thaum::KeyEvent.new(key: :right)) }
+    assert_match(/boom/, err)
+    assert_nil lazy.children
+    refute t.expanded?(lazy)
+
+    t.on_key(Thaum::KeyEvent.new(key: :right))
+    assert t.expanded?(lazy)
+    assert_equal %w[kid], lazy.children.map(&:label)
+  end
+
+  # --- Mouse ---
+
+  def test_click_selects_the_row
+    tree.render(canvas: canvas, theme: theme)
+    click(x: 4, y: 2)
+    assert_same node("README"), tree.current
+    refute tree.expanded?(node("src"))
+  end
+
+  def test_click_on_the_disclosure_glyph_toggles
+    emitted = capture
+    tree.render(canvas: canvas, theme: theme)
+    click(x: 0, y: 1)
+    assert tree.expanded?(node("test"))
+    assert_same node("test"), tree.current
+    assert_equal [true], emitted.map(&:expanded)
+  end
+
+  def test_click_on_a_nested_glyph_toggles_it
+    tree.expand(node("src"))
+    tree.render(canvas: canvas, theme: theme)
+    click(x: 2, y: 1) # "├─▸ lib": the glyph is in column 2
+    assert tree.expanded?(node("src", "lib"))
+  end
+
+  def test_click_below_the_last_row_is_ignored
+    tree.render(canvas: canvas, theme: theme)
+    click(x: 0, y: 6)
+    assert_same node("src"), tree.current
+  end
+
+  def test_release_and_drag_do_not_select
+    tree.render(canvas: canvas, theme: theme)
+    click(x: 4, y: 2, action: :release)
+    click(x: 4, y: 2, action: :drag)
+    assert_same node("src"), tree.current
+  end
+
+  # --- Rendering ---
+
+  def test_renders_guides_and_disclosure_glyphs
+    tree.expand(node("src"))
+    tree.expand(node("src", "lib"))
+    tree.render(canvas: canvas, theme: theme)
+    assert_snapshot(actual: buffer.to_text_snapshot, name: "tree_view/expanded")
+  end
+
+  def test_guides_continue_under_open_siblings_and_stop_under_last_children
+    t = Thaum::TreeView.new(roots: Thaum::TreeView.from_hash(
+      "src" => { "lib" => { "a.rb" => nil, "b.rb" => nil }, "main.rb" => nil },
+      "last" => { "only" => { "deep" => nil } }
+    ))
+    t.visible_nodes.each { |n| t.expand(n) } while t.visible_nodes.any? { |n| t.expandable?(n) && !t.expanded?(n) }
+    t.render(canvas: canvas, theme: theme)
+    assert_snapshot(actual: buffer.to_text_snapshot, name: "tree_view/nested")
+  end
+
+  def test_selected_row_is_highlighted_and_others_are_not
+    press(:down)
+    tree.render(canvas: canvas, theme: theme)
+    selected = buffer.cell(x: 3, y: 1).style
+    other    = buffer.cell(x: 3, y: 0).style
+    assert selected.highlight
+    assert_equal theme.selection, selected.bg
+    assert_equal theme.selection_fg, selected.fg
+    refute other.highlight
+    assert_equal theme.bg, other.bg
+  end
+
+  def test_whole_selected_row_including_guides_is_highlighted
+    tree.expand(node("src"))
+    tree.current = node("src", "main.rb")
+    tree.render(canvas: canvas, theme: theme)
+    (0...WIDTH).each { |x| assert buffer.cell(x: x, y: 2).style.highlight, "column #{x}" }
+  end
+
+  def test_guides_are_dim_on_unselected_rows
+    tree.expand(node("src"))
+    tree.render(canvas: canvas, theme: theme)
+    assert_equal theme.dim, buffer.cell(x: 0, y: 1).style.fg
+    assert_equal theme.fg, buffer.cell(x: 4, y: 1).style.fg
+  end
+
+  def test_labels_are_sanitized
+    t = Thaum::TreeView.new(roots: [Node.new(label: "a\e[31mb\nc", children: [])])
+    t.render(canvas: canvas, theme: theme)
+    refute_includes buffer.row_text(y: 0), "\e"
+    refute_includes buffer.row_text(y: 0), "\n"
+  end
+
+  # --- Scrolling ---
+
+  def deep_tree
+    Thaum::TreeView.new(roots: Thaum::TreeView.from_hash((0..9).to_h { |i| ["n#{i}", nil] }))
+  end
+
+  def test_scrolls_to_keep_the_cursor_visible
+    t = deep_tree
+    7.times { t.on_key(Thaum::KeyEvent.new(key: :down)) }
+    t.render(canvas: canvas(height: 5), theme: theme)
+    assert_equal "  n3", buffer.row_text(y: 0).rstrip
+    assert_equal "  n7", buffer.row_text(y: 4).rstrip
+  end
+
+  def test_scrolling_back_up_only_moves_once_the_cursor_leaves_the_top
+    t = deep_tree
+    7.times { t.on_key(Thaum::KeyEvent.new(key: :down)) }
+    t.render(canvas: canvas(height: 5), theme: theme)
+    2.times { t.on_key(Thaum::KeyEvent.new(key: :up)) }
+    t.render(canvas: canvas(height: 5), theme: theme)
+    assert_equal "  n3", buffer.row_text(y: 0).rstrip
+    3.times { t.on_key(Thaum::KeyEvent.new(key: :up)) }
+    t.render(canvas: canvas(height: 5), theme: theme)
+    assert_equal "  n2", buffer.row_text(y: 0).rstrip
+  end
+
+  def test_click_maps_through_the_scroll_offset
+    t = deep_tree
+    7.times { t.on_key(Thaum::KeyEvent.new(key: :down)) }
+    t.render(canvas: canvas(height: 5), theme: theme)
+    click(x: 3, y: 0, view: t)
+    assert_equal "n3", t.current.label
+  end
+
+  def test_wheel_scrolls_the_viewport_without_moving_the_cursor
+    t = deep_tree
+    t.render(canvas: canvas(height: 5), theme: theme)
+    click(x: 0, y: 0, view: t, button: :wheel_down, action: :scroll)
+    t.render(canvas: canvas(height: 5), theme: theme)
+    assert_equal "  n3", buffer.row_text(y: 0).rstrip
+    assert_equal "n0", t.current.label
+  end
+
+  def test_wheel_does_not_scroll_past_the_last_page
+    t = deep_tree
+    t.render(canvas: canvas(height: 5), theme: theme)
+    4.times { click(x: 0, y: 0, view: t, button: :wheel_down, action: :scroll) }
+    t.render(canvas: canvas(height: 5), theme: theme)
+    assert_equal "  n5", buffer.row_text(y: 0).rstrip
+  end
+
+  def test_a_key_after_wheeling_brings_the_cursor_back_into_view
+    t = deep_tree
+    t.render(canvas: canvas(height: 5), theme: theme)
+    3.times { click(x: 0, y: 0, view: t, button: :wheel_down, action: :scroll) }
+    t.on_key(Thaum::KeyEvent.new(key: :down))
+    t.render(canvas: canvas(height: 5), theme: theme)
+    assert_equal "  n1", buffer.row_text(y: 0).rstrip
+  end
+end
