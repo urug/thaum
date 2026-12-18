@@ -28,6 +28,68 @@ class TestTextWidget < Minitest::Test
     assert_equal "", buffer.row_text(y: 1).strip
   end
 
+  def test_bg_token_fills_whole_rect_with_that_theme_color
+    canvas.fill(char: "x", bg: theme.selection)
+    Thaum::Text.new(content: "hi", bg: :bar_bg).render(canvas: canvas, theme: theme)
+
+    cells = (0...5).flat_map { |y| (0...20).map { |x| buffer.cell(x: x, y: y) } }
+    assert(cells.all? { |c| c.style.bg == theme.bar_bg }, "every cell should have theme.bar_bg")
+    assert_equal theme.fg, buffer.cell(x: 0, y: 0).style.fg
+    assert_equal "hi", buffer.row_text(y: 0).strip
+  end
+
+  def test_unknown_bg_token_raises_at_construction
+    error = assert_raises(ArgumentError) { Thaum::Text.new(content: "x", bg: :nope) }
+    assert_match(/nope/, error.message)
+  end
+
+  def test_hex_bg_fills_with_that_color
+    Thaum::Text.new(content: "hi", bg: "#ff0000").render(canvas: canvas, theme: theme)
+
+    assert_equal "#ff0000", buffer.cell(x: 0, y: 0).style.bg
+    assert_equal "#ff0000", buffer.cell(x: 19, y: 4).style.bg
+  end
+
+  def test_ansi_name_symbol_bg_is_rejected
+    error = assert_raises(ArgumentError) { Thaum::Text.new(content: "x", bg: :red) }
+    assert_match(/Text bg:/, error.message)
+  end
+
+  def test_bg_token_resolves_against_the_theme_passed_to_render
+    sigil = Thaum::Text.new(content: "hi", bg: :bar_bg)
+    other = theme.with(bar_bg: "#123456")
+
+    sigil.render(canvas: canvas, theme: other)
+
+    assert_equal "#123456", buffer.cell(x: 0, y: 0).style.bg
+  end
+
+  def test_fg_token_draws_the_content_in_that_theme_color
+    Thaum::Text.new(content: "hi", fg: :accent).render(canvas: canvas, theme: theme)
+
+    assert_equal theme.accent, buffer.cell(x: 0, y: 0).style.fg
+    assert_equal theme.accent, buffer.cell(x: 1, y: 0).style.fg
+  end
+
+  def test_hex_fg_draws_the_content_in_that_color
+    Thaum::Text.new(content: "hi", fg: "#ff0000").render(canvas: canvas, theme: theme)
+
+    assert_equal "#ff0000", buffer.cell(x: 0, y: 0).style.fg
+  end
+
+  def test_unknown_fg_token_raises_at_construction
+    error = assert_raises(ArgumentError) { Thaum::Text.new(content: "x", fg: :nope) }
+    assert_match(/Text fg:.*nope/, error.message)
+  end
+
+  def test_fg_token_resolves_against_the_theme_passed_to_render
+    sigil = Thaum::Text.new(content: "hi", fg: :accent)
+
+    sigil.render(canvas: canvas, theme: theme.with(accent: "#123456"))
+
+    assert_equal "#123456", buffer.cell(x: 0, y: 0).style.fg
+  end
+
   def test_not_focusable
     refute Thaum::Text.new(content: "x").focusable?
   end
