@@ -1,0 +1,12 @@
+┌ Languages ───────────┬ Options ──────┐
+│Ruby                  │[X] Wrap       │
+│Python                │[ ] Numbers    │
+│Elixir                │               │
+│Rust                  │               │
+├ Detail ──────────────┴───────────────┤
+│                                      │
+│ Pick a language with ↑/↓ and Enter.  │
+│ Tab switches panels.                 │
+│                                      │
+│                                      │
+└──────────────────────────────────────┘

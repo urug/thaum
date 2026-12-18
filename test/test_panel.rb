@@ -1,0 +1,263 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "thaum/test"
+require "thaum/minitest"
+
+class TestPanel < Minitest::Test
+  # An App that lays out whatever partition block it is given.
+  class Host
+    include Thaum::App
+
+    def initialize(&layout)
+      @layout = layout
+    end
+
+    def partition = instance_exec(&@layout)
+  end
+
+  def text(content) = Thaum::Text.new(content: content)
+
+  def run_host(layout, cols:, rows:, &)
+    Thaum::Test::Harness.run(Host.new(&layout), cols: cols, rows: rows, &)
+  end
+
+  def fill(node) = proc { vertical { region(height: :fill) { node } } }
+
+  def rows_of(h) = h.text.split("\n")
+
+  # ----- Border, title, child -------------------------------------------
+
+  def test_draws_a_light_border_around_its_child
+    panel = Thaum::Panel.new(child: text("hi"))
+    run_host(fill(panel), cols: 6, rows: 3) do |h|
+      assert_equal ["┌────┐", "│hi  │", "└────┘"], rows_of(h)
+    end
+  end
+
+  def test_title_sits_in_the_top_edge
+    panel = Thaum::Panel.new(child: text("body"), title: "Box")
+    run_host(fill(panel), cols: 12, rows: 4) do |h|
+      assert_snapshot(actual: h.text, name: "panel_titled")
+      assert_equal "┌ Box ─────┐", rows_of(h).first
+    end
+  end
+
+  def test_long_title_is_clipped_inside_the_corners
+    panel = Thaum::Panel.new(child: text(""), title: "A very long title indeed")
+    run_host(fill(panel), cols: 10, rows: 3) do |h|
+      top = rows_of(h).first
+      assert_equal "┌", top[0]
+      assert_equal "┐", top[-1]
+      assert_equal 10, top.length
+    end
+  end
+
+  def test_wide_title_never_overwrites_the_right_corner
+    panel = Thaum::Panel.new(child: text(""), title: "漢字漢字漢字")
+    run_host(fill(panel), cols: 8, rows: 3) do |h|
+      assert_equal "┐", h.buffer.cell(x: 7, y: 0).char
+    end
+  end
+
+  def test_title_control_characters_are_sanitized
+    panel = Thaum::Panel.new(child: text(""), title: "a\e[31mb")
+    run_host(fill(panel), cols: 16, rows: 3) do |h|
+      refute_includes h.text, "\e"
+    end
+  end
+
+  def test_weights_choose_the_glyph_family
+    { light: "┌", heavy: "┏", double: "╔" }.each do |weight, corner|
+      panel = Thaum::Panel.new(child: text(""), weight: weight)
+      run_host(fill(panel), cols: 4, rows: 3) do |h|
+        assert_equal corner, h.buffer.cell(x: 0, y: 0).char, "weight #{weight}"
+      end
+    end
+  end
+
+  def test_unknown_weight_raises
+    error = assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), weight: :rounded) }
+    assert_match(/weight/, error.message)
+  end
+
+  def test_padding_insets_the_child_inside_the_border
+    child = text("x")
+    panel = Thaum::Panel.new(child: child, padding: 1)
+    run_host(fill(panel), cols: 10, rows: 6) do |_h|
+      assert_equal Thaum::Rect.new(x: 2, y: 2, width: 6, height: 2), child.rect
+    end
+  end
+
+  def test_negative_padding_raises
+    assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), padding: -1) }
+  end
+
+  def test_tiny_panel_renders_without_error
+    panel = Thaum::Panel.new(child: text("x"), title: "T", padding: 2)
+    run_host(fill(panel), cols: 1, rows: 1) do |h|
+      assert_equal 1, h.text.length
+    end
+  end
+
+  def test_wraps_a_layout_child
+    a = text("a")
+    b = text("b")
+    inner = Class.new do
+      include Thaum::Layout
+
+      define_method(:partition) do
+        horizontal do
+          region(width: 1) { a }
+          region(width: :fill) { b }
+        end
+      end
+    end.new
+    panel = Thaum::Panel.new(child: inner)
+    run_host(fill(panel), cols: 5, rows: 3) do |h|
+      assert_equal "│ab │", rows_of(h)[1]
+    end
+  end
+
+  # ----- Junctions ------------------------------------------------------
+
+  def test_side_by_side_panels_joined_on_the_left_share_a_column
+    left  = Thaum::Panel.new(child: text("a"))
+    right = Thaum::Panel.new(child: text("b"), join: :left)
+    layout = proc do
+      horizontal do
+        region(width: 4)     { left }
+        region(width: :fill) { right }
+      end
+    end
+    run_host(layout, cols: 7, rows: 3) do |h|
+      assert_equal ["┌──┬──┐", "│a │b │", "└──┴──┘"], rows_of(h)
+    end
+  end
+
+  def test_stacked_panels_joined_on_the_top_share_a_row
+    upper = Thaum::Panel.new(child: text("a"))
+    lower = Thaum::Panel.new(child: text("b"), join: :top)
+    layout = proc do
+      vertical do
+        region(height: 3)     { upper }
+        region(height: :fill) { lower }
+      end
+    end
+    run_host(layout, cols: 4, rows: 5) do |h|
+      assert_equal ["┌──┐", "│a │", "├──┤", "│b │", "└──┘"], rows_of(h)
+    end
+  end
+
+  def test_four_panels_meet_in_a_cross
+    tl = Thaum::Panel.new(child: text("1"))
+    tr = Thaum::Panel.new(child: text("2"), join: :left)
+    bl = Thaum::Panel.new(child: text("3"), join: :top)
+    br = Thaum::Panel.new(child: text("4"), join: %i[left top])
+    layout = proc do
+      vertical do
+        region(height: 3) do
+          horizontal do
+            region(width: 4)     { tl }
+            region(width: :fill) { tr }
+          end
+        end
+        region(height: :fill) do
+          horizontal do
+            region(width: 4)     { bl }
+            region(width: :fill) { br }
+          end
+        end
+      end
+    end
+    run_host(layout, cols: 7, rows: 5) do |h|
+      assert_snapshot(actual: h.text, name: "panel_grid")
+      assert_equal ["┌──┬──┐", "│1 │2 │", "├──┼──┤", "│3 │4 │", "└──┴──┘"], rows_of(h)
+    end
+  end
+
+  def test_mixed_weights_merge_into_mixed_junctions
+    left  = Thaum::Panel.new(child: text(""))
+    right = Thaum::Panel.new(child: text(""), weight: :heavy, join: :left)
+    layout = proc do
+      horizontal do
+        region(width: 4)     { left }
+        region(width: :fill) { right }
+      end
+    end
+    run_host(layout, cols: 7, rows: 3) do |h|
+      assert_equal "┌──┲━━┓", rows_of(h).first
+    end
+  end
+
+  def test_joined_child_starts_on_the_shared_edge_plus_one
+    child = text("b")
+    left  = Thaum::Panel.new(child: text("a"))
+    right = Thaum::Panel.new(child: child, join: :left)
+    layout = proc do
+      horizontal do
+        region(width: 4)     { left }
+        region(width: :fill) { right }
+      end
+    end
+    run_host(layout, cols: 7, rows: 3) do |_h|
+      assert_equal Thaum::Rect.new(x: 4, y: 1, width: 2, height: 1), child.rect
+    end
+  end
+
+  def test_unknown_join_side_raises
+    assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), join: :right) }
+  end
+
+  # ----- Focus ----------------------------------------------------------
+
+  def test_border_is_accented_and_highlighted_while_a_descendant_has_focus
+    box   = Thaum::Checkbox.new(label: "ok")
+    panel = Thaum::Panel.new(child: box, title: "T")
+    run_host(fill(panel), cols: 10, rows: 3) do |h|
+      theme = h.app.theme
+      assert_same box, h.focused
+      corner = h.buffer.cell(x: 0, y: 0).style
+      assert_equal theme.accent, corner.fg
+      assert corner.highlight
+      assert_equal theme.accent, h.buffer.cell(x: 2, y: 0).style.fg # title
+    end
+  end
+
+  def test_border_is_plain_without_focus_inside
+    plain = Thaum::Panel.new(child: text("x"))
+    box   = Thaum::Checkbox.new(label: "ok")
+    layout = proc do
+      vertical do
+        region(height: 3)     { plain }
+        region(height: :fill) { box }
+      end
+    end
+    run_host(layout, cols: 10, rows: 4) do |h|
+      theme = h.app.theme
+      assert_same box, h.focused
+      corner = h.buffer.cell(x: 0, y: 0).style
+      assert_equal theme.border, corner.fg
+      refute corner.highlight
+    end
+  end
+
+  def test_focus_moving_in_and_out_repaints_the_border
+    a = Thaum::Checkbox.new(label: "a")
+    b = Thaum::Checkbox.new(label: "b")
+    panel = Thaum::Panel.new(child: a)
+    layout = proc do
+      vertical do
+        region(height: 3)     { panel }
+        region(height: :fill) { b }
+      end
+    end
+    run_host(layout, cols: 10, rows: 4) do |h|
+      theme = h.app.theme
+      assert_equal theme.accent, h.buffer.cell(x: 0, y: 0).style.fg
+      h.key(:tab)
+      assert_same b, h.focused
+      assert_equal theme.border, h.buffer.cell(x: 0, y: 0).style.fg
+    end
+  end
+end
