@@ -183,11 +183,13 @@ end
 
 ## Colors and theme tokens
 
-A Sigil option that takes a color (`Spacer.new(bg:)`, `LogView#append(style:)`)
-also takes a theme token, a Symbol naming a `Theme` member such as `:bar_bg`
-or `:error_fg`. It is looked up in the current theme on every render, so
-switching themes recolors it. A raw color is a `"#rrggbb"` String or a
-`["#rrggbb", :ansi_name]` pair, where the ANSI name is used at 16 colors.
+A Sigil option that takes a color, such as `Spacer.new(bg:)`, accepts a theme
+token or a raw color. A token is a Symbol naming a `Theme` member, such as
+`:bar_bg` or `:error_fg`. Tokens are looked up in the current theme on every
+render, so switching themes recolors them. A raw color is a `"#rrggbb"` String
+or a `["#rrggbb", :ansi_name]` pair, where the ANSI name is used at 16 colors.
+`LogView#append(style:)` takes a `Rendering::Style`, or a token used as the
+foreground.
 
 `Canvas` and `Rendering::Style` have no theme, so they only take raw colors.
 There, a Symbol is an ANSI color name (`Style.new(fg: :red)`). In a Sigil

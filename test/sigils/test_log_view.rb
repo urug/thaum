@@ -83,7 +83,9 @@ class TestLogViewSigil < Minitest::Test
   def test_rejects_a_style_that_is_neither_a_style_nor_a_theme_token
     view = Thaum::LogView.new
 
-    assert_raises(ArgumentError) { view.append("x", style: :not_a_theme_field) }
+    error = assert_raises(ArgumentError) { view.append("x", style: :not_a_theme_field) }
+    assert_match(/\ALogView style: must be a Rendering::Style or a Theme token \(.*error_fg.*\), got :not_a_theme/,
+                 error.message)
   end
 
   # --- max_lines ---

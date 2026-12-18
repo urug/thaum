@@ -143,7 +143,9 @@ module Thaum
     def check_style(style)
       return if style.nil? || style.is_a?(Rendering::Style) || Theme.token?(style)
 
-      raise ArgumentError, "style must be a Rendering::Style or a Theme color name, got #{style.inspect}"
+      raise ArgumentError,
+            "LogView style: must be a Rendering::Style or a Theme token (#{Theme.members.join(', ')}), " \
+            "got #{style.inspect}"
     end
 
     def to_lines(input, style)
