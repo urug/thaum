@@ -65,6 +65,7 @@ Metrics/MethodLength:
     - "lib/thaum/dispatch.rb"
     - "lib/thaum/concerns/**/*"
     - "lib/thaum/layout.rb"
+    - "lib/thaum/split.rb"
     - "lib/thaum/sigils/**/*"
     - "test/**/*"
     - "examples/**/*"
@@ -80,6 +81,7 @@ Metrics/AbcSize:
     - "lib/thaum/themes.rb"
     - "lib/thaum/concerns/**/*"
     - "lib/thaum/layout.rb"
+    - "lib/thaum/split.rb"
     - "lib/thaum/sigils/**/*"
     - "test/**/*"
     - "examples/**/*"
@@ -93,6 +95,7 @@ Metrics/CyclomaticComplexity:
     - "lib/thaum/painter.rb"
     - "lib/thaum/concerns/**/*"
     - "lib/thaum/layout.rb"
+    - "lib/thaum/split.rb"
     - "lib/thaum/sigils/**/*"
     - "examples/**/*"
 
@@ -105,3 +108,4 @@ Metrics/PerceivedComplexity:
     - "lib/thaum/painter.rb"
     - "lib/thaum/concerns/**/*"
     - "lib/thaum/layout.rb"
+    - "lib/thaum/split.rb"

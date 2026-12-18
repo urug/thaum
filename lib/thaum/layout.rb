@@ -5,13 +5,9 @@ module Thaum
     include Concerns::TreeIndex
     include Concerns::RepartitionGuard
     include Concerns::KeyedSigils
+    include Concerns::FocusTree
 
     attr_reader :rect, :leaf_sigils, :subtree_leaves, :child_layouts, :subtree_children
-
-    # Override on any Layout node (including App) to specify a Tab traversal
-    # order for that subtree. Return an array of leaf Sigils. nil (default)
-    # means "use left-to-right leaf order."
-    def focus_order = nil
 
     # Called by the run loop (or repartition) to assign geometry and walk the partition tree.
     # Returns the flat list of leaf Sigils in render order. If `partition`
@@ -69,89 +65,6 @@ module Thaum
 
       # A deferred request keeps only an explicit rect: @rect is read when it runs.
       (app || self).serialize_repartition(self, rect) { repartition_pass(app, target) }
-    end
-
-    # Walk this Layout node and every descendant Layout, raising
-    # FocusOrderError if any defines a focus_order that does not exactly
-    # cover the focusable leaves in its subtree.
-    def validate_focus_order_tree
-      validate_focus_order_node
-      (@child_layouts || []).each(&:validate_focus_order_tree)
-    end
-
-    # Build the Tab traversal order for this subtree, recursively expanding
-    # any nested Layout that itself has focus_order. When no focus_order is
-    # defined at any level, this falls through to left-to-right leaf order.
-    def effective_focus_order
-      order = focus_order
-      return order if order
-
-      result = []
-      layout_subtree_in_order.each do |node|
-        if node.is_a?(Sigil)
-          result << node if node.focusable?
-        else
-          result.concat(node.effective_focus_order)
-        end
-      end
-      result
-    end
-
-    # The direct children of this Layout in declaration order — both Sigils
-    # and nested Layouts. Built during partition (see place_child).
-    def layout_subtree_in_order = @subtree_children || []
-
-    # Scope units for Tab cycling within THIS focus scope. A "scope" is the
-    # App or an Octagram. A unit is either a focusable Sigil (reached through
-    # plain Layouts only) or a nested Octagram (which appears as one unit and
-    # is itself a scope). Plain Layouts are transparent — their units are
-    # flattened into the parent scope.
-    def focus_scope_units
-      result = []
-      (@subtree_children || []).each do |child|
-        case child
-        when Sigil
-          result << child if child.focusable?
-        when Octagram
-          result << child if child.focusable_descendant?
-        else
-          result.concat(child.focus_scope_units) if child.respond_to?(:focus_scope_units)
-        end
-      end
-      result
-    end
-
-    # Recursively descend into this Octagram (or plain Layout) to find its
-    # first focusable leaf — used when Tab enters an Octagram unit.
-    def first_focusable_leaf
-      (@subtree_children || []).each do |child|
-        case child
-        when Sigil
-          return child if child.focusable?
-        else
-          leaf = child.first_focusable_leaf if child.respond_to?(:first_focusable_leaf)
-          return leaf if leaf
-        end
-      end
-      nil
-    end
-
-    # Mirror of first_focusable_leaf for Shift-Tab entry.
-    def last_focusable_leaf
-      (@subtree_children || []).reverse_each do |child|
-        case child
-        when Sigil
-          return child if child.focusable?
-        else
-          leaf = child.last_focusable_leaf if child.respond_to?(:last_focusable_leaf)
-          return leaf if leaf
-        end
-      end
-      nil
-    end
-
-    def focusable_descendant?
-      !first_focusable_leaf.nil?
     end
 
     # Walk the subtree top-down, wiring each leaf Sigil and each Octagram.
@@ -247,7 +160,7 @@ module Thaum
 
       validate_axis_kwargs(axis: axis, specs: specs)
 
-      calc_rects(parent_rect: parent_rect, axis: axis, specs: specs).each_with_index do |child_rect, i|
+      Split.rects(parent: parent_rect, axis: axis, specs: specs).each_with_index do |child_rect, i|
         @rect = child_rect
         place_child(child: specs[i][:block].call, rect: child_rect)
       end
@@ -278,93 +191,6 @@ module Thaum
         @subtree_children << child
         child.run_partition(rect: rect, collector: @leaf_sigils)
       end
-    end
-
-    def validate_focus_order_node
-      order = focus_order
-      return if order.nil?
-
-      unless order.is_a?(Array)
-        raise FocusOrderError,
-              "#{self.class}#focus_order must return an Array, got #{order.class}"
-      end
-
-      focusable = (@subtree_leaves || []).select(&:focusable?)
-      missing    = focusable - order
-      extras     = order - focusable
-      duplicates = order.tally.select { |_, c| c > 1 }.keys
-
-      return if missing.empty? && extras.empty? && duplicates.empty?
-
-      msg = "#{self.class}#focus_order is invalid:"
-      msg += " missing #{missing.map(&:class).join(', ')};" unless missing.empty?
-      msg += " unknown entries #{extras.map(&:class).join(', ')};" unless extras.empty?
-      msg += " duplicates #{duplicates.map(&:class).join(', ')};" unless duplicates.empty?
-      raise FocusOrderError, msg
-    end
-
-    def calc_rects(parent_rect:, axis:, specs:)
-      if axis == :cols
-        total       = parent_rect.width
-        fixed_total = specs.sum { |s| integer_size(val: s[:opts][:width], total: total) || 0 }
-        fill_count  = specs.count { |s| s[:opts][:width] == :fill }
-        fill_size   = fill_count.positive? ? (total - fixed_total) / fill_count : 0
-        leftover    = fill_count.positive? ? (total - fixed_total) % fill_count : 0
-
-        x = parent_rect.x
-        specs.each_with_index.map do |spec, i|
-          fill_index = specs[0..i].count { |s| s[:opts][:width] == :fill } - 1
-          last_fill  = fill_index >= 0 && fill_index == fill_count - 1
-
-          w = resolved_size(val: spec[:opts][:width], total: total, fill_size: fill_size,
-                            extra: last_fill ? leftover : 0)
-          w = apply_min_max(size: w, min: spec[:opts][:min], max: spec[:opts][:max])
-          r = Rect.new(x: x, y: parent_rect.y, width: w, height: parent_rect.height)
-          x += w
-          r
-        end
-      else
-        total       = parent_rect.height
-        fixed_total = specs.sum { |s| integer_size(val: s[:opts][:height], total: total) || 0 }
-        fill_count  = specs.count { |s| s[:opts][:height] == :fill }
-        fill_size   = fill_count.positive? ? (total - fixed_total) / fill_count : 0
-        leftover    = fill_count.positive? ? (total - fixed_total) % fill_count : 0
-
-        y = parent_rect.y
-        specs.each_with_index.map do |spec, i|
-          fill_index = specs[0..i].count { |s| s[:opts][:height] == :fill } - 1
-          last_fill  = fill_index >= 0 && fill_index == fill_count - 1
-
-          h = resolved_size(val: spec[:opts][:height], total: total, fill_size: fill_size,
-                            extra: last_fill ? leftover : 0)
-          h = apply_min_max(size: h, min: spec[:opts][:min], max: spec[:opts][:max])
-          r = Rect.new(x: parent_rect.x, y: y, width: parent_rect.width, height: h)
-          y += h
-          r
-        end
-      end
-    end
-
-    def integer_size(val:, total:)
-      return val             if val.is_a?(Integer)
-      return nil             if val == :fill
-      return val.to_i * total / 100 if val.is_a?(String) && val.end_with?("%")
-
-      nil
-    end
-
-    def resolved_size(val:, total:, fill_size:, extra:)
-      return val                    if val.is_a?(Integer)
-      return fill_size + extra      if val == :fill
-      return val.to_i * total / 100 if val.is_a?(String) && val.end_with?("%")
-
-      fill_size + extra # default to fill if unspecified
-    end
-
-    def apply_min_max(size:, min:, max:)
-      size = [size, min].max if min
-      size = [size, max].min if max
-      [size, 0].max
     end
 
     # Used by repartition to wire new sigils to the app.
