@@ -138,12 +138,14 @@ module Thaum
     def normalize_breaks(text) = text.gsub(/\r\n?/, "\n")
 
     # Tab stops are display columns from the start of the line, so the first
-    # pasted line counts what is already left of the cursor. Each stop is
+    # pasted line counts what is already left of the cursor (or of the
+    # selection it replaces). Each stop is
     # measured on the whole line so far, because pasted text can complete a
     # cluster the cursor's prefix started (👨 + ZWJ👩 is one wide character).
     def expand_tabs(text)
       first, *rest = text.split("\n", -1)
-      prefix = clusters(@row).take(@col).join
+      row, col = selection&.begin || cursor
+      prefix = clusters(row).take(col).join
       [expand_line(first, prefix), *rest.map { |line| expand_line(line, +"") }].join("\n")
     end
 
@@ -174,8 +176,8 @@ module Thaum
 
       case event.key
       when :enter     then plain?(event) ? insert("\n") : return
-      when :backspace then delete_selection || backspace
-      when :delete    then delete_selection || delete_forward
+      when :backspace then replace_selection || backspace
+      when :delete    then replace_selection || delete_forward
       else return
       end
       @follow = true
@@ -187,13 +189,18 @@ module Thaum
     # one cluster, the cursor moves to the end of that cluster.
     def splice(text, before:, cut:)
       parts = clusters(@row)
-      head, *rest = (parts[0...before].join + text).split("\n", -1)
-      head ||= +""
-      tail = parts[cut..].join
-      new_lines = [head, *rest]
+      replace_span(@row..@row, parts[0...before].join, text, parts[cut..].join)
+    end
+
+    # Replaces lines +rows+ with +head+ + +text+ + +tail+, built as strings
+    # in one step so the cursor lands just after +text+ even when head and
+    # tail would fuse into one cluster without it.
+    def replace_span(rows, head, text, tail)
+      first, *rest = (head + text).split("\n", -1)
+      new_lines = [first || +"", *rest]
       last = new_lines.pop
-      @lines[@row, 1] = [*new_lines, last + tail]
-      @row += new_lines.length
+      @lines[rows] = [*new_lines, last + tail]
+      @row  = rows.begin + new_lines.length
       @col  = cluster_index_at(@row, last.length)
       @goal = nil
       @anchor = nil
@@ -211,9 +218,8 @@ module Thaum
     end
 
     def insert(text)
-      delete_selection
       @follow = true
-      splice(text, before: @col, cut: @col)
+      replace_selection(text) || splice(text, before: @col, cut: @col)
     end
 
     def backspace

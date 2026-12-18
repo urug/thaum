@@ -78,20 +78,16 @@ module Thaum
         return false unless cut || @copy_keys.include?(key)
 
         emit(CopiedEvent.new(text: selected_text))
-        delete_selection if cut
+        replace_selection if cut
         true
       end
 
-      # Removes the selected text, cursor at where it began. Returns nil when
-      # nothing is selected.
-      def delete_selection
+      # Replaces the selected text with +text+ (by default, deletes it), the
+      # cursor just after it. Returns nil when nothing is selected.
+      def replace_selection(text = "")
         range = selection or return
         (r1, c1), (r2, c2) = range.begin, range.end
-        head = clusters(r1)[0...c1].join
-        @lines[r1..r2] = [head + clusters(r2)[c2..].join]
-        lines_changed
-        place(r1, cluster_index_at(r1, head.length))
-        @anchor = nil
+        replace_span(r1..r2, clusters(r1)[0...c1].join, text, clusters(r2)[c2..].join)
         @follow = true
         true
       end

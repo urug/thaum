@@ -147,6 +147,29 @@ class TestTextAreaSelection < Minitest::Test
     assert_nil a.selection
   end
 
+  def test_pasted_tabs_expand_from_the_selection_start
+    a = press(area(value: "abcd"), key(:home), :right, shift(:right), shift(:right), shift(:right))
+    a.on_paste(Thaum::PasteEvent.new(text: "\tX"))
+    assert_equal "a   X", a.value
+  end
+
+  # Deleting X first would fuse the two regional indicators into one flag,
+  # and the replacement would land after it.
+  def selected_between_flags = press(area(value: "🇦X🇧"), key(:home), :right, shift(:right))
+
+  def test_typing_over_a_selection_keeps_its_place_between_graphemes_that_could_fuse
+    a = press(selected_between_flags, "Y")
+    assert_equal "🇦Y🇧", a.value
+    assert_equal [0, 2], a.cursor
+  end
+
+  def test_enter_and_paste_over_a_selection_keep_their_place_too
+    assert_equal "🇦\n🇧", press(selected_between_flags, :enter).value
+    a = selected_between_flags
+    a.on_paste(Thaum::PasteEvent.new(text: "YZ"))
+    assert_equal "🇦YZ🇧", a.value
+  end
+
   def test_submit_keeps_selection
     a = press(area(value: "abc"), shift(:left))
     a.define_singleton_method(:emit) { |_| nil }
