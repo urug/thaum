@@ -9,7 +9,14 @@ module Thaum
     include Concerns::TabNavigation
     include Concerns::Scheduling
 
-    def self.included(base) = base.extend(ClassMethods)
+    def self.included(base)
+      if defined?(Thaum::Codex) && base.include?(Thaum::Codex)
+        raise CodexInAppError, "#{base} includes Thaum::Codex and cannot also be an App; " \
+                               "place the Codex as the App's only region instead"
+      end
+
+      base.extend(ClassMethods)
+    end
 
     # Class methods added on include.
     module ClassMethods
