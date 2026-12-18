@@ -18,6 +18,7 @@ module Thaum
 
     def render(canvas:, theme:)
       resolved = content.respond_to?(:call) ? content.call : content
+      canvas.fill(bg: theme.bg)
       canvas.text(content: resolved.to_s, fg: theme.fg, align: @align, wrap: @wrap)
     end
   end

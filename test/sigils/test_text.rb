@@ -18,6 +18,16 @@ class TestTextWidget < Minitest::Test
     assert_equal "hello", buffer.row_text(y: 0).strip
   end
 
+  def test_fills_its_whole_rect_with_theme_bg
+    canvas.fill(char: "x", bg: theme.selection)
+    Thaum::Text.new(content: "hi").render(canvas: canvas, theme: theme)
+
+    cells = (0...5).flat_map { |y| (0...20).map { |x| buffer.cell(x: x, y: y) } }
+    assert(cells.all? { |c| c.style.bg == theme.bg }, "every cell should have theme.bg")
+    assert_equal "hi", buffer.row_text(y: 0).strip
+    assert_equal "", buffer.row_text(y: 1).strip
+  end
+
   def test_not_focusable
     refute Thaum::Text.new(content: "x").focusable?
   end
