@@ -600,6 +600,100 @@ class TestPanel < Minitest::Test
     end
   end
 
+  # ----- Mixed-style seams ----------------------------------------------
+  #
+  # The Panel that draws a seam draws the arms its neighbors' lines add in
+  # the neighbors' style. Unicode has no heavy+double glyphs, so a heavy
+  # segment there is drawn light; where an axis would still mix light and
+  # double there is no glyph at all, and the tee keeps the drawing
+  # Panel's own style.
+
+  def side_by_side(left, right)
+    proc do
+      horizontal do
+        region(width: 4)     { left }
+        region(width: :fill) { right }
+      end
+    end
+  end
+
+  # Left draws the seam; the east arms take the right Panel's style.
+  def test_a_vertical_seam_between_styles_takes_the_right_panels_arms
+    {
+      %i[light heavy]   => ["┌──┮━━┓", "└──┶━━┛"],
+      %i[light double]  => ["┌──┬══╗", "└──┴══╝"],
+      %i[heavy light]   => ["┏━━┱──┐", "┗━━┹──┘"],
+      %i[heavy double]  => ["┏━━┳══╗", "┗━━┻══╝"],
+      %i[double light]  => ["╔══╦──┐", "╚══╩──┘"],
+      %i[double heavy]  => ["╔══╦━━┓", "╚══╩━━┛"]
+    }.each do |(mine, theirs), (top, bottom)|
+      left  = Thaum::Panel.new(child: text(""), style: mine, join: :right)
+      right = Thaum::Panel.new(child: text(""), style: theirs, join: :left)
+      run_host(side_by_side(left, right), cols: 7, rows: 3) do |h|
+        assert_equal [top, bottom], [rows_of(h).first, rows_of(h).last], "#{mine} | #{theirs}"
+      end
+    end
+  end
+
+  # The lower Panel draws the seam, its corners and its mid-edge tee; the
+  # up arms take the upper Panels' style.
+  def test_a_horizontal_seam_between_styles_takes_the_upper_panels_arms
+    {
+      %i[heavy light]   => "┞──┸──┦",
+      %i[double light]  => "├──╨──┤",
+      %i[light heavy]   => "┢━━┷━━┪",
+      %i[double heavy]  => "┣━━╨━━┫",
+      %i[light double]  => "╠══╧══╣",
+      %i[heavy double]  => "╠══╧══╣"
+    }.each do |(upper, lower_style), row|
+      left  = Thaum::Panel.new(child: text(""), style: upper, join: %i[right bottom])
+      right = Thaum::Panel.new(child: text(""), style: upper, join: %i[left bottom])
+      lower = Thaum::Panel.new(child: text(""), style: lower_style, join: :top)
+      run_host(stacked_over(lower, [[4, left], [:fill, right]]), cols: 7, rows: 5) do |h|
+        assert_equal row, rows_of(h)[2], "#{upper} over #{lower_style}"
+      end
+    end
+  end
+
+  def test_a_mid_edge_tee_on_a_vertical_seam_takes_the_neighbors_arm
+    { heavy: "│  ┝━━┫", double: "│  ╞══╣" }.each do |theirs, row|
+      left  = Thaum::Panel.new(child: text(""), join: :right)
+      upper = Thaum::Panel.new(child: text(""), style: theirs, join: %i[left bottom])
+      lower = Thaum::Panel.new(child: text(""), style: theirs, join: %i[left top])
+      layout = proc do
+        horizontal do
+          region(width: 4) { left }
+          region(width: :fill) do
+            vertical do
+              region(height: 2)     { upper }
+              region(height: :fill) { lower }
+            end
+          end
+        end
+      end
+      run_host(layout, cols: 7, rows: 5) do |h|
+        assert_equal row, rows_of(h)[2], "light | #{theirs}"
+      end
+    end
+  end
+
+  def test_a_mixed_style_seam_is_accented_when_the_neighbor_has_focus
+    box   = Thaum::Checkbox.new(label: "b")
+    left  = Thaum::Panel.new(child: text("a"), join: :right)
+    right = Thaum::Panel.new(child: box, style: :heavy, join: :left)
+    run_host(side_by_side(left, right), cols: 9, rows: 3) do |h|
+      theme = h.app.theme
+      assert_same box, h.focused
+      assert_equal(%w[┮ │ ┶], (0..2).map { |y| h.buffer.cell(x: 3, y: y).char })
+      3.times do |y|
+        style = h.buffer.cell(x: 3, y: y).style
+        assert_equal [theme.accent, true], [style.fg, style.highlight], "seam cell (3, #{y})"
+      end
+      corner = h.buffer.cell(x: 0, y: 0).style
+      assert_equal [theme.border, false], [corner.fg, corner.highlight]
+    end
+  end
+
   def test_a_panel_never_draws_outside_its_rect
     buffer = Thaum::Rendering::Buffer.new(width: 9, height: 5)
     rect   = Thaum::Rect.new(x: 2, y: 1, width: 5, height: 3)

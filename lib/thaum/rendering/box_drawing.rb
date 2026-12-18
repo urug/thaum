@@ -182,16 +182,20 @@ module Thaum
       end.freeze
 
       # Merge two glyphs. Returns the union glyph if both are known
-      # box-drawing chars and the resulting signature has a Unicode glyph,
-      # as drawn or with its heavy segments light; otherwise the incoming
-      # char (new-write-wins).
+      # box-drawing chars and the resulting signature has one (see .glyph);
+      # otherwise the incoming char (new-write-wins).
       def self.merge(existing:, incoming:)
         seg_a = SEGMENTS[existing]
         seg_b = SEGMENTS[incoming]
         return incoming unless seg_a && seg_b
 
-        merged = [seg_a, seg_b].transpose.map(&:max)
-        GLYPH_FROM_SEGMENTS[merged] || GLYPH_FROM_SEGMENTS[merged.map { |w| w == 2 ? 1 : w }] || incoming
+        glyph([seg_a, seg_b].transpose.map(&:max)) || incoming
+      end
+
+      # The glyph for [up, down, left, right] weights, as given or with its
+      # heavy segments drawn light; nil when neither has one.
+      def self.glyph(segments)
+        GLYPH_FROM_SEGMENTS[segments] || GLYPH_FROM_SEGMENTS[segments.map { |w| w == 2 ? 1 : w }]
       end
     end
   end

@@ -21,7 +21,11 @@ module Thaum
   # draws a vertical seam, and the lower Panel a horizontal one, so its
   # title sits on it; corners on a seam become tees (┐ → ┬, ┌ → ├, ┐ → ┼).
   # Rounded corners have no tee form, so a :rounded Panel's seam corners
-  # square off (╮ → ┬) and its outer corners stay round.
+  # square off (╮ → ┬) and its outer corners stay round. An arm a
+  # neighbor's line adds to the seam is drawn in the neighbor's style
+  # (light beside heavy: ┬ → ┮). Unicode has no heavy+double glyphs, so
+  # there the heavy segments are drawn light (╨ in a heavy edge); where an
+  # axis would still mix light and double, the tee keeps this Panel's style.
   # The other Panel draws no line on that side, and its child starts at
   # its first column or ends at its last row.
   #
@@ -46,18 +50,13 @@ module Thaum
     STYLES = %i[light heavy double rounded].freeze
     JOIN_SIDES = %i[left right top bottom].freeze
     OPPOSITE = { left: :right, right: :left, top: :bottom, bottom: :top }.freeze
-    # Tees for a neighbor's line meeting this Panel's edge between its
-    # corners, by style: an up arm on the top edge, an east arm on
-    # the right edge. Buffer#set merges each into the ─ or │ beneath.
-    MID_TEES = {
-      light:   { up: "┴", right: "├" },
-      heavy:   { up: "┻", right: "┣" },
-      double:  { up: "╩", right: "╠" },
-      rounded: { up: "┴", right: "├" }
-    }.freeze
     # [top/bottom: across y, along x], [left/right: across x, along y].
     SIDE_AXES = { top: %i[y x], bottom: %i[y x], left: %i[x y], right: %i[x y] }.freeze
-    private_constant :MID_TEES, :SIDE_AXES
+    # Rendering::BoxDrawing segment weight of each style's lines.
+    LINE_WEIGHTS = { light: 1, rounded: 1, heavy: 2, double: 3 }.freeze
+    # Index of the up and right segments in a BoxDrawing signature.
+    ARM_SEGMENTS = { top: 0, right: 3 }.freeze
+    private_constant :SIDE_AXES, :LINE_WEIGHTS, :ARM_SEGMENTS
     # [edge row, edge column] of a border cell => Canvas::BORDERS key.
     GLYPH_KEYS = {
       %i[top left] => :tl, %i[top right] => :tr, %i[bottom left] => :bl, %i[bottom right] => :br,
@@ -271,26 +270,60 @@ module Thaum
     # a :right seam where a Panel to the right has a horizontal one. Both
     # come from the neighbors' rects, so they land mid-edge as well as on
     # the corners, and a corner nothing continues from stays a ┬ or ├.
-    # On a corner the arm is the edge glyph, merged over it; between the
-    # corners it is the tee itself, merged over the ─ or │.
+    # Each arm is drawn in the style of the neighbor whose line it
+    # continues, as the whole glyph for its cell, merged over the border
+    # glyph beneath (see #arm_glyph).
     def tee_cells(w, h, chars)
-      tees  = MID_TEES.fetch(@style)
-      up    = seam_offsets(:top, w).map { |x| [x, 0, edge_col(x, w) ? chars[:v] : tees[:up]] }
-      right = seam_offsets(:right, h).map { |y| [w - 1, y, edge_row(y, h) ? chars[:h] : tees[:right]] }
-      up + right
+      cell_arms(w, h).map do |(x, y), arms|
+        [x, y, arm_glyph(border_glyph(x: x, y: y, w: w, h: h, chars: chars), arms)]
+      end
     end
 
-    # Offsets along the +side+ seam (columns of the top edge, rows of the
-    # right edge) where a neighbor's perpendicular line lands.
-    def seam_offsets(side, length)
+    # {[x, y] => [[side, weight], ...]}: the arms each seam cell gets. A
+    # corner on both a :top and a :right seam gets two.
+    def cell_arms(w, h)
+      arms = Hash.new { |hash, cell| hash[cell] = [] }
+      seam_arms(:top, w).each { |x, weight| arms[[x, 0]] << [:top, weight] }
+      seam_arms(:right, h).each { |y, weight| arms[[w - 1, y]] << [:right, weight] }
+      arms
+    end
+
+    # The border glyph +base+ with +arms+ ([side, weight] pairs) added. A
+    # mix Unicode has no glyph for, even with heavy drawn light, draws the
+    # arms in this Panel's own style instead.
+    def arm_glyph(base, arms)
+      segments = Rendering::BoxDrawing::SEGMENTS.fetch(base).dup
+      arms.each do |side, weight|
+        at = ARM_SEGMENTS.fetch(side)
+        segments[at] = [segments[at], weight].max
+      end
+      own = LINE_WEIGHTS.fetch(@style)
+      Rendering::BoxDrawing.glyph(segments) || Rendering::BoxDrawing.glyph(segments.map { |w| w.zero? ? 0 : own })
+    end
+
+    # {offset => weight} along the +side+ seam (columns of the top edge,
+    # rows of the right edge) where a neighbor's perpendicular line lands,
+    # with the weight of that neighbor's style.
+    def seam_arms(side, length)
+      lines = seam_lines(side)
+      return {} if lines.empty?
+
+      origin = span(@rect, side == :top ? :x : :y).first
+      lines.each_with_object({}) do |(at, weight), arms|
+        offset = at - origin
+        arms[offset] = [arms.fetch(offset, 0), weight].max if offset.between?(0, length - 1)
+      end
+    end
+
+    # [position, weight] of each neighbor line that meets the +side+ seam.
+    def seam_lines(side)
       return [] unless @join.include?(side)
 
-      axis  = side == :top ? :x : :y
-      lines = neighbors(side).flat_map { |panel| panel.edge_lines(axis) }
-      return [] if lines.empty?
-
-      origin = span(@rect, axis).first
-      lines.map { |at| at - origin }.grep(0...length).uniq
+      axis = side == :top ? :x : :y
+      neighbors(side).flat_map do |panel|
+        weight = LINE_WEIGHTS.fetch(panel.style)
+        panel.edge_lines(axis).map { |at| [at, weight] }
+      end
     end
 
     # +other+ touches this Panel's +side+ and shares some of its length.
