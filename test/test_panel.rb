@@ -103,6 +103,12 @@ class TestPanel < Minitest::Test
     end
   end
 
+  # nil means "not given" (so options can be forwarded); false is a value.
+  def test_false_style_raises_instead_of_meaning_light
+    error = assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), style: false) }
+    assert_match(/unknown style false/, error.message)
+  end
+
   def test_style_reader
     assert_equal :heavy, Thaum::Panel.new(child: text(""), style: :heavy).style
     assert_equal :light, Thaum::Panel.new(child: text("")).style

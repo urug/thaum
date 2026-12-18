@@ -104,9 +104,11 @@ module Thaum
 
     private
 
-    # weight: is the 0.3 spelling of style:, with the same values.
+    # weight: is the 0.3 spelling of style:, with the same values. nil
+    # means not given, so callers can forward an absent option; anything
+    # else, false included, is validated.
     def resolve_style(style:, weight:)
-      return style || :light if weight.nil?
+      return style.nil? ? :light : style if weight.nil?
       raise ArgumentError, "weight: and style: both given (weight: is deprecated, use style:)" unless style.nil?
 
       Thaum.warn_deprecated("Panel weight: is deprecated, use style:")
