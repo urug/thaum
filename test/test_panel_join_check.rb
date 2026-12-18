@@ -137,6 +137,46 @@ class TestPanelJoinCheck < Minitest::Test
     assert_match(/"L2" has join: :right/, warnings.first)
   end
 
+  # One lower Panel abuts two upper ones, each over part of its width.
+  def test_two_panels_over_one_joined_all_round_log_nothing
+    a = panel("A", %i[right bottom])
+    b = panel("B", %i[left bottom])
+    c = panel("C", :top)
+    layout = proc do
+      vertical do
+        region(height: 3) do
+          horizontal do
+            region(width: 4)     { a }
+            region(width: :fill) { b }
+          end
+        end
+        region(height: :fill) { c }
+      end
+    end
+    run_host(layout) { nil }
+    assert_empty warnings
+  end
+
+  def test_one_of_two_panels_over_one_not_joining_back_is_logged
+    a = panel("A", %i[right bottom])
+    b = panel("B", :left)
+    c = panel("C", :top)
+    layout = proc do
+      vertical do
+        region(height: 3) do
+          horizontal do
+            region(width: 4)     { a }
+            region(width: :fill) { b }
+          end
+        end
+        region(height: :fill) { c }
+      end
+    end
+    run_host(layout) { nil }
+    assert_equal 1, warnings.size
+    assert_match(/"C" has join: :top, but the Panel above it \("B"\) has no join: :bottom/, warnings.first)
+  end
+
   def test_a_collapsed_panel_is_not_checked
     collapsed = panel("C", :right)
     filler    = text
