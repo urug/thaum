@@ -5,11 +5,15 @@ module Thaum
   # +submit_keys+ (Ctrl-S or Alt-Enter by default) emits SubmittedEvent.
   # Tab and other Ctrl/Alt-modified characters bubble, so focus traversal
   # and app shortcuts keep working. Lines do not wrap: the view scrolls
-  # both ways to keep the cursor visible.
+  # both ways to keep the cursor visible. The wheel scrolls the view and
+  # may leave the cursor out of sight; the next key that moves or edits
+  # the cursor scrolls back to it.
   class TextArea
     include Sigil
 
     SubmittedEvent = Thaum::Event.define(:value)
+
+    WHEEL_STEP = ScrollView::WHEEL_STEP
 
     DEFAULT_SUBMIT_KEYS = [
       KeyEvent.new(key: "s", ctrl: true),
@@ -30,6 +34,7 @@ module Thaum
       @top  = 0 # first visible line
       @left = 0 # first visible display column
       @page = 1 # viewport height at the last render, for page up/down
+      @follow = true # false once the wheel scrolls; render then keeps @top
       self.value = value
     end
 
@@ -42,6 +47,7 @@ module Thaum
       @row = @lines.length - 1
       @col = clusters(@row).length
       @goal = nil
+      @follow = true
       request_render
     end
 
@@ -67,25 +73,31 @@ module Thaum
     end
 
     def on_mouse(event)
-      return emit(event) unless event.action == :press && event.button == :left
+      case event.button
+      when :wheel_up   then scroll_lines(-WHEEL_STEP)
+      when :wheel_down then scroll_lines(WHEEL_STEP)
+      else
+        return emit(event) unless event.action == :press && event.button == :left
 
-      @row  = (@top + event.y).clamp(0, @lines.length - 1)
-      @col  = index_at_column(@row, @left + event.x)
-      @goal = nil
+        @row  = (@top + event.y).clamp(0, @lines.length - 1)
+        @col  = index_at_column(@row, @left + event.x)
+        @goal = nil
+        @follow = true
+      end
     end
 
     def render(canvas:, theme:)
       return unless canvas.width.positive? && canvas.height.positive?
 
       @page = canvas.height
-      scroll_into_view(canvas.width, canvas.height)
+      place_view(canvas.width, canvas.height)
       canvas.fill(bg: theme.input_bg)
       canvas.height.times do |y|
         line = @lines[@top + y] or break
         x, visible = visible_slice(line, canvas.width)
         canvas.text(content: visible, x: x, y: y, fg: theme.fg, bg: theme.input_bg)
       end
-      canvas.cursor(x: cursor_column - @left, y: @row - @top) if focused?
+      draw_cursor(canvas) if focused?
     end
 
     private
@@ -120,7 +132,15 @@ module Thaum
 
     def insert_or_bubble(event) = plain?(event) ? insert(event.key) : emit(event)
 
-    # Returns nil for keys TextArea does not handle, so they bubble.
+    # Inside the view only: the wheel can scroll the cursor out of it.
+    def draw_cursor(canvas)
+      x = cursor_column - @left
+      y = @row - @top
+      canvas.cursor(x: x, y: y) if x.between?(0, canvas.width - 1) && y.between?(0, canvas.height - 1)
+    end
+
+    # Returns nil for keys TextArea does not handle, so they bubble. A
+    # handled key brings the view back to the cursor after the wheel.
     def handle_named_key(event)
       case event.key
       when :enter     then plain?(event) ? insert("\n") : return
@@ -136,7 +156,7 @@ module Thaum
       when :end       then event.ctrl? ? place_at_end(@lines.length - 1) : place_at_end(@row)
       else return
       end
-      true
+      @follow = true
     end
 
     def place(row, col)
@@ -213,7 +233,10 @@ module Thaum
       end
     end
 
-    def insert(text) = splice(text, before: @col, cut: @col)
+    def insert(text)
+      @follow = true
+      splice(text, before: @col, cut: @col)
+    end
 
     def backspace
       if @col.positive?
@@ -239,6 +262,30 @@ module Thaum
       @col  = cluster_index_at(@row, seam)
       @goal = nil
     end
+
+    # Vertical scrolling is counted in lines and lives here: +scroll_lines+
+    # for the wheel, +last_top+ for its limit, +place_view+ and
+    # +scroll_into_view+ for render. Soft wrap changes what a line is in all
+    # of them.
+
+    # Follows the cursor unless the wheel has taken over; then only keeps
+    # @top in range, since the height may have changed since the wheel.
+    def place_view(width, height)
+      return scroll_into_view(width, height) if @follow
+
+      @top = @top.clamp(0, last_top)
+    end
+
+    # Scrolls +delta+ lines and stops following the cursor, so render keeps
+    # the view where the wheel put it. Stops at the first line and the last
+    # page, using the height from the last render.
+    def scroll_lines(delta)
+      @follow = false
+      @top = (@top + delta).clamp(0, last_top)
+    end
+
+    # The top line that puts the last line at the bottom of the view.
+    def last_top = [@lines.length - @page, 0].max
 
     # Moves the window the least distance that puts the cursor inside it.
     # The cursor may sit one column past the last character, so it needs
