@@ -35,6 +35,18 @@ module Thaum
       # repartition: the old node stays mounted until the next `repartition`,
       # which unmounts it.
       def forget(key) = @thaum_sigils&.delete(key)
+
+      # One node can't fill two regions: the second placement would take its
+      # rect and leave the first region blank. Reusing a key in the same
+      # partition (or placing one instance variable twice) does exactly that,
+      # so it raises. Called by Layout#place_child.
+      def reject_second_placement(child)
+        return unless @subtree_children.any? { |placed| placed.equal?(child) }
+
+        raise LayoutError,
+              "#{child.class} is placed in two regions of #{self.class}#partition; " \
+              "regions shown at the same time need their own instance (a distinct sigil key)"
+      end
     end
   end
 end

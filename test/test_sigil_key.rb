@@ -210,4 +210,87 @@ class TestSigilKey < Minitest::Test
       assert_raises(KeyError) { h.app.send(:sigil, :name) }
     end
   end
+
+  # The same key in two regions is one instance in two places: the second
+  # placement would take its rect and leave the first region blank.
+  class DuplicateKeyApp
+    include Thaum::App
+
+    attr_accessor :octagram
+
+    def partition
+      vertical do
+        2.times { region(height: 1) { octagram ? sigil(:panel) { Panel.new } : sigil(:a) { Thaum::TextInput.new } } }
+      end
+    end
+  end
+
+  def screen = Thaum::Rect.new(x: 0, y: 0, width: 20, height: 3)
+
+  def test_same_key_in_two_regions_raises_layout_error
+    error = assert_raises(Thaum::LayoutError) { DuplicateKeyApp.new.run_partition(rect: screen) }
+
+    assert_match(/Thaum::TextInput.*two regions.*DuplicateKeyApp/, error.message)
+  end
+
+  def test_same_octagram_in_two_regions_raises_layout_error
+    app = DuplicateKeyApp.new
+    app.octagram = true
+
+    assert_raises(Thaum::LayoutError) { app.run_partition(rect: screen) }
+  end
+
+  def test_lookups_of_a_placed_key_are_still_allowed
+    Thaum::Test::Harness.run(KeyedApp.new, cols: 20, rows: 3) do |h|
+      h.resize(30, 4)
+
+      assert_same h.app.send(:sigil, :name), h.app.send(:sigil, :name)
+    end
+  end
+
+  # A node built in a pass whose partition raised was never mounted or wired,
+  # so the next pass reuses it as if it had just been built.
+  class FailingPassApp
+    include Thaum::App
+
+    attr_accessor :extra, :boom
+    attr_reader :builds
+
+    def initialize = @builds = 0
+
+    def partition
+      vertical do
+        region(height: 1) { sigil(:ok) { Thaum::Button.new(label: "OK") } }
+        region(height: 1) { sigil(:panel) { build_panel } } if extra
+        region(height: 1) { raise "boom" } if boom
+      end
+    end
+
+    private
+
+    def build_panel
+      @builds += 1
+      Panel.new
+    end
+  end
+
+  def test_a_node_built_in_a_failed_pass_mounts_once_on_the_next
+    Thaum::Test::Harness.run(FailingPassApp.new, cols: 20, rows: 3) do |h|
+      h.app.extra = h.app.boom = true
+      capture_io { h.app.repartition }
+      panel = h.app.send(:sigil, :panel)
+
+      assert_nil panel.thaum_mounted
+
+      h.app.boom = false
+      h.app.repartition
+      field = h.app.leaf_sigils.last
+      h.app.focus(field)
+      h.type("yo")
+
+      assert panel.thaum_mounted
+      assert_equal "yo", field.value
+      assert_equal 1, h.app.builds
+    end
+  end
 end

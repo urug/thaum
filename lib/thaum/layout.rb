@@ -268,6 +268,7 @@ module Thaum
 
     def place_child(child:, rect:)
       @subtree_children ||= []
+      reject_second_placement(child)
       if child.is_a?(Sigil)
         child.rect = rect
         @leaf_sigils << child
