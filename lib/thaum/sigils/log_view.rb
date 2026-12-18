@@ -46,6 +46,7 @@ module Thaum
       @top       = 0 # first visible line while not following
     end
 
+    # Line records are frozen, and so is their content.
     def lines  = @lines.dup
     def size   = @lines.size
     def follow? = @follow
@@ -104,6 +105,7 @@ module Thaum
       @viewport_height = canvas.height
       canvas.fill(bg: theme.bg)
       top = first_visible
+      @top = top unless @follow # a resize can move it; eviction shifts from what is shown
 
       @lines[top, canvas.height].to_a.each_with_index do |line, y|
         draw_line(canvas: canvas, line: line, y: y, theme: theme)
@@ -147,12 +149,25 @@ module Thaum
     def to_lines(input, style)
       case input
       when Array
-        return [Line.new(content: input, style: nil)] if runs?(input)
+        return [Line.new(content: own_runs(input), style: nil)] if runs?(input)
 
         input.flat_map { |item| to_lines(item, style) }
       else
-        input.to_s.each_line(chomp: true).map { |text| Line.new(content: text, style: style) }
+        text_lines(input.to_s).map { |text| Line.new(content: text, style: style) }
       end
+    end
+
+    # An empty String is one blank line, not none.
+    def text_lines(text)
+      return [""] if text.empty?
+
+      text.each_line(chomp: true).map(&:freeze)
+    end
+
+    # Frozen copies, so neither the caller nor a reader of #lines can rewrite
+    # a buffered line.
+    def own_runs(runs)
+      runs.map { |str, style| [str.to_s.dup.freeze, style].freeze }.freeze
     end
 
     # One line of styled runs: [[String, Style], ...].

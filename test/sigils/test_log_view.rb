@@ -238,6 +238,67 @@ class TestLogViewSigil < Minitest::Test
     assert_predicate view, :follow?
   end
 
+  # --- review follow-ups ---
+
+  def test_an_empty_string_is_a_blank_line
+    view = Thaum::LogView.new
+    view.append(["first", "", "last"])
+    view.append("")
+
+    assert_equal ["first", "", "last", ""], view.lines.map(&:content)
+  end
+
+  def test_an_empty_array_appends_nothing
+    view = Thaum::LogView.new
+    view.append([])
+
+    assert_equal 0, view.size
+  end
+
+  def test_buffered_text_cannot_be_changed_through_lines
+    view = Thaum::LogView.new
+    view.append("original")
+
+    assert_raises(FrozenError) { view.lines.first.content.replace("changed") }
+  end
+
+  def test_buffered_runs_cannot_be_changed_through_lines
+    view = Thaum::LogView.new
+    view.append([["run", Style.new]])
+
+    assert_raises(FrozenError) { view.lines.first.content.clear }
+    assert_raises(FrozenError) { view.lines.first.content.first[0].replace("x") }
+  end
+
+  def test_reusing_the_callers_string_or_runs_does_not_change_buffered_lines
+    text = +"keep"
+    runs = [[+"also", Style.new]]
+    view = Thaum::LogView.new
+    view.append(text)
+    view.append(runs)
+    text.replace("gone")
+    runs.first[0].replace("gone")
+    runs.clear
+
+    assert_equal "keep", view.lines[0].content
+    assert_equal [["also", Style.new]], view.lines[1].content
+  end
+
+  def test_a_resize_while_paused_keeps_eviction_on_the_shown_lines
+    view = Thaum::LogView.new(max_lines: 10)
+    view.append(numbered(10))
+    render(view)
+    key(view, :home)
+    5.times { key(view, :down) }
+    render(view, height: 8)
+    assert_equal "line 3", row(0)
+
+    view.append("line 11")
+    render(view, height: 8)
+
+    assert_equal "line 3", row(0)
+  end
+
   # --- drawing ---
 
   def test_untrusted_text_is_sanitized
