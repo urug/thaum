@@ -20,7 +20,7 @@ module Thaum
         @paths = {}.compare_by_identity
         walk(new_roots, [])
         @match    = key ? by_key(key) : ->(old) { old if @paths.key?(old) }
-        @expanded = Set.new(expanded.filter_map { |old| openable(@match.call(old)) }).compare_by_identity
+        @expanded = Set.new.compare_by_identity.merge(expanded.filter_map { |old| openable(@match.call(old)) })
         @current  = (current && @match.call(current)) || new_roots.first
         reveal(@current)
       end

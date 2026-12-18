@@ -441,6 +441,15 @@ class TestTreeView < Minitest::Test
     refute tree.expanded?(src)
   end
 
+  def test_equal_but_distinct_branches_keep_their_own_expansion
+    twins = Array.new(2) { Node.new(label: "dir", children: [Node.new(label: "f", children: [])]) }
+    t = Thaum::TreeView.new(roots: twins)
+    twins.each { |n| t.expand(n) }
+    t.roots = twins
+    assert(twins.all? { |n| t.expanded?(n) })
+    assert_equal %w[dir f dir f], t.visible_nodes.map(&:label)
+  end
+
   def test_key_carries_expansion_and_the_cursor_to_matching_new_nodes
     t = Thaum::TreeView.new(roots: roots, key: :label.to_proc)
     t.current = node("src", "lib", "b.rb")
