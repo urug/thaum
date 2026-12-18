@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "thaum/test"
 
 class TestCanvas < Minitest::Test
   def setup
+    Thaum::Test.reset_deprecation_warnings
     @buf = Thaum::Rendering::Buffer.new(width: 20, height: 10)
     @canvas = Thaum::Rendering::Canvas.new(buffer: @buf, rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 10))
   end
@@ -73,7 +75,7 @@ class TestCanvas < Minitest::Test
 
   # --- Border ---
 
-  def test_border_default_is_single
+  def test_border_default_is_light
     inner = @canvas.border(fg: :white)
     assert_equal "┌", @buf.cell(x: 0,  y: 0).char
     assert_equal "┐", @buf.cell(x: 19, y: 0).char
@@ -100,8 +102,15 @@ class TestCanvas < Minitest::Test
     assert_equal "║", @buf.cell(x: 0, y: 1).char
   end
 
-  def test_border_thick_style
-    @canvas.border(style: :thick)
+  def test_border_light_style
+    @canvas.border(style: :light)
+    assert_equal "┌", @buf.cell(x: 0, y: 0).char
+    assert_equal "─", @buf.cell(x: 1, y: 0).char
+    assert_equal "│", @buf.cell(x: 0, y: 1).char
+  end
+
+  def test_border_heavy_style
+    @canvas.border(style: :heavy)
     assert_equal "┏", @buf.cell(x: 0, y: 0).char
     assert_equal "━", @buf.cell(x: 1, y: 0).char
     assert_equal "┃", @buf.cell(x: 0, y: 1).char
@@ -142,6 +151,29 @@ class TestCanvas < Minitest::Test
 
   def test_border_raises_on_unknown_style
     assert_raises(ArgumentError) { @canvas.border(style: :bogus) }
+  end
+
+  # The 0.2 names :single and :thick still draw, warn once per process,
+  # and are removed at 1.0.
+  def test_deprecated_border_styles_draw_like_their_new_names
+    { single: :light, thick: :heavy }.each do |old, new|
+      capture_io { assert_equal border_rows(new), border_rows(old), "style #{old}" }
+    end
+  end
+
+  def test_deprecated_border_styles_warn_once
+    { single: :light, thick: :heavy }.each do |old, new|
+      _, first = capture_io { @canvas.border(style: old) }
+      _, again = capture_io { @canvas.border(style: old) }
+      assert_match(/border style :#{old} is deprecated.*:#{new}/, first)
+      assert_empty again, "style #{old} warned twice"
+    end
+  end
+
+  def test_border_styles_are_keyed_by_the_new_names_only
+    borders = Thaum::Rendering::Canvas::BORDERS
+    assert borders.key?(:light) && borders.key?(:heavy)
+    refute borders.key?(:single) || borders.key?(:thick)
   end
 
   def test_border_on_tiny_canvas_does_not_blow_up
@@ -257,5 +289,14 @@ class TestCanvas < Minitest::Test
     @canvas.fill(bg: :blue, highlight: false)
 
     refute @buf.cell(x: 0, y: 0).style.highlight
+  end
+
+  private
+
+  def border_rows(style)
+    buf = Thaum::Rendering::Buffer.new(width: 4, height: 3)
+    canvas = Thaum::Rendering::Canvas.new(buffer: buf, rect: Thaum::Rect.new(x: 0, y: 0, width: 4, height: 3))
+    canvas.border(style: style)
+    (0...3).map { |y| buf.row_text(y: y) }
   end
 end

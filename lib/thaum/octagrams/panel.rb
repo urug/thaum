@@ -6,10 +6,12 @@ module Thaum
   # Panel has focus, the border and title are drawn in theme.accent with
   # highlight, so the focused Panel stays visible at 16 colors and none.
   #
-  #   Thaum::Panel.new(child: list, title: "Files", weight: :heavy, padding: 1)
+  #   Thaum::Panel.new(child: list, title: "Files", style: :heavy, padding: 1)
   #
-  # weight: is :light, :heavy or :double. padding: is the number of blank
-  # cells between the border and the child, on every side.
+  # style: is :light, :heavy, :double or :rounded, named as in
+  # Canvas#border. (weight: is its deprecated 0.3 spelling.) padding: is
+  # the number of blank cells between the border and the child, on every
+  # side.
   #
   # Junctions: box-drawing glyphs merge only where two borders land on the
   # same cell, and Layout regions never overlap, so neighbors opt in on both
@@ -18,6 +20,8 @@ module Thaum
   # stacked, join: :bottom (upper) and join: :top (lower). The left Panel
   # draws a vertical seam, and the lower Panel a horizontal one, so its
   # title sits on it; corners on a seam become tees (┐ → ┬, ┌ → ├, ┐ → ┼).
+  # Rounded corners have no tee form, so a :rounded Panel's seam corners
+  # square off (╮ → ┬) and its outer corners stay round.
   # The other Panel draws no line on that side, and its child starts at
   # its first column or ends at its last row.
   #
@@ -29,7 +33,10 @@ module Thaum
   class Panel
     include Octagram
 
-    WEIGHTS = { light: :single, heavy: :thick, double: :double }.freeze
+    # Canvas::BORDERS keys whose edges merge into tees. Dashed, dotted and
+    # ascii edges are not box-drawing segments, so a seam would overwrite
+    # their corners.
+    STYLES = %i[light heavy double rounded].freeze
     JOIN_SIDES = %i[left right top bottom].freeze
     # [edge row, edge column] of a border cell => Canvas::BORDERS key.
     GLYPH_KEYS = {
@@ -37,15 +44,21 @@ module Thaum
       [:top, nil] => :h, [:bottom, nil] => :h, [nil, :left] => :v, [nil, :right] => :v
     }.freeze
 
-    attr_reader :child, :title, :weight, :padding, :join
+    attr_reader :child, :title, :style, :padding, :join
 
-    def initialize(child:, title: nil, weight: :light, padding: 0, join: [])
+    def initialize(child:, title: nil, style: nil, weight: nil, padding: 0, join: [])
       @child   = child
       @title   = title
-      @weight  = weight
+      @style   = resolve_style(style: style, weight: weight)
       @padding = padding
       @join    = Array(join)
       validate!
+    end
+
+    # Deprecated 0.3 name for #style; removed at 1.0.
+    def weight
+      Thaum.warn_deprecated("Panel#weight is deprecated, use Panel#style")
+      @style
     end
 
     def title=(value)
@@ -91,9 +104,18 @@ module Thaum
 
     private
 
+    # weight: is the 0.3 spelling of style:, with the same values.
+    def resolve_style(style:, weight:)
+      return style || :light if weight.nil?
+      raise ArgumentError, "weight: and style: both given (weight: is deprecated, use style:)" unless style.nil?
+
+      Thaum.warn_deprecated("Panel weight: is deprecated, use style:")
+      weight
+    end
+
     def validate!
-      unless WEIGHTS.key?(@weight)
-        raise ArgumentError, "unknown weight #{@weight.inspect} (use #{WEIGHTS.keys.map(&:inspect).join(', ')})"
+      unless STYLES.include?(@style)
+        raise ArgumentError, "unknown style #{@style.inspect} (use #{STYLES.map(&:inspect).join(', ')})"
       end
       raise ArgumentError, "padding must be a non-negative Integer" unless @padding.is_a?(Integer) && @padding >= 0
 
@@ -106,7 +128,7 @@ module Thaum
 
     # [x, y, glyph] for the border, then for the tee arms to merge over it.
     def frame_glyphs(w, h)
-      chars = Rendering::Canvas::BORDERS.fetch(WEIGHTS.fetch(@weight))
+      chars = Rendering::Canvas::BORDERS.fetch(@style)
       perimeter = (0...w).flat_map { |x| [[x, 0], [x, h - 1]] } + (0...h).flat_map { |y| [[0, y], [w - 1, y]] }
       border = perimeter.uniq.filter_map do |x, y|
         glyph = border_glyph(x: x, y: y, w: w, h: h, chars: chars)

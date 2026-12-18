@@ -4,11 +4,12 @@ module Thaum
   # A rectangular view into a Buffer that translates local coordinates to buffer coordinates.
   module Rendering
     class Canvas
+      # Keys follow Unicode's names for the lines (BOX DRAWINGS LIGHT, HEAVY, DOUBLE ...).
       BORDERS = {
-        single:  { tl: "┌", tr: "┐", bl: "└", br: "┘", h: "─", v: "│" },
+        light:   { tl: "┌", tr: "┐", bl: "└", br: "┘", h: "─", v: "│" },
         rounded: { tl: "╭", tr: "╮", bl: "╰", br: "╯", h: "─", v: "│" },
         double:  { tl: "╔", tr: "╗", bl: "╚", br: "╝", h: "═", v: "║" },
-        thick:   { tl: "┏", tr: "┓", bl: "┗", br: "┛", h: "━", v: "┃" },
+        heavy:   { tl: "┏", tr: "┓", bl: "┗", br: "┛", h: "━", v: "┃" },
         # Dashed + dotted reuse the light corner glyphs — Unicode does not
         # define dashed corners. The horizontal/vertical runs use 2-dash
         # (dashed) or 4-dash (dotted, denser-looking) light glyphs.
@@ -16,6 +17,9 @@ module Thaum
         dotted:  { tl: "┌", tr: "┐", bl: "└", br: "┘", h: "┈", v: "┊" },
         ascii:   { tl: "+", tr: "+", bl: "+", br: "+", h: "-", v: "|" }
       }.freeze
+
+      # 0.2 names => their BORDERS key. Each warns once; removed at 1.0.
+      DEPRECATED_BORDERS = { single: :light, thick: :heavy }.freeze
 
       attr_reader :rect
 
@@ -65,8 +69,8 @@ module Thaum
 
       # Draws a box around the perimeter and returns the inset canvas (w-2 × h-2)
       # so callers can render contents inside. style is one of BORDERS' keys.
-      def border(fg: nil, bg: nil, style: :single)
-        chars = BORDERS.fetch(style) { raise ArgumentError, "unknown border style: #{style.inspect}" }
+      def border(fg: nil, bg: nil, style: :light)
+        chars = border_chars(style)
         return inset(1) if @rect.width < 2 || @rect.height < 2
 
         draw_border(chars: chars, fg: fg, bg: bg)
@@ -125,6 +129,15 @@ module Thaum
       private
 
       def child_canvas(rect) = Canvas.new(buffer: @buffer, rect: rect)
+
+      # BORDERS' entry for style, accepting a deprecated name with a warning.
+      def border_chars(style)
+        if (renamed = DEPRECATED_BORDERS[style])
+          Thaum.warn_deprecated("border style #{style.inspect} is deprecated, use #{renamed.inspect}")
+          style = renamed
+        end
+        BORDERS.fetch(style) { raise ArgumentError, "unknown border style: #{style.inspect}" }
+      end
 
       def draw_border(chars:, fg:, bg:)
         w = @rect.width

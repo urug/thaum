@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- One name for border styles, shared by `Canvas#border` and `Panel`: `style:` takes `:light`, `:heavy`, `:double` or `:rounded`, plus `:dashed`, `:dotted` and `:ascii` on `Canvas#border`. These are Unicode's names for the lines. `Canvas::BORDERS` is keyed by the new names and `Panel::WEIGHTS` is gone.
+- `Panel` accepts `style: :rounded`. A seam's corners square off into tees (╮ → ┬) and the outer corners stay round. Panel refuses `:dashed`, `:dotted` and `:ascii` with an `ArgumentError`, because their edges can't merge into a tee.
+
+### Deprecated
+
+These still work, and each warns once per process through the Thaum log (or stderr when no log is open). All are removed in 1.0.
+
+- `Canvas#border(style: :single)` → `style: :light`, and `style: :thick` → `style: :heavy`.
+- `Panel.new(weight:)` → `Panel.new(style:)`, with the same values. Passing both raises `ArgumentError`.
+- `Panel#weight` → `Panel#style`.
+
 ### Fixed
 
 - `Terminal` saves and restores the tty state of its own `input:`. `setup` ran `stty -g` and `teardown` ran `stty` against the process's stdin, so a Terminal built on another tty (a PTY, say) was left in raw mode after `teardown`, and the process's own terminal was set to whatever state it had at `setup`. Both now go through `IO#console_mode` on `input:`, with no `stty` subprocess; the restore applies at once (`TCSANOW`) instead of waiting for pending output to drain as `stty` did.

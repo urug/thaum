@@ -156,7 +156,7 @@ class Notes
 
   def render(canvas:, theme:)
     canvas.fill(bg: theme.bg)
-    inner = canvas.border(fg: theme.dim, style: :single)
+    inner = canvas.border(fg: theme.dim, style: :light)
     draw_header(canvas: inner, theme: theme)
     draw_state(canvas: inner, theme: theme)
   end
