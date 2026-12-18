@@ -31,6 +31,9 @@ module Thaum
   # reads the rects of the joined Panels that touch its side (#neighbors)
   # at render time, so the tee follows the seam through every resize.
   #
+  # A seam is accented when either Panel has focus: the Panel that draws
+  # it accents the cells that lie on a focused neighbor's outline.
+  #
   # Opting in on one side only draws the shared edge twice (┌──┐──┐). After
   # each partition the tree is checked and a one-sided join is logged once
   # through Thaum.warn_internal (see Concerns::PanelJoins).
@@ -107,9 +110,7 @@ module Thaum
       return if canvas.width < 2 || canvas.height < 2
 
       lit = focus_within?
-      frame_glyphs(canvas.width, canvas.height).each do |x, y, glyph|
-        canvas.text(content: glyph, x: x, y: y, fg: lit ? theme.accent : theme.border, highlight: lit)
-      end
+      draw_frame(canvas: canvas, theme: theme, lit: lit)
       draw_title(canvas: canvas, theme: theme, lit: lit)
     end
 
@@ -147,6 +148,14 @@ module Thaum
     end
 
     protected
+
+    # The rect this Panel's outline traces, in screen cells: its own rect,
+    # plus the seam its neighbor draws on a :left or :bottom join.
+    def outline_rect
+      grow_left = drawn?(:left) ? 0 : 1
+      grow_down = drawn?(:bottom) ? 0 : 1
+      Rect.new(x: @rect.x - grow_left, y: @rect.y, width: @rect.width + grow_left, height: @rect.height + grow_down)
+    end
 
     # Absolute positions, along +axis+, of the lines this Panel draws across
     # it: the columns of its vertical edges for :x, the rows of its
@@ -188,6 +197,40 @@ module Thaum
 
     def edge(side) = @join.include?(side) ? 0 : 1
     def drawn?(side) = edge(side) == 1
+
+    # Each glyph is accented while this Panel has focus, or when it lies
+    # on a focused neighbor's outline (a seam this Panel draws for both).
+    def draw_frame(canvas:, theme:, lit:)
+      outlines = lit ? [] : neighbor_outlines
+      frame_glyphs(canvas.width, canvas.height).each do |x, y, glyph|
+        on = lit || outlines.any? { |o| on_outline?(o, canvas.x + x, canvas.y + y) }
+        canvas.text(content: glyph, x: x, y: y, fg: on ? theme.accent : theme.border, highlight: on)
+      end
+    end
+
+    # Seams are drawn by one Panel only, so a focused neighbor's outline
+    # can run over this Panel's cells. The Panels enclosing the focused
+    # Sigil are its handler_parent chain; those that are joined Panels
+    # give the outlines this Panel accents where it draws on them.
+    def neighbor_outlines
+      node = @thaum_app&.focused_sigil&.handler_parent
+      outlines = []
+      while node.is_a?(Octagram)
+        outlines << node.outline_rect if node.is_a?(Panel) && node.rect && !node.join.empty?
+        node = node.handler_parent
+      end
+      outlines
+    end
+
+    def on_outline?(outline, x, y)
+      x0 = outline.x
+      y0 = outline.y
+      x1 = x0 + outline.width - 1
+      y1 = y0 + outline.height - 1
+      return false unless x.between?(x0, x1) && y.between?(y0, y1)
+
+      [x0, x1].include?(x) || [y0, y1].include?(y)
+    end
 
     # [x, y, glyph] for the border, then for the tee arms to merge over it.
     def frame_glyphs(w, h)

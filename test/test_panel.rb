@@ -677,6 +677,134 @@ class TestPanel < Minitest::Test
     end
   end
 
+  # The left Panel draws a vertical seam, so it accents the seam column
+  # when the Panel on its right has focus; its own edges stay plain.
+  def test_a_vertical_seam_is_accented_when_the_right_panel_has_focus
+    box   = Thaum::Checkbox.new(label: "b")
+    left  = Thaum::Panel.new(child: text("a"), join: :right)
+    right = Thaum::Panel.new(child: box, join: :left)
+    layout = proc do
+      horizontal do
+        region(width: 4)     { left }
+        region(width: :fill) { right }
+      end
+    end
+    run_host(layout, cols: 9, rows: 3) do |h|
+      theme = h.app.theme
+      assert_same box, h.focused
+      3.times do |y|
+        style = h.buffer.cell(x: 3, y: y).style
+        assert_equal [theme.accent, true], [style.fg, style.highlight], "seam cell (3, #{y})"
+      end
+      corner = h.buffer.cell(x: 0, y: 0).style
+      assert_equal [theme.border, false], [corner.fg, corner.highlight]
+    end
+  end
+
+  # The lower Panel draws a horizontal seam, so it accents the seam row
+  # when the Panel above has focus; its title stays its own.
+  def test_a_horizontal_seam_is_accented_when_the_upper_panel_has_focus
+    box   = Thaum::Checkbox.new(label: "a")
+    upper = Thaum::Panel.new(child: box, join: :bottom)
+    lower = Thaum::Panel.new(child: text("b"), title: "Lo", join: :top)
+    layout = proc do
+      vertical do
+        region(height: 2)     { upper }
+        region(height: :fill) { lower }
+      end
+    end
+    run_host(layout, cols: 10, rows: 5) do |h|
+      theme = h.app.theme
+      assert_same box, h.focused
+      [0, 5, 9].each do |x|
+        style = h.buffer.cell(x: x, y: 2).style
+        assert_equal [theme.accent, true], [style.fg, style.highlight], "seam cell (#{x}, 2)"
+      end
+      title = h.buffer.cell(x: 2, y: 2).style
+      assert_equal [theme.fg, false], [title.fg, title.highlight]
+      corner = h.buffer.cell(x: 0, y: 4).style
+      assert_equal [theme.border, false], [corner.fg, corner.highlight]
+    end
+  end
+
+  # In a cross, the center ┼ and the seam arms on the focused Panel's
+  # outline are accented; seam cells off that outline are not.
+  def test_only_the_focused_panels_part_of_a_seam_is_accented
+    box = Thaum::Checkbox.new(label: "2")
+    tl = Thaum::Panel.new(child: text("1"), join: %i[right bottom])
+    tr = Thaum::Panel.new(child: box, join: %i[left bottom])
+    bl = Thaum::Panel.new(child: text("3"), join: %i[top right])
+    br = Thaum::Panel.new(child: text("4"), join: %i[left top])
+    layout = proc do
+      vertical do
+        region(height: 2) do
+          horizontal do
+            region(width: 4)     { tl }
+            region(width: :fill) { tr }
+          end
+        end
+        region(height: :fill) do
+          horizontal do
+            region(width: 4)     { bl }
+            region(width: :fill) { br }
+          end
+        end
+      end
+    end
+    run_host(layout, cols: 9, rows: 5) do |h|
+      theme = h.app.theme
+      lit   = ->(x, y) { h.buffer.cell(x: x, y: y).style.fg == theme.accent }
+      assert_same box, h.focused
+      assert [[3, 0], [3, 1], [3, 2], [5, 2], [8, 2]].all? { |x, y| lit.call(x, y) }, "tr's outline"
+      refute [[0, 2], [2, 2], [3, 3], [3, 4]].any? { |x, y| lit.call(x, y) }, "off tr's outline"
+    end
+  end
+
+  # Off the grid, the lower Panel's mid-edge ┴ is on the focused upper
+  # Panel's outline, and the rest of the lower Panel's top edge is not.
+  def test_a_mid_edge_tee_is_accented_on_the_focused_panels_outline
+    box   = Thaum::Checkbox.new(label: "b")
+    left  = Thaum::Panel.new(child: text("a"), join: %i[right bottom])
+    right = Thaum::Panel.new(child: box, join: %i[left bottom])
+    lower = Thaum::Panel.new(child: text("c"), join: :top)
+    run_host(stacked_over(lower, [[4, left], [:fill, right]]), cols: 9, rows: 5) do |h|
+      theme = h.app.theme
+      lit   = ->(x, y) { h.buffer.cell(x: x, y: y).style.fg == theme.accent }
+      assert_same box, h.focused
+      assert_equal "┴", h.buffer.cell(x: 3, y: 2).char
+      assert [[3, 0], [3, 1], [3, 2], [5, 2], [8, 2]].all? { |x, y| lit.call(x, y) }, "right's outline"
+      refute [[0, 2], [2, 2], [0, 4]].any? { |x, y| lit.call(x, y) }, "off right's outline"
+    end
+  end
+
+  # One Panel over two: the ┬ that ends the lower seam is on the upper
+  # Panel's outline; the seam below it is not.
+  def test_a_down_tee_is_accented_when_the_panel_above_has_focus
+    box   = Thaum::Checkbox.new(label: "a")
+    upper = Thaum::Panel.new(child: box, join: :bottom)
+    left  = Thaum::Panel.new(child: text("b"), join: %i[top right])
+    right = Thaum::Panel.new(child: text("c"), join: %i[top left])
+    layout = proc do
+      vertical do
+        region(height: 2) { upper }
+        region(height: :fill) do
+          horizontal do
+            region(width: 4)     { left }
+            region(width: :fill) { right }
+          end
+        end
+      end
+    end
+    run_host(layout, cols: 7, rows: 5) do |h|
+      theme = h.app.theme
+      lit   = ->(x, y) { h.buffer.cell(x: x, y: y).style.fg == theme.accent }
+      assert_same box, h.focused
+      assert_equal "┬", h.buffer.cell(x: 3, y: 2).char
+      assert (0..6).all? { |x| lit.call(x, 2) }, "upper's bottom outline"
+      refute [[3, 3], [3, 4], [0, 4]].any? { |x, y| lit.call(x, y) }, "off upper's outline"
+    end
+  end
+
   def test_focus_moving_in_and_out_repaints_the_border
     a = Thaum::Checkbox.new(label: "a")
     b = Thaum::Checkbox.new(label: "b")

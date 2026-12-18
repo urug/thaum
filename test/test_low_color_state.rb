@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "stringio"
+require "thaum/test"
 
 # Widgets that show state through color must still show it once the
 # terminal has reduced every color to its palette. Each case renders a
@@ -99,7 +100,69 @@ class TestLowColorState < Minitest::Test
     assert_empty(invisible(height: 1) { |focused| focused_if(Thaum::Checkbox.new(label: "x"), focused) })
   end
 
+  # The seam belongs to the Panel that doesn't have focus, so it is lit
+  # only by its neighbor's focus. Compares the seam cells alone, with the
+  # focused Panel on the far side of the seam vs. focus outside both.
+  def test_panel_seam_focus_is_visible
+    { vertical: [3, 0..2].then { |x, ys| ys.map { |y| [x, y] } },
+      horizontal: (0..6).map { |x| [x, 2] } }.each do |direction, cells|
+      result = CAPABILITIES.product(Thaum::Themes::BY_NAME.to_a).filter_map do |capability, (name, theme)|
+        states = [false, true].map do |focused|
+          seam_output(direction, focused: focused, cells: cells, theme: theme, capability: capability)
+        end
+        "#{name}@#{capability}" if states.uniq.one?
+      end
+      assert_empty result, "#{direction} seam"
+    end
+  end
+
   private
+
+  # Two joined Panels plus a Checkbox outside them. The far-side Panel
+  # (the right one, or the upper one) holds the other Checkbox; focus
+  # starts there and moves outside with Tab when not focused.
+  def seam_output(direction, focused:, cells:, theme:, capability:)
+    inside   = Thaum::Checkbox.new(label: "x")
+    outside  = Thaum::Checkbox.new(label: "y")
+    app      = seam_app(direction, inside, outside)
+    app.define_singleton_method(:theme) { theme }
+    Thaum::Test::Harness.run(app, cols: 7, rows: 6) do |h|
+      h.key(:tab) unless focused
+      seam = Thaum::Rendering::Buffer.new(width: cells.size, height: 1)
+      cells.each_with_index do |(x, y), i|
+        cell = h.buffer.cell(x: x, y: y)
+        seam.set(x: i, y: 0, char: cell.char, style: cell.style)
+      end
+      out = StringIO.new
+      Thaum::Rendering::Renderer.new(output: out, capability: capability).render(seam)
+      screen(out.string)
+    end
+  end
+
+  def seam_app(direction, inside, outside)
+    Class.new do
+      include Thaum::App
+
+      define_method(:partition) do
+        vertical do
+          region(height: 5) do
+            if direction == :vertical
+              horizontal do
+                region(width: 4)     { Thaum::Panel.new(child: Thaum::Text.new(content: ""), join: :right) }
+                region(width: :fill) { Thaum::Panel.new(child: inside, join: :left) }
+              end
+            else
+              vertical do
+                region(height: 2)     { Thaum::Panel.new(child: inside, join: :bottom) }
+                region(height: :fill) { Thaum::Panel.new(child: Thaum::Text.new(content: ""), join: :top) }
+              end
+            end
+          end
+          region(height: :fill) { outside }
+        end
+      end
+    end.new
+  end
 
   def focused_if(sigil, focused)
     sigil.define_singleton_method(:focused?) { focused }
