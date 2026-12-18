@@ -14,7 +14,8 @@ class TestPanelExample < Minitest::Test
       assert_snapshot(actual: h.text, name: "panel_example")
       rows = h.text.split("\n")
       assert_match(/\A┌ Languages ─+┬ Options ─+┐\z/, rows[0])
-      assert(rows.any? { |row| row.start_with?("├") && row.include?("┴") && row.end_with?("┤") })
+      assert(rows.any? { |row| row =~ /\A├ Detail ─+┼ Keys ─+┤\z/ })
+      assert_match(/\A└─+┴─+┘\z/, rows.last)
     end
   end
 

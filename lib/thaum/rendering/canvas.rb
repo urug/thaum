@@ -65,12 +65,11 @@ module Thaum
 
       # Draws a box around the perimeter and returns the inset canvas (w-2 × h-2)
       # so callers can render contents inside. style is one of BORDERS' keys.
-      # highlight: as for #fill.
-      def border(fg: nil, bg: nil, style: :single, highlight: nil)
+      def border(fg: nil, bg: nil, style: :single)
         chars = BORDERS.fetch(style) { raise ArgumentError, "unknown border style: #{style.inspect}" }
         return inset(1) if @rect.width < 2 || @rect.height < 2
 
-        draw_border(chars: chars, style: { fg: fg, bg: bg, highlight: highlight })
+        draw_border(chars: chars, fg: fg, bg: bg)
         inset(1)
       end
 
@@ -127,16 +126,16 @@ module Thaum
 
       def child_canvas(rect) = Canvas.new(buffer: @buffer, rect: rect)
 
-      def draw_border(chars:, style:)
+      def draw_border(chars:, fg:, bg:)
         w = @rect.width
         h = @rect.height
         top = "#{chars[:tl]}#{chars[:h] * (w - 2)}#{chars[:tr]}"
         bot = "#{chars[:bl]}#{chars[:h] * (w - 2)}#{chars[:br]}"
-        text(content: top, y: 0,     **style)
-        text(content: bot, y: h - 1, **style)
+        text(content: top, y: 0,     fg: fg, bg: bg)
+        text(content: bot, y: h - 1, fg: fg, bg: bg)
         (1..(h - 2)).each do |row_y|
-          text(content: chars[:v], x: 0,     y: row_y, **style)
-          text(content: chars[:v], x: w - 1, y: row_y, **style)
+          text(content: chars[:v], x: 0,     y: row_y, fg: fg, bg: bg)
+          text(content: chars[:v], x: w - 1, y: row_y, fg: fg, bg: bg)
         end
       end
 

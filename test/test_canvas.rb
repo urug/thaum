@@ -134,15 +134,6 @@ class TestCanvas < Minitest::Test
     assert_equal :red, @buf.cell(x: 0, y: 0).style.fg
   end
 
-  def test_border_applies_highlight_to_every_edge
-    @canvas.border(fg: :red, highlight: true)
-    w = @canvas.width
-    h = @canvas.height
-    [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1], [1, 0], [0, 1], [w - 1, 1]].each do |x, y|
-      assert @buf.cell(x: x, y: y).style.highlight, "cell (#{x}, #{y})"
-    end
-  end
-
   def test_border_inner_canvas_can_write
     inner = @canvas.border
     inner.text(content: "X")

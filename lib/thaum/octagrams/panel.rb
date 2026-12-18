@@ -12,18 +12,30 @@ module Thaum
   # cells between the border and the child, on every side.
   #
   # Junctions: box-drawing glyphs merge only where two borders land on the
-  # same cell, and Layout regions never overlap. A Panel placed right of (or
-  # below) another one passes join: :left (or :top, or both): it then draws
-  # that side of its border one cell outside its own rect, on top of the
-  # neighbor's edge, so the two merge into ┬ ├ ┼ …, and its child starts
-  # right after the shared edge. On a merged cell the Panel painted later
-  # sets the style, so a focused Panel's shared edge takes its neighbor's
-  # color when the neighbor is painted after it.
+  # same cell, and Layout regions never overlap, so neighbors opt in on both
+  # sides of a seam and each Panel draws only inside its own rect. Panels
+  # side by side pass join: :right (left one) and join: :left (right one);
+  # stacked, join: :bottom (upper) and join: :top (lower). The left Panel
+  # draws a vertical seam, and the lower Panel a horizontal one, so its
+  # title sits on it; corners on a seam become tees (┐ → ┬, ┌ → ├, ┐ → ┼).
+  # The other Panel draws no line on that side, and its child starts at
+  # its first column or ends at its last row.
+  #
+  # Joins meet corner to corner, so joined Panels must line up as a grid:
+  # join: :bottom says the Panel below has the same left and right edges.
+  # A seam that ends against the middle of another Panel's edge (two Panels
+  # above one full-width Panel) cannot get its ┴: that cell is the other
+  # Panel's, and it doesn't know where the seam is.
   class Panel
     include Octagram
 
     WEIGHTS = { light: :single, heavy: :thick, double: :double }.freeze
-    JOIN_SIDES = %i[left top].freeze
+    JOIN_SIDES = %i[left right top bottom].freeze
+    # [edge row, edge column] of a border cell => Canvas::BORDERS key.
+    GLYPH_KEYS = {
+      %i[top left] => :tl, %i[top right] => :tr, %i[bottom left] => :bl, %i[bottom right] => :br,
+      [:top, nil] => :h, [:bottom, nil] => :h, [nil, :left] => :v, [nil, :right] => :v
+    }.freeze
 
     attr_reader :child, :title, :weight, :padding, :join
 
@@ -47,26 +59,28 @@ module Thaum
       vertical { region(height: :fill) { @child } }
     end
 
-    # A joined side's border lies outside the rect, so nothing to inset there.
+    # A :left or :bottom join draws no line on that side: nothing to inset.
     def partition_inset
       {
-        top:    edge(:top) + @padding,
+        top:    1 + @padding,
         left:   edge(:left) + @padding,
-        bottom: 1 + @padding,
+        bottom: edge(:bottom) + @padding,
         right:  1 + @padding
       }
     end
 
-    # Only box glyphs go on a joined edge. That edge is the neighbor's
-    # border, and Buffer#set merges box glyphs but lets any other glyph
-    # (a fill's space included) replace one, which would erase the
-    # neighbor's line. So the fill covers the interior only, never the frame.
+    # Fills the whole rect, then draws the border. Every glyph goes on a
+    # cell of this Panel's own rect: Buffer#set merges the tee arms into
+    # the corners already drawn.
     def render(canvas:, theme:)
-      lit   = focus_within?
-      frame = canvas.inset(left: edge(:left) - 1, top: edge(:top) - 1)
-      inner = frame.border(fg: lit ? theme.accent : theme.border, style: WEIGHTS.fetch(@weight), highlight: lit)
-      inner.fill(bg: theme.bg)
-      draw_title(frame: frame, theme: theme, lit: lit)
+      canvas.fill(bg: theme.bg)
+      return if canvas.width < 2 || canvas.height < 2
+
+      lit = focus_within?
+      frame_glyphs(canvas.width, canvas.height).each do |x, y, glyph|
+        canvas.text(content: glyph, x: x, y: y, fg: lit ? theme.accent : theme.border, highlight: lit)
+      end
+      draw_title(canvas: canvas, theme: theme, lit: lit)
     end
 
     # True while the focused Sigil is inside this Panel.
@@ -84,17 +98,65 @@ module Thaum
       raise ArgumentError, "padding must be a non-negative Integer" unless @padding.is_a?(Integer) && @padding >= 0
 
       bad = @join - JOIN_SIDES
-      raise ArgumentError, "unknown join side #{bad.first.inspect} (use :left, :top)" unless bad.empty?
+      raise ArgumentError, "unknown join side #{bad.first.inspect} (use :left, :right, :top, :bottom)" unless bad.empty?
     end
 
     def edge(side) = @join.include?(side) ? 0 : 1
+    def drawn?(side) = edge(side) == 1
 
-    # Clipped to the top edge between the corners, so an over-long or wide
-    # title can never overwrite them. Canvas#text sanitizes the content.
-    def draw_title(frame:, theme:, lit:)
+    # [x, y, glyph] for the border, then for the tee arms to merge over it.
+    def frame_glyphs(w, h)
+      chars = Rendering::Canvas::BORDERS.fetch(WEIGHTS.fetch(@weight))
+      perimeter = (0...w).flat_map { |x| [[x, 0], [x, h - 1]] } + (0...h).flat_map { |y| [[0, y], [w - 1, y]] }
+      border = perimeter.uniq.filter_map do |x, y|
+        glyph = border_glyph(x: x, y: y, w: w, h: h, chars: chars)
+        [x, y, glyph] if glyph
+      end
+      border + tee_cells(w, h, chars)
+    end
+
+    # The top and right edges are always drawn; the left and bottom ones
+    # unless joined. nil for a perimeter cell on an undrawn edge.
+    def border_glyph(x:, y:, w:, h:, chars:)
+      chars[GLYPH_KEYS[[edge_row(y, h), edge_col(x, w)]]]
+    end
+
+    def edge_row(y, h)
+      return :top if y.zero?
+
+      :bottom if y == h - 1 && drawn?(:bottom)
+    end
+
+    def edge_col(x, w)
+      return :left if x.zero? && drawn?(:left)
+
+      :right if x == w - 1
+    end
+
+    # Arms that continue a seam's crossing edges, merged into the corners
+    # drawn beneath: east across a :right seam, north across a :top one.
+    # The arm is the edge glyph itself (─ │ ━ ┃ ═ ║): Unicode has no
+    # double stub.
+    def tee_cells(w, h, chars)
+      cells = []
+      if @join.include?(:right)
+        cells << [w - 1, 0, chars[:h]]
+        cells << [w - 1, h - 1, chars[:h]] if drawn?(:bottom)
+      end
+      if @join.include?(:top)
+        cells << [0, 0, chars[:v]] if drawn?(:left)
+        cells << [w - 1, 0, chars[:v]]
+      end
+      cells
+    end
+
+    # Between the corners on the top edge, so an over-long or wide title
+    # never overwrites them. Canvas#text sanitizes the content.
+    def draw_title(canvas:, theme:, lit:)
       return if @title.nil? || @title.to_s.empty?
 
-      slot = frame.sub(rect: Rect.new(x: 1, y: 0, width: [frame.width - 2, 0].max, height: 1))
+      x0   = edge(:left)
+      slot = canvas.sub(rect: Rect.new(x: x0, y: 0, width: [canvas.width - 1 - x0, 0].max, height: 1))
       slot.text(content: " #{@title} ", fg: lit ? theme.accent : theme.fg, highlight: lit)
     end
   end

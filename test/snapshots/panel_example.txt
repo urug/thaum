@@ -3,10 +3,10 @@
 │Python                │[ ] Numbers    │
 │Elixir                │               │
 │Rust                  │               │
-├ Detail ──────────────┴───────────────┤
-│                                      │
-│ Pick a language with ↑/↓ and Enter.  │
-│ Tab switches panels.                 │
-│                                      │
-│                                      │
-└──────────────────────────────────────┘
+│                      │               │
+├ Detail ──────────────┼ Keys ─────────┤
+│                      │tab: focus     │
+│ Pick a language.     │↑/↓: move      │
+│                      │enter: pick    │
+│                      │esc: quit      │
+└──────────────────────┴───────────────┘

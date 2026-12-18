@@ -122,7 +122,7 @@ class TestPanel < Minitest::Test
   # ----- Junctions ------------------------------------------------------
 
   def test_side_by_side_panels_joined_on_the_left_share_a_column
-    left  = Thaum::Panel.new(child: text("a"))
+    left  = Thaum::Panel.new(child: text("a"), join: :right)
     right = Thaum::Panel.new(child: text("b"), join: :left)
     layout = proc do
       horizontal do
@@ -136,11 +136,11 @@ class TestPanel < Minitest::Test
   end
 
   def test_stacked_panels_joined_on_the_top_share_a_row
-    upper = Thaum::Panel.new(child: text("a"))
+    upper = Thaum::Panel.new(child: text("a"), join: :bottom)
     lower = Thaum::Panel.new(child: text("b"), join: :top)
     layout = proc do
       vertical do
-        region(height: 3)     { upper }
+        region(height: 2)     { upper }
         region(height: :fill) { lower }
       end
     end
@@ -149,14 +149,28 @@ class TestPanel < Minitest::Test
     end
   end
 
+  def test_the_lower_panels_title_sits_on_the_shared_row
+    upper = Thaum::Panel.new(child: text("a"), title: "Up", join: :bottom)
+    lower = Thaum::Panel.new(child: text("b"), title: "Down", join: :top)
+    layout = proc do
+      vertical do
+        region(height: 2)     { upper }
+        region(height: :fill) { lower }
+      end
+    end
+    run_host(layout, cols: 10, rows: 5) do |h|
+      assert_equal ["┌ Up ────┐", "│a       │", "├ Down ──┤"], rows_of(h).first(3)
+    end
+  end
+
   def test_four_panels_meet_in_a_cross
-    tl = Thaum::Panel.new(child: text("1"))
-    tr = Thaum::Panel.new(child: text("2"), join: :left)
-    bl = Thaum::Panel.new(child: text("3"), join: :top)
+    tl = Thaum::Panel.new(child: text("1"), join: %i[right bottom])
+    tr = Thaum::Panel.new(child: text("2"), join: %i[left bottom])
+    bl = Thaum::Panel.new(child: text("3"), join: %i[top right])
     br = Thaum::Panel.new(child: text("4"), join: %i[left top])
     layout = proc do
       vertical do
-        region(height: 3) do
+        region(height: 2) do
           horizontal do
             region(width: 4)     { tl }
             region(width: :fill) { tr }
@@ -176,23 +190,50 @@ class TestPanel < Minitest::Test
     end
   end
 
-  def test_mixed_weights_merge_into_mixed_junctions
-    left  = Thaum::Panel.new(child: text(""))
-    right = Thaum::Panel.new(child: text(""), weight: :heavy, join: :left)
-    layout = proc do
-      horizontal do
-        region(width: 4)     { left }
-        region(width: :fill) { right }
+  def test_heavy_and_double_seams_get_tees_of_their_own_weight
+    { heavy: ["┏━━┳━━┓", "┗━━┻━━┛"], double: ["╔══╦══╗", "╚══╩══╝"] }.each do |weight, (top, bottom)|
+      left  = Thaum::Panel.new(child: text(""), weight: weight, join: :right)
+      right = Thaum::Panel.new(child: text(""), weight: weight, join: :left)
+      layout = proc do
+        horizontal do
+          region(width: 4)     { left }
+          region(width: :fill) { right }
+        end
       end
-    end
-    run_host(layout, cols: 7, rows: 3) do |h|
-      assert_equal "┌──┲━━┓", rows_of(h).first
+      run_host(layout, cols: 7, rows: 3) do |h|
+        assert_equal [top, bottom], [rows_of(h).first, rows_of(h).last], "weight #{weight}"
+      end
     end
   end
 
-  def test_joined_child_starts_on_the_shared_edge_plus_one
+  def test_a_panel_never_draws_outside_its_rect
+    buffer = Thaum::Rendering::Buffer.new(width: 9, height: 5)
+    rect   = Thaum::Rect.new(x: 2, y: 1, width: 5, height: 3)
+    canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: rect)
+    panel  = Thaum::Panel.new(child: text(""), title: "a very long title", join: %i[left top right bottom])
+    panel.render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+
+    5.times do |y|
+      9.times do |x|
+        next if x.between?(2, 6) && y.between?(1, 3)
+
+        assert_equal " ", buffer.cell(x: x, y: y).char, "cell (#{x}, #{y})"
+      end
+    end
+  end
+
+  def test_a_panel_paints_its_whole_rect
+    buffer = Thaum::Rendering::Buffer.new(width: 5, height: 3)
+    buffer.set(x: 0, y: 1, char: "│")
+    canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width: 5, height: 3))
+    Thaum::Panel.new(child: text(""), join: :left).render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+
+    assert_equal " ", buffer.cell(x: 0, y: 1).char
+  end
+
+  def test_joined_child_starts_right_after_the_neighbors_edge
     child = text("b")
-    left  = Thaum::Panel.new(child: text("a"))
+    left  = Thaum::Panel.new(child: text("a"), join: :right)
     right = Thaum::Panel.new(child: child, join: :left)
     layout = proc do
       horizontal do
@@ -206,7 +247,7 @@ class TestPanel < Minitest::Test
   end
 
   def test_unknown_join_side_raises
-    assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), join: :right) }
+    assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), join: :middle) }
   end
 
   # ----- Focus ----------------------------------------------------------
