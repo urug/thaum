@@ -20,7 +20,12 @@ module Thaum
     # given as a KeyEvent compares on key and modifiers only.
     SUBMIT_MATCH = %i[key ctrl alt shift].freeze
 
-    def initialize(value: "", submit_keys: DEFAULT_SUBMIT_KEYS)
+    def initialize(value: "", submit_keys: DEFAULT_SUBMIT_KEYS, tab_width: 4)
+      unless tab_width.is_a?(Integer) && tab_width.positive?
+        raise ArgumentError, "tab_width must be a positive Integer, got #{tab_width.inspect}"
+      end
+
+      @tab_width = tab_width
       @submit_keys = submit_keys.map { |k| k.to_h.slice(*SUBMIT_MATCH) }
       @top  = 0 # first visible line
       @left = 0 # first visible display column
@@ -53,11 +58,12 @@ module Thaum
       handle_named_key(event) || emit(event)
     end
 
-    # Line breaks (CRLF, CR, LF) become line breaks, tabs a space, and every
-    # other control character is dropped. The paste is consumed.
+    # Line breaks (CRLF, CR, LF) become line breaks, tabs spaces up to the
+    # next multiple of +tab_width+ columns, and every other control character
+    # is dropped. The paste is consumed.
     def on_paste(event)
-      text = normalize_breaks(event.text).tr("\t", " ").gsub(/[^\n[:^cntrl:]]/, "")
-      insert(text) unless text.empty?
+      text = normalize_breaks(event.text).gsub(/[^\t\n[:^cntrl:]]/, "")
+      insert(expand_tabs(text)) unless text.empty?
     end
 
     def on_mouse(event)
@@ -85,6 +91,25 @@ module Thaum
     private
 
     def normalize_breaks(text) = text.gsub(/\r\n?/, "\n")
+
+    # Tab stops are display columns from the start of the line, so the first
+    # pasted line counts what is already left of the cursor. Each stop is
+    # measured on the whole line so far, because pasted text can complete a
+    # cluster the cursor's prefix started (👨 + ZWJ👩 is one wide character).
+    def expand_tabs(text)
+      first, *rest = text.split("\n", -1)
+      prefix = clusters(@row).take(@col).join
+      [expand_line(first, prefix), *rest.map { |line| expand_line(line, +"") }].join("\n")
+    end
+
+    def expand_line(line, head)
+      line.gsub(/([^\t]*)\t/) do
+        head += ::Regexp.last_match(1)
+        pad = " " * (@tab_width - (Thaum.display_width(head) % @tab_width))
+        head += pad
+        ::Regexp.last_match(1) + pad
+      end
+    end
 
     def clusters(row) = @lines[row].grapheme_clusters
 
