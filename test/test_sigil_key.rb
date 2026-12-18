@@ -80,7 +80,7 @@ class TestSigilKey < Minitest::Test
       h.type("Ada")
       h.resize(30, 4)
 
-      refute_equal "Ada", h.app.leaf_sigils.first.value
+      assert_equal "", h.app.leaf_sigils.first.value
     end
   end
 
