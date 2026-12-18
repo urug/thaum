@@ -79,13 +79,16 @@ module Thaum
       # before repartition), wrapping; else, when every Sigil was rebuilt
       # into the same structure (a resize of an app that builds Sigils in
       # `partition`), the Sigil in lost's slot; else the first focusable in
-      # the new order; else nothing. While a modal is up, the saved focus it will
+      # the new order; else nothing. A node in the tree that answers
+      # claim_focus(lost) with a Sigil (a Codex whose page was turned) wins
+      # over all of these. While a modal is up, the saved focus it will
       # restore is repaired the same way, without callbacks.
       def refocus(lost:, removed:, order_before:)
         if @previous_focus && removed.include?(@previous_focus)
-          @previous_focus = focus_successor(lost: @previous_focus, removed:, order_before:)
+          @previous_focus = claimed_focus(@previous_focus) ||
+                            focus_successor(lost: @previous_focus, removed:, order_before:)
         end
-        focus(focus_successor(lost:, removed:, order_before:)) if lost
+        focus(claimed_focus(lost) || focus_successor(lost:, removed:, order_before:)) if lost
       end
 
       private
@@ -97,6 +100,18 @@ module Thaum
         return @focus_awaiting_mount = nil if @focus_awaiting_mount.equal?(sigil)
 
         sigil.on_blur
+      end
+
+      # The first Sigil a node in the tree claims focus for, in place of
+      # `lost`; nil when none does.
+      def claimed_focus(lost)
+        Tree.walk(self) do |node|
+          next unless node.respond_to?(:claim_focus)
+
+          claimed = node.claim_focus(lost)
+          return claimed if claimed
+        end
+        nil
       end
 
       def focus_successor(lost:, removed:, order_before:)

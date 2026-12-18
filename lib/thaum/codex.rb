@@ -61,6 +61,22 @@ module Thaum
       dest
     end
 
+    # Framework-internal, asked by App#refocus when the focused Sigil left
+    # the tree. When it left with one of this Codex's pages and another page
+    # is now shown, remember it as the left page's focus and return the
+    # shown page's: its remembered Sigil if still there, else its first
+    # focusable. Otherwise nil, and the App's usual rule applies. Asking at
+    # refocus time, not at turn time, keeps it right when a turn's
+    # repartition is deferred or a modal holds the focus.
+    def claim_focus(lost)
+      left  = page_holding(lost) or return
+      shown = shown_page_name
+      return if shown.nil? || shown == left
+
+      codex_page_focus[left] = lost
+      focus_target(shown)
+    end
+
     # --- Hooks ---
 
     # Runs after every turn, before TurnedEvent is emitted. Override to
@@ -76,6 +92,31 @@ module Thaum
 
     def codex_built_pages = (@codex_built_pages ||= {})
     def codex_history     = (@codex_history ||= [])
+
+    def codex_page_focus = (@codex_page_focus ||= {})
+
+    def page_holding(sigil)
+      codex_built_pages.each do |name, page|
+        return name if page.equal?(sigil)
+        return name if page.is_a?(Layout) && (page.subtree_leaves || []).any? { |s| s.equal?(sigil) }
+      end
+      nil
+    end
+
+    # The built page that is mounted now (a page out of sight is unmounted).
+    def shown_page_name = codex_built_pages.find { |_, page| page.thaum_mounted }&.first
+
+    def focus_target(name)
+      remembered = codex_page_focus[name]
+      return remembered if remembered && focusable_here?(remembered)
+
+      page = codex_built_pages[name]
+      page.is_a?(Sigil) ? (page if page.focusable?) : page.first_focusable_leaf
+    end
+
+    def focusable_here?(sigil)
+      sigil.focusable? && (@thaum_app&.leaf_sigils || []).any? { |s| s.equal?(sigil) }
+    end
 
     def build_page(name)
       source = self.class.codex_page_table.fetch(name)
