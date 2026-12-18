@@ -5,6 +5,7 @@ module Thaum
   # Place it in a region like any Octagram. See the README's "Codex" section.
   module Codex
     include Octagram
+    include Trips
 
     def self.included(base)
       if base.include?(Thaum::App)
@@ -46,11 +47,17 @@ module Thaum
     def turn_first = turn(self.class.page_names.first, push: true)
     def turn_last  = turn(self.class.page_names.last, push: true)
 
+    # Return to the previous history entry. From a page consulted in place,
+    # cancel that trip and stay (returns nil).
     def back
-      dest = codex_history.last or return
+      return if cancel_in_place_trip
 
-      codex_history.pop
+      dest = codex_history.pop or return
+      left = trips_left_for(dest)
+      # Back to the consulter: history as it was before the consult.
+      @codex_history = left.last.history if left.last&.from == dest
       change_page(current_page_name, dest, push: false)
+      cancel_trips(left)
       dest
     end
 
@@ -101,7 +108,9 @@ module Thaum
     def turn(dest, push:)
       return if dest.nil? || dest == current_page_name
 
+      left = trips_left_for(dest)
       change_page(current_page_name, dest, push:)
+      cancel_trips(left)
       dest
     end
 
