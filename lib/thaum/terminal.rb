@@ -42,7 +42,7 @@ module Thaum
     # is not a tty. Read and written through @input's own fd, never the
     # process's stdin, so a Terminal on another tty (a PTY) restores that one.
     def stty_save
-      return unless @input.respond_to?(:tty?) && @input.tty?
+      return unless @input.respond_to?(:console_mode) && @input.tty?
 
       @input.console_mode
     rescue SystemCallError
