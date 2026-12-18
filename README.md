@@ -16,7 +16,7 @@ Compose full-screen TUI apps from a few parts:
 
 - **App** — top-level container that owns layout, focus, and event handling
 - **Layout** — vertical/horizontal split DSL (`region(height: 3)`, `region(width: :fill)`, …)
-- **Sigil** — focusable, renderable leaf component (`Text`, `TextInput`, `Select`, `Button`, `ScrollView`, `Table`, `Spinner`, `ProgressBar`, `Checkbox`, `Tabs`, `StatusBar`)
+- **Sigil** — focusable, renderable leaf component (`Text`, `TextInput`, `Select`, `Button`, `ScrollView`, `Table`, `Spinner`, `ProgressBar`, `Checkbox`, `Tabs`, `StatusBar`, `Spacer`)
 - **Octagram** — composite that contains sigils and presents itself as a distributable component
 
 Features:
