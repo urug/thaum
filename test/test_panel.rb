@@ -258,6 +258,323 @@ class TestPanel < Minitest::Test
     end
   end
 
+  # ----- Seams that end mid-edge ------------------------------------------
+
+  # Panels above a seam row, each opting in with join: :bottom, then one
+  # region below holding `lower`.
+  def stacked_over(lower, uppers, upper_height: 2)
+    proc do
+      vertical do
+        region(height: upper_height) do
+          horizontal do
+            uppers.each { |width, panel| region(width: width) { panel } }
+          end
+        end
+        region(height: :fill) { lower }
+      end
+    end
+  end
+
+  def test_two_panels_over_one_put_a_tee_in_the_lower_panels_top_edge
+    left  = Thaum::Panel.new(child: text("a"), join: %i[right bottom])
+    right = Thaum::Panel.new(child: text("b"), join: %i[left bottom])
+    lower = Thaum::Panel.new(child: text("c"), join: :top)
+    run_host(stacked_over(lower, [[4, left], [:fill, right]]), cols: 7, rows: 5) do |h|
+      assert_snapshot(actual: h.text, name: "panel/two_over_one")
+      assert_equal ["┌──┬──┐", "│a │b │", "├──┴──┤", "│c    │", "└─────┘"], rows_of(h)
+    end
+  end
+
+  def test_one_panel_over_two_ends_the_seam_in_a_down_tee
+    upper = Thaum::Panel.new(child: text("a"), join: :bottom)
+    left  = Thaum::Panel.new(child: text("b"), join: %i[top right])
+    right = Thaum::Panel.new(child: text("c"), join: %i[top left])
+    layout = proc do
+      vertical do
+        region(height: 2) { upper }
+        region(height: :fill) do
+          horizontal do
+            region(width: 4)     { left }
+            region(width: :fill) { right }
+          end
+        end
+      end
+    end
+    run_host(layout, cols: 7, rows: 5) do |h|
+      assert_snapshot(actual: h.text, name: "panel/one_over_two")
+      assert_equal ["┌─────┐", "│a    │", "├──┬──┤", "│b │c │", "└──┴──┘"], rows_of(h)
+    end
+  end
+
+  def test_three_panels_over_one_put_two_tees_in_the_lower_panels_top_edge
+    uppers = [
+      [4,     Thaum::Panel.new(child: text("a"), join: %i[right bottom])],
+      [3,     Thaum::Panel.new(child: text("b"), join: %i[left right bottom])],
+      [:fill, Thaum::Panel.new(child: text("c"), join: %i[left bottom])]
+    ]
+    lower = Thaum::Panel.new(child: text("d"), join: :top)
+    run_host(stacked_over(lower, uppers), cols: 10, rows: 5) do |h|
+      assert_snapshot(actual: h.text, name: "panel/three_over_one")
+      assert_equal ["┌──┬──┬──┐", "│a │b │c │", "├──┴──┴──┤", "│d       │", "└────────┘"], rows_of(h)
+    end
+  end
+
+  def test_one_panel_beside_two_puts_a_tee_in_the_left_panels_right_edge
+    left  = Thaum::Panel.new(child: text("a"), join: :right)
+    upper = Thaum::Panel.new(child: text("b"), join: %i[left bottom])
+    lower = Thaum::Panel.new(child: text("c"), join: %i[left top])
+    layout = proc do
+      horizontal do
+        region(width: 4) { left }
+        region(width: :fill) do
+          vertical do
+            region(height: 2)     { upper }
+            region(height: :fill) { lower }
+          end
+        end
+      end
+    end
+    run_host(layout, cols: 7, rows: 5) do |h|
+      assert_snapshot(actual: h.text, name: "panel/one_beside_two")
+      assert_equal ["┌──┬──┐", "│a │b │", "│  ├──┤", "│  │c │", "└──┴──┘"], rows_of(h)
+    end
+  end
+
+  def test_a_mid_edge_tee_follows_the_seam_when_the_terminal_resizes
+    left  = Thaum::Panel.new(child: text(""), join: %i[right bottom])
+    right = Thaum::Panel.new(child: text(""), join: %i[left bottom])
+    lower = Thaum::Panel.new(child: text(""), join: :top)
+    run_host(stacked_over(lower, [[:fill, left], [:fill, right]]), cols: 8, rows: 5) do |h|
+      assert_equal "├──┴───┤", rows_of(h)[2]
+      h.resize(12, 5)
+      assert_equal "├────┴─────┤", rows_of(h)[2]
+    end
+  end
+
+  def test_mid_edge_tees_take_the_panels_style
+    { heavy: "┣━━┻━━┫", double: "╠══╩══╣", rounded: "├──┴──┤" }.each do |style, row|
+      left  = Thaum::Panel.new(child: text(""), style: style, join: %i[right bottom])
+      right = Thaum::Panel.new(child: text(""), style: style, join: %i[left bottom])
+      lower = Thaum::Panel.new(child: text(""), style: style, join: :top)
+      run_host(stacked_over(lower, [[4, left], [:fill, right]]), cols: 7, rows: 5) do |h|
+        assert_equal row, rows_of(h)[2], "style #{style}"
+      end
+    end
+  end
+
+  # The upper-right Panel draws its own bottom edge (no join: :bottom), so
+  # its right line ends in its own ┘ and doesn't continue into the corner below.
+  def test_a_neighbor_that_does_not_join_back_adds_no_arm
+    left  = Thaum::Panel.new(child: text(""), join: %i[right bottom])
+    right = Thaum::Panel.new(child: text(""), join: :left)
+    lower = Thaum::Panel.new(child: text(""), join: :top)
+    run_host(stacked_over(lower, [[4, left], [:fill, right]], upper_height: 3), cols: 7, rows: 6) do |h|
+      assert_equal "├──┴──┐", rows_of(h)[3]
+    end
+  end
+
+  # Only the tier directly above counts: the top tier's seam stops at the
+  # middle Panel and must not reappear in the bottom one.
+  def test_only_an_abutting_panel_adds_an_arm
+    left   = Thaum::Panel.new(child: text(""), join: %i[right bottom])
+    right  = Thaum::Panel.new(child: text(""), join: %i[left bottom])
+    middle = Thaum::Panel.new(child: text(""), join: %i[top bottom])
+    bottom = Thaum::Panel.new(child: text(""), join: :top)
+    layout = proc do
+      vertical do
+        region(height: 2) do
+          horizontal do
+            region(width: 4)     { left }
+            region(width: :fill) { right }
+          end
+        end
+        region(height: 2)     { middle }
+        region(height: :fill) { bottom }
+      end
+    end
+    run_host(layout, cols: 7, rows: 7) do |h|
+      assert_equal ["├──┴──┤", "│     │", "├─────┤"], rows_of(h)[2, 3]
+    end
+  end
+
+  def test_neighbors_are_the_joined_panels_that_touch_and_overlap_a_side
+    tl = Thaum::Panel.new(child: text(""), join: %i[right bottom])
+    tr = Thaum::Panel.new(child: text(""), join: %i[left bottom])
+    bl = Thaum::Panel.new(child: text(""), join: %i[top right])
+    br = Thaum::Panel.new(child: text(""), join: %i[left top])
+    layout = proc do
+      vertical do
+        region(height: 2) do
+          horizontal do
+            region(width: 4)     { tl }
+            region(width: :fill) { tr }
+          end
+        end
+        region(height: :fill) do
+          horizontal do
+            region(width: 4)     { bl }
+            region(width: :fill) { br }
+          end
+        end
+      end
+    end
+    run_host(layout, cols: 7, rows: 5) do |_h|
+      assert_equal [bl], tl.neighbors(:bottom)
+      assert_equal [tr], tl.neighbors(:right)
+      assert_equal [tl], bl.neighbors(:top)
+      assert_equal [bl], br.neighbors(:left)
+      assert_empty tl.neighbors(:top)
+    end
+  end
+
+  def test_abutting_includes_panels_that_do_not_join_back
+    left  = Thaum::Panel.new(child: text(""), join: %i[right bottom])
+    right = Thaum::Panel.new(child: text(""), join: :left)
+    lower = Thaum::Panel.new(child: text(""), join: :top)
+    run_host(stacked_over(lower, [[4, left], [:fill, right]], upper_height: 3), cols: 7, rows: 6) do |_h|
+      assert_equal [left, right], lower.abutting(:top)
+      assert_equal [left], lower.neighbors(:top)
+    end
+  end
+
+  # A zero-width rect touches its own left side; it isn't its own neighbor.
+  # render draws no border below 2x2, so such a Panel has no lines to
+  # continue: the one-column Panel in the middle adds no ┴ below it.
+  def test_a_panel_too_small_for_a_border_adds_no_arm
+    uppers = [
+      [4,     Thaum::Panel.new(child: text(""), join: %i[right bottom])],
+      [1,     Thaum::Panel.new(child: text(""), join: %i[left right bottom])],
+      [:fill, Thaum::Panel.new(child: text(""), join: %i[left bottom])]
+    ]
+    lower = Thaum::Panel.new(child: text(""), join: :top)
+    run_host(stacked_over(lower, uppers), cols: 10, rows: 5) do |h|
+      assert_equal "├──┴─────┤", rows_of(h)[2]
+    end
+  end
+
+  # The same for a one-row Panel in a stack beside a tall one: no ├ on
+  # the tall Panel's right edge at that row.
+  def test_a_panel_too_short_for_a_border_adds_no_arm
+    tall  = Thaum::Panel.new(child: text(""), join: :right)
+    upper = Thaum::Panel.new(child: text(""), join: %i[left bottom])
+    thin  = Thaum::Panel.new(child: text(""), join: %i[left top bottom])
+    lower = Thaum::Panel.new(child: text(""), join: %i[left top])
+    layout = proc do
+      horizontal do
+        region(width: 4) { tall }
+        region(width: :fill) do
+          vertical do
+            region(height: 2)     { upper }
+            region(height: 1)     { thin }
+            region(height: :fill) { lower }
+          end
+        end
+      end
+    end
+    run_host(layout, cols: 7, rows: 7) do |h|
+      assert_equal "┬││├││┴", rows_of(h).map { |row| row[3] }.join
+    end
+  end
+
+  # A zero-width Panel touches the row above the lower Panel but shares
+  # none of its length.
+  def test_a_zero_width_panel_does_not_abut_the_panel_below
+    left     = Thaum::Panel.new(child: text(""), join: %i[right bottom])
+    squeezed = Thaum::Panel.new(child: text(""), join: %i[left right bottom])
+    right    = Thaum::Panel.new(child: text(""), join: %i[left bottom])
+    lower    = Thaum::Panel.new(child: text(""), join: :top)
+    run_host(stacked_over(lower, [[4, left], [0, squeezed], [:fill, right]]), cols: 7, rows: 5) do |_h|
+      assert_equal 0, squeezed.rect.width
+      assert_equal [left, right].map(&:object_id), lower.abutting(:top).map(&:object_id)
+    end
+  end
+
+  def test_a_collapsed_panel_does_not_abut_itself
+    squeezed = Thaum::Panel.new(child: text(""), join: %i[left right])
+    filler   = text("")
+    layout = proc do
+      horizontal do
+        region(width: 0)     { squeezed }
+        region(width: :fill) { filler }
+      end
+    end
+    run_host(layout, cols: 5, rows: 3) do |_h|
+      assert_equal 0, squeezed.rect.width
+      assert_empty squeezed.abutting(:left)
+    end
+  end
+
+  def test_an_unmounted_panel_has_no_neighbors
+    assert_empty Thaum::Panel.new(child: text(""), join: :top).neighbors(:top)
+  end
+
+  # With no neighbors to continue them, joined corners stay plain.
+  def test_an_unmounted_joined_panel_draws_plain_corners
+    buffer = Thaum::Rendering::Buffer.new(width: 4, height: 3)
+    canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width: 4, height: 3))
+    Thaum::Panel.new(child: text(""), join: %i[top right]).render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+    assert_equal "┌──┐", buffer.to_text_snapshot.split("\n").first
+  end
+
+  # A modal is an overlay, not part of the layout tree, so it never adds a
+  # neighbor. (A Panel can't be shown as a modal: show_modal needs rect=.)
+  def test_an_open_modal_adds_no_neighbors
+    left  = Thaum::Panel.new(child: text(""), join: %i[right bottom])
+    right = Thaum::Panel.new(child: text(""), join: %i[left bottom])
+    lower = Thaum::Panel.new(child: text(""), join: :top)
+    run_host(stacked_over(lower, [[4, left], [:fill, right]]), cols: 7, rows: 5) do |h|
+      h.app.show_modal(sigil: text(""), width: 7, height: 2, x: 0, y: 0)
+      h.tick
+      assert_equal [left, right], lower.neighbors(:top)
+      assert_equal "├──┴──┤", rows_of(h)[2]
+    end
+  end
+
+  # Neighbors come from the App's live tree: a Panel that repartition
+  # removed keeps its old rect, and it must not leave a tee behind.
+  def test_a_removed_panel_no_longer_adds_a_tee
+    left  = Thaum::Panel.new(child: text(""), join: %i[right bottom])
+    right = Thaum::Panel.new(child: text(""), join: %i[left bottom])
+    whole = Thaum::Panel.new(child: text(""), join: :bottom)
+    lower = Thaum::Panel.new(child: text(""), join: :top)
+    split = true
+    layout = proc do
+      vertical do
+        region(height: 2) do
+          if split
+            horizontal do
+              region(width: 4)     { left }
+              region(width: :fill) { right }
+            end
+          else
+            whole
+          end
+        end
+        region(height: :fill) { lower }
+      end
+    end
+    run_host(layout, cols: 7, rows: 5) do |h|
+      assert_equal "├──┴──┤", rows_of(h)[2]
+      split = false
+      h.app.repartition
+      h.app.request_render
+      h.tick
+      refute_nil left.rect
+      assert_equal "├─────┤", rows_of(h)[2]
+    end
+  end
+
+  # A seam only counts where both sides opted in: a Panel above that draws
+  # its own bottom edge is not continued into the lower Panel's top edge.
+  def test_a_panel_above_that_does_not_join_adds_no_tee
+    left  = Thaum::Panel.new(child: text("a"), join: :right)
+    right = Thaum::Panel.new(child: text("b"), join: :left)
+    lower = Thaum::Panel.new(child: text("c"))
+    run_host(stacked_over(lower, [[4, left], [:fill, right]], upper_height: 3), cols: 7, rows: 6) do |h|
+      assert_equal "┌─────┐", rows_of(h)[3]
+    end
+  end
+
   # Rounded corners have no tee form: the seam's corners square off
   # (╮ + ─ → ┬) and the outer corners stay round.
   def test_seams_get_tees_of_their_own_style

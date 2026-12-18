@@ -6,10 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `Panel#abutting(side)` returns the other Panels mounted in the same App whose rect touches that side and shares some of its length, joined or not. `Panel#neighbors(side)` returns the ones among them that join back across it (`join: :bottom` above a `join: :top` Panel). Both read the live tree, so a Panel that `repartition` removed never counts, and both return `[]` before the Panel has an App and a rect.
+
 ### Changed
 
 - One name for border styles, shared by `Canvas#border` and `Panel`: `style:` takes `:light`, `:heavy`, `:double` or `:rounded`, plus `:dashed`, `:dotted` and `:ascii` on `Canvas#border`. These are Unicode's names for the lines. `Canvas::BORDERS` has entries under the new names, and `Panel::WEIGHTS` is gone.
 - `Panel` accepts `style: :rounded`. A seam's corners square off into tees (╮ → ┬) and the outer corners stay round. Panel refuses `:dashed`, `:dotted` and `:ascii` with an `ArgumentError`, because their edges can't merge into a tee.
+- One `Panel` over two now draws `┬` where the seam between the lower two stops, instead of `┼`: nothing continues the seam upward. A joined Panel rendered outside an App (no neighbors) draws its corners plain instead of with tee arms.
 
 ### Deprecated
 
@@ -22,6 +27,7 @@ These still work, and each warns once per process through the Thaum log (or stde
 ### Fixed
 
 - `Terminal` saves and restores the tty state of its own `input:`. `setup` ran `stty -g` and `teardown` ran `stty` against the process's stdin, so a Terminal built on another tty (a PTY, say) was left in raw mode after `teardown`, and the process's own terminal was set to whatever state it had at `setup`. Both now go through `IO#console_mode` on `input:`, with no `stty` subprocess; the restore applies at once (`TCSANOW`) instead of waiting for pending output to drain as `stty` did.
+- Joined `Panel`s no longer need to line up as a grid. A seam that ended against the middle of another joined Panel's edge got no tee: two Panels over one full-width Panel left a plain `─` under the seam, and a tall Panel beside two stacked ones left a plain `│`. Each Panel now places the arms on its `:top` and `:right` seams from its neighbors' rects at render time, so `┴` and `├` land mid-edge and follow the seam through resizes. It still draws only inside its own rect. Aligned grids draw exactly as before.
 
 ## [0.3.0] - 2026-12-18
 
