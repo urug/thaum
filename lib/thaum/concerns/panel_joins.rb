@@ -34,7 +34,7 @@ module Thaum
         neighbors = panels.select { |other| !other.equal?(panel) && abuts?(panel.rect, other.rect, side) }
         back = JOIN_OPPOSITE.fetch(side)
         message = one_sided_join_message(panel, side, neighbors.reject { |n| n.join.include?(back) }, neighbors)
-        return if message.nil? || warned_join?(panel, side)
+        return if message.nil? || !panel.first_join_warning?(side)
 
         Thaum.warn_internal(message, level: :warn)
       end
@@ -49,17 +49,6 @@ module Thaum
           names = offenders.map { |p| panel_name(p) }.join(", ")
           "#{head} the Panel #{where} (#{names}) has no join: #{JOIN_OPPOSITE.fetch(side).inspect}; #{tail}"
         end
-      end
-
-      # Logs each (Panel, side) once for the Panel's lifetime. A WeakMap so
-      # Panels dropped from the tree are not kept alive by it.
-      def warned_join?(panel, side)
-        @warned_panel_joins ||= ObjectSpace::WeakMap.new
-        sides = (@warned_panel_joins[panel] ||= [])
-        return true if sides.include?(side)
-
-        sides << side
-        false
       end
 
       def abuts?(rect, other, side)

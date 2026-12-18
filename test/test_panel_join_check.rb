@@ -121,6 +121,7 @@ class TestPanelJoinCheck < Minitest::Test
   def test_each_one_sided_join_is_logged_once_across_resizes
     run_host(side_by_side(panel("Files", :right), panel("Preview", []))) do |h|
       h.resize(12, 6)
+      GC.start
       h.resize(14, 7)
     end
     assert_equal 1, warnings.size

@@ -129,6 +129,17 @@ module Thaum
     # lines this Panel's seam on that side meets.
     def neighbors(side) = abutting(side).select { |other| other.join.include?(OPPOSITE.fetch(side)) }
 
+    # True the first time it is asked for a side, false after: the join
+    # check (Concerns::PanelJoins) logs each one-sided join once for this
+    # Panel's lifetime, however many partitions see it.
+    def first_join_warning?(side)
+      @warned_joins ||= []
+      return false if @warned_joins.include?(side)
+
+      @warned_joins << side
+      true
+    end
+
     # True while the focused Sigil is inside this Panel.
     def focus_within?
       focused = @thaum_app&.focused_sigil
