@@ -120,6 +120,7 @@ bundle exec ruby examples/modal.rb           # modal overlay, Escape-dismissable
 bundle exec ruby examples/theme_picker.rb    # cycle the built-in themes
 bundle exec ruby examples/layout_demo.rb     # nested Layout DSL + border junctions
 bundle exec ruby examples/octagram_picker.rb # picker packaged as an Octagram
+bundle exec ruby examples/keyed_sigils.rb    # sigil(key) keeps state across repartitions
 bundle exec ruby examples/codex.rb           # pages, history, consult/answer
 ```
 
