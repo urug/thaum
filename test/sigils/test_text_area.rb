@@ -272,10 +272,36 @@ class TestTextArea < Minitest::Test
     assert_equal [2, 5], a.cursor
   end
 
-  def test_paste_turns_tabs_into_spaces_and_drops_other_controls
+  def test_paste_drops_control_characters
     a = area
-    a.on_paste(paste("a\tb\x03c\ed"))
-    assert_equal "a bcd", a.value
+    a.on_paste(paste("a\x03b\ec\x7Fd"))
+    assert_equal "abcd", a.value
+  end
+
+  def test_paste_expands_tabs_to_the_next_tab_stop
+    a = area
+    a.on_paste(paste("\tx\nab\tc\nabcd\te"))
+    assert_equal "    x\nab  c\nabcd    e", a.value
+    assert_equal [2, 9], a.cursor
+  end
+
+  def test_paste_tab_stops_count_text_left_of_the_cursor_in_display_columns
+    a = area(value: "日")
+    a.on_paste(paste("\tx"))
+    assert_equal "日  x", a.value
+  end
+
+  def test_tab_width_sets_the_tab_stops
+    a = area(tab_width: 8)
+    a.on_paste(paste("ab\tc"))
+    assert_equal "ab      c", a.value
+  end
+
+  def test_tab_width_must_be_a_positive_integer
+    [0, -1, 2.5, "4", nil].each do |bad|
+      error = assert_raises(ArgumentError) { area(tab_width: bad) }
+      assert_match(/tab_width must be a positive Integer/, error.message)
+    end
   end
 
   def test_paste_is_consumed
