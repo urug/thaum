@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "text_area/motion"
+require_relative "text_area/selection"
 require_relative "text_area/viewport"
 require_relative "text_area/visual_rows"
 require_relative "text_area/wrapping"
@@ -18,9 +19,17 @@ module Thaum
   # into rows at the view width; :word breaks after whitespace, and
   # char-breaks a word wider than the view. Wrapped views never scroll
   # sideways, and a wide character never splits across rows.
+  #
+  # Shift with a movement key, or a mouse drag, selects (see Selection).
+  # Typing, Enter, Backspace, Delete or a paste replaces the selection.
+  # With a selection, a copy key (Ctrl-Insert or Alt-C) emits CopiedEvent
+  # with its text and a cut key (Shift-Delete or Ctrl-X) also deletes it;
+  # without one those keys act as before. Ctrl-C can't copy: Thaum
+  # reserves it to quit.
   class TextArea
     include Sigil
     include Motion
+    include Selection
     include Viewport
     include Wrapping
 
@@ -33,19 +42,24 @@ module Thaum
       KeyEvent.new(key: :enter, alt: true)
     ].freeze
 
-    # Matched against `event.to_h.slice(*SUBMIT_MATCH)` so a submit key
-    # given as a KeyEvent compares on key and modifiers only.
+    # Matched against `event.to_h.slice(*SUBMIT_MATCH)` so a submit, copy or
+    # cut key given as a KeyEvent compares on key and modifiers only.
     SUBMIT_MATCH = %i[key ctrl alt shift].freeze
 
     WRAP_MODES = %i[none char word].freeze
 
-    def initialize(value: "", submit_keys: DEFAULT_SUBMIT_KEYS, tab_width: 4, wrap: :none)
+    MOVEMENT_KEYS = %i[left right up down page_up page_down home end].freeze
+
+    def initialize(value: "", submit_keys: DEFAULT_SUBMIT_KEYS, tab_width: 4, wrap: :none,
+                   copy_keys: DEFAULT_COPY_KEYS, cut_keys: DEFAULT_CUT_KEYS)
       unless tab_width.is_a?(Integer) && tab_width.positive?
         raise ArgumentError, "tab_width must be a positive Integer, got #{tab_width.inspect}"
       end
 
       @tab_width = tab_width
-      @submit_keys = submit_keys.map { |k| k.to_h.slice(*SUBMIT_MATCH) }
+      @submit_keys = key_matchers(submit_keys)
+      @copy_keys   = key_matchers(copy_keys)
+      @cut_keys    = key_matchers(cut_keys)
       @top     = 0   # logical line holding the first visible row
       @top_sub = 0   # which of that line's rows is first visible
       @left    = 0   # first visible display column (wrap: :none only)
@@ -65,6 +79,7 @@ module Thaum
       @row = @lines.length - 1
       @col = clusters(@row).length
       @goal = nil
+      @anchor = nil
       @follow = true
       lines_changed
       request_render
@@ -78,6 +93,7 @@ module Thaum
 
     def on_key(event)
       return emit(SubmittedEvent.new(value: value)) if submit_key?(event)
+      return if copy_or_cut(event)
       return insert_or_bubble(event) if event.key.is_a?(String)
 
       handle_named_key(event) || emit(event)
@@ -85,7 +101,8 @@ module Thaum
 
     # Line breaks (CRLF, CR, LF) become line breaks, tabs spaces up to the
     # next multiple of +tab_width+ columns, and every other control character
-    # is dropped. The paste is consumed.
+    # is dropped. The paste is consumed. It replaces the selection, except
+    # that one which cleans to nothing changes nothing.
     def on_paste(event)
       text = normalize_breaks(event.text).gsub(/[^\t\n[:^cntrl:]]/, "")
       insert(expand_tabs(text)) unless text.empty?
@@ -96,11 +113,10 @@ module Thaum
       when :wheel_up   then scroll_rows(-WHEEL_STEP)
       when :wheel_down then scroll_rows(WHEEL_STEP)
       else
-        return emit(event) unless event.action == :press && event.button == :left
+        return emit(event) unless event.button == :left && %i[press drag].include?(event.action)
 
         index = (top_row + event.y).clamp(0, visual_rows.length - 1)
-        @row, @col = logical_position(index, @left + event.x)
-        @goal = nil
+        mouse_select(*logical_position(index, @left + event.x), extend: event.action == :drag || event.shift?)
         @follow = true
       end
     end
@@ -113,6 +129,7 @@ module Thaum
       place_view(canvas.width, canvas.height)
       canvas.fill(bg: theme.input_bg)
       draw_rows(canvas, theme)
+      draw_selection(canvas, theme)
       draw_cursor(canvas) if focused?
     end
 
@@ -141,6 +158,8 @@ module Thaum
 
     def clusters(row) = @lines[row].grapheme_clusters
 
+    def key_matchers(keys) = keys.map { |k| k.to_h.slice(*SUBMIT_MATCH) }
+
     def submit_key?(event) = @submit_keys.include?(event.to_h.slice(*SUBMIT_MATCH))
 
     # Ctrl/Alt+char (or Enter) is a shortcut, not text.
@@ -151,18 +170,12 @@ module Thaum
     # Returns nil for keys TextArea does not handle, so they bubble. A
     # handled key brings the view back to the cursor after the wheel.
     def handle_named_key(event)
+      return move(event) if MOVEMENT_KEYS.include?(event.key)
+
       case event.key
       when :enter     then plain?(event) ? insert("\n") : return
-      when :backspace then backspace
-      when :delete    then delete_forward
-      when :left      then move_left
-      when :right     then move_right
-      when :up        then move_vertical(-1)
-      when :down      then move_vertical(1)
-      when :page_up   then move_vertical(-@page)
-      when :page_down then move_vertical(@page)
-      when :home      then event.ctrl? ? place(0, 0) : move_home
-      when :end       then event.ctrl? ? place_at_end(@lines.length - 1) : move_end
+      when :backspace then delete_selection || backspace
+      when :delete    then delete_selection || delete_forward
       else return
       end
       @follow = true
@@ -183,6 +196,7 @@ module Thaum
       @row += new_lines.length
       @col  = cluster_index_at(@row, last.length)
       @goal = nil
+      @anchor = nil
       lines_changed
     end
 
@@ -197,6 +211,7 @@ module Thaum
     end
 
     def insert(text)
+      delete_selection
       @follow = true
       splice(text, before: @col, cut: @col)
     end
@@ -224,6 +239,7 @@ module Thaum
       @lines[@row] = @lines[@row] + @lines.delete_at(@row + 1)
       @col  = cluster_index_at(@row, seam)
       @goal = nil
+      @anchor = nil
       lines_changed
     end
   end

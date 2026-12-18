@@ -2,12 +2,27 @@
 
 module Thaum
   class TextArea
-    # Cursor movement: by cluster, by visual row, Home/End and the ends of
-    # the text. None of it touches the text or the view.
+    # Cursor movement for the movement keys: by cluster, by visual row,
+    # Home/End and the ends of the text. None of it touches the text, the
+    # selection or the view; Selection#move and render handle those.
     #
-    # Reads TextArea's @lines, @row, @col, @goal and its visual-row mapping.
+    # Reads TextArea's @lines, @row, @col, @goal, @page and its visual-row
+    # mapping.
     module Motion
       private
+
+      def move_cursor(event)
+        case event.key
+        when :left      then move_left
+        when :right     then move_right
+        when :up        then move_vertical(-1)
+        when :down      then move_vertical(1)
+        when :page_up   then move_vertical(-@page)
+        when :page_down then move_vertical(@page)
+        when :home      then event.ctrl? ? place(0, 0) : move_home
+        when :end       then event.ctrl? ? place_at_end(@lines.length - 1) : move_end
+        end
+      end
 
       def place(row, col)
         @row  = row

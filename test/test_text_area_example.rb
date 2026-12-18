@@ -31,6 +31,18 @@ class TestTextAreaExample < Minitest::Test
     end
   end
 
+  def test_copy_and_cut_report_the_text_and_keep_it
+    run_app do |h|
+      h.type("two words").key(:left, shift: true).key(:left, shift: true).key("c", alt: true)
+
+      assert_equal "ds", h.app.copied
+      assert_includes h.text, "Copied 2 characters"
+
+      h.key("x", ctrl: true)
+      assert_equal "two wor", h.focused.value
+    end
+  end
+
   def test_alt_enter_submits
     run_app do |h|
       h.type("hi").key(:enter, alt: true)
