@@ -247,15 +247,16 @@ block. A consulted page may consult another page in turn. With no consult open,
 an `Answer` keeps bubbling up to an outer Codex or the App, so a picker can also
 be visited with `turn_to` and the App decides what a pick means there.
 
-**Pages navigate by events.** Any Sigil or Octagram can be a page. To navigate
-from inside one, `include Thaum::Page`, which gives it the same verbs, each
-emitting a request event (`Thaum::Codex::TurnTo`, `TurnNext`, `Back`, `Consult`,
-`Answer`, ...) that the innermost enclosing Codex handles:
+**Pages navigate by events.** Any Sigil or Octagram can be a page as it is. To
+navigate from inside one, optionally `include Thaum::Codex::Navigation`, which
+gives it the same verbs, each emitting a request event (`Thaum::Codex::TurnTo`,
+`TurnNext`, `Back`, `Consult`, `Answer`, ...) that the innermost enclosing Codex
+handles:
 
 ```ruby
 class CustomerPicker
   include Thaum::Octagram
-  include Thaum::Page
+  include Thaum::Codex::Navigation
 
   def initialize = @list = Thaum::Select.new(items: CUSTOMERS)
   def partition  = vertical { region(height: :fill) { @list } }

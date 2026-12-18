@@ -5,9 +5,9 @@ require_relative "codex_fixtures"
 class TestCodexRequests < Minitest::Test
   include CodexFixtures
 
-  # A page that navigates by emitting request events through Thaum::Page.
+  # A page that navigates by emitting request events through Thaum::Codex::Navigation.
   class Navigator < CodexFixtures::Label
-    include Thaum::Page
+    include Thaum::Codex::Navigation
 
     attr_reader :answers
 

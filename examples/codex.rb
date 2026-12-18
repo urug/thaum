@@ -22,7 +22,7 @@ CUSTOMERS = %w[Alice Bob Carol Dave Erin].freeze
 # `consult` and gets the answer back in the block.
 class OrderPage
   include Thaum::Sigil
-  include Thaum::Page
+  include Thaum::Codex::Navigation
 
   attr_reader :customer
 
@@ -45,7 +45,7 @@ end
 # A reusable picker: answers whoever consulted it.
 class CustomerPicker
   include Thaum::Octagram
-  include Thaum::Page
+  include Thaum::Codex::Navigation
 
   attr_reader :list
 

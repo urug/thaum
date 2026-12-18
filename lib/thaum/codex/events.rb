@@ -3,7 +3,7 @@
 module Thaum
   module Codex
     # Request events: a page (or chrome) emits these to navigate the
-    # innermost enclosing Codex. Thaum::Page builds them for you.
+    # innermost enclosing Codex. Thaum::Codex::Navigation builds them for you.
     TurnTo = Event.define(:page, :remember) do
       def initialize(page:, remember: true) = super
     end
