@@ -119,4 +119,18 @@ class TestCodexFocus < Minitest::Test
       assert_same c.current_page.first, h.focused
     end
   end
+
+  def test_a_page_dropping_its_own_focused_sigil_follows_the_app_rule
+    run_forms do |h|
+      c = h.app.codex
+      a = c.current_page
+      h.app.focus(a.second)
+      a.show_second = false
+      a.repartition
+
+      assert_nil c.claim_focus(a.second)
+      # App rule: the next surviving Sigil after a2, wrapping, is the chrome.
+      assert_same h.app.chrome, h.focused
+    end
+  end
 end

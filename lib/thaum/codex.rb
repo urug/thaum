@@ -83,6 +83,9 @@ module Thaum
     # focusable. Otherwise nil, and the App's usual rule applies. Asking at
     # refocus time, not at turn time, keeps it right when a turn's
     # repartition is deferred or a modal holds the focus.
+    # Relies on a hidden page's (stale) subtree_leaves never holding the
+    # lost Sigil, which fails only if one Sigil instance is shared by two
+    # pages; then the wrong page could claim.
     def claim_focus(lost)
       left  = page_holding(lost) or return
       shown = shown_page_name
