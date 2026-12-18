@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "tree_view/loading"
+
 module Thaum
   # An expand/collapse tree of Nodes, drawn with box-drawing guides.
   #
@@ -11,6 +13,33 @@ module Thaum
   # the callable is asked for its children on first expand; without one it is
   # a leaf. A loader that raises is reported and leaves the node unloaded, so
   # the next expand tries again.
+  #
+  # For a slow source, the loader can start a Thaum::Action and return
+  # PENDING. The node opens with a dim "… loading" row under it, which the
+  # cursor skips. When the Action's result event reaches the App's on_event,
+  # call loaded(node, kids), or load_failed(node) to leave it unloaded so the
+  # next expand fetches again:
+  #
+  #   tree = TreeView.new(roots:, children_for: lambda { |node|
+  #     Lister.list(node)    # an Action: emits Lister::Listed or Lister::Failed
+  #     TreeView::PENDING
+  #   })
+  #
+  #   def on_event(event)
+  #     case event
+  #     when Lister::Listed then @tree.loaded(event.node, event.kids)
+  #     when Lister::Failed then @tree.load_failed(event.node)
+  #     end
+  #   end
+  #
+  # Expanding a node that is already loading does not call the loader again,
+  # and collapsing it doesn't cancel the load: the children are kept and it
+  # stays collapsed. A result for a node that isn't loading (already answered,
+  # never asked, or no longer in the tree after roots=) is ignored. The Action
+  # must rescue its own errors and emit a failure, or the node stays loading.
+  # Like LogView#append, loaded and load_failed are not thread-safe: call them
+  # from on_event on the main loop, never from inside the Action's background
+  # method.
   #
   # The visible rows are cached. Expanding, collapsing and setting `current`
   # refresh them; after changing Nodes in place (adding or removing children,
@@ -26,6 +55,7 @@ module Thaum
   # the viewport, as in ScrollView; the next key brings the cursor back.
   class TreeView
     include Sigil
+    include Loading
 
     Node = Struct.new(:label, :children, :value, keyword_init: true)
 
@@ -34,6 +64,7 @@ module Thaum
     ToggledEvent  = Thaum::Event.define(:node, :expanded)
 
     # guides: for each ancestor level below the roots, whether its │ continues.
+    # node is nil for the placeholder under a node that is loading.
     Row = Data.define(:node, :depth, :guides, :last)
 
     PAGE_STEP  = 10
@@ -67,7 +98,7 @@ module Thaum
     # Index of the cursor among the visible rows.
     def cursor = row_cache.index(@current) || 0
 
-    def visible_nodes = visible_rows.map(&:node)
+    def visible_nodes = node_rows.map(&:node)
 
     # Drop the cached rows so the next read rebuilds them from the Nodes, and
     # request a render. Call it after changing Nodes in place. Internally,
@@ -109,9 +140,12 @@ module Thaum
     # Programmatic expand/collapse; neither emits ToggledEvent. Each returns
     # whether it changed anything.
     def expand(node)
-      return false if expanded?(node) || !expandable?(node) || !load(node)
+      return false if expanded?(node) || !expandable?(node)
 
-      if node.children.empty?
+      state = load(node)
+      return false if state == :failed
+
+      if state == :loaded && node.children.empty?
         request_render # a node that loaded empty is now a leaf: its glyph changes
         return false
       end
@@ -138,7 +172,7 @@ module Thaum
       when :page_up   then move(-PAGE_STEP)
       when :page_down then move(PAGE_STEP)
       when :home      then move_to(0)
-      when :end       then move_to(visible_rows.length - 1)
+      when :end       then move_to(node_rows.length - 1)
       when :right     then expand_or_step_in
       when :left      then collapse_or_step_out
       when :enter     then activate
@@ -173,9 +207,12 @@ module Thaum
 
     private
 
-    def row_cache = @row_cache ||= Rows.new(roots: roots, expanded: @expanded)
+    def row_cache = @row_cache ||= Rows.new(roots: roots, expanded: @expanded, loading: loading_nodes)
 
     def visible_rows = row_cache.list
+
+    # The rows the cursor can land on: every row but loading placeholders.
+    def node_rows = row_cache.node_rows
 
     # Nodes from a root down to target, searching only loaded children.
     def path_of(target, nodes = roots, trail = [])
@@ -189,32 +226,20 @@ module Thaum
       nil
     end
 
-    def load(node)
-      return true if node.children
-
-      kids = Thaum.safe_invoke("#{self.class}#children_for") do
-        @children_for.call(node) or raise TypeError, "children_for returned nil"
-      end
-      return false if kids.nil?
-
-      node.children = kids.to_a
-      true
-    end
-
     def move(delta)
-      rows = visible_rows
-      move_to((cursor + delta).clamp(0, [rows.length - 1, 0].max))
+      index = row_cache.node_index(@current) || 0
+      move_to((index + delta).clamp(0, [node_rows.length - 1, 0].max))
     end
 
     def move_to(index)
-      row = visible_rows[index] or return
+      row = node_rows[index] or return
       @current = row.node
     end
 
     def expand_or_step_in
       node = @current or return
       if expanded?(node)
-        @current = node.children.first
+        @current = node.children.first if node.children # nil while loading
       else
         user_toggle(node)
       end
@@ -243,6 +268,8 @@ module Thaum
 
     def click(event)
       row = visible_rows[@offset + event.y] or return
+      return unless row.node # the loading placeholder
+
       @current = row.node
       @follow  = true
       user_toggle(row.node) if event.x == glyph_column(row) && expandable?(row.node)
@@ -282,6 +309,8 @@ module Thaum
     end
 
     def draw_row(line:, row:, theme:)
+      return draw_placeholder(line: line, row: row, theme: theme) unless row.node
+
       prefix = prefix(row)
       label  = Rendering::Glyphs.utf8(row.node.label.to_s)
 
@@ -295,20 +324,28 @@ module Thaum
     end
 
     # The rows a tree shows, flattened in display order, and the index of the
-    # first row for each Node. Built in one walk of the expanded Nodes.
+    # first row for each Node. Built in one walk of the expanded Nodes. A
+    # loading node that is expanded gets a placeholder row (node: nil);
+    # node_rows and node_index leave placeholders out, for the cursor.
     class Rows
-      attr_reader :list
+      attr_reader :list, :node_rows
 
-      def initialize(roots:, expanded:)
+      def initialize(roots:, expanded:, loading:)
         @expanded = expanded
+        @loading  = loading
         list = []
         append(list: list, nodes: roots, depth: 0, guides: [])
         @list  = list.freeze
         @index = {}.compare_by_identity
-        list.each_with_index { |row, i| @index[row.node] ||= i }
+        list.each_with_index { |row, i| @index[row.node] ||= i if row.node }
+        @node_rows  = list.select(&:node).freeze
+        @node_index = {}.compare_by_identity
+        @node_rows.each_with_index { |row, i| @node_index[row.node] ||= i }
       end
 
       def index(node) = @index[node]
+
+      def node_index(node) = @node_index[node]
 
       private
 
@@ -316,10 +353,14 @@ module Thaum
         nodes.each_with_index do |node, i|
           last = i == nodes.length - 1
           list << Row.new(node: node, depth: depth, guides: guides, last: last)
-          next unless @expanded.include?(node) && node.children
+          next unless @expanded.include?(node)
 
           child_guides = depth.zero? ? [] : guides + [!last]
-          append(list: list, nodes: node.children, depth: depth + 1, guides: child_guides)
+          if node.children
+            append(list: list, nodes: node.children, depth: depth + 1, guides: child_guides)
+          elsif @loading.include?(node)
+            list << Row.new(node: nil, depth: depth + 1, guides: child_guides, last: true)
+          end
         end
       end
     end
