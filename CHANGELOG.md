@@ -9,12 +9,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `Panel#abutting(side)` returns the other Panels mounted in the same App whose rect touches that side and shares some of its length, joined or not. `Panel#neighbors(side)` returns the ones among them that join back across it (`join: :bottom` above a `join: :top` Panel). Both read the live tree, so a Panel that `repartition` removed never counts, and both return `[]` before the Panel has an App and a rect.
+- Theme tokens as colors, one rule for every Sigil. A Sigil option that takes a color takes a theme token (a Symbol naming a `Theme` member, such as `:bar_bg`) or a raw color (`"#rrggbb"`, or a `["#rrggbb", :ansi_name]` pair). `Theme.check_color!(value, name:)` validates one when the Sigil is built, and `theme.resolve(value)` looks a token up at render time. `Theme.token?` tells a token from anything else. In a Sigil option a Symbol is always a token, so an ANSI name such as `:red` raises there. `Canvas` and `Rendering::Style` are unchanged, and a Symbol there is still an ANSI color name. See "Colors and theme tokens" in the README.
 
 ### Changed
 
 - One name for border styles, shared by `Canvas#border` and `Panel`: `style:` takes `:light`, `:heavy`, `:double` or `:rounded`, plus `:dashed`, `:dotted` and `:ascii` on `Canvas#border`. These are Unicode's names for the lines. `Canvas::BORDERS` has entries under the new names, and `Panel::WEIGHTS` is gone.
 - `Panel` accepts `style: :rounded`. A seam's corners square off into tees (╮ → ┬) and the outer corners stay round. Panel refuses `:dashed`, `:dotted` and `:ascii` with an `ArgumentError`, because their edges can't merge into a tee.
 - One `Panel` over two now draws `┬` where the seam between the lower two stops, instead of `┼`: nothing continues the seam upward. A joined Panel rendered outside an App (no neighbors) draws its corners plain instead of with tee arms.
+- `Spacer.new(bg:)` also takes a raw color (`"#rrggbb"` or a `["#rrggbb", :ansi_name]` pair) as well as a theme token. A hex String used to raise. The `ArgumentError` for anything else now lists the accepted forms.
+- `LogView#append` raises `ArgumentError` with a new message for a `style:` that is neither a `Style` nor a theme token: `LogView style: must be a Rendering::Style or a Theme token (...), got ...`.
 
 ### Deprecated
 

@@ -43,8 +43,16 @@ class TestSpacerWidget < Minitest::Test
     assert_match(/nope/, error.message)
   end
 
-  def test_hex_color_is_rejected
-    assert_raises(ArgumentError) { Thaum::Spacer.new(bg: "#ff0000") }
+  def test_hex_color_fills_with_that_color
+    Thaum::Spacer.new(bg: "#ff0000").render(canvas: canvas, theme: theme)
+
+    assert(all_cells.all? { |c| c.style.bg == "#ff0000" })
+  end
+
+  # A Symbol in a sigil option is a theme token, never an ANSI name.
+  def test_ansi_name_is_rejected
+    error = assert_raises(ArgumentError) { Thaum::Spacer.new(bg: :red) }
+    assert_match(/\ASpacer bg: must be a Theme token/, error.message)
   end
 
   def test_not_focusable

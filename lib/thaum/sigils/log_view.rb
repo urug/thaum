@@ -30,7 +30,8 @@ module Thaum
     DEFAULT_MAX_LINES = 10_000
 
     # content is a String or an Array of [String, Style] runs. style is nil,
-    # a Rendering::Style, or a Symbol naming a Theme color (:error_fg).
+    # a Rendering::Style, or a Theme token (:error_fg) used as the fg. A
+    # Style's own colors are raw, so a Symbol in one is an ANSI name.
     Line = Data.define(:content, :style)
 
     attr_reader :max_lines
@@ -140,10 +141,11 @@ module Thaum
     end
 
     def check_style(style)
-      return if style.nil? || style.is_a?(Rendering::Style)
-      return if style.is_a?(Symbol) && Theme.members.include?(style)
+      return if style.nil? || style.is_a?(Rendering::Style) || Theme.token?(style)
 
-      raise ArgumentError, "style must be a Rendering::Style or a Theme color name, got #{style.inspect}"
+      raise ArgumentError,
+            "LogView style: must be a Rendering::Style or a Theme token (#{Theme.members.join(', ')}), " \
+            "got #{style.inspect}"
     end
 
     def to_lines(input, style)
@@ -182,7 +184,7 @@ module Thaum
         canvas.text(content: content.map { |str, style| [str, themed(style, theme)] }, y: y)
       else
         case (style = line.style)
-        when Symbol then canvas.text(content: content, y: y, fg: theme.public_send(style))
+        when Symbol then canvas.text(content: content, y: y, fg: theme.resolve(style))
         when nil    then canvas.text(content: content, y: y, fg: theme.fg)
         else             canvas.text(content: [[content, themed(style, theme)]], y: y)
         end
