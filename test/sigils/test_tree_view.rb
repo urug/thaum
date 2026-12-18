@@ -379,6 +379,162 @@ class TestTreeView < Minitest::Test
     refute buffer.cell(x: 0, y: 6).style.highlight, "blank space below the rows"
   end
 
+  # --- Replacing roots ---
+
+  def fresh_roots
+    Thaum::TreeView.from_hash(
+      "src" => { "lib" => { "a.rb" => nil, "b.rb" => nil }, "main.rb" => nil },
+      "test" => { "t.rb" => nil },
+      "README" => nil
+    )
+  end
+
+  def highlighted_rows
+    (0...HEIGHT).select { |y| buffer.cell(x: WIDTH - 1, y: y).style.highlight }
+  end
+
+  def test_setting_roots_requests_a_render
+    renders = 0
+    tree.define_singleton_method(:request_render) { renders += 1 }
+    tree.roots = fresh_roots
+    assert_equal 1, renders
+  end
+
+  def test_new_nodes_start_collapsed_with_the_cursor_on_the_first_row
+    tree.current = node("src", "lib", "a.rb")
+    new_roots = fresh_roots
+    tree.roots = new_roots
+    assert_equal %w[src test README], labels_shown
+    assert_same new_roots.first, tree.current
+    tree.render(canvas: canvas, theme: theme)
+    assert_equal [0], highlighted_rows
+  end
+
+  def test_reused_nodes_keep_their_expansion_and_the_cursor
+    tree.current = node("src", "lib", "a.rb")
+    tree.roots = [node("test"), node("src")]
+    assert_equal %w[test src lib a.rb b.rb main.rb], labels_shown
+    assert_same node("src", "lib", "a.rb"), tree.current
+    assert_equal 3, tree.cursor
+  end
+
+  def test_a_reused_cursor_node_under_a_new_parent_is_revealed
+    tree.current = node("src", "lib", "a.rb")
+    wrap = Node.new(label: "wrap", children: [node("src", "lib")])
+    tree.roots = [wrap]
+    assert_equal %w[wrap lib a.rb b.rb], labels_shown
+    assert_same node("src", "lib", "a.rb"), tree.current
+    assert tree.expanded?(wrap)
+  end
+
+  def test_new_roots_show_up_after_the_rows_were_read
+    tree.visible_nodes
+    tree.roots = [Node.new(label: "fresh", children: [])]
+    assert_equal %w[fresh], labels_shown
+  end
+
+  def test_expansion_of_a_dropped_node_is_forgotten
+    src = node("src")
+    tree.expand(src)
+    tree.roots = [node("README")]
+    tree.roots = [src]
+    refute tree.expanded?(src)
+  end
+
+  def test_key_carries_expansion_and_the_cursor_to_matching_new_nodes
+    t = Thaum::TreeView.new(roots: roots, key: :label.to_proc)
+    t.current = node("src", "lib", "b.rb")
+    new_roots = fresh_roots
+    t.roots = new_roots
+    assert_equal %w[src lib a.rb b.rb main.rb test README], t.visible_nodes.map(&:label)
+    assert_same new_roots.first.children.first.children.last, t.current
+    assert t.expanded?(new_roots.first)
+    refute t.expanded?(node("src"))
+  end
+
+  def test_key_with_no_match_for_the_cursor_falls_back_to_the_first_row
+    t = Thaum::TreeView.new(roots: roots, key: :label.to_proc)
+    t.current = node("README")
+    new_roots = Thaum::TreeView.from_hash("src" => { "x" => nil })
+    t.roots = new_roots
+    assert_same new_roots.first, t.current
+  end
+
+  def test_key_does_not_expand_or_load_an_unloaded_match
+    calls = 0
+    loader = lambda { |_|
+      calls += 1
+      [Node.new(label: "kid", children: [])]
+    }
+    t = Thaum::TreeView.new(roots: [Node.new(label: "lazy")], children_for: loader, key: :label.to_proc)
+    t.expand(t.current)
+    t.roots = [Node.new(label: "lazy")]
+    assert_equal 1, calls
+    refute t.expanded?(t.current)
+    assert_equal %w[lazy], t.visible_nodes.map(&:label)
+  end
+
+  def test_key_reveals_a_matched_cursor_under_a_collapsed_parent
+    t = Thaum::TreeView.new(roots: roots, key: :label.to_proc)
+    t.current = node("src", "lib", "a.rb")
+    new_roots = Thaum::TreeView.from_hash("source" => { "lib" => { "a.rb" => nil } })
+    t.roots = new_roots
+    assert_equal %w[source lib a.rb], t.visible_nodes.map(&:label)
+    assert_equal "a.rb", t.current.label
+    assert_same new_roots.first.children.first.children.first, t.current
+  end
+
+  def test_nil_keys_do_not_match
+    old = [Node.new(label: "a", children: []), Node.new(label: "b", children: [])]
+    t = Thaum::TreeView.new(roots: old, key: :value.to_proc)
+    t.current = old.last
+    new_roots = [Node.new(label: "c", children: [], value: 1), Node.new(label: "d", children: [])]
+    t.roots = new_roots
+    assert_same new_roots.first, t.current
+  end
+
+  def test_the_first_node_with_a_duplicate_key_wins
+    t = Thaum::TreeView.new(roots: roots, key: :label.to_proc)
+    t.current = node("README")
+    new_roots = Thaum::TreeView.from_hash("x" => nil, "README" => nil, "y" => { "README" => nil })
+    t.roots = new_roots
+    assert_same new_roots[1], t.current
+  end
+
+  def test_a_raising_key_is_reported_and_falls_back_to_identity
+    t = Thaum::TreeView.new(roots: roots, key: ->(_) { raise "boom" })
+    t.current = node("src", "main.rb")
+    _out, err = capture_io { t.roots = [node("test"), node("src")] }
+    assert_match(/boom/, err)
+    assert_same node("src", "main.rb"), t.current
+    assert_equal %w[test src lib main.rb], t.visible_nodes.map(&:label)
+  end
+
+  def test_setting_roots_clamps_the_scroll_offset
+    t = deep_tree
+    t.render(canvas: canvas(height: 5), theme: theme)
+    2.times { click(x: 0, y: 0, view: t, button: :wheel_down, action: :scroll) }
+    assert_equal 5, t.offset
+    t.roots = Thaum::TreeView.from_hash("a" => nil, "b" => nil, "c" => nil, "d" => nil, "e" => nil, "f" => nil)
+    assert_equal 1, t.offset
+  end
+
+  def test_setting_empty_roots
+    tree.current = node("src", "lib", "a.rb")
+    tree.roots = []
+    assert_nil tree.current
+    assert_equal 0, tree.cursor
+    assert_equal 0, tree.offset
+    press(:down)
+    press(:right)
+    press(:enter)
+    tree.render(canvas: canvas, theme: theme)
+    assert_equal "", buffer.row_text(y: 0).rstrip
+    new_roots = fresh_roots
+    tree.roots = new_roots
+    assert_same new_roots.first, tree.current
+  end
+
   # --- Repaint ---
 
   def test_programmatic_changes_request_a_render
