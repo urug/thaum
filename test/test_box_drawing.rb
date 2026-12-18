@@ -233,24 +233,70 @@ class TestBoxDrawing < Minitest::Test
     assert_equal "║", M.merge(existing: "│", incoming: "║")
   end
 
-  # ----- Heavy + double: no Unicode glyph, fall back to incoming ---------
+  # ----- Light meeting heavy end to end (U+257C-U+257F) ------------------
 
-  def test_heavy_vertical_meets_double_horizontal_falls_back
-    # ┃ (u2, d2) + ═ (l3, r3) = (2,2,3,3) — no Unicode glyph exists.
-    # merge should return the incoming char.
-    assert_equal "═", M.merge(existing: "┃", incoming: "═")
-    assert_equal "┃", M.merge(existing: "═", incoming: "┃")
+  def test_opposing_light_and_heavy_half_lines_form_a_mixed_line
+    # ╴ (l1) + ╺ (r2) = (0,0,1,2) = ╼
+    assert_equal "╼", M.merge(existing: "╴", incoming: "╺")
+    # ╸ (l2) + ╶ (r1) = (0,0,2,1) = ╾
+    assert_equal "╾", M.merge(existing: "╸", incoming: "╶")
+    # ╵ (u1) + ╻ (d2) = (1,2,0,0) = ╽
+    assert_equal "╽", M.merge(existing: "╵", incoming: "╻")
+    # ╹ (u2) + ╷ (d1) = (2,1,0,0) = ╿
+    assert_equal "╿", M.merge(existing: "╹", incoming: "╷")
   end
 
-  def test_double_vertical_meets_heavy_horizontal_falls_back
-    # ║ (u3, d3) + ━ (l2, r2) = (3,3,2,2) — no glyph.
-    assert_equal "━", M.merge(existing: "║", incoming: "━")
-    assert_equal "║", M.merge(existing: "━", incoming: "║")
+  def test_mixed_light_heavy_lines_idempotent
+    %w[╼ ╽ ╾ ╿].each do |glyph|
+      assert_equal glyph, M.merge(existing: glyph, incoming: glyph), "#{glyph} should be idempotent"
+    end
   end
 
-  def test_heavy_corner_meets_double_line_falls_back
-    # ┏ (d2, r2) + ═ (l3, r3) = (0,2,3,3) — no glyph.
-    assert_equal "═", M.merge(existing: "┏", incoming: "═")
+  # ----- Heavy + double: no Unicode glyph, heavy drawn light -------------
+
+  def test_heavy_vertical_meets_double_horizontal_draws_the_heavy_light
+    # ┃ (u2, d2) + ═ (l3, r3) = (2,2,3,3) — no glyph; as (1,1,3,3) = ╪.
+    assert_equal "╪", M.merge(existing: "┃", incoming: "═")
+    assert_equal "╪", M.merge(existing: "═", incoming: "┃")
+  end
+
+  def test_double_vertical_meets_heavy_horizontal_draws_the_heavy_light
+    # ║ (u3, d3) + ━ (l2, r2) = (3,3,2,2) — no glyph; as (3,3,1,1) = ╫.
+    assert_equal "╫", M.merge(existing: "║", incoming: "━")
+    assert_equal "╫", M.merge(existing: "━", incoming: "║")
+  end
+
+  def test_heavy_corner_meets_double_line_draws_the_heavy_light
+    # ┏ (d2, r2) + ═ (l3, r3) = (0,2,3,3) — no glyph; as (0,1,3,3) = ╤.
+    assert_equal "╤", M.merge(existing: "┏", incoming: "═")
+    # ┗ (u2, r2) + ═ = (2,0,3,3); as (1,0,3,3) = ╧.
+    assert_equal "╧", M.merge(existing: "┗", incoming: "═")
+  end
+
+  def test_double_corner_meets_heavy_line_draws_the_heavy_light
+    # ╓ (d3, r1) + ━ (l2, r2) = (0,3,2,2); as (0,3,1,1) = ╥.
+    assert_equal "╥", M.merge(existing: "╓", incoming: "━")
+    # ╒ (d1, r3) + ┃ (u2, d2) = (2,2,0,3); as (1,1,0,3) = ╞.
+    assert_equal "╞", M.merge(existing: "╒", incoming: "┃")
+  end
+
+  def test_heavy_and_double_on_one_axis_still_fall_back_to_incoming
+    # ╔ (d3, r3) + ┃ (u2, d2) = (2,3,0,3); drawn light it is (1,3,0,3),
+    # which mixes light and double on one axis: no Unicode glyph.
+    assert_equal "┃", M.merge(existing: "╔", incoming: "┃")
+    assert_equal "╔", M.merge(existing: "┃", incoming: "╔")
+  end
+
+  # Merge is a per-direction max, so it is symmetric; only the
+  # incoming-wins fallback depends on order.
+  def test_merge_is_commutative_wherever_a_glyph_exists
+    M::SEGMENTS.keys.repeated_permutation(2).each do |a, b|
+      ab = M.merge(existing: a, incoming: b)
+      ba = M.merge(existing: b, incoming: a)
+      next if ab == b && ba == a && a != b && M::SEGMENTS[a] != M::SEGMENTS[b]
+
+      assert_equal ab, ba, "#{a} + #{b}"
+    end
   end
 
   def test_same_direction_heavy_meets_double_promotes_to_double
