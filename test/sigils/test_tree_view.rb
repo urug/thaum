@@ -265,6 +265,15 @@ class TestTreeView < Minitest::Test
     assert_equal %w[kid], lazy.children.map(&:label)
   end
 
+  def test_a_loader_returning_nil_is_reported_and_retried
+    lazy = Node.new(label: "lazy")
+    t = Thaum::TreeView.new(roots: [lazy], children_for: ->(_) {})
+    _out, err = capture_io { t.on_key(Thaum::KeyEvent.new(key: :right)) }
+    assert_match(/children_for returned nil/, err)
+    assert_nil lazy.children
+    refute t.expanded?(lazy)
+  end
+
   # --- Mouse ---
 
   def test_click_selects_the_row
@@ -353,6 +362,48 @@ class TestTreeView < Minitest::Test
     t.render(canvas: canvas, theme: theme)
     refute_includes buffer.row_text(y: 0), "\e"
     refute_includes buffer.row_text(y: 0), "\n"
+  end
+
+  def test_selected_label_in_another_encoding_renders
+    latin1 = (+"caf\xE9").force_encoding("ISO-8859-1")
+    t = Thaum::TreeView.new(roots: Thaum::TreeView.from_hash("src" => { latin1 => nil }))
+    t.current = t.roots.first.children.first
+    t.render(canvas: canvas, theme: theme)
+    assert_equal "└── café", buffer.row_text(y: 1).rstrip
+  end
+
+  def test_render_clears_highlight_left_on_the_canvas
+    canvas.fill(fg: theme.fg, bg: theme.selection, highlight: true)
+    tree.render(canvas: canvas, theme: theme)
+    refute buffer.cell(x: 8, y: 1).style.highlight, "unselected row"
+    refute buffer.cell(x: 0, y: 6).style.highlight, "blank space below the rows"
+  end
+
+  # --- Repaint ---
+
+  def test_programmatic_changes_request_a_render
+    renders = 0
+    tree.define_singleton_method(:request_render) { renders += 1 }
+    tree.expand(node("src"))
+    tree.collapse(node("src"))
+    tree.current = node("src", "lib", "a.rb")
+    assert_equal 3, renders
+  end
+
+  def test_no_op_expand_and_collapse_do_not_request_a_render
+    renders = 0
+    tree.define_singleton_method(:request_render) { renders += 1 }
+    tree.collapse(node("src"))
+    tree.expand(node("README"))
+    assert_equal 0, renders
+  end
+
+  def test_a_lazy_node_that_loads_empty_requests_a_render
+    t = Thaum::TreeView.new(roots: [Node.new(label: "x")], children_for: ->(_) { [] })
+    renders = 0
+    t.define_singleton_method(:request_render) { renders += 1 }
+    t.expand(t.current)
+    assert_equal 1, renders
   end
 
   # --- Scrolling ---

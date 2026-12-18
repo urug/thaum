@@ -71,12 +71,15 @@ module Thaum
       path[0...-1].each { |ancestor| @expanded << ancestor }
       @current = node
       @follow  = true
+      request_render
     end
 
     # Programmatic expand/collapse; neither emits ToggledEvent. Each returns
     # whether it changed anything.
     def expand(node)
       return false if expanded?(node) || !expandable?(node) || !load(node)
+
+      request_render # a node that loaded empty is now a leaf: its glyph changes
       return false if node.children.empty?
 
       @expanded << node
@@ -88,6 +91,7 @@ module Thaum
 
       @current = node if path_of(@current)&.any? { |n| n.equal?(node) }
       @expanded.delete(node)
+      request_render
       true
     end
 
@@ -119,7 +123,8 @@ module Thaum
     end
 
     def render(canvas:, theme:)
-      canvas.fill(bg: theme.bg)
+      # A modal draws over whatever was underneath, so clear its highlight too.
+      canvas.fill(fg: theme.fg, bg: theme.bg, highlight: false)
       rows    = visible_rows
       @height = canvas.height
       scroll_into_view(rows)
@@ -165,7 +170,9 @@ module Thaum
     def load(node)
       return true if node.children
 
-      kids = Thaum.safe_invoke("#{self.class}#children_for") { @children_for.call(node) }
+      kids = Thaum.safe_invoke("#{self.class}#children_for") do
+        @children_for.call(node) or raise TypeError, "children_for returned nil"
+      end
       return false if kids.nil?
 
       node.children = kids.to_a
@@ -254,7 +261,7 @@ module Thaum
 
     def draw_row(line:, row:, theme:)
       prefix = prefix(row)
-      label  = row.node.label.to_s
+      label  = Rendering::Glyphs.utf8(row.node.label.to_s)
 
       if row.node.equal?(@current)
         line.fill(fg: theme.selection_fg, bg: theme.selection, highlight: true)
