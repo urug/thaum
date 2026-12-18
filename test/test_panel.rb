@@ -431,6 +431,28 @@ class TestPanel < Minitest::Test
     assert_empty Thaum::Panel.new(child: text(""), join: :top).neighbors(:top)
   end
 
+  # With no neighbors to continue them, joined corners stay plain.
+  def test_an_unmounted_joined_panel_draws_plain_corners
+    buffer = Thaum::Rendering::Buffer.new(width: 4, height: 3)
+    canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width: 4, height: 3))
+    Thaum::Panel.new(child: text(""), join: %i[top right]).render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+    assert_equal "┌──┐", buffer.to_text_snapshot.split("\n").first
+  end
+
+  # A modal is an overlay, not part of the layout tree, so it never adds a
+  # neighbor. (A Panel can't be shown as a modal: show_modal needs rect=.)
+  def test_an_open_modal_adds_no_neighbors
+    left  = Thaum::Panel.new(child: text(""), join: %i[right bottom])
+    right = Thaum::Panel.new(child: text(""), join: %i[left bottom])
+    lower = Thaum::Panel.new(child: text(""), join: :top)
+    run_host(stacked_over(lower, [[4, left], [:fill, right]]), cols: 7, rows: 5) do |h|
+      h.app.show_modal(sigil: text(""), width: 7, height: 2, x: 0, y: 0)
+      h.tick
+      assert_equal [left, right], lower.neighbors(:top)
+      assert_equal "├──┴──┤", rows_of(h)[2]
+    end
+  end
+
   # Neighbors come from the App's live tree: a Panel that repartition
   # removed keeps its old rect, and it must not leave a tee behind.
   def test_a_removed_panel_no_longer_adds_a_tee
