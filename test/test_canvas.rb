@@ -170,10 +170,11 @@ class TestCanvas < Minitest::Test
     end
   end
 
-  def test_border_styles_are_keyed_by_the_new_names_only
+  # Direct readers of the 0.2 keys keep working, without a warning.
+  def test_borders_keeps_the_deprecated_keys_as_the_same_glyphs
     borders = Thaum::Rendering::Canvas::BORDERS
-    assert borders.key?(:light) && borders.key?(:heavy)
-    refute borders.key?(:single) || borders.key?(:thick)
+    assert_same borders[:light], borders[:single]
+    assert_same borders[:heavy], borders[:thick]
   end
 
   def test_border_on_tiny_canvas_does_not_blow_up
