@@ -64,6 +64,32 @@ class TestTextWidget < Minitest::Test
     assert_equal "#123456", buffer.cell(x: 0, y: 0).style.bg
   end
 
+  def test_fg_token_draws_the_content_in_that_theme_color
+    Thaum::Text.new(content: "hi", fg: :accent).render(canvas: canvas, theme: theme)
+
+    assert_equal theme.accent, buffer.cell(x: 0, y: 0).style.fg
+    assert_equal theme.accent, buffer.cell(x: 1, y: 0).style.fg
+  end
+
+  def test_hex_fg_draws_the_content_in_that_color
+    Thaum::Text.new(content: "hi", fg: "#ff0000").render(canvas: canvas, theme: theme)
+
+    assert_equal "#ff0000", buffer.cell(x: 0, y: 0).style.fg
+  end
+
+  def test_unknown_fg_token_raises_at_construction
+    error = assert_raises(ArgumentError) { Thaum::Text.new(content: "x", fg: :nope) }
+    assert_match(/Text fg:.*nope/, error.message)
+  end
+
+  def test_fg_token_resolves_against_the_theme_passed_to_render
+    sigil = Thaum::Text.new(content: "hi", fg: :accent)
+
+    sigil.render(canvas: canvas, theme: theme.with(accent: "#123456"))
+
+    assert_equal "#123456", buffer.cell(x: 0, y: 0).style.fg
+  end
+
   def test_not_focusable
     refute Thaum::Text.new(content: "x").focusable?
   end
