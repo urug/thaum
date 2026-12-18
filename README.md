@@ -181,6 +181,31 @@ end
 
 `Button` already does this.
 
+## Colors and theme tokens
+
+A Sigil option that takes a color (`Spacer.new(bg:)`, `LogView#append(style:)`)
+also takes a theme token, a Symbol naming a `Theme` member such as `:bar_bg`
+or `:error_fg`. It is looked up in the current theme on every render, so
+switching themes recolors it. A raw color is a `"#rrggbb"` String or a
+`["#rrggbb", :ansi_name]` pair, where the ANSI name is used at 16 colors.
+
+`Canvas` and `Rendering::Style` have no theme, so they only take raw colors.
+There, a Symbol is an ANSI color name (`Style.new(fg: :red)`). In a Sigil
+option a Symbol is always a token, and anything else, `:red` included, raises
+`ArgumentError` when the Sigil is built.
+
+A Sigil of your own can follow the same rule:
+
+```ruby
+def initialize(fg: nil)
+  @fg = Thaum::Theme.check_color!(fg, name: "Badge fg:") # raises on a typo, once
+end
+
+def render(canvas:, theme:)
+  canvas.text(content: "new", fg: theme.resolve(@fg) || theme.accent)
+end
+```
+
 ## Keeping a Sigil across partitions
 
 `partition` runs again on every resize, resume and `repartition`, and Thaum

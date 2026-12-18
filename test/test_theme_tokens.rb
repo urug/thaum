@@ -1,0 +1,54 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class TestThemeTokens < Minitest::Test
+  Theme = Thaum::Theme
+
+  def theme = Thaum::Themes::DEFAULT
+
+  def test_token_is_a_symbol_naming_a_theme_member
+    assert Theme.token?(:error_fg)
+    assert Theme.token?(:bar_bg)
+    refute Theme.token?(:red), "an ANSI name is not a theme token"
+    refute Theme.token?("error_fg")
+    refute Theme.token?(nil)
+  end
+
+  def test_resolve_looks_up_a_token_in_this_theme
+    assert_equal theme.error_fg, theme.resolve(:error_fg)
+    assert_equal Thaum::Themes::NORD.bar_bg, Thaum::Themes::NORD.resolve(:bar_bg)
+  end
+
+  def test_resolve_passes_raw_colors_through
+    assert_nil theme.resolve(nil)
+    assert_equal "#ff0000", theme.resolve("#ff0000")
+    assert_equal ["#ff0000", :red], theme.resolve(["#ff0000", :red])
+  end
+
+  def test_check_color_accepts_tokens_and_raw_colors
+    assert_nil Theme.check_color!(nil, name: "Thing bg:")
+    [:bar_bg, "#a1B2c3", ["#ff0000", :red], ["#ff0000", :default]].each do |value|
+      assert_equal value, Theme.check_color!(value, name: "Thing bg:")
+    end
+  end
+
+  def test_check_color_rejects_a_symbol_that_is_not_a_token
+    error = assert_raises(ArgumentError) { Theme.check_color!(:nope, name: "Thing bg:") }
+    assert_match(/\AThing bg: must be a Theme token/, error.message)
+    assert_match(/bar_bg/, error.message)
+    assert_match(/got :nope/, error.message)
+  end
+
+  # In a sigil option a Symbol means a theme token, so an ANSI name is a
+  # mistake there, not a color.
+  def test_check_color_rejects_an_ansi_name
+    assert_raises(ArgumentError) { Theme.check_color!(:red, name: "Thing bg:") }
+  end
+
+  def test_check_color_rejects_malformed_colors
+    ["red", "#fff", "#gggggg", ["#ff0000"], ["#ff0000", :nope], ["#fff", :red], 42].each do |value|
+      assert_raises(ArgumentError, value.inspect) { Theme.check_color!(value, name: "Thing bg:") }
+    end
+  end
+end
