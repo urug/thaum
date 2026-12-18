@@ -120,6 +120,7 @@ bundle exec ruby examples/modal.rb           # modal overlay, Escape-dismissable
 bundle exec ruby examples/theme_picker.rb    # cycle the built-in themes
 bundle exec ruby examples/layout_demo.rb     # nested Layout DSL + border junctions
 bundle exec ruby examples/octagram_picker.rb # picker packaged as an Octagram
+bundle exec ruby examples/codex.rb           # pages, history, consult/answer
 ```
 
 Per-sigil demos: `text.rb`, `text_input.rb`, `select.rb`, `checkbox.rb`, `tabs.rb`, `spinner.rb`, `progress_bar.rb`, `scroll_view.rb`, `table.rb`, `status_bar.rb` (`Button` is covered by `button_mouse.rb`).
@@ -177,6 +178,104 @@ end
 ```
 
 `Button` already does this.
+
+## Codex: pages in a region
+
+A `Thaum::Codex` holds named pages in a fixed order and shows one at a time.
+Include it in a class (it is an Octagram) and place an instance in a region like
+any other Octagram; it can be the App's only region, one region among others, or
+a page of another Codex. A class cannot be both a Codex and an App
+(`Thaum::CodexInAppError`).
+
+```ruby
+class Shop
+  include Thaum::Codex
+
+  pages order: OrderPage, customers: CustomerPicker      # classes, built with .new
+  page(:invoice) { InvoicePage.new(db: @db) }            # block, run on the Codex
+
+  def initialize(db:)
+    @db     = db
+    @title  = Thaum::Text.new(content: "Order")
+    @status = Thaum::Text.new(content: "")
+  end
+
+  # Optional chrome around the current page; the default partition is the
+  # current page alone.
+  def partition
+    vertical do
+      region(height: 1)     { @title }
+      region(height: :fill) { current_page }
+      region(height: 1)     { @status }
+    end
+  end
+
+  def on_turned(from:, to:) = @title.content = to.to_s.capitalize
+end
+```
+
+A page is built on its first visit and kept, so it is the same object every
+time it is shown and keeps its state. A page out of sight is unmounted: it gets
+`on_unmount`, its timers stop, and it gets `on_mount` again when it comes back.
+Anything that must keep running belongs in the chrome or the App. The chrome
+stays mounted while pages swap. When focus was inside the page you leave, it
+moves into the page you arrive at, to the Sigil that last had focus there (or
+its first focusable one); focus in the chrome stays in the chrome.
+
+| Verb | Goes to |
+|---|---|
+| `turn_to(page: :name, remember: true)` | the named page |
+| `turn_next` / `turn_prev` | the next / previous page in declaration order |
+| `turn_first` / `turn_last` | the first / last page |
+| `back` | the previous page in `history` |
+| `consult(page: :name, on_cancel: nil) { \|answer\| }` | the named page, until it answers |
+| `answer(value)` | back to the page that consulted, calling its block |
+
+Each verb returns the new page's name, or `nil` when it did not turn (already
+there, at an end of the order, nothing to go back to). Turning past the last
+page stops; declare `wraps_around` to wrap. `first_page?` and `last_page?` let
+Next/Prev buttons disable themselves. `history` lists the pages left, oldest
+first, up to 100; `turn_to(page:, remember: false)` turns without adding to it.
+An undeclared name raises `Thaum::MissingPageError`. If the page you turn to
+fails to show (its factory or `partition` raises), the error is logged and the
+turn is undone: same page, same history, no `on_turned`, and the verb returns
+`nil`. The Codex binds no keys.
+
+**Consult and answer.** `consult` sends the user to a page to get a value back,
+for example to pick a customer. The consulted page does not know who asked; it
+calls `answer(value)`, and the Codex returns to the consulting page and calls the
+block. A trip lasts only while its page is showing: turning anywhere else
+(including `back`) cancels it, calls `on_cancel` if given, and never calls the
+block. A consulted page may consult another page in turn. With no consult open,
+an `Answer` keeps bubbling up to an outer Codex or the App, so a picker can also
+be visited with `turn_to` and the App decides what a pick means there.
+
+**Pages navigate by events.** Any Sigil or Octagram can be a page as it is. To
+navigate from inside one, optionally `include Thaum::Codex::Navigation`, which
+gives it the same verbs, each emitting a request event (`Thaum::Codex::TurnTo`,
+`TurnNext`, `Back`, `Consult`, `Answer`, ...) that the innermost enclosing Codex
+handles:
+
+```ruby
+class CustomerPicker
+  include Thaum::Octagram
+  include Thaum::Codex::Navigation
+
+  def initialize = @list = Thaum::Select.new(items: CUSTOMERS)
+  def partition  = vertical { region(height: :fill) { @list } }
+
+  def on_event(event)
+    return emit(event) unless event.is_a?(Thaum::Select::SelectedEvent)
+
+    answer(event.item)
+  end
+end
+```
+
+After every turn the Codex runs `on_turned(from:, to:)`, then emits
+`Thaum::Codex::TurnedEvent(from:, to:)`. Like `Tabs::ActivatedEvent` it is
+emitted whether or not anyone listens, so handle it in your App's `on_event` (as
+`examples/codex.rb` does) or the App warns about an unhandled event.
 
 ## Testing
 
