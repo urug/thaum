@@ -138,20 +138,6 @@ class Help
   end
 end
 
-class Surface
-  include Thaum::Sigil
-
-  def initialize(slot)
-    @slot = slot
-  end
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.send(@slot))
-  end
-end
-
 class TodoApp
   include Thaum::App
 
@@ -163,10 +149,10 @@ class TodoApp
     @list  = TodoList.new
     @quit  = ActionButton.new(label: "Quit")
     @help  = Help.new
-    @pad_l = Surface.new(:bar_bg)
-    @pad_r = Surface.new(:bar_bg)
-    @pad_t = Surface.new(:bar_bg)
-    @pad_b = Surface.new(:bar_bg)
+    @pad_l = Thaum::Spacer.new(bg: :bar_bg)
+    @pad_r = Thaum::Spacer.new(bg: :bar_bg)
+    @pad_t = Thaum::Spacer.new(bg: :bar_bg)
+    @pad_b = Thaum::Spacer.new(bg: :bar_bg)
   end
 
   def theme = Thaum::Themes::GRUVBOX_DARK

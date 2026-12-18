@@ -79,7 +79,7 @@ class ButtonMouseApp
       region(width: 10) { @save }
       region(width: 10) { @cancel }
       region(width: 10) { @locked }
-      region(width: :fill) { @spacer ||= Thaum::Text.new(content: "") }
+      region(width: :fill) { @spacer ||= Thaum::Spacer.new }
     end
   end
 end
