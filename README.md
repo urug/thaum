@@ -204,7 +204,9 @@ key a pass leaves out keeps its instance, so `:name` above comes back with its
 text when `editing` is true again. Call `forget(key)` and then `repartition`
 to drop it and build a fresh one, for example to reset a form. Keys are never
 pruned automatically, so per-record keys like `sigil([:row, id])` need a
-`forget` when that record goes away.
+`forget` when that record goes away. A class that defines its own `sigil`
+method (an `attr_reader :sigil`, say) shadows the helper, so rename that
+attribute.
 
 ## Codex: pages in a region
 
