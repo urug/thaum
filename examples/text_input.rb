@@ -61,7 +61,7 @@ class TextInputApp
           region(width: :fill) { @input }
         end
       end
-      region(height: :fill) { @spacer ||= Thaum::Spacer.new }
+      region(height: :fill) { sigil(:spacer) { Thaum::Spacer.new } }
       region(height: 1)     { @hint }
     end
   end

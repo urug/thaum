@@ -4,6 +4,7 @@ module Thaum
   module Layout
     include Concerns::TreeIndex
     include Concerns::RepartitionGuard
+    include Concerns::KeyedSigils
 
     attr_reader :rect, :leaf_sigils, :subtree_leaves, :child_layouts, :subtree_children
 
@@ -232,9 +233,7 @@ module Thaum
     def horizontal(&) = divide_axis(:cols, &)
     def vertical(&)   = divide_axis(:rows, &)
 
-    def region(**opts, &child_block)
-      @divide_frame << { opts: opts, block: child_block }
-    end
+    def region(**opts, &child_block) = @divide_frame << { opts: opts, block: child_block }
 
     def divide_axis(axis, &block)
       parent_rect = @rect
@@ -269,6 +268,7 @@ module Thaum
 
     def place_child(child:, rect:)
       @subtree_children ||= []
+      reject_second_placement(child)
       if child.is_a?(Sigil)
         child.rect = rect
         @leaf_sigils << child
