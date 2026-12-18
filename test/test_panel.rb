@@ -438,6 +438,57 @@ class TestPanel < Minitest::Test
   end
 
   # A zero-width rect touches its own left side; it isn't its own neighbor.
+  # render draws no border below 2x2, so such a Panel has no lines to
+  # continue: the one-column Panel in the middle adds no ┴ below it.
+  def test_a_panel_too_small_for_a_border_adds_no_arm
+    uppers = [
+      [4,     Thaum::Panel.new(child: text(""), join: %i[right bottom])],
+      [1,     Thaum::Panel.new(child: text(""), join: %i[left right bottom])],
+      [:fill, Thaum::Panel.new(child: text(""), join: %i[left bottom])]
+    ]
+    lower = Thaum::Panel.new(child: text(""), join: :top)
+    run_host(stacked_over(lower, uppers), cols: 10, rows: 5) do |h|
+      assert_equal "├──┴─────┤", rows_of(h)[2]
+    end
+  end
+
+  # The same for a one-row Panel in a stack beside a tall one: no ├ on
+  # the tall Panel's right edge at that row.
+  def test_a_panel_too_short_for_a_border_adds_no_arm
+    tall  = Thaum::Panel.new(child: text(""), join: :right)
+    upper = Thaum::Panel.new(child: text(""), join: %i[left bottom])
+    thin  = Thaum::Panel.new(child: text(""), join: %i[left top bottom])
+    lower = Thaum::Panel.new(child: text(""), join: %i[left top])
+    layout = proc do
+      horizontal do
+        region(width: 4) { tall }
+        region(width: :fill) do
+          vertical do
+            region(height: 2)     { upper }
+            region(height: 1)     { thin }
+            region(height: :fill) { lower }
+          end
+        end
+      end
+    end
+    run_host(layout, cols: 7, rows: 7) do |h|
+      assert_equal "┬││├││┴", rows_of(h).map { |row| row[3] }.join
+    end
+  end
+
+  # A zero-width Panel touches the row above the lower Panel but shares
+  # none of its length.
+  def test_a_zero_width_panel_does_not_abut_the_panel_below
+    left     = Thaum::Panel.new(child: text(""), join: %i[right bottom])
+    squeezed = Thaum::Panel.new(child: text(""), join: %i[left right bottom])
+    right    = Thaum::Panel.new(child: text(""), join: %i[left bottom])
+    lower    = Thaum::Panel.new(child: text(""), join: :top)
+    run_host(stacked_over(lower, [[4, left], [0, squeezed], [:fill, right]]), cols: 7, rows: 5) do |_h|
+      assert_equal 0, squeezed.rect.width
+      assert_equal [left, right].map(&:object_id), lower.abutting(:top).map(&:object_id)
+    end
+  end
+
   def test_a_collapsed_panel_does_not_abut_itself
     squeezed = Thaum::Panel.new(child: text(""), join: %i[left right])
     filler   = text("")

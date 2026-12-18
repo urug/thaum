@@ -135,8 +135,11 @@ module Thaum
 
     # Absolute positions, along +axis+, of the lines this Panel draws across
     # it: the columns of its vertical edges for :x, the rows of its
-    # horizontal ones for :y. The top and right edges are always drawn.
+    # horizontal ones for :y. The top and right edges are always drawn;
+    # below 2x2, render draws no border, so there are none.
     def edge_lines(axis)
+      return [] if @rect.width < 2 || @rect.height < 2
+
       first, last = span(@rect, axis)
       if axis == :x
         drawn?(:left) ? [first, last - 1] : [last - 1]
@@ -243,7 +246,8 @@ module Thaum
       axis == :x ? [rect.x, rect.x + rect.width] : [rect.y, rect.y + rect.height]
     end
 
-    def overlap?((a0, a1), (b0, b1)) = a0 < b1 && b0 < a1
+    # Empty spans share no length with anything.
+    def overlap?((a0, a1), (b0, b1)) = a0 < a1 && b0 < b1 && a0 < b1 && b0 < a1
 
     # Between the corners on the top edge, so an over-long or wide title
     # never overwrites them. Canvas#text sanitizes the content. The span is
