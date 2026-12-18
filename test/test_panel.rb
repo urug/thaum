@@ -24,6 +24,15 @@ class TestPanel < Minitest::Test
 
   def fill(node) = proc { vertical { region(height: :fill) { node } } }
 
+  def setup
+    Thaum::Test.reset_deprecation_warnings
+  end
+
+  def panel_rows(**)
+    panel = Thaum::Panel.new(child: text(""), title: "T", **)
+    run_host(fill(panel), cols: 6, rows: 3) { |h| return rows_of(h) }
+  end
+
   def rows_of(h) = h.text.split("\n")
 
   # ----- Border, title, child -------------------------------------------
@@ -76,18 +85,68 @@ class TestPanel < Minitest::Test
     end
   end
 
-  def test_weights_choose_the_glyph_family
-    { light: "┌", heavy: "┏", double: "╔" }.each do |weight, corner|
-      panel = Thaum::Panel.new(child: text(""), weight: weight)
+  def test_styles_choose_the_glyph_family
+    { light: "┌", heavy: "┏", double: "╔", rounded: "╭" }.each do |style, corner|
+      panel = Thaum::Panel.new(child: text(""), style: style)
       run_host(fill(panel), cols: 4, rows: 3) do |h|
-        assert_equal corner, h.buffer.cell(x: 0, y: 0).char, "weight #{weight}"
+        assert_equal corner, h.buffer.cell(x: 0, y: 0).char, "style #{style}"
       end
     end
   end
 
+  # Their edge glyphs are not box-drawing segments, so a seam's tee arm
+  # would overwrite the corner instead of merging into it.
+  def test_styles_that_cannot_join_raise
+    %i[dashed dotted ascii bogus].each do |style|
+      error = assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), style: style) }
+      assert_equal "unknown style #{style.inspect} (use :light, :heavy, :double, :rounded)", error.message
+    end
+  end
+
+  # nil means "not given" (so options can be forwarded); false is a value.
+  def test_false_style_raises_instead_of_meaning_light
+    error = assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), style: false) }
+    assert_match(/unknown style false/, error.message)
+  end
+
+  def test_style_reader
+    assert_equal :heavy, Thaum::Panel.new(child: text(""), style: :heavy).style
+    assert_equal :light, Thaum::Panel.new(child: text("")).style
+  end
+
+  # ----- weight: (0.3 spelling of style:, removed at 1.0) ---------------
+
+  def test_deprecated_weight_draws_like_style
+    %i[light heavy double].each do |name|
+      capture_io { assert_equal panel_rows(style: name), panel_rows(weight: name), "weight #{name}" }
+    end
+  end
+
+  def test_deprecated_weight_warns_once
+    _, first = capture_io { Thaum::Panel.new(child: text(""), weight: :heavy) }
+    _, again = capture_io { Thaum::Panel.new(child: text(""), weight: :double) }
+    assert_match(/Panel weight: is deprecated.*style:/, first)
+    assert_empty again
+  end
+
+  def test_deprecated_weight_reader_returns_the_style_and_warns_once
+    panel = Thaum::Panel.new(child: text(""), style: :double)
+    _, first = capture_io { assert_equal :double, panel.weight }
+    _, again = capture_io { assert_equal :double, panel.weight }
+    assert_match(/Panel#weight is deprecated.*#style/, first)
+    assert_empty again
+  end
+
+  def test_weight_and_style_together_raise
+    error = assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), weight: :heavy, style: :heavy) }
+    assert_match(/weight:.*style:/, error.message)
+  end
+
   def test_unknown_weight_raises
-    error = assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), weight: :rounded) }
-    assert_match(/weight/, error.message)
+    capture_io do
+      error = assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), weight: :bogus) }
+      assert_match(/unknown style :bogus/, error.message)
+    end
   end
 
   def test_padding_insets_the_child_inside_the_border
@@ -199,10 +258,14 @@ class TestPanel < Minitest::Test
     end
   end
 
-  def test_heavy_and_double_seams_get_tees_of_their_own_weight
-    { heavy: ["┏━━┳━━┓", "┗━━┻━━┛"], double: ["╔══╦══╗", "╚══╩══╝"] }.each do |weight, (top, bottom)|
-      left  = Thaum::Panel.new(child: text(""), weight: weight, join: :right)
-      right = Thaum::Panel.new(child: text(""), weight: weight, join: :left)
+  # Rounded corners have no tee form: the seam's corners square off
+  # (╮ + ─ → ┬) and the outer corners stay round.
+  def test_seams_get_tees_of_their_own_style
+    {
+      heavy: ["┏━━┳━━┓", "┗━━┻━━┛"], double: ["╔══╦══╗", "╚══╩══╝"], rounded: ["╭──┬──╮", "╰──┴──╯"]
+    }.each do |style, (top, bottom)|
+      left  = Thaum::Panel.new(child: text(""), style: style, join: :right)
+      right = Thaum::Panel.new(child: text(""), style: style, join: :left)
       layout = proc do
         horizontal do
           region(width: 4)     { left }
@@ -210,7 +273,7 @@ class TestPanel < Minitest::Test
         end
       end
       run_host(layout, cols: 7, rows: 3) do |h|
-        assert_equal [top, bottom], [rows_of(h).first, rows_of(h).last], "weight #{weight}"
+        assert_equal [top, bottom], [rows_of(h).first, rows_of(h).last], "style #{style}"
       end
     end
   end

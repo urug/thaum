@@ -110,6 +110,19 @@ module Thaum
     warn "[Thaum] #{message}"
   end
 
+  # Messages warn_deprecated has already sent. Thaum::Test clears it.
+  DEPRECATIONS_WARNED = Concurrent::Set.new
+  private_constant :DEPRECATIONS_WARNED
+
+  # Warn through warn_internal that a spelling is deprecated, once per
+  # process per message, so a deprecated call in a render loop doesn't
+  # flood the log.
+  def self.warn_deprecated(message)
+    return unless DEPRECATIONS_WARNED.add?(message)
+
+    warn_internal("#{message} (removed in 1.0)", level: :warn)
+  end
+
   # Invoke a handler, rescuing any exception so a bug in user code can't
   # leave the terminal in raw mode + alt screen. Routes class, message, and
   # backtrace through warn_internal (log file when active, else stderr).

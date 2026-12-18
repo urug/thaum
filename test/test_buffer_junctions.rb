@@ -72,15 +72,15 @@ class TestBufferJunctions < Minitest::Test
     assert_equal "└────┘", buf.row_text(y: 4)
   end
 
-  def test_adjacent_thick_and_single_borders_form_mixed_junctions
-    # A thick (heavy) box on the left sharing a column with a single
-    # (light) box on the right. The shared column should produce
+  def test_adjacent_heavy_and_light_borders_form_mixed_junctions
+    # A heavy box on the left sharing a column with a light
+    # box on the right. The shared column should produce
     # mixed light/heavy junction glyphs.
     buf   = Thaum::Rendering::Buffer.new(width: 7, height: 3)
     left  = Thaum::Rendering::Canvas.new(buffer: buf, rect: Thaum::Rect.new(x: 0, y: 0, width: 4, height: 3))
     right = Thaum::Rendering::Canvas.new(buffer: buf, rect: Thaum::Rect.new(x: 3, y: 0, width: 4, height: 3))
-    left.border(style: :thick)
-    right.border(style: :single)
+    left.border(style: :heavy)
+    right.border(style: :light)
 
     # Top row: ┏━━ + ┌──┐ overlapped at x=3.
     # x=3 cell: ┓ (heavy d+l) merged with ┌ (light d+r) =
@@ -92,13 +92,13 @@ class TestBufferJunctions < Minitest::Test
     assert_equal "┗━━┹──┘", buf.row_text(y: 2)
   end
 
-  def test_stacked_thick_and_single_borders_form_mixed_junctions
-    # Thick box on top of a single box, sharing a horizontal edge.
+  def test_stacked_heavy_and_light_borders_form_mixed_junctions
+    # Heavy box on top of a light box, sharing a horizontal edge.
     buf    = Thaum::Rendering::Buffer.new(width: 6, height: 5)
     top    = Thaum::Rendering::Canvas.new(buffer: buf, rect: Thaum::Rect.new(x: 0, y: 0, width: 6, height: 3))
     bottom = Thaum::Rendering::Canvas.new(buffer: buf, rect: Thaum::Rect.new(x: 0, y: 2, width: 6, height: 3))
-    top.border(style: :thick)
-    bottom.border(style: :single)
+    top.border(style: :heavy)
+    bottom.border(style: :light)
 
     # Shared row at y=2: top's bottom is ┗━━━━┛ (heavy), bottom's top
     # is ┌────┐ (light). Left corner: ┗+┌=┡, right ┛+┐=┩, mid: ━+─=━.
