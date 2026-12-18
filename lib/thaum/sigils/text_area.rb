@@ -93,18 +93,21 @@ module Thaum
     def normalize_breaks(text) = text.gsub(/\r\n?/, "\n")
 
     # Tab stops are display columns from the start of the line, so the first
-    # pasted line counts what is already left of the cursor.
+    # pasted line counts what is already left of the cursor. Each stop is
+    # measured on the whole line so far, because pasted text can complete a
+    # cluster the cursor's prefix started (👨 + ZWJ👩 is one wide character).
     def expand_tabs(text)
       first, *rest = text.split("\n", -1)
-      [expand_line(first, cursor_column), *rest.map { |line| expand_line(line, 0) }].join("\n")
+      prefix = clusters(@row).take(@col).join
+      [expand_line(first, prefix), *rest.map { |line| expand_line(line, +"") }].join("\n")
     end
 
-    def expand_line(line, column)
+    def expand_line(line, head)
       line.gsub(/([^\t]*)\t/) do
-        column += Thaum.display_width(::Regexp.last_match(1))
-        pad = @tab_width - (column % @tab_width)
-        column += pad
-        ::Regexp.last_match(1) + (" " * pad)
+        head += ::Regexp.last_match(1)
+        pad = " " * (@tab_width - (Thaum.display_width(head) % @tab_width))
+        head += pad
+        ::Regexp.last_match(1) + pad
       end
     end
 

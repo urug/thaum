@@ -291,6 +291,12 @@ class TestTextArea < Minitest::Test
     assert_equal "日  x", a.value
   end
 
+  def test_paste_tab_stops_measure_a_cluster_completed_across_the_cursor_as_one
+    a = area(value: "👨")
+    a.on_paste(paste("‍👩‍👧\tx"))
+    assert_equal "👨‍👩‍👧  x", a.value
+  end
+
   def test_tab_width_sets_the_tab_stops
     a = area(tab_width: 8)
     a.on_paste(paste("ab\tc"))
