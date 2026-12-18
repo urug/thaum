@@ -201,6 +201,32 @@ class TestPanelJoinCheck < Minitest::Test
     assert_empty warnings
   end
 
+  # Titles reach stderr when no log is open: escape them so a title can't
+  # send terminal controls or forge a log line.
+  def test_a_title_with_control_characters_is_escaped
+    run_host(side_by_side(panel("a\e[31mb\nWARN forged", :right), panel("R", []))) { nil }
+    assert_equal 1, warnings.size
+    refute_match(/[\e\n]/, warnings.first.chomp)
+    assert_includes warnings.first, 'Panel "a\e[31mb\nWARN forged" has join: :right'
+  end
+
+  # A 0-width Panel between two joined ones draws nothing, so it is no
+  # offender on their seam.
+  def test_a_collapsed_neighbor_is_not_an_offender
+    left   = panel("L", :right)
+    hidden = panel("Hidden", [])
+    right  = panel("R", :left)
+    layout = proc do
+      horizontal do
+        region(width: 4)     { left }
+        region(width: 0)     { hidden }
+        region(width: :fill) { right }
+      end
+    end
+    run_host(layout) { nil }
+    assert_empty warnings
+  end
+
   def test_a_collapsed_panel_is_not_checked
     collapsed = panel("C", :right)
     filler    = text

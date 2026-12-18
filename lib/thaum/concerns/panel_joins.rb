@@ -29,7 +29,8 @@ module Thaum
       private
 
       def check_panel_join(panel, side)
-        abutting = panel.abutting(side)
+        # A collapsed neighbor draws nothing, so it can't double the edge.
+        abutting = panel.abutting(side).reject { |other| collapsed?(other.rect) }
         message  = one_sided_join_message(panel, side, abutting - panel.neighbors(side), abutting)
         return if message.nil? || !panel.first_join_warning?(side)
 
@@ -50,9 +51,11 @@ module Thaum
 
       def collapsed?(rect) = rect.nil? || rect.width.zero? || rect.height.zero?
 
-      # Panel "Files" in a sentence; an untitled Panel by its class.
+      # Panel "Files" in a sentence; an untitled Panel by its class. The
+      # title is inspected: this can reach stderr, and a title may hold
+      # control characters (Canvas sanitizes them only when drawing).
       def panel_label(panel) = titled?(panel) ? "Panel #{panel_name(panel)}" : panel_name(panel)
-      def panel_name(panel) = titled?(panel) ? %("#{panel.title}") : panel.class.name
+      def panel_name(panel) = titled?(panel) ? panel.title.to_s.inspect : panel.class.name
       def titled?(panel) = !panel.title.nil? && !panel.title.to_s.empty?
     end
   end
