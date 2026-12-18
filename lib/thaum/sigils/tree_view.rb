@@ -16,6 +16,9 @@ module Thaum
   # refresh them; after changing Nodes in place (adding or removing children,
   # reordering roots), call `invalidate_rows`.
   #
+  # `roots=` replaces the whole tree, keeping expansion and the cursor on the
+  # same Node objects, or with `key:` on new Nodes whose key matches.
+  #
   # Up/Down/Home/End/PageUp/PageDown move. Right expands a branch, or steps
   # into its first child if already open. Left collapses, or jumps to the
   # parent. Enter toggles a branch and emits SelectedEvent on a leaf. A click
@@ -48,9 +51,12 @@ module Thaum
 
     attr_reader :roots, :current, :offset
 
-    def initialize(roots:, children_for: nil)
+    # key: a callable from Node to a value (its value, a path) that roots=
+    # uses to match old nodes to new ones. Without it, matching is by identity.
+    def initialize(roots:, children_for: nil, key: nil)
       @roots        = roots
       @children_for = children_for
+      @key          = key
       @expanded     = Set.new.compare_by_identity
       @current      = roots.first
       @offset       = 0
@@ -85,6 +91,19 @@ module Thaum
       @current = node
       @follow  = true
       invalidate_rows
+    end
+
+    # Replace the whole tree. Expanded state and the cursor carry over to
+    # nodes of the new tree (see CarryOver): the same Node objects, or with
+    # key: the nodes whose key matches.
+    def roots=(new_roots)
+      kept      = CarryOver.call(new_roots: new_roots, expanded: @expanded, current: @current, key: @key)
+      @roots    = new_roots
+      @expanded = kept.expanded
+      @current  = kept.current
+      invalidate_rows
+      @offset = @offset.clamp(0, [visible_rows.length - @height, 0].max)
+      @follow = true
     end
 
     # Programmatic expand/collapse; neither emits ToggledEvent. Each returns
