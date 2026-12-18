@@ -6,6 +6,7 @@ module Thaum
     include Concerns::RepartitionGuard
     include Concerns::KeyedSigils
     include Concerns::FocusTree
+    include Concerns::PanelJoins
 
     attr_reader :rect, :leaf_sigils, :subtree_leaves, :child_layouts, :subtree_children
 
@@ -140,6 +141,7 @@ module Thaum
       # Re-validate focus_order after structural change, from the App when
       # known: an ancestor's focus_order covers this subtree too.
       (app || self).validate_focus_order_tree
+      (app || self).validate_panel_joins_tree
       true
     end
 

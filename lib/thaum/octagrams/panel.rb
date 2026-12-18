@@ -30,6 +30,10 @@ module Thaum
   # full-width Panel), this Panel puts the tee (┴, ├) in its own edge: it
   # reads the rects of the joined Panels that touch its side (#neighbors)
   # at render time, so the tee follows the seam through every resize.
+  #
+  # Opting in on one side only draws the shared edge twice (┌──┐──┐). After
+  # each partition the tree is checked and a one-sided join is logged once
+  # through Thaum.warn_internal (see Concerns::PanelJoins).
   class Panel
     include Octagram
 
