@@ -19,8 +19,8 @@ require "thaum"
 # into level-tagged rows, follows the tail, filters by level and substring.
 # Bespoke (not ScrollView) because per-line color, follow-tail, and filtering
 # are all log-viewer-specific. Its parsing/state logic is unit-tested in
-# test/log/test_log_view.rb.
-class LogView
+# test/log/test_log_tail.rb.
+class LogTail
   include Thaum::Sigil
 
   Row = Data.define(:level, :text)
@@ -176,14 +176,14 @@ class LogView
   end
 end
 
-# The viewer app: LogView fills the screen; a one-line search field sits above
+# The viewer app: LogTail fills the screen; a one-line search field sits above
 # a status bar. "/" focuses search; esc clears it (or quits when not searching).
 class LogReaderApp
   include Thaum::App
 
   def initialize(path)
     @path      = path
-    @view      = LogView.new(path: path)
+    @view      = LogTail.new(path: path)
     @search    = Thaum::TextInput.new
     @searching = false
     @bar       = Thaum::StatusBar.new(segments: status_segments)

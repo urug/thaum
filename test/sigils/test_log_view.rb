@@ -4,8 +4,7 @@ require "test_helper"
 require "minitest/mock"
 require "thaum/minitest"
 
-# Thaum::LogView, the sigil. (test/log/test_log_view.rb covers the
-# log_reader example's own, unrelated LogView class.)
+# Thaum::LogView, the sigil.
 class TestLogViewSigil < Minitest::Test
   Style = Thaum::Rendering::Style
 
