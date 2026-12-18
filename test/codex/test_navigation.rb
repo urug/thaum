@@ -211,4 +211,69 @@ class TestCodexNavigation < Minitest::Test
       assert_includes h.text, "page:one"
     end
   end
+
+  # A page whose factory or partition raises.
+  class Broken
+    include Thaum::Octagram
+
+    def partition = raise("broken partition")
+  end
+
+  class Fragile
+    include Thaum::Codex
+
+    page(:one)     { CodexFixtures::Label.new("one") }
+    page(:raises)  { raise "factory failed" }
+    page(:broken)  { Broken.new }
+    page(:two)     { CodexFixtures::Label.new("two") }
+  end
+
+  def test_a_turn_whose_page_fails_to_build_is_rolled_back
+    run_book(Fragile.new) do |h|
+      c = h.app.codex
+      _out, err = capture_io { assert_nil c.turn_to(page: :raises) }
+
+      assert_match(/factory failed/, err)
+      assert_equal :one, c.current_page_name
+      assert_empty c.history
+      assert_empty h.app.turned_events
+      h.tick
+
+      assert_includes h.text, "page:one"
+      assert_equal :two, c.turn_to(page: :two)
+    end
+  end
+
+  def test_a_turn_whose_page_partition_raises_is_rolled_back_with_its_trip
+    run_book(Fragile.new) do |h|
+      c = h.app.codex
+      cancelled = false
+      capture_io { assert_nil c.consult(page: :broken, on_cancel: -> { cancelled = true }) { nil } }
+
+      assert_equal :one, c.current_page_name
+      refute_predicate c, :consulting?
+      refute cancelled
+      assert_empty h.app.turned_events
+      capture_io { assert_nil c.turn_to(page: :broken) }
+
+      assert_equal :one, c.current_page_name
+    end
+  end
+
+  class StartsOnTwo < CodexFixtures::BookApp
+    def on_mount = codex.turn_to(page: :two)
+  end
+
+  def test_turn_to_from_app_on_mount_shows_that_page
+    Thaum::Test::Harness.run(StartsOnTwo.new(CodexFixtures::Book.new), cols: 30, rows: 6) do |h|
+      c = h.app.codex
+
+      assert_equal :two, c.current_page_name
+      assert_includes h.text, "page:two"
+      refute_includes h.text, "page:one"
+      assert_equal 1, c.current_page.mounts
+      assert_empty c.history
+      assert_empty h.app.turned_events
+    end
+  end
 end

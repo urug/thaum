@@ -73,4 +73,24 @@ class TestCodexHistory < Minitest::Test
       assert_equal([%i[one two], %i[two one]], h.app.turned_events.map { |e| [e.from, e.to] })
     end
   end
+
+  def test_back_skips_entries_for_the_page_already_shown
+    run_book do |h|
+      c = h.app.codex
+      c.turn_to(page: :two)
+      c.turn_to(page: :one, remember: false)
+
+      assert_nil c.back
+      assert_empty c.history
+      assert_equal 2, h.app.turned_events.size # the two turns, nothing for back
+
+      c.turn_to(page: :three)
+      c.turn_to(page: :two)
+      c.turn_to(page: :three, remember: false)
+
+      assert_equal :one, c.back
+      assert_empty c.history
+      assert_equal %i[three one], [h.app.turned_events.last.from, h.app.turned_events.last.to]
+    end
+  end
 end

@@ -18,23 +18,28 @@ module Thaum
       def consult(page:, on_cancel: nil, &block)
         ensure_page!(page)
         from = current_page_name
-        codex_trips << Trip.new(from:, page:, history: codex_history.dup, callback: block, on_cancel:)
-        return if page == from
+        navigation do
+          codex_trips << Trip.new(from:, page:, history: codex_history.dup, callback: block, on_cancel:)
+          next if page == from
 
-        change_page(from, page, push: true)
-        page
+          change_page(from, page, push: true)
+          page
+        end
       end
 
       # End the innermost consult: restore history, return to the consulting
       # page, then call the consult's block with `value`. Returns the page
       # turned to; nil with no consult open, or after an in-place trip.
       def answer(value)
-        trip = codex_trips.pop or return
+        return unless consulting?
 
-        @codex_history = trip.history
-        change_page(current_page_name, trip.from, push: false) unless trip.in_place?
-        Thaum.safe_invoke("#{self.class} consult block") { trip.callback&.call(value) }
-        trip.in_place? ? nil : trip.from
+        navigation do
+          trip = codex_trips.pop
+          @codex_history = trip.history
+          change_page(current_page_name, trip.from, push: false) unless trip.in_place?
+          Thaum.safe_invoke("#{self.class} consult block") { trip.callback&.call(value) }
+          trip.in_place? ? nil : trip.from
+        end
       end
 
       def consulting? = !codex_trips.empty?

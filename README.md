@@ -236,7 +236,10 @@ there, at an end of the order, nothing to go back to). Turning past the last
 page stops; declare `wraps_around` to wrap. `first_page?` and `last_page?` let
 Next/Prev buttons disable themselves. `history` lists the pages left, oldest
 first, up to 100; `turn_to(page:, remember: false)` turns without adding to it.
-An undeclared name raises `Thaum::MissingPageError`. The Codex binds no keys.
+An undeclared name raises `Thaum::MissingPageError`. If the page you turn to
+fails to show (its factory or `partition` raises), the error is logged and the
+turn is undone: same page, same history, no `on_turned`, and the verb returns
+`nil`. The Codex binds no keys.
 
 **Consult and answer.** `consult` sends the user to a page to get a value back,
 for example to pick a customer. The consulted page does not know who asked; it

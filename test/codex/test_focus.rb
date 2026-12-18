@@ -133,4 +133,16 @@ class TestCodexFocus < Minitest::Test
       assert_same h.app.chrome, h.focused
     end
   end
+
+  def test_a_redirect_from_on_mount_notifies_in_navigation_order
+    run_forms do |h|
+      c = h.app.codex
+      turns = []
+      c.define_singleton_method(:on_turned) { |from:, to:| turns << [from, to] }
+      c.turn_to(page: :redirect)
+
+      assert_equal [%i[a redirect], %i[redirect b]], turns
+      assert_equal([%i[a redirect], %i[redirect b]], h.app.turned_events.map { |e| [e.from, e.to] })
+    end
+  end
 end

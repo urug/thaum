@@ -16,6 +16,10 @@ module Thaum
       base.extend(ClassMethods)
     end
 
+    # Raised by change_page when the page turned to could not be shown.
+    class TurnFailed < StandardError; end
+    private_constant :TurnFailed
+
     # Most entries `history` keeps; the oldest is dropped past this.
     HISTORY_LIMIT = 100
 
@@ -58,13 +62,10 @@ module Thaum
     def back
       return if cancel_in_place_trip
 
-      dest = codex_history.pop or return
-      left = trips_left_for(dest)
-      # Back to the consulter: history as it was before the consult.
-      @codex_history = left.last.history if left.last&.from == dest
-      change_page(current_page_name, dest, push: false)
-      cancel_trips(left)
-      dest
+      navigation do
+        dest = pop_back_entry
+        go_back_to(dest) if dest
+      end
     end
 
     # Codex request events from a page or the chrome are handled here, ahead
@@ -95,6 +96,12 @@ module Thaum
 
       codex_page_focus[left] = lost
       focus_target(shown)
+    end
+
+    # Framework-internal: records a failed pass of this Codex, so the turn
+    # that asked for it can be rolled back (see change_page).
+    def partition_or_restore(rect)
+      super.tap { |result| @codex_failed_turn = @codex_turn_serial if result.nil? }
     end
 
     # --- Hooks ---
@@ -181,28 +188,100 @@ module Thaum
       turn(names[target], push: true)
     end
 
-    def turn(dest, push:)
-      return if dest.nil? || dest == current_page_name
+    # The newest history entry for a page other than the one shown; entries
+    # for the shown page (left by remember: false) are dropped on the way.
+    def pop_back_entry
+      codex_history.pop while !codex_history.empty? && codex_history.last == current_page_name
+      codex_history.pop
+    end
 
+    def go_back_to(dest)
       left = trips_left_for(dest)
-      change_page(current_page_name, dest, push:)
+      # Back to the consulter: history as it was before the consult.
+      @codex_history = left.last.history if left.last&.from == dest
+      change_page(current_page_name, dest, push: false)
       cancel_trips(left)
       dest
     end
 
-    # Make `dest` current. Before the first mount this only sets the start
-    # page: no history, no repartition, no hook, no event.
+    def turn(dest, push:)
+      return if dest.nil? || dest == current_page_name
+
+      navigation do
+        left = trips_left_for(dest)
+        change_page(current_page_name, dest, push:)
+        cancel_trips(left)
+        dest
+      end
+    end
+
+    # Run a verb's state changes; when the page it turns to fails to show
+    # (its factory or partition raised, and the layout was restored), put
+    # current page, history and trips back and return nil, with no hook,
+    # event or callback run for it.
+    def navigation
+      saved = [@current_page_name, codex_history.dup, codex_trips.dup]
+      yield
+    rescue TurnFailed
+      @current_page_name, @codex_history, @codex_trips = saved
+      nil
+    end
+
+    # Make `dest` current and show it. Before the first mount this only sets
+    # the start page (shown at once if already laid out, as when App#on_mount
+    # picks it): no history, no hook, no event.
     def change_page(from, dest, push:)
       # nil = never mounted; Lifecycle.detach sets false, so a Codex taken
       # out of sight still records history and runs its hook.
-      return @current_page_name = dest if @thaum_mounted.nil?
+      return start_on(dest) if @thaum_mounted.nil?
 
       push_history(from) if push
       @current_page_name = dest
+      show_page(TurnedEvent.new(from:, to: dest))
+    end
+
+    def start_on(dest)
+      @current_page_name = dest
       repartition
+    end
+
+    # Repartition, then run on_turned and emit `turned`. Notices are queued
+    # in the order turns were asked for, and run once no turn of this Codex
+    # is still repartitioning: a page that turns again from its on_mount (a
+    # deferred repartition) is announced after the turn that showed it. A
+    # failed deferred pass cannot be rolled back from here.
+    def show_page(turned)
+      serial = @codex_turn_serial = (@codex_turn_serial || 0) + 1
+      codex_notices << turned
+      repartition_for_turn
+      if @codex_failed_turn == serial
+        codex_notices.delete(turned)
+        announce_turns
+        raise TurnFailed
+      end
       @thaum_app&.request_render
-      Thaum.safe_invoke("#{self.class}#on_turned") { on_turned(from:, to: dest) }
-      emit(TurnedEvent.new(from:, to: dest))
+      announce_turns
+    end
+
+    def repartition_for_turn
+      @codex_turn_depth = (@codex_turn_depth || 0) + 1
+      repartition
+    ensure
+      @codex_turn_depth -= 1
+    end
+
+    def codex_notices = (@codex_notices ||= [])
+
+    def announce_turns
+      return if @codex_turn_depth.to_i.positive? || @codex_announcing
+
+      @codex_announcing = true
+      while (turned = codex_notices.shift)
+        Thaum.safe_invoke("#{self.class}#on_turned") { on_turned(from: turned.from, to: turned.to) }
+        emit(turned)
+      end
+    ensure
+      @codex_announcing = false unless @codex_turn_depth.to_i.positive?
     end
 
     def push_history(name)
