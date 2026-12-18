@@ -1,0 +1,193 @@
+# frozen_string_literal: true
+
+module Thaum
+  # An append-only line buffer that follows the tail, for logs and command
+  # output.
+  #
+  #   log = Thaum::LogView.new(max_lines: 5_000)
+  #   log.append("started")
+  #   log.append(["two", "lines"])
+  #   log.append("disk full", style: :error_fg)          # a theme token
+  #   log.append([["WARN ", warn_style], ["slow", plain]]) # styled runs
+  #
+  # It follows the tail by default. Scrolling up (arrows, PgUp, Home, wheel)
+  # stops following; scrolling back to the bottom, or End, resumes it. Once
+  # more than max_lines are held the oldest are dropped, and a scrolled view
+  # stays on the lines it was showing.
+  #
+  # append requests its own render, so call it from a timer, on_tick, or the
+  # on_event handler that receives an Action's result. It is not thread-safe:
+  # don't call it from inside an Action's background method.
+  #
+  # Stands alone rather than extending ScrollView: ScrollView scrolls a fixed
+  # Array by an absolute offset, while here the offset follows from whether
+  # the view is following, and lines carry styles. Lines wider than the view
+  # are clipped; there is no horizontal scrolling.
+  class LogView
+    include Sigil
+
+    WHEEL_STEP = 3
+    DEFAULT_MAX_LINES = 10_000
+
+    # content is a String or an Array of [String, Style] runs. style is nil,
+    # a Rendering::Style, or a Symbol naming a Theme color (:error_fg).
+    Line = Data.define(:content, :style)
+
+    attr_reader :max_lines
+
+    def initialize(max_lines: DEFAULT_MAX_LINES)
+      unless max_lines.is_a?(Integer) && max_lines.positive?
+        raise ArgumentError, "max_lines must be a positive Integer, got #{max_lines.inspect}"
+      end
+
+      @max_lines = max_lines
+      @lines     = []
+      @follow    = true
+      @top       = 0 # first visible line while not following
+    end
+
+    def lines  = @lines.dup
+    def size   = @lines.size
+    def follow? = @follow
+
+    # Appends a String (split on line breaks), an Array of Strings, one line
+    # of styled runs ([[String, Style], ...]), or an Array of such lines.
+    # style: applies to String lines: a Rendering::Style, or a Theme color
+    # name such as :error_fg.
+    def append(line_or_lines, style: nil)
+      check_style(style)
+      added = to_lines(line_or_lines, style)
+      return if added.empty?
+
+      @lines.concat(added)
+      evict
+      request_render
+    end
+
+    def clear
+      @lines.clear
+      @follow = true
+      @top    = 0
+      request_render
+    end
+
+    def scroll_to_end
+      @follow = true
+      request_render
+    end
+
+    def scroll_to_top
+      scroll_to(0)
+    end
+
+    def on_key(event)
+      case event.key
+      when :up        then scroll_by(-1)
+      when :down      then scroll_by(1)
+      when :page_up   then scroll_by(-page)
+      when :page_down then scroll_by(page)
+      when :home      then scroll_to_top
+      when :end       then scroll_to_end
+      else                 emit event
+      end
+    end
+
+    def on_mouse(event)
+      case event.button
+      when :wheel_up   then scroll_by(-WHEEL_STEP)
+      when :wheel_down then scroll_by(WHEEL_STEP)
+      else                  emit event
+      end
+    end
+
+    def render(canvas:, theme:)
+      @viewport_height = canvas.height
+      canvas.fill(bg: theme.bg)
+      top = first_visible
+
+      @lines[top, canvas.height].to_a.each_with_index do |line, y|
+        draw_line(canvas: canvas, line: line, y: y, theme: theme)
+      end
+
+      draw_paused_marker(canvas: canvas, theme: theme, below: @lines.size - top - canvas.height)
+    end
+
+    private
+
+    def viewport_height = @viewport_height || rect&.height || 0
+    def page            = [viewport_height, 1].max
+    def max_top         = [@lines.size - viewport_height, 0].max
+    def first_visible   = @follow ? max_top : @top.clamp(0, max_top)
+
+    def scroll_by(delta)
+      scroll_to(first_visible + delta)
+    end
+
+    def scroll_to(top)
+      @top    = top.clamp(0, max_top)
+      @follow = @top >= max_top
+      request_render
+    end
+
+    def evict
+      excess = @lines.size - @max_lines
+      return unless excess.positive?
+
+      @lines.shift(excess)
+      @top = [@top - excess, 0].max
+    end
+
+    def check_style(style)
+      return if style.nil? || style.is_a?(Rendering::Style)
+      return if style.is_a?(Symbol) && Theme.members.include?(style)
+
+      raise ArgumentError, "style must be a Rendering::Style or a Theme color name, got #{style.inspect}"
+    end
+
+    def to_lines(input, style)
+      case input
+      when Array
+        return [Line.new(content: input, style: nil)] if runs?(input)
+
+        input.flat_map { |item| to_lines(item, style) }
+      else
+        input.to_s.each_line(chomp: true).map { |text| Line.new(content: text, style: style) }
+      end
+    end
+
+    # One line of styled runs: [[String, Style], ...].
+    def runs?(array)
+      first = array.first
+      first.is_a?(Array) && first[1].is_a?(Rendering::Style)
+    end
+
+    def draw_line(canvas:, line:, y:, theme:)
+      content = line.content
+      if content.is_a?(Array)
+        canvas.text(content: content.map { |str, style| [str, themed(style, theme)] }, y: y)
+      else
+        case (style = line.style)
+        when Symbol then canvas.text(content: content, y: y, fg: theme.public_send(style))
+        when nil    then canvas.text(content: content, y: y, fg: theme.fg)
+        else             canvas.text(content: [[content, themed(style, theme)]], y: y)
+        end
+      end
+    end
+
+    # Styled runs bypass Canvas's blending, so fill in the colors a Style
+    # leaves unset with the theme's, rather than the terminal default.
+    def themed(style, theme)
+      style ||= Rendering::Style.new
+      style.with(fg: style.fg || theme.fg, bg: style.bg || theme.bg)
+    end
+
+    # Shown while paused with lines below the view. Highlighted so it stays
+    # visible at 16 colors and without color.
+    def draw_paused_marker(canvas:, theme:, below:)
+      return if @follow || !below.positive? || canvas.width.zero? || canvas.height.zero?
+
+      canvas.text(content: " ▼ #{below} more ", y: canvas.height - 1, align: :right,
+                  fg: theme.selection_fg, bg: theme.selection, highlight: true)
+    end
+  end
+end

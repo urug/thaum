@@ -1,0 +1,312 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "minitest/mock"
+require "thaum/minitest"
+
+# Thaum::LogView, the sigil. (test/log/test_log_view.rb covers the
+# log_reader example's own, unrelated LogView class.)
+class TestLogViewSigil < Minitest::Test
+  Style = Thaum::Rendering::Style
+
+  def theme = Thaum::Themes::DEFAULT
+
+  def render(view, width: 20, height: 3)
+    @buffer = Thaum::Rendering::Buffer.new(width: width, height: height)
+    canvas  = Thaum::Rendering::Canvas.new(buffer: @buffer,
+                                           rect: Thaum::Rect.new(x: 0, y: 0, width: width, height: height))
+    view.render(canvas: canvas, theme: theme)
+    @buffer
+  end
+
+  def screen(view, **) = render(view, **).to_text_snapshot.lines.map { "#{_1.rstrip}\n" }.join
+
+  def row(y) = @buffer.row_text(y: y).rstrip
+
+  def key(view, name) = view.on_key(Thaum::KeyEvent.new(key: name))
+
+  def wheel(view, button)
+    view.on_mouse(Thaum::MouseEvent.new(button: button, action: :press, abs_x: 0, abs_y: 0))
+  end
+
+  def numbered(count) = (1..count).map { "line #{_1}" }
+
+  # --- append ---
+
+  def test_starts_empty_and_following
+    view = Thaum::LogView.new
+
+    assert_equal 0, view.size
+    assert_predicate view, :follow?
+  end
+
+  def test_append_accepts_a_string_or_an_array_of_strings
+    view = Thaum::LogView.new
+    view.append("one")
+    view.append(%w[two three])
+
+    assert_equal %w[one two three], view.lines.map(&:content)
+  end
+
+  def test_append_splits_a_string_on_line_breaks
+    view = Thaum::LogView.new
+    view.append("a\nb\r\nc\n")
+
+    assert_equal %w[a b c], view.lines.map(&:content)
+  end
+
+  def test_an_array_of_styled_runs_is_one_line
+    runs = [["ERR ", Style.new(fg: "#ff0000")], ["boom", Style.new]]
+    view = Thaum::LogView.new
+    view.append(runs)
+
+    assert_equal 1, view.size
+    assert_equal runs, view.lines.first.content
+  end
+
+  def test_an_array_of_run_lists_is_several_lines
+    view = Thaum::LogView.new
+    view.append([[["a", Style.new]], [["b", Style.new]]])
+
+    assert_equal 2, view.size
+  end
+
+  def test_append_requests_a_render
+    app = Minitest::Mock.new
+    app.expect(:request_render, nil)
+    view = Thaum::LogView.new
+    view.thaum_app = app
+    view.append("x")
+
+    app.verify
+  end
+
+  def test_rejects_a_style_that_is_neither_a_style_nor_a_theme_token
+    view = Thaum::LogView.new
+
+    assert_raises(ArgumentError) { view.append("x", style: :not_a_theme_field) }
+  end
+
+  # --- max_lines ---
+
+  def test_max_lines_drops_the_oldest
+    view = Thaum::LogView.new(max_lines: 3)
+    view.append(numbered(5))
+
+    assert_equal ["line 3", "line 4", "line 5"], view.lines.map(&:content)
+  end
+
+  def test_max_lines_must_be_positive
+    assert_raises(ArgumentError) { Thaum::LogView.new(max_lines: 0) }
+  end
+
+  def test_eviction_keeps_a_scrolled_view_on_the_same_lines
+    view = Thaum::LogView.new(max_lines: 10)
+    view.append(numbered(10))
+    render(view)
+    key(view, :home)
+    3.times { key(view, :down) }
+    render(view)
+    assert_equal "line 4", row(0)
+
+    view.append(["line 11", "line 12"])
+    render(view)
+
+    assert_equal "line 4", row(0)
+  end
+
+  # --- following ---
+
+  def test_follows_the_tail
+    view = Thaum::LogView.new
+    view.append(numbered(5))
+
+    assert_equal "line 3\nline 4\nline 5\n", screen(view)
+
+    view.append("line 6")
+
+    assert_equal "line 4\nline 5\nline 6\n", screen(view)
+  end
+
+  def test_short_content_draws_from_the_top
+    view = Thaum::LogView.new
+    view.append("only")
+
+    assert_equal "only\n\n\n", screen(view)
+  end
+
+  def test_scrolling_up_stops_following
+    view = Thaum::LogView.new
+    view.append(numbered(5))
+    render(view)
+    key(view, :up)
+
+    refute_predicate view, :follow?
+    view.append("line 6")
+
+    assert_equal "line 2", (render(view) && row(0))
+  end
+
+  def test_scrolling_up_works_before_the_first_render_using_the_rect
+    view = Thaum::LogView.new
+    view.rect = Thaum::Rect.new(x: 0, y: 0, width: 20, height: 3)
+    view.append(numbered(5))
+    key(view, :up)
+
+    refute_predicate view, :follow?
+    render(view)
+    assert_equal "line 2", row(0)
+  end
+
+  def test_scrolling_back_to_the_bottom_resumes_following
+    view = Thaum::LogView.new
+    view.append(numbered(5))
+    render(view)
+    key(view, :up)
+    key(view, :down)
+
+    assert_predicate view, :follow?
+    view.append("line 6")
+
+    assert_equal "line 6", (render(view) && row(2))
+  end
+
+  def test_end_resumes_following
+    view = Thaum::LogView.new
+    view.append(numbered(20))
+    render(view)
+    key(view, :home)
+    refute_predicate view, :follow?
+
+    key(view, :end)
+
+    assert_predicate view, :follow?
+  end
+
+  def test_up_when_everything_fits_keeps_following
+    view = Thaum::LogView.new
+    view.append(%w[a b])
+    render(view)
+    key(view, :up)
+
+    assert_predicate view, :follow?
+  end
+
+  def test_page_keys_move_by_a_screen
+    view = Thaum::LogView.new
+    view.append(numbered(20))
+    render(view)
+    key(view, :page_up)
+    render(view)
+
+    assert_equal "line 15", row(0)
+    key(view, :page_down)
+    assert_predicate view, :follow?
+  end
+
+  def test_wheel_up_stops_following_and_wheel_down_resumes
+    view = Thaum::LogView.new
+    view.append(numbered(20))
+    render(view)
+    wheel(view, :wheel_up)
+    render(view)
+
+    refute_predicate view, :follow?
+    assert_equal "line 15", row(0)
+
+    wheel(view, :wheel_down)
+    assert_predicate view, :follow?
+  end
+
+  def test_unhandled_keys_and_mouse_bubble
+    view    = Thaum::LogView.new
+    emitted = []
+    view.define_singleton_method(:emit) { |e| emitted << e }
+    key(view, "q")
+    view.on_mouse(Thaum::MouseEvent.new(button: :left, action: :press, abs_x: 0, abs_y: 0))
+
+    assert_equal 2, emitted.size
+  end
+
+  def test_clear_empties_and_follows
+    view = Thaum::LogView.new
+    view.append(numbered(20))
+    render(view)
+    key(view, :home)
+    view.clear
+
+    assert_equal 0, view.size
+    assert_predicate view, :follow?
+  end
+
+  # --- drawing ---
+
+  def test_untrusted_text_is_sanitized
+    view = Thaum::LogView.new
+    view.append("a\e[2Jb\tc")
+
+    assert_equal "a␛[2Jb␉c", (render(view) && row(0))
+  end
+
+  def test_styled_runs_are_sanitized
+    view = Thaum::LogView.new
+    view.append([["x\ey", Style.new]])
+
+    assert_equal "x␛y", (render(view) && row(0))
+  end
+
+  def test_theme_token_colors_a_line
+    view = Thaum::LogView.new
+    view.append("boom", style: :error_fg)
+    render(view)
+
+    assert_equal theme.error_fg, @buffer.cell(x: 0, y: 0).style.fg
+  end
+
+  def test_style_object_colors_a_line_with_theme_defaults_for_missing_colors
+    view = Thaum::LogView.new
+    view.append("loud", style: Style.new(bold: true))
+    render(view)
+    style = @buffer.cell(x: 0, y: 0).style
+
+    assert style.bold
+    assert_equal theme.fg, style.fg
+    assert_equal theme.bg, style.bg
+  end
+
+  def test_runs_without_colors_get_the_theme_colors
+    view = Thaum::LogView.new
+    view.append([["a", Style.new]])
+    render(view)
+
+    assert_equal theme.bg, @buffer.cell(x: 0, y: 0).style.bg
+  end
+
+  def test_paused_marker_is_highlighted_so_it_shows_without_color
+    view = Thaum::LogView.new
+    view.append(numbered(20))
+    render(view)
+    key(view, :page_up)
+    render(view, width: 20)
+
+    assert_includes row(2), "3 more"
+    assert @buffer.cell(x: 19, y: 2).style.highlight
+  end
+
+  def test_snapshot_following
+    view = Thaum::LogView.new
+    view.append(numbered(6))
+    view.append("WARN slow", style: :warning_fg)
+
+    assert_snapshot(actual: render(view, width: 20, height: 4).to_ansi_snapshot, name: "log_view/following")
+  end
+
+  def test_snapshot_paused
+    view = Thaum::LogView.new
+    view.append(numbered(12))
+    render(view, height: 4)
+    key(view, :page_up)
+
+    assert_snapshot(actual: render(view, width: 20, height: 4).to_ansi_snapshot, name: "log_view/paused")
+  end
+end
