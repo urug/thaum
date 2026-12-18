@@ -50,7 +50,7 @@ bundle exec ruby examples/log_reader.rb thaum.log     # the live viewer (a Thaum
 bundle exec ruby examples/log_generator.rb thaum.log  # emits log lines on keypress/tick
 ```
 
-The reader (`examples/log_reader.rb`) is a Thaum app with a bespoke `LogView` sigil
+The reader (`examples/log_reader.rb`) is a Thaum app with a bespoke `LogTail` sigil
 defined inline. It tails the file on each tick, parses lines, and:
 
 - colorizes by level — debug dim, info default, warn yellow, error red;

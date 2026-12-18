@@ -4,11 +4,11 @@ require "test_helper"
 require "tmpdir"
 require_relative "../../examples/log_reader"
 
-# LogView lives inline in examples/log_reader.rb; its parsing/state logic is
+# LogTail lives inline in examples/log_reader.rb; its parsing/state logic is
 # pure and tested here (the live run loop is not, per the design).
-class TestLogView < Minitest::Test
+class TestLogTail < Minitest::Test
   def setup
-    @dir  = Dir.mktmpdir("thaum-logview")
+    @dir  = Dir.mktmpdir("thaum-logtail")
     @path = File.join(@dir, "thaum.log")
     File.write(@path, "")
   end
@@ -17,7 +17,7 @@ class TestLogView < Minitest::Test
     FileUtils.remove_entry(@dir) if @dir && File.exist?(@dir)
   end
 
-  def view = @view ||= LogView.new(path: @path)
+  def view = @view ||= LogTail.new(path: @path)
 
   def append(*lines) = File.write(@path, lines.map { "#{_1}\n" }.join, mode: "a")
 
