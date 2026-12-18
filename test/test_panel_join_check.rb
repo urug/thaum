@@ -178,6 +178,29 @@ class TestPanelJoinCheck < Minitest::Test
     assert_match(/"C" has join: :top, but the Panel above it \("B"\) has no join: :bottom/, warnings.first)
   end
 
+  # Outside an App a Panel has no neighbors to ask about (Panel#abutting
+  # is []), so a joined side must not read as "nothing joins back".
+  def test_a_layout_partitioned_without_an_app_logs_nothing
+    root = Class.new do
+      include Thaum::Layout
+
+      def initialize(left, right)
+        @left  = left
+        @right = right
+      end
+
+      def partition
+        horizontal do
+          region(width: 4)     { @left }
+          region(width: :fill) { @right }
+        end
+      end
+    end.new(panel("L", :right), panel("R", :left))
+    root.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 6))
+    root.validate_panel_joins_tree
+    assert_empty warnings
+  end
+
   def test_a_collapsed_panel_is_not_checked
     collapsed = panel("C", :right)
     filler    = text
