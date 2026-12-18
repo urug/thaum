@@ -67,6 +67,15 @@ class TestPanel < Minitest::Test
     end
   end
 
+  # Buffer#set merges box glyphs, so a title's box characters would
+  # combine with the edge beneath them (│ over ─ reads ┼).
+  def test_box_drawing_characters_in_a_title_draw_literally
+    panel = Thaum::Panel.new(child: text(""), title: "│═")
+    run_host(fill(panel), cols: 10, rows: 3) do |h|
+      assert_equal "┌ │═ ────┐", rows_of(h).first
+    end
+  end
+
   def test_weights_choose_the_glyph_family
     { light: "┌", heavy: "┏", double: "╔" }.each do |weight, corner|
       panel = Thaum::Panel.new(child: text(""), weight: weight)

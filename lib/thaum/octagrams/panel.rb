@@ -151,13 +151,17 @@ module Thaum
     end
 
     # Between the corners on the top edge, so an over-long or wide title
-    # never overwrites them. Canvas#text sanitizes the content.
+    # never overwrites them. Canvas#text sanitizes the content. The span is
+    # blanked first: Buffer#set merges box glyphs, so a │ in the title
+    # would otherwise land on the edge's ─ as ┼.
     def draw_title(canvas:, theme:, lit:)
       return if @title.nil? || @title.to_s.empty?
 
-      x0   = edge(:left)
-      slot = canvas.sub(rect: Rect.new(x: x0, y: 0, width: [canvas.width - 1 - x0, 0].max, height: 1))
-      slot.text(content: " #{@title} ", fg: lit ? theme.accent : theme.fg, highlight: lit)
+      x0    = edge(:left)
+      slot  = canvas.sub(rect: Rect.new(x: x0, y: 0, width: [canvas.width - 1 - x0, 0].max, height: 1))
+      label = " #{@title} "
+      slot.fill(width: slot.measure(content: label)[:width])
+      slot.text(content: label, fg: lit ? theme.accent : theme.fg, highlight: lit)
     end
   end
 end
