@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "text_area/viewport"
+
 module Thaum
   # Multi-line editable text. Enter inserts a line break; a key from
   # +submit_keys+ (Ctrl-S or Alt-Enter by default) emits SubmittedEvent.
@@ -10,6 +12,7 @@ module Thaum
   # the cursor scrolls back to it.
   class TextArea
     include Sigil
+    include Viewport
 
     SubmittedEvent = Thaum::Event.define(:value)
 
@@ -131,13 +134,6 @@ module Thaum
     def plain?(event) = !(event.ctrl? || event.alt?)
 
     def insert_or_bubble(event) = plain?(event) ? insert(event.key) : emit(event)
-
-    # Inside the view only: the wheel can scroll the cursor out of it.
-    def draw_cursor(canvas)
-      x = cursor_column - @left
-      y = @row - @top
-      canvas.cursor(x: x, y: y) if x.between?(0, canvas.width - 1) && y.between?(0, canvas.height - 1)
-    end
 
     # Returns nil for keys TextArea does not handle, so they bubble. A
     # handled key brings the view back to the cursor after the wheel.
@@ -261,63 +257,6 @@ module Thaum
       @lines[@row] = @lines[@row] + @lines.delete_at(@row + 1)
       @col  = cluster_index_at(@row, seam)
       @goal = nil
-    end
-
-    # Vertical scrolling is counted in lines and lives here: +scroll_lines+
-    # for the wheel, +last_top+ for its limit, +place_view+ and
-    # +scroll_into_view+ for render. Soft wrap changes what a line is in all
-    # of them.
-
-    # Follows the cursor unless the wheel has taken over; then only keeps
-    # @top in range, since the height may have changed since the wheel.
-    def place_view(width, height)
-      return scroll_into_view(width, height) if @follow
-
-      @top = @top.clamp(0, last_top)
-    end
-
-    # Scrolls +delta+ lines and stops following the cursor, so render keeps
-    # the view where the wheel put it. Stops at the first line and the last
-    # page, using the height from the last render.
-    def scroll_lines(delta)
-      @follow = false
-      @top = (@top + delta).clamp(0, last_top)
-    end
-
-    # The top line that puts the last line at the bottom of the view.
-    def last_top = [@lines.length - @page, 0].max
-
-    # Moves the window the least distance that puts the cursor inside it.
-    # The cursor may sit one column past the last character, so it needs
-    # a column of its own at the right edge.
-    def scroll_into_view(width, height)
-      @top  = @row if @row < @top
-      @top  = @row - height + 1 if @row >= @top + height
-      col   = cursor_column
-      @left = col if col < @left
-      @left = col - width + 1 if col >= @left + width
-      @top  = @top.clamp(0, [@lines.length - 1, 0].max)
-      @left = [@left, 0].max
-    end
-
-    # The part of +line+ inside columns @left...@left + width, and the x to
-    # draw it at. A wide character straddling the left edge is dropped and
-    # the rest keeps its true column, so it lines up with the cursor.
-    def visible_slice(line, width)
-      col = 0
-      x   = nil
-      out = +""
-      line.each_grapheme_cluster do |c|
-        w = Thaum.display_width(c)
-        if col >= @left
-          break if col + w > @left + width
-
-          x ||= col - @left
-          out << c
-        end
-        col += w
-      end
-      [x || 0, out]
     end
   end
 end
