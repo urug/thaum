@@ -64,6 +64,7 @@ require_relative "thaum/sigils/tabs"
 require_relative "thaum/codex/events"
 require_relative "thaum/codex/trips"
 require_relative "thaum/codex"
+require_relative "thaum/page"
 
 module Thaum
   class Error < StandardError; end

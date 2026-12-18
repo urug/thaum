@@ -19,6 +19,12 @@ module Thaum
     # Most entries `history` keeps; the oldest is dropped past this.
     HISTORY_LIMIT = 100
 
+    # Request events that map straight onto an argument-free verb.
+    PLAIN_REQUESTS = {
+      TurnNext => :turn_next, TurnPrev => :turn_prev,
+      TurnFirst => :turn_first, TurnLast => :turn_last, Back => :back
+    }.freeze
+
     # --- Queries ---
 
     def current_page_name = (@current_page_name ||= self.class.page_names.first)
@@ -61,6 +67,15 @@ module Thaum
       dest
     end
 
+    # Codex request events from a page or the chrome are handled here, ahead
+    # of on_event, so an on_event override cannot break navigation. Every
+    # other event, and an Answer with no consult open, goes on to on_event.
+    def dispatch_from_child(event)
+      return super unless codex_request?(event)
+
+      Thaum.safe_invoke("#{self.class} #{event.class.name.split('::').last} request") { handle_request(event) }
+    end
+
     # Framework-internal, asked by App#refocus when the focused Sigil left
     # the tree. When it left with one of this Codex's pages and another page
     # is now shown, remember it as the left page's focus and return the
@@ -92,6 +107,21 @@ module Thaum
 
     def codex_built_pages = (@codex_built_pages ||= {})
     def codex_history     = (@codex_history ||= [])
+
+    def codex_request?(event)
+      return consulting? if event.is_a?(Answer)
+
+      event.is_a?(TurnTo) || event.is_a?(Consult) || PLAIN_REQUESTS.key?(event.class)
+    end
+
+    def handle_request(event)
+      case event
+      when TurnTo  then turn_to(page: event.page, remember: event.remember)
+      when Consult then consult(page: event.page, on_cancel: event.on_cancel, &event.callback)
+      when Answer  then answer(event.value)
+      else              public_send(PLAIN_REQUESTS.fetch(event.class))
+      end
+    end
 
     def codex_page_focus = (@codex_page_focus ||= {})
 
