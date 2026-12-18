@@ -1,0 +1,275 @@
+# frozen_string_literal: true
+
+module Thaum
+  # An expand/collapse tree of Nodes, drawn with box-drawing guides.
+  #
+  #   roots = TreeView.from_hash("src" => { "app.rb" => nil }, "README" => nil)
+  #   TreeView.new(roots: roots)
+  #
+  # A Node's `children` is an Array (`[]` is a leaf) or nil, meaning not
+  # loaded yet. With `children_for:` a nil-children node is expandable, and
+  # the callable is asked for its children on first expand; without one it is
+  # a leaf. A loader that raises is reported and leaves the node unloaded, so
+  # the next expand tries again.
+  #
+  # Up/Down/Home/End/PageUp/PageDown move. Right expands a branch, or steps
+  # into its first child if already open. Left collapses, or jumps to the
+  # parent. Enter toggles a branch and emits SelectedEvent on a leaf. A click
+  # selects a row; a click on the ▸/▾ glyph also toggles it. The wheel scrolls
+  # the viewport, as in ScrollView; the next key brings the cursor back.
+  class TreeView
+    include Sigil
+
+    Node = Struct.new(:label, :children, :value, keyword_init: true)
+
+    # path: the Nodes from the root down to node.
+    SelectedEvent = Thaum::Event.define(:node, :path)
+    ToggledEvent  = Thaum::Event.define(:node, :expanded)
+
+    # guides: for each ancestor level below the roots, whether its │ continues.
+    Row = Data.define(:node, :depth, :guides, :last)
+
+    PAGE_STEP  = 10
+    WHEEL_STEP = 3
+
+    # Nodes from nested Hashes: a Hash value is a branch, nil a leaf, and an
+    # Array a list of leaf labels (or further Hashes).
+    def self.from_hash(tree)
+      case tree
+      when Hash  then tree.map { |label, kids| Node.new(label: label, children: from_hash(kids)) }
+      when Array then tree.flat_map { |e| e.is_a?(Hash) ? from_hash(e) : [Node.new(label: e, children: [])] }
+      else []
+      end
+    end
+
+    attr_reader :roots, :current, :offset
+
+    def initialize(roots:, children_for: nil)
+      @roots        = roots
+      @children_for = children_for
+      @expanded     = Set.new.compare_by_identity
+      @current      = roots.first
+      @offset       = 0
+      @height       = 0
+      @follow       = true
+    end
+
+    # Index of the cursor among the visible rows.
+    def cursor = visible_rows.index { |r| r.node.equal?(@current) } || 0
+
+    def visible_nodes = visible_rows.map(&:node)
+
+    def expanded?(node) = @expanded.include?(node)
+
+    def expandable?(node)
+      node.children.nil? ? !@children_for.nil? : node.children.any?
+    end
+
+    # Move the cursor to node, expanding its ancestors so it is visible.
+    def current=(node)
+      path = path_of(node) or raise ArgumentError, "node is not in this tree"
+      path[0...-1].each { |ancestor| @expanded << ancestor }
+      @current = node
+      @follow  = true
+      request_render
+    end
+
+    # Programmatic expand/collapse; neither emits ToggledEvent. Each returns
+    # whether it changed anything.
+    def expand(node)
+      return false if expanded?(node) || !expandable?(node) || !load(node)
+
+      request_render # a node that loaded empty is now a leaf: its glyph changes
+      return false if node.children.empty?
+
+      @expanded << node
+      true
+    end
+
+    def collapse(node)
+      return false unless expanded?(node)
+
+      @current = node if path_of(@current)&.any? { |n| n.equal?(node) }
+      @expanded.delete(node)
+      request_render
+      true
+    end
+
+    def on_key(event)
+      @follow = true
+      case event.key
+      when :up        then move(-1)
+      when :down      then move(1)
+      when :page_up   then move(-PAGE_STEP)
+      when :page_down then move(PAGE_STEP)
+      when :home      then move_to(0)
+      when :end       then move_to(visible_rows.length - 1)
+      when :right     then expand_or_step_in
+      when :left      then collapse_or_step_out
+      when :enter     then activate
+      else                 emit event
+      end
+    end
+
+    def on_mouse(event)
+      case event.button
+      when :wheel_up   then scroll_by(-WHEEL_STEP)
+      when :wheel_down then scroll_by(WHEEL_STEP)
+      else
+        return emit(event) unless event.action == :press && event.button == :left
+
+        click(event)
+      end
+    end
+
+    def render(canvas:, theme:)
+      # A modal draws over whatever was underneath, so clear its highlight too.
+      canvas.fill(fg: theme.fg, bg: theme.bg, highlight: false)
+      rows    = visible_rows
+      @height = canvas.height
+      scroll_into_view(rows)
+
+      canvas.height.times do |y|
+        row  = rows[@offset + y] or break
+        line = canvas.row(y) or break
+        draw_row(line: line, row: row, theme: theme)
+      end
+    end
+
+    private
+
+    def visible_rows
+      rows = []
+      append_rows(rows: rows, nodes: roots, depth: 0, guides: [])
+      rows
+    end
+
+    def append_rows(rows:, nodes:, depth:, guides:)
+      nodes.each_with_index do |node, i|
+        last = i == nodes.length - 1
+        rows << Row.new(node: node, depth: depth, guides: guides, last: last)
+        next unless expanded?(node) && node.children
+
+        child_guides = depth.zero? ? [] : guides + [!last]
+        append_rows(rows: rows, nodes: node.children, depth: depth + 1, guides: child_guides)
+      end
+    end
+
+    # Nodes from a root down to target, searching only loaded children.
+    def path_of(target, nodes = roots, trail = [])
+      nodes.each do |node|
+        here = trail + [node]
+        return here if node.equal?(target)
+
+        found = node.children && path_of(target, node.children, here)
+        return found if found
+      end
+      nil
+    end
+
+    def load(node)
+      return true if node.children
+
+      kids = Thaum.safe_invoke("#{self.class}#children_for") do
+        @children_for.call(node) or raise TypeError, "children_for returned nil"
+      end
+      return false if kids.nil?
+
+      node.children = kids.to_a
+      true
+    end
+
+    def move(delta)
+      rows = visible_rows
+      move_to((cursor + delta).clamp(0, [rows.length - 1, 0].max))
+    end
+
+    def move_to(index)
+      row = visible_rows[index] or return
+      @current = row.node
+    end
+
+    def expand_or_step_in
+      node = @current or return
+      if expanded?(node)
+        @current = node.children.first
+      else
+        user_toggle(node)
+      end
+    end
+
+    def collapse_or_step_out
+      node = @current or return
+      return user_toggle(node) if expanded?(node)
+
+      parent = path_of(node)[-2]
+      @current = parent if parent
+    end
+
+    def activate
+      node = @current or return
+      return user_toggle(node) if expandable?(node)
+
+      emit SelectedEvent.new(node: node, path: path_of(node))
+    end
+
+    def user_toggle(node)
+      opening = !expanded?(node)
+      changed = opening ? expand(node) : collapse(node)
+      emit ToggledEvent.new(node: node, expanded: opening) if changed
+    end
+
+    def click(event)
+      row = visible_rows[@offset + event.y] or return
+      @current = row.node
+      @follow  = true
+      user_toggle(row.node) if event.x == glyph_column(row) && expandable?(row.node)
+    end
+
+    def scroll_by(delta)
+      @follow = false
+      max     = [visible_rows.length - @height, 0].max
+      @offset = (@offset + delta).clamp(0, max)
+    end
+
+    def scroll_into_view(rows)
+      height = @height
+      return @offset = 0 if height <= 0
+
+      if @follow
+        idx = cursor
+        @offset = idx if idx < @offset
+        @offset = idx - height + 1 if idx >= @offset + height
+      end
+      @offset = @offset.clamp(0, [rows.length - height, 0].max)
+    end
+
+    def glyph_column(row) = row.depth * 2
+
+    def prefix(row)
+      return "#{marker(row, leaf: ' ')} " if row.depth.zero?
+
+      guides = row.guides.map { |open| open ? "│ " : "  " }.join
+      "#{guides}#{row.last ? '└─' : '├─'}#{marker(row, leaf: '─')} "
+    end
+
+    def marker(row, leaf:)
+      return leaf unless expandable?(row.node)
+
+      expanded?(row.node) ? "▾" : "▸"
+    end
+
+    def draw_row(line:, row:, theme:)
+      prefix = prefix(row)
+      label  = Rendering::Glyphs.utf8(row.node.label.to_s)
+
+      if row.node.equal?(@current)
+        line.fill(fg: theme.selection_fg, bg: theme.selection, highlight: true)
+        line.text(content: prefix + label, fg: theme.selection_fg, bg: theme.selection)
+      else
+        line.text(content: prefix, fg: theme.dim, bg: theme.bg)
+        line.text(content: label, x: Thaum.display_width(prefix), fg: theme.fg, bg: theme.bg)
+      end
+    end
+  end
+end

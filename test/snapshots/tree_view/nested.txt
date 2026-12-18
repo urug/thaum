@@ -1,0 +1,8 @@
+▾ src           
+├─▾ lib         
+│ ├── a.rb      
+│ └── b.rb      
+└── main.rb     
+▾ last          
+└─▾ only        
+  └── deep      
