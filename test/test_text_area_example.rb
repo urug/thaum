@@ -85,6 +85,26 @@ class TestTextAreaExample < Minitest::Test
     end
   end
 
+  def test_ctrl_w_cycles_the_wrap_mode_shown_in_the_status_line
+    run_app do |h|
+      assert_includes h.text.lines[0], "wrap: none"
+      %i[char word none].each do |mode|
+        h.key("w", ctrl: true)
+
+        assert_equal mode, h.focused.wrap
+        assert_includes h.text.lines[0], "wrap: #{mode}"
+      end
+    end
+  end
+
+  def test_wrapped_long_line_breaks_at_the_view_width
+    run_app(cols: 10) do |h|
+      h.key("w", ctrl: true).type("abcdefghijkl")
+
+      assert_equal %w[abcdefghij kl], h.text.lines.map(&:strip)[1, 2]
+    end
+  end
+
   def test_escape_quits
     run_app do |h|
       h.key(:escape)

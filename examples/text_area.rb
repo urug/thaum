@@ -7,6 +7,7 @@
 # move (up and down remember the column), ctrl-home/end jump to the ends.
 # Paste keeps its line breaks. Click to place the cursor. The wheel
 # scrolls the view; the next key scrolls back to the cursor.
+# Ctrl-W cycles soft wrap (none, char, word), shown in the status line.
 # Ctrl-S (or Alt-Enter) submits: the app records the note and clears the
 # field — TextArea itself never clears on submit.
 # Press esc to quit.
@@ -21,7 +22,7 @@ class NoteHint
 
   def render(canvas:, theme:)
     canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " enter new line   ctrl-s / alt-enter submit   esc quits", fg: theme.info_fg)
+    canvas.text(content: " enter new line   ctrl-s / alt-enter submit   ctrl-w wrap   esc quits", fg: theme.info_fg)
   end
 end
 
@@ -31,8 +32,9 @@ class TextAreaApp
   attr_reader :submitted
 
   def initialize
-    @status    = Thaum::Text.new(content: " (nothing submitted yet)")
     @area      = Thaum::TextArea.new
+    @message   = "(nothing submitted yet)"
+    @status    = Thaum::Text.new(content: -> { " wrap: #{@area.wrap}   #{@message}" })
     @hint      = NoteHint.new
     @submitted = []
   end
@@ -41,8 +43,14 @@ class TextAreaApp
     focus(@area)
   end
 
+  WRAP_CYCLE = Thaum::TextArea::WRAP_MODES
+
+  # Ctrl-W bubbles out of the TextArea, like any Ctrl+character.
   def on_key(event)
-    quit if event.key == :escape
+    return quit if event.key == :escape
+    return unless event.key == "w" && event.ctrl?
+
+    @area.wrap = WRAP_CYCLE[(WRAP_CYCLE.index(@area.wrap) + 1) % WRAP_CYCLE.length]
   end
 
   def on_event(event)
@@ -50,7 +58,7 @@ class TextAreaApp
 
     @submitted << event.value
     lines = event.value.count("\n") + 1
-    @status.content = " Saved note #{@submitted.length} (#{lines} #{lines == 1 ? 'line' : 'lines'})"
+    @message = "Saved note #{@submitted.length} (#{lines} #{lines == 1 ? 'line' : 'lines'})"
     @area.clear
   end
 
