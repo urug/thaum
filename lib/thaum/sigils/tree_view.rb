@@ -304,11 +304,6 @@ module Thaum
       "#{guides}#{row.last ? '└─' : '├─'}#{marker(row, leaf: '─')} "
     end
 
-    def draw_placeholder(line:, row:, theme:)
-      guides = row.guides.map { |open| open ? "│ " : "  " }.join
-      line.text(content: "#{guides}└── #{LOADING_LABEL}", fg: theme.dim, bg: theme.bg)
-    end
-
     def marker(row, leaf:)
       return leaf unless expandable?(row.node)
 

@@ -194,11 +194,47 @@ class TestTreeViewAsync < Minitest::Test
     assert_equal %w[a], @remote.children.map(&:label)
   end
 
-  # A load that started before the node left the tree (roots replaced, say)
-  # must not write into the detached node.
+  # A load that started before roots= replaced the node must not write into
+  # the detached node, or expand anything.
+  def test_a_result_for_a_node_replaced_by_roots_is_dropped
+    press(:right)
+    @tree.roots = [@after]
+
+    refute @tree.loading?(@remote)
+    refute @tree.loaded(@remote, kids("a"))
+    assert_nil @remote.children
+    assert_equal [@after], @tree.visible_nodes
+  end
+
+  def test_a_load_survives_roots_that_keep_its_node
+    press(:right)
+    @tree.roots = [@remote]
+
+    assert @tree.loading?(@remote)
+    assert @tree.loaded(@remote, kids("a"))
+    assert_equal %w[remote], @tree.visible_nodes.map(&:label), "roots= carries expansion only to loaded nodes"
+  end
+
+  def test_with_key_a_matching_new_node_does_not_take_the_old_result
+    @tree = Thaum::TreeView.new(roots: [@remote], key: :label.to_proc, children_for: lambda { |n|
+      @requests << n
+      Thaum::TreeView::PENDING
+    })
+    press(:right)
+    fresh = Node.new(label: "remote")
+    @tree.roots = [fresh]
+
+    refute @tree.loaded(@remote, kids("a"))
+    assert_nil fresh.children
+    refute @tree.loading?(fresh)
+  end
+
+  # The guard holds even when the node leaves without roots= (roots mutated
+  # in place).
   def test_loaded_for_a_node_no_longer_in_the_tree_is_dropped
     press(:right)
     @tree.roots.delete(@remote)
+    @tree.invalidate_rows
 
     refute @tree.loaded(@remote, kids("a"))
     assert_nil @remote.children

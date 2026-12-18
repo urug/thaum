@@ -75,6 +75,12 @@ module Thaum
         loading_nodes << node
         :pending
       end
+
+      # The row under an expanded node that is loading.
+      def draw_placeholder(line:, row:, theme:)
+        guides = row.guides.map { |open| open ? "│ " : "  " }.join
+        line.text(content: "#{guides}└── #{LOADING_LABEL}", fg: theme.dim, bg: theme.bg)
+      end
     end
   end
 end
