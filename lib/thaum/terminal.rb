@@ -37,10 +37,22 @@ module Thaum
     private
 
     def write(str) = @output.write(str)
-    def stty_save = @input.respond_to?(:tty?) && @input.tty? ? `stty -g 2>/dev/null`.chomp : ""
 
-    def stty_restore(state)
-      system("stty", state) if state && !state.empty?
+    # The full termios state of @input (IO::ConsoleMode), or nil when @input
+    # is not a tty. Read and written through @input's own fd, never the
+    # process's stdin, so a Terminal on another tty (a PTY) restores that one.
+    def stty_save
+      return unless @input.respond_to?(:tty?) && @input.tty?
+
+      @input.console_mode
+    rescue SystemCallError
+      nil
+    end
+
+    def stty_restore(mode)
+      @input.console_mode = mode if mode
+    rescue SystemCallError, IOError
+      nil
     end
   end
 end
