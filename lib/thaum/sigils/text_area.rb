@@ -2,6 +2,7 @@
 
 require_relative "text_area/viewport"
 require_relative "text_area/visual_rows"
+require_relative "text_area/wrapping"
 
 module Thaum
   # Multi-line editable text. Enter inserts a line break; a key from
@@ -19,6 +20,7 @@ module Thaum
   class TextArea
     include Sigil
     include Viewport
+    include Wrapping
 
     SubmittedEvent = Thaum::Event.define(:value)
 
@@ -39,12 +41,8 @@ module Thaum
       unless tab_width.is_a?(Integer) && tab_width.positive?
         raise ArgumentError, "tab_width must be a positive Integer, got #{tab_width.inspect}"
       end
-      unless WRAP_MODES.include?(wrap)
-        raise ArgumentError, "wrap must be one of #{WRAP_MODES.inspect}, got #{wrap.inspect}"
-      end
 
       @tab_width = tab_width
-      @wrap = wrap
       @submit_keys = submit_keys.map { |k| k.to_h.slice(*SUBMIT_MATCH) }
       @top     = 0   # logical line holding the first visible row
       @top_sub = 0   # which of that line's rows is first visible
@@ -52,6 +50,7 @@ module Thaum
       @page    = 1   # viewport height at the last render, for page up/down
       @width   = nil # viewport width at the last render, for wrapping
       @follow  = true # false once the wheel scrolls; render then keeps the view
+      self.wrap  = wrap
       self.value = value
     end
 
@@ -275,29 +274,6 @@ module Thaum
       @col  = cluster_index_at(@row, seam)
       @goal = nil
       lines_changed
-    end
-
-    # --- Visual rows ---
-    #
-    # visual_rows, visual_position and logical_position are the mapping
-    # between (line, cluster) and (row index, display column); see
-    # VisualRows. Rebuilt lazily after any change to the text or width.
-
-    def visual_rows = @visual_rows ||= VisualRows.new(@lines, wrap: @wrap, width: @width)
-
-    def visual_position(line, col) = visual_rows.visual_position(line, col)
-
-    def logical_position(index, x) = visual_rows.logical_position(index, x)
-
-    def lines_changed = @visual_rows = nil
-
-    def wrapping? = @wrap != :none
-
-    def width=(width)
-      return if @width == width
-
-      @width = width
-      lines_changed if wrapping?
     end
   end
 end

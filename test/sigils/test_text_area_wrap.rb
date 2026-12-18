@@ -39,6 +39,36 @@ class TestTextAreaWrap < Minitest::Test
     assert_raises(ArgumentError) { Thaum::TextArea.new(wrap: :soft) }
   end
 
+  def test_wrap_reader_and_setter
+    a = area(value: "abcdefghij", wrap: :none)
+    assert_equal :none, a.wrap
+    render(a, width: 4, height: 3)
+    a.wrap = :char
+    assert_equal :char, a.wrap
+    buffer, = render(a, width: 4, height: 3)
+    assert_equal ["abcd", "efgh", "ij  "], rows(buffer)
+    assert_equal "abcdefghij", a.value
+  end
+
+  def test_switching_wrap_off_scrolls_sideways_again
+    a = area(value: "abcdefghij")
+    render(a, width: 4)
+    a.wrap = :none
+    buffer, cursor = render(a, width: 4, height: 1)
+    assert_equal ["hij "], rows(buffer)
+    assert_equal [3, 0], cursor
+  end
+
+  def test_wrap_setter_rejects_an_unknown_mode_and_requests_a_render
+    a = area
+    renders = 0
+    a.define_singleton_method(:request_render) { renders += 1 }
+    a.wrap = :word
+    assert_equal 1, renders
+    assert_raises(ArgumentError) { a.wrap = :soft }
+    assert_equal :word, a.wrap
+  end
+
   # --- Char wrap ---
 
   def test_char_wrap_breaks_long_lines_at_the_view_width
