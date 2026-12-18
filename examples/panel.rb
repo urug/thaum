@@ -14,7 +14,7 @@
 # Layout regions never overlap, so neighbors opt in to sharing an edge:
 # the left Panel passes join: :right and the right one join: :left; the
 # upper Panel passes join: :bottom and the lower one join: :top. The
-# shared lines meet in ┬ ├ ┼ ┤ ┴. Joined Panels must line up as a grid.
+# shared lines meet in ┬ ├ ┼ ┤ ┴, mid-edge too when they don't line up.
 #
 # Tab moves focus between the list and the checkboxes; the Panel holding
 # the focused Sigil draws its border in the theme's accent color.

@@ -25,11 +25,11 @@ module Thaum
   # The other Panel draws no line on that side, and its child starts at
   # its first column or ends at its last row.
   #
-  # Joins meet corner to corner, so joined Panels must line up as a grid:
-  # join: :bottom says the Panel below has the same left and right edges.
-  # A seam that ends against the middle of another Panel's edge (two Panels
-  # above one full-width Panel) cannot get its ┴: that cell is the other
-  # Panel's, and it doesn't know where the seam is.
+  # Seams don't have to line up as a grid. Where a neighbor's line ends
+  # against the middle of a seam this Panel draws (two Panels above one
+  # full-width Panel), this Panel puts the tee (┴, ├) in its own edge: it
+  # reads the rects of the joined Panels that touch its side (#neighbors)
+  # at render time, so the tee follows the seam through every resize.
   class Panel
     include Octagram
 
@@ -38,6 +38,19 @@ module Thaum
     # their corners.
     STYLES = %i[light heavy double rounded].freeze
     JOIN_SIDES = %i[left right top bottom].freeze
+    OPPOSITE = { left: :right, right: :left, top: :bottom, bottom: :top }.freeze
+    # Tees for a neighbor's line meeting this Panel's edge between its
+    # corners, by style: an up arm on the top edge, an east arm on
+    # the right edge. Buffer#set merges each into the ─ or │ beneath.
+    MID_TEES = {
+      light:   { up: "┴", right: "├" },
+      heavy:   { up: "┻", right: "┣" },
+      double:  { up: "╩", right: "╠" },
+      rounded: { up: "┴", right: "├" }
+    }.freeze
+    # [top/bottom: across y, along x], [left/right: across x, along y].
+    SIDE_AXES = { top: %i[y x], bottom: %i[y x], left: %i[x y], right: %i[x y] }.freeze
+    private_constant :MID_TEES, :SIDE_AXES
     # [edge row, edge column] of a border cell => Canvas::BORDERS key.
     GLYPH_KEYS = {
       %i[top left] => :tl, %i[top right] => :tr, %i[bottom left] => :bl, %i[bottom right] => :br,
@@ -96,10 +109,34 @@ module Thaum
       draw_title(canvas: canvas, theme: theme, lit: lit)
     end
 
+    # The other Panels mounted in the same App whose rect abuts this
+    # Panel's +side+ and that join back across it. Mutual opt-in, touching
+    # rects and the live App tree are all required, so a removed Panel's
+    # stale rect never counts.
+    def neighbors(side)
+      return [] if @thaum_app.nil? || @rect.nil?
+
+      @thaum_app.collect_octagrams.select { |other| joined_across?(other, side) }
+    end
+
     # True while the focused Sigil is inside this Panel.
     def focus_within?
       focused = @thaum_app&.focused_sigil
       !focused.nil? && (subtree_leaves || []).include?(focused)
+    end
+
+    protected
+
+    # Absolute positions, along +axis+, of the lines this Panel draws across
+    # it: the columns of its vertical edges for :x, the rows of its
+    # horizontal ones for :y. The top and right edges are always drawn.
+    def edge_lines(axis)
+      first, last = span(@rect, axis)
+      if axis == :x
+        drawn?(:left) ? [first, last - 1] : [last - 1]
+      else
+        drawn?(:bottom) ? [first, last - 1] : [first]
+      end
     end
 
     private
@@ -157,22 +194,55 @@ module Thaum
       :right if x == w - 1
     end
 
-    # Arms that continue a seam's crossing edges, merged into the corners
-    # drawn beneath: east across a :right seam, north across a :top one.
-    # The arm is the edge glyph itself (─ │ ━ ┃ ═ ║): Unicode has no
-    # double stub.
+    # Arms where a neighbor's edge meets a seam this Panel draws: up arms
+    # on a :top seam where a Panel above has a vertical line, east arms on
+    # a :right seam where a Panel to the right has a horizontal one. Both
+    # come from the neighbors' rects, so they land mid-edge as well as on
+    # the corners, and a corner nothing continues from stays a ┬ or ├.
+    # On a corner the arm is the edge glyph, merged over it; between the
+    # corners it is the tee itself, merged over the ─ or │.
     def tee_cells(w, h, chars)
-      cells = []
-      if @join.include?(:right)
-        cells << [w - 1, 0, chars[:h]]
-        cells << [w - 1, h - 1, chars[:h]] if drawn?(:bottom)
-      end
-      if @join.include?(:top)
-        cells << [0, 0, chars[:v]] if drawn?(:left)
-        cells << [w - 1, 0, chars[:v]]
-      end
-      cells
+      tees  = MID_TEES.fetch(@style)
+      up    = seam_offsets(:top, w).map { |x| [x, 0, edge_col(x, w) ? chars[:v] : tees[:up]] }
+      right = seam_offsets(:right, h).map { |y| [w - 1, y, edge_row(y, h) ? chars[:h] : tees[:right]] }
+      up + right
     end
+
+    # Offsets along the +side+ seam (columns of the top edge, rows of the
+    # right edge) where a neighbor's perpendicular line lands.
+    def seam_offsets(side, length)
+      return [] unless @join.include?(side)
+
+      axis  = side == :top ? :x : :y
+      lines = neighbors(side).flat_map { |panel| panel.edge_lines(axis) }
+      return [] if lines.empty?
+
+      origin = span(@rect, axis).first
+      lines.map { |at| at - origin }.grep(0...length).uniq
+    end
+
+    def joined_across?(other, side)
+      other.is_a?(Panel) && !other.equal?(self) && !other.rect.nil? &&
+        other.join.include?(OPPOSITE.fetch(side)) && abuts?(other.rect, side)
+    end
+
+    # +other+ touches this Panel's +side+ and shares some of its length.
+    def abuts?(other, side)
+      across, along = SIDE_AXES.fetch(side)
+      mine   = span(@rect, across)
+      theirs = span(other, across)
+      touching = %i[top left].include?(side) ? theirs.last == mine.first : mine.last == theirs.first
+      touching && overlap?(span(@rect, along), span(other, along))
+    end
+
+    # [first, last) cells of +rect+ along +axis+.
+    def span(rect, axis)
+      return if rect.nil?
+
+      axis == :x ? [rect.x, rect.x + rect.width] : [rect.y, rect.y + rect.height]
+    end
+
+    def overlap?((a0, a1), (b0, b1)) = a0 < b1 && b0 < a1
 
     # Between the corners on the top edge, so an over-long or wide title
     # never overwrites them. Canvas#text sanitizes the content. The span is
