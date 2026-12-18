@@ -8,6 +8,10 @@
 # Paste keeps its line breaks. Click to place the cursor. The wheel
 # scrolls the view; the next key scrolls back to the cursor.
 # Ctrl-W cycles soft wrap (none, char, word), shown in the status line.
+# Shift with a movement key, or a mouse drag, selects. Alt-C or Ctrl-Insert
+# copies the selection and Ctrl-X or Shift-Delete cuts it: TextArea emits
+# CopiedEvent, and this app shows what was copied. A real app would hand
+# the text to the system clipboard.
 # Ctrl-S (or Alt-Enter) submits: the app records the note and clears the
 # field — TextArea itself never clears on submit.
 # Press esc to quit.
@@ -22,14 +26,14 @@ class NoteHint
 
   def render(canvas:, theme:)
     canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " enter new line   ctrl-s / alt-enter submit   ctrl-w wrap   esc quits", fg: theme.info_fg)
+    canvas.text(content: " ctrl-s submit   alt-c copy   ctrl-x cut   ctrl-w wrap   esc quits", fg: theme.info_fg)
   end
 end
 
 class TextAreaApp
   include Thaum::App
 
-  attr_reader :submitted
+  attr_reader :submitted, :copied
 
   def initialize
     @area      = Thaum::TextArea.new
@@ -54,12 +58,10 @@ class TextAreaApp
   end
 
   def on_event(event)
-    return unless event.is_a?(Thaum::TextArea::SubmittedEvent)
-
-    @submitted << event.value
-    lines = event.value.count("\n") + 1
-    @message = "Saved note #{@submitted.length} (#{lines} #{lines == 1 ? 'line' : 'lines'})"
-    @area.clear
+    case event
+    when Thaum::TextArea::SubmittedEvent then save(event.value)
+    when Thaum::TextArea::CopiedEvent    then show_copied(event.text)
+    end
   end
 
   def partition
@@ -68,6 +70,20 @@ class TextAreaApp
       region(height: :fill) { @area }
       region(height: 1)     { @hint }
     end
+  end
+
+  private
+
+  def save(value)
+    @submitted << value
+    lines = value.count("\n") + 1
+    @message = "Saved note #{@submitted.length} (#{lines} #{lines == 1 ? 'line' : 'lines'})"
+    @area.clear
+  end
+
+  def show_copied(text)
+    @copied = text
+    @message = "Copied #{text.grapheme_clusters.length} characters"
   end
 end
 

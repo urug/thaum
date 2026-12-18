@@ -100,6 +100,24 @@ class TestLowColorState < Minitest::Test
     assert_empty(invisible(height: 1) { |focused| focused_if(Thaum::Checkbox.new(label: "x"), focused) })
   end
 
+  def test_text_area_selection_is_visible
+    result = invisible do |selected|
+      area = Thaum::TextArea.new(value: "xx")
+      area.on_key(Thaum::KeyEvent.new(key: :left, shift: true)) if selected
+      area
+    end
+    assert_empty result
+  end
+
+  def test_text_area_selection_is_visible_across_wrapped_rows
+    result = invisible do |selected|
+      area = Thaum::TextArea.new(value: "xxxxxxxx", wrap: :char)
+      area.on_key(Thaum::KeyEvent.new(key: :home, ctrl: true, shift: true)) if selected
+      area
+    end
+    assert_empty result
+  end
+
   # The seam belongs to the Panel that doesn't have focus, so it is lit
   # only by its neighbor's focus. Compares the seam cells alone, with the
   # focused Panel on the far side of the seam vs. focus outside both.

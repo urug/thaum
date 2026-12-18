@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "text_area/motion"
+require_relative "text_area/selection"
 require_relative "text_area/viewport"
 require_relative "text_area/visual_rows"
 require_relative "text_area/wrapping"
@@ -17,8 +19,17 @@ module Thaum
   # into rows at the view width; :word breaks after whitespace, and
   # char-breaks a word wider than the view. Wrapped views never scroll
   # sideways, and a wide character never splits across rows.
+  #
+  # Shift with a movement key, or a mouse drag, selects (see Selection).
+  # Typing, Enter, Backspace, Delete or a paste replaces the selection.
+  # With a selection, a copy key (Ctrl-Insert or Alt-C) emits CopiedEvent
+  # with its text and a cut key (Shift-Delete or Ctrl-X) also deletes it;
+  # without one those keys act as before. Ctrl-C can't copy: Thaum
+  # reserves it to quit.
   class TextArea
     include Sigil
+    include Motion
+    include Selection
     include Viewport
     include Wrapping
 
@@ -31,19 +42,24 @@ module Thaum
       KeyEvent.new(key: :enter, alt: true)
     ].freeze
 
-    # Matched against `event.to_h.slice(*SUBMIT_MATCH)` so a submit key
-    # given as a KeyEvent compares on key and modifiers only.
+    # Matched against `event.to_h.slice(*SUBMIT_MATCH)` so a submit, copy or
+    # cut key given as a KeyEvent compares on key and modifiers only.
     SUBMIT_MATCH = %i[key ctrl alt shift].freeze
 
     WRAP_MODES = %i[none char word].freeze
 
-    def initialize(value: "", submit_keys: DEFAULT_SUBMIT_KEYS, tab_width: 4, wrap: :none)
+    MOVEMENT_KEYS = %i[left right up down page_up page_down home end].freeze
+
+    def initialize(value: "", submit_keys: DEFAULT_SUBMIT_KEYS, tab_width: 4, wrap: :none,
+                   copy_keys: DEFAULT_COPY_KEYS, cut_keys: DEFAULT_CUT_KEYS)
       unless tab_width.is_a?(Integer) && tab_width.positive?
         raise ArgumentError, "tab_width must be a positive Integer, got #{tab_width.inspect}"
       end
 
       @tab_width = tab_width
-      @submit_keys = submit_keys.map { |k| k.to_h.slice(*SUBMIT_MATCH) }
+      @submit_keys = key_matchers(submit_keys)
+      @copy_keys   = key_matchers(copy_keys)
+      @cut_keys    = key_matchers(cut_keys)
       @top     = 0   # logical line holding the first visible row
       @top_sub = 0   # which of that line's rows is first visible
       @left    = 0   # first visible display column (wrap: :none only)
@@ -63,6 +79,7 @@ module Thaum
       @row = @lines.length - 1
       @col = clusters(@row).length
       @goal = nil
+      @anchor = nil
       @follow = true
       lines_changed
       request_render
@@ -76,6 +93,7 @@ module Thaum
 
     def on_key(event)
       return emit(SubmittedEvent.new(value: value)) if submit_key?(event)
+      return if copy_or_cut(event)
       return insert_or_bubble(event) if event.key.is_a?(String)
 
       handle_named_key(event) || emit(event)
@@ -83,7 +101,8 @@ module Thaum
 
     # Line breaks (CRLF, CR, LF) become line breaks, tabs spaces up to the
     # next multiple of +tab_width+ columns, and every other control character
-    # is dropped. The paste is consumed.
+    # is dropped. The paste is consumed. It replaces the selection, except
+    # that one which cleans to nothing changes nothing.
     def on_paste(event)
       text = normalize_breaks(event.text).gsub(/[^\t\n[:^cntrl:]]/, "")
       insert(expand_tabs(text)) unless text.empty?
@@ -94,11 +113,10 @@ module Thaum
       when :wheel_up   then scroll_rows(-WHEEL_STEP)
       when :wheel_down then scroll_rows(WHEEL_STEP)
       else
-        return emit(event) unless event.action == :press && event.button == :left
+        return emit(event) unless event.button == :left && %i[press drag].include?(event.action)
 
         index = (top_row + event.y).clamp(0, visual_rows.length - 1)
-        @row, @col = logical_position(index, @left + event.x)
-        @goal = nil
+        mouse_select(*logical_position(index, @left + event.x), extend: event.action == :drag || event.shift?)
         @follow = true
       end
     end
@@ -111,6 +129,7 @@ module Thaum
       place_view(canvas.width, canvas.height)
       canvas.fill(bg: theme.input_bg)
       draw_rows(canvas, theme)
+      draw_selection(canvas, theme)
       draw_cursor(canvas) if focused?
     end
 
@@ -119,12 +138,14 @@ module Thaum
     def normalize_breaks(text) = text.gsub(/\r\n?/, "\n")
 
     # Tab stops are display columns from the start of the line, so the first
-    # pasted line counts what is already left of the cursor. Each stop is
+    # pasted line counts what is already left of the cursor (or of the
+    # selection it replaces). Each stop is
     # measured on the whole line so far, because pasted text can complete a
     # cluster the cursor's prefix started (👨 + ZWJ👩 is one wide character).
     def expand_tabs(text)
       first, *rest = text.split("\n", -1)
-      prefix = clusters(@row).take(@col).join
+      row, col = selection&.begin || cursor
+      prefix = clusters(row).take(col).join
       [expand_line(first, prefix), *rest.map { |line| expand_line(line, +"") }].join("\n")
     end
 
@@ -139,6 +160,8 @@ module Thaum
 
     def clusters(row) = @lines[row].grapheme_clusters
 
+    def key_matchers(keys) = keys.map { |k| k.to_h.slice(*SUBMIT_MATCH) }
+
     def submit_key?(event) = @submit_keys.include?(event.to_h.slice(*SUBMIT_MATCH))
 
     # Ctrl/Alt+char (or Enter) is a shortcut, not text.
@@ -149,72 +172,15 @@ module Thaum
     # Returns nil for keys TextArea does not handle, so they bubble. A
     # handled key brings the view back to the cursor after the wheel.
     def handle_named_key(event)
+      return move(event) if MOVEMENT_KEYS.include?(event.key)
+
       case event.key
       when :enter     then plain?(event) ? insert("\n") : return
-      when :backspace then backspace
-      when :delete    then delete_forward
-      when :left      then move_left
-      when :right     then move_right
-      when :up        then move_vertical(-1)
-      when :down      then move_vertical(1)
-      when :page_up   then move_vertical(-@page)
-      when :page_down then move_vertical(@page)
-      when :home      then event.ctrl? ? place(0, 0) : move_home
-      when :end       then event.ctrl? ? place_at_end(@lines.length - 1) : move_end
+      when :backspace then replace_selection || backspace
+      when :delete    then replace_selection || delete_forward
       else return
       end
       @follow = true
-    end
-
-    def place(row, col)
-      @row  = row
-      @col  = col
-      @goal = nil
-    end
-
-    def place_at_end(row) = place(row, clusters(row).length)
-
-    def move_left
-      if @col.positive? then place(@row, @col - 1)
-      elsif @row.positive? then place_at_end(@row - 1)
-      end
-    end
-
-    def move_right
-      if @col < clusters(@row).length then place(@row, @col + 1)
-      elsif @row < @lines.length - 1 then place(@row + 1, 0)
-      end
-    end
-
-    # Moves +delta+ visual rows, keeping the display column (within the row)
-    # the cursor had before the first vertical move, so it survives passing
-    # through short rows. Past the first row the cursor goes to the start of
-    # the text; past the last, its end.
-    def move_vertical(delta)
-      index, x = visual_position(@row, @col)
-      target = index + delta
-      return place(0, 0) if target.negative?
-      return place_at_end(@lines.length - 1) if target >= visual_rows.length
-
-      @goal ||= x
-      @row, @col = logical_position(target, @goal)
-    end
-
-    # Home and End act on the visual row, which is what the user sees as the
-    # line; pressed again at that edge they go to the logical line's edge.
-    # With wrap: :none the two are the same.
-    def move_home
-      row = visual_rows[visual_position(@row, @col).first]
-      place(@row, @col == row.start ? 0 : row.start)
-    end
-
-    # The end of a row that is not its line's last is the next row's start,
-    # so End stops before the row's last cluster to stay on this row.
-    def move_end
-      index = visual_position(@row, @col).first
-      row   = visual_rows[index]
-      edge  = visual_rows.last_row_of_line?(index) ? row.stop : row.stop - 1
-      @col == edge ? place_at_end(@row) : place(@row, edge)
     end
 
     # Rebuilds the current line from the clusters before +before+, +text+
@@ -223,15 +189,21 @@ module Thaum
     # one cluster, the cursor moves to the end of that cluster.
     def splice(text, before:, cut:)
       parts = clusters(@row)
-      head, *rest = (parts[0...before].join + text).split("\n", -1)
-      head ||= +""
-      tail = parts[cut..].join
-      new_lines = [head, *rest]
+      replace_span(@row..@row, parts[0...before].join, text, parts[cut..].join)
+    end
+
+    # Replaces lines +rows+ with +head+ + +text+ + +tail+, built as strings
+    # in one step so the cursor lands just after +text+ even when head and
+    # tail would fuse into one cluster without it.
+    def replace_span(rows, head, text, tail)
+      first, *rest = (head + text).split("\n", -1)
+      new_lines = [first || +"", *rest]
       last = new_lines.pop
-      @lines[@row, 1] = [*new_lines, last + tail]
-      @row += new_lines.length
+      @lines[rows] = [*new_lines, last + tail]
+      @row  = rows.begin + new_lines.length
       @col  = cluster_index_at(@row, last.length)
       @goal = nil
+      @anchor = nil
       lines_changed
     end
 
@@ -247,7 +219,7 @@ module Thaum
 
     def insert(text)
       @follow = true
-      splice(text, before: @col, cut: @col)
+      replace_selection(text) || splice(text, before: @col, cut: @col)
     end
 
     def backspace
@@ -273,6 +245,7 @@ module Thaum
       @lines[@row] = @lines[@row] + @lines.delete_at(@row + 1)
       @col  = cluster_index_at(@row, seam)
       @goal = nil
+      @anchor = nil
       lines_changed
     end
   end
