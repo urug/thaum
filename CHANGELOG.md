@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
+### Upgrading from 0.2
+
+- Ctrl-Z is reserved: it suspends the app and never reaches `on_key` (except where there is no job control, e.g. Windows). Move any Ctrl-Z binding to another key.
+- Requiring `thaum` no longer defines `String#display_width`. Call `Unicode::DisplayWidth.of(str)`, or `require "unicode/display_width/string_ext"` yourself.
+- `TextInput#cursor` is a grapheme-cluster index, not a codepoint index. Code that slices `value` with it should index `value.grapheme_clusters` instead. The two differ only for emoji sequences and combining marks.
+- `unicode-display_width` is now `>= 3.1.3, < 4` (was `~> 2.0`). Update any gem in your bundle that pins it below 3.
+- `Text` fills its whole rect with `theme.bg`, so a `Text` over an Octagram's custom background now covers it. Draw that label in the Octagram's own `render`.
+- `StatusBar#segments=` no longer repaints when assigned an equal value. After mutating `segments` in place, call `request_render`.
+- Mouse tracking is any-event, so `on_mouse` now receives `:move` whenever the pointer moves. A handler that treats every mouse event as a press or drag must check `event.action`.
+- Placing one Sigil instance in two regions of the same `partition` raises `LayoutError` (it used to leave the first region blank). Give each region its own instance, e.g. with `sigil(key) { ... }`.
+
 ### Added
 
 - `sigil(key) { ... }` in any App, Octagram or Layout `partition`: the block runs once per key in that node, and every later pass gets the same instance back. `partition` re-runs on every resize, resume and `repartition`, and the tree is diffed by identity, so a Sigil built inline was unmounted and replaced each time, losing typed text, cursor, focus and timers. A key left out of a pass keeps its instance, so a conditionally shown Sigil keeps its state. `forget(key)` drops the cached instance so the next pass builds a fresh one. Without a block, `sigil(key)` returns the cached instance (`sigil(:name).value` in a handler), and raises `KeyError` for a key not built yet. Placing one instance in two regions of the same `partition` (a repeated key, or the same instance variable twice) now raises `LayoutError` instead of leaving the first region blank. See `examples/keyed_sigils.rb`. Replaces the `@field ||= Thaum::TextInput.new` workaround.
