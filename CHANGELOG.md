@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `Terminal` saves and restores the tty state of its own `input:`. `setup` ran `stty -g` and `teardown` ran `stty` against the process's stdin, so a Terminal built on another tty (a PTY, say) was left in raw mode after `teardown`, and the process's own terminal was set to whatever state it had at `setup`. Both now go through `IO#console_mode` on `input:`, with no `stty` subprocess; the restore applies at once (`TCSANOW`) instead of waiting for pending output to drain as `stty` did.
+
 ## [0.3.0] - 2026-12-18
 
 ### Upgrading from 0.2
@@ -41,7 +45,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- `Terminal` saves and restores the tty state of its own `input:`. `setup` ran `stty -g` and `teardown` ran `stty` against the process's stdin, so a Terminal built on another tty (a PTY, say) was left in raw mode after `teardown`, and the process's own terminal was set to whatever state it had at `setup`. Both now go through `IO#console_mode` on `input:`, with no `stty` subprocess; the restore applies at once (`TCSANOW`) instead of waiting for pending output to drain as `stty` did.
 - Ticks no longer pile up behind a slow handler. The tick timer queued a `TickEvent` every interval whether or not the last one had been handled, so after a callback that blocked for 2s an `every(0.1)` timer fired about 20 times in a burst, and with an `on_tick` slower than the tick interval, keys waited behind an ever-growing backlog. At most one tick is now outstanding, and the next isn't queued until `on_tick` and its repaint are done, so input that arrives meanwhile is handled first. `TickEvent#delta` is now measured when the tick is processed rather than when it was queued, so it covers all the time since the last processed tick, including a blocking handler or a suspend.
 - An exception raised in a `Thaum::Action` is now reported instead of disappearing. The thread pool discarded it, so it reached neither the log nor stderr. It now goes through `Thaum.safe_invoke` like a handler exception, labelled with the Action's class and method (`Fetcher#fetch`). `Thaum::Test::Harness` behaves the same way: a failing Action used to raise into the handler that called it, aborting that handler and hiding the production behavior; now the error is reported and the handler continues. A test that relied on the raise should check the reported error or the Action's results. A failure that lands while the log is closing at quit goes to stderr instead of being dropped, and closing the log waits for a write in progress.
 - `:escape` now comes only from a lone ESC. A complete escape sequence Thaum didn't recognize used to be delivered as `:escape`, so ordinary keys (Shift-F1, F13, keypad 5, rxvt Shift-Up, Ctrl-keys sent as CSI-u) and terminal replies quit apps and dismissed modals, often with leftover bytes typed as keys. Unrecognized CSI, SS3 and OSC sequences are now consumed silently. Shift/Alt/Ctrl with F1–F4 (`\e[1;2P`) and keypad Enter (`\eOM`) are decoded. An ESC-prefixed key (`\e\e[A`, how rxvt and "Option as Meta" terminals send Alt-Up) is that key with `alt: true` instead of `:escape` followed by the plain key, and Alt-[ and Alt-Shift-O arrive as Alt keys instead of `:escape` plus a character.
