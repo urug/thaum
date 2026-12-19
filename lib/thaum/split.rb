@@ -7,8 +7,11 @@ module Thaum
     module_function
 
     # One Rect per spec, laid along `axis` (:cols splits width, :rows
-    # height). :fill regions share what fixed and percentage regions leave;
-    # the remainder of that share goes to the last :fill region.
+    # height). :fill regions share what fixed and percentage regions leave
+    # (nothing, if they overflow the parent). A region with no size is sized
+    # like a :fill but not counted as one. The remainder of the division goes
+    # to the last :fill region and to every region after it that is sized
+    # like a :fill.
     def rects(parent:, axis:, specs:)
       key         = axis == :cols ? :width : :height
       total       = axis == :cols ? parent.width : parent.height
