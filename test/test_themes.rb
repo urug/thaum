@@ -70,7 +70,7 @@ class TestThemes < Minitest::Test
 
   def test_bar_fg_contrasts_with_bar_bg
     Thaum::Themes::BY_NAME.each do |name, theme|
-      ratio = Thaum::Themes.send(:contrast_ratio, hex_a: theme.bar_fg, hex_b: theme.bar_bg)
+      ratio = Thaum::Rendering::Color.contrast_ratio(hex_a: theme.bar_fg, hex_b: theme.bar_bg)
       assert_operator ratio, :>=, 4.0, name.to_s
     end
   end
@@ -163,7 +163,7 @@ class TestThemes < Minitest::Test
     missed = Thaum::Themes::CONTRAST_RULES.reject do |fg_key, bg_key, min|
       bg = displayed_hex(theme.public_send(bg_key), capability: capability)
       fg = displayed_hex(theme.public_send(fg_key), capability: capability, against: theme.public_send(bg_key))
-      Thaum::Themes.send(:contrast_ratio, hex_a: fg, hex_b: bg) >= min
+      Thaum::Rendering::Color.contrast_ratio(hex_a: fg, hex_b: bg) >= min
     end
     missed.map { |fg_key, bg_key, _min| :"#{fg_key}/#{bg_key}" }
   end

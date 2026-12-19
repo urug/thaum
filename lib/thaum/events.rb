@@ -1,9 +1,18 @@
 # frozen_string_literal: true
 
 # Framework-internal event types pushed onto the main queue by the input
-# reader, signal traps, and the tick timer. KeyEvent has its own file
-# because it carries modifier predicates.
+# reader, signal traps, and the tick timer.
 module Thaum
+  KeyEvent = Event.define(:key, :ctrl, :alt, :shift) do
+    def initialize(key:, ctrl: false, alt: false, shift: false)
+      super
+    end
+
+    def ctrl?  = ctrl
+    def alt?   = alt
+    def shift? = shift
+  end
+
   PasteEvent  = Event.define(:text)
   ResizeEvent = Event.define(:width, :height)
   TickEvent   = Event.define(:time, :delta)
