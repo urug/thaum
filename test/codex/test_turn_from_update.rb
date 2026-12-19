@@ -174,6 +174,8 @@ class TestCodexTurnFromUpdate < Minitest::Test
       assert_equal :two, app.codex.current_page_name
       assert_includes h.text, "page:two"
       assert_equal [%i[one two]], turns_of(app)
+      assert_equal [:codex_update, :after_update, %i[on_turned one two], %i[event one two]],
+                   app.log.grep_v(:one_update)
     end
   end
 
