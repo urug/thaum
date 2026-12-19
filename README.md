@@ -427,6 +427,9 @@ After every turn the Codex runs `on_turned(from:, to:)`, then emits
 `Thaum::Codex::TurnedEvent(from:, to:)`. Like `Tabs::ActivatedEvent` it is
 emitted whether or not anyone listens, so handle it in your App's `on_event` (as
 `examples/codex.rb` does) or the App warns about an unhandled event.
+A turn made from `on_update`, such as `turn_to(page: context[:page])`, is
+announced once the context has reached every node, since nothing may emit
+during an update.
 
 The names follow one rule: a request a page sends to the Codex is an imperative
 with no suffix (`TurnTo`, `Back`, `Consult`, `Answer`), and a notification of
