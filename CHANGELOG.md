@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Upgrading from 0.4
+
+- `TextArea#value=` and `TextArea.new(value:)` now clean the text the way a paste does, so assigned and pasted text look the same. A tab becomes spaces up to the next `tab_width:` stop, counted from the start of its own line. Every other control character except the line break is dropped. These used to be stored as is and drawn as one-column placeholders (`␉`, `␛`). So `value` no longer returns tabs or control characters you assigned: with the default `tab_width: 4`, `"a\tb\e[31m"` reads back as `"a   b[31m"`. If you need the original text, keep your own copy before assigning it.
+
 ### Added
 
 - `Theme#bar_fg`, the text color on `bar_bg`. `StatusBar` labels and inactive `Tabs` are drawn in it, and like any token it works as a Sigil color: `Text.new(content: "Ready", bg: :bar_bg, fg: :bar_fg)`. It's optional and defaults to `fg`, so existing and custom themes render as before. Of the built-in themes only Solarized Light sets it, to `#073642` (base02), because its `fg` was 3.07:1 on `bar_bg`; its status bar and inactive tabs get darker text. A new contrast rule holds `bar_fg` on `bar_bg` to 4.0:1 in the built-in themes. As with the other defaulted members, `theme.with(fg:)` doesn't move `bar_fg` along with `fg`.
