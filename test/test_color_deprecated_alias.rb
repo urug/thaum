@@ -2,11 +2,14 @@
 
 require "test_helper"
 require "thaum/test"
+require "open3"
+require "rbconfig"
 
 # Thaum::Color moved to Thaum::Rendering::Color in 0.5. The old name keeps
 # working until 1.0, warning once.
 class TestColorDeprecatedAlias < Minitest::Test
   NEW = Thaum::Rendering::Color
+  LIB = File.expand_path("../lib", __dir__)
 
   def setup
     Thaum::Test.reset_deprecation_warnings
@@ -40,5 +43,16 @@ class TestColorDeprecatedAlias < Minitest::Test
     assert_raises(NameError) { Thaum::Color::CUBE_LEVELS }
     assert_raises(NoMethodError) { Thaum::Color.hex_to_256(r: 0, g: 0, b: 0) }
     refute_respond_to Thaum::Color, :hex_to_256 # rubocop:disable Naming/VariableNumber
+  end
+
+  # In 0.4 lib/thaum/color.rb had no dependencies, so requiring it alone
+  # gave a working Thaum::Color. Runs in a subprocess so thaum isn't preloaded.
+  def test_requiring_the_old_file_alone_still_works
+    script = 'require "thaum/color"; print Thaum::Color.detect({}), " ", Thaum::Color::ANSI_16.size'
+    out, err, status = Open3.capture3(RbConfig.ruby, "-I", LIB, "-e", script)
+
+    assert status.success?, "subprocess failed: #{err.lines.last}"
+    assert_equal "none 16", out
+    assert_match(/Thaum::Color is deprecated, use Thaum::Rendering::Color/, err)
   end
 end
