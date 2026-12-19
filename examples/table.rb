@@ -30,7 +30,7 @@ ROWS = [
   ["lib/thaum/app.rb",       "2.9K",  "ruby",  "2026-06-10"],
   ["lib/thaum/buffer.rb",    "1.6K",  "ruby",  "2026-06-02"],
   ["lib/thaum/canvas.rb",    "5.1K",  "ruby",  "2026-06-10"],
-  ["lib/thaum/color.rb",     "3.3K",  "ruby",  "2026-06-08"],
+  ["lib/thaum/rendering/color.rb", "3.3K", "ruby", "2026-06-08"],
   ["lib/thaum/escape_parser.rb", "4.2K", "ruby", "2026-06-02"],
   ["lib/thaum/events.rb",    "418B",  "ruby",  "2026-06-10"],
   ["lib/thaum/layout.rb",    "3.7K",  "ruby",  "2026-06-04"],

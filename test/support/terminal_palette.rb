@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # What a terminal actually displays for the escapes Thaum::Rendering::Color emits.
-# XTERM_256 is written out independently of lib/thaum/color.rb on purpose:
+# XTERM_256 is written out independently of lib/thaum/rendering/color.rb on purpose:
 # deriving it from the code under test would hide a wrong cube level.
 module TerminalPalette
   CUBE_LEVELS = [0, 95, 135, 175, 215, 255].freeze
