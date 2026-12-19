@@ -60,7 +60,7 @@ Metrics/MethodLength:
   Max: 16
   Exclude:
     - "lib/thaum/rendering/**/*"
-    - "lib/thaum/escape_parser.rb"
+    - "lib/thaum/input/parser.rb"
     - "lib/thaum/run_loop.rb"
     - "lib/thaum/dispatch.rb"
     - "lib/thaum/concerns/**/*"
@@ -73,7 +73,7 @@ Metrics/MethodLength:
 Metrics/AbcSize:
   Exclude:
     - "lib/thaum/rendering/**/*"
-    - "lib/thaum/escape_parser.rb"
+    - "lib/thaum/input/parser.rb"
     - "lib/thaum/run_loop.rb"
     - "lib/thaum/runtime.rb"
     - "lib/thaum/dispatch.rb"
@@ -89,7 +89,7 @@ Metrics/AbcSize:
 Metrics/CyclomaticComplexity:
   Exclude:
     - "lib/thaum/rendering/**/*"
-    - "lib/thaum/escape_parser.rb"
+    - "lib/thaum/input/parser.rb"
     - "lib/thaum/run_loop.rb"
     - "lib/thaum/dispatch.rb"
     - "lib/thaum/painter.rb"
@@ -102,7 +102,7 @@ Metrics/CyclomaticComplexity:
 Metrics/PerceivedComplexity:
   Exclude:
     - "lib/thaum/rendering/**/*"
-    - "lib/thaum/escape_parser.rb"
+    - "lib/thaum/input/parser.rb"
     - "lib/thaum/run_loop.rb"
     - "lib/thaum/dispatch.rb"
     - "lib/thaum/painter.rb"
