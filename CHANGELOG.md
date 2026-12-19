@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The run-loop internals moved under `Thaum::Runtime`: `Thaum::Dispatch`, `Painter`, `HitTest`, `Suspender` and `TickClock` are now `Thaum::Runtime::Dispatch` and so on. The loop class `Thaum::Runtime` is now `Thaum::Runtime::Loop`, and `Thaum::RunLoop` is now `Thaum::Runtime::Session`. These were never public API, so there are no aliases. The one constant earlier notes named, `Thaum::Suspender::RESUME_TIMEOUT`, is now `Thaum::Runtime::Suspender::RESUME_TIMEOUT`. `Thaum.run` and `Thaum::Test::Harness` are unchanged.
+
 ## [0.5.0] - 2026-12-18
 
 ### Upgrading from 0.4

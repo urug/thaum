@@ -41,13 +41,13 @@ class TestDispatch < Minitest::Test
 
   def test_dispatch_event_routes_user_event_to_on_event
     evt = FakeEvent.new(payload: 42)
-    Thaum::Dispatch.from_queue(app: @app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
     assert_equal [evt], @app.events_received
   end
 
   def test_dispatch_event_routes_key_event_when_no_focus
     evt = Thaum::KeyEvent.new(key: "q")
-    Thaum::Dispatch.from_queue(app: @app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
     assert_equal [evt], @app.keys_received
   end
 
@@ -57,7 +57,7 @@ class TestDispatch < Minitest::Test
     @app.instance_variable_set(:@focused_sigil, @app.sigil)
 
     evt = Thaum::KeyEvent.new(key: "q")
-    Thaum::Dispatch.from_queue(app: @app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
 
     assert_equal [evt], received
     assert_empty @app.keys_received
@@ -65,7 +65,7 @@ class TestDispatch < Minitest::Test
 
   def test_ctrl_c_quits_app_without_dispatch
     evt = Thaum::KeyEvent.new(key: "c", ctrl: true)
-    Thaum::Dispatch.from_queue(app: @app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
     assert @app.quit?
     assert_empty @app.keys_received
   end
@@ -76,7 +76,7 @@ class TestDispatch < Minitest::Test
     @app.instance_variable_set(:@focused_sigil, @app.sigil)
 
     evt = Thaum::KeyEvent.new(key: "c", ctrl: true)
-    Thaum::Dispatch.from_queue(app: @app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
 
     assert @app.quit?
     assert_empty received
@@ -84,7 +84,7 @@ class TestDispatch < Minitest::Test
 
   def test_ctrl_z_requests_suspend_without_dispatch
     evt = Thaum::KeyEvent.new(key: "z", ctrl: true)
-    Thaum::Dispatch.from_queue(app: @app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
     assert @app.suspend_requested?
     assert_empty @app.keys_received
   end
@@ -94,7 +94,7 @@ class TestDispatch < Minitest::Test
     @app.sigil.define_singleton_method(:on_key) { |e| received << e }
     @app.instance_variable_set(:@focused_sigil, @app.sigil)
 
-    Thaum::Dispatch.from_queue(app: @app, event: Thaum::KeyEvent.new(key: "z", ctrl: true))
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: Thaum::KeyEvent.new(key: "z", ctrl: true))
 
     assert @app.suspend_requested?
     assert_empty received
@@ -104,28 +104,28 @@ class TestDispatch < Minitest::Test
   def test_ctrl_z_dispatches_normally_without_job_control
     evt = Thaum::KeyEvent.new(key: "z", ctrl: true)
     list = Signal.list.except("TSTP")
-    Signal.stub(:list, list) { Thaum::Dispatch.from_queue(app: @app, event: evt) }
+    Signal.stub(:list, list) { Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt) }
     refute @app.suspend_requested?
     assert_equal [evt], @app.keys_received
   end
 
   def test_plain_c_still_dispatches_normally
     evt = Thaum::KeyEvent.new(key: "c")
-    Thaum::Dispatch.from_queue(app: @app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
     refute @app.quit?
     assert_equal [evt], @app.keys_received
   end
 
   def test_other_ctrl_combos_still_dispatch
     evt = Thaum::KeyEvent.new(key: "a", ctrl: true)
-    Thaum::Dispatch.from_queue(app: @app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
     refute @app.quit?
     assert_equal [evt], @app.keys_received
   end
 
   def test_dispatch_event_routes_paste_event_when_no_focus
     evt = Thaum::PasteEvent.new(text: "hello")
-    Thaum::Dispatch.from_queue(app: @app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
     assert_equal [evt], @app.pastes_received
   end
 
@@ -135,7 +135,7 @@ class TestDispatch < Minitest::Test
     @app.instance_variable_set(:@focused_sigil, @app.sigil)
 
     evt = Thaum::PasteEvent.new(text: "hi")
-    Thaum::Dispatch.from_queue(app: @app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
 
     assert_equal [evt], received
     assert_empty @app.pastes_received
@@ -143,18 +143,18 @@ class TestDispatch < Minitest::Test
 
   def test_dispatch_event_routes_resize_event_to_app_only
     evt = Thaum::ResizeEvent.new(width: 100, height: 30)
-    Thaum::Dispatch.from_queue(app: @app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
     assert_equal [evt], @app.resizes_received
   end
 
   def test_dispatch_event_sets_dirty_flag
     refute @app.dirty?
-    Thaum::Dispatch.from_queue(app: @app, event: FakeEvent.new(payload: 1))
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: FakeEvent.new(payload: 1))
     assert @app.dirty?
   end
 
   def test_dispatch_event_unknown_object_is_silently_ignored
-    Thaum::Dispatch.from_queue(app: @app, event: Object.new)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: Object.new)
     assert_empty @app.events_received
     assert_empty @app.keys_received
   end

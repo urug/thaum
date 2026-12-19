@@ -251,7 +251,7 @@ class TestFocus < Minitest::Test
     klass = Class.new(FlatApp)
     app = mount(klass.new)
     refute app.focused_sigil
-    Thaum::Dispatch.from_queue(app: app, event: Thaum::KeyEvent.new(key: :tab))
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: Thaum::KeyEvent.new(key: :tab))
     assert_same app.a, app.focused_sigil
   end
 

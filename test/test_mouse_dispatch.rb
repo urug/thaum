@@ -100,7 +100,7 @@ class TestMouseDispatch < Minitest::Test
     app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
     app.wire_sigils
 
-    Thaum::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 3, abs_y: 2))
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 3, abs_y: 2))
 
     assert_equal 1, app.left.events.size
     assert_empty app.right.events
@@ -113,7 +113,7 @@ class TestMouseDispatch < Minitest::Test
     app.wire_sigils
 
     # Click into the right region (which starts at x=10) at abs (12, 1)
-    Thaum::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 12, abs_y: 1))
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 12, abs_y: 1))
 
     ev = app.right.events.first
     refute_nil ev
@@ -128,7 +128,7 @@ class TestMouseDispatch < Minitest::Test
     app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
     app.wire_sigils
 
-    Thaum::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 50, abs_y: 50))
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 50, abs_y: 50))
 
     assert_empty app.left.events
     assert_empty app.right.events
@@ -140,7 +140,7 @@ class TestMouseDispatch < Minitest::Test
     app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
     app.wire_sigils
 
-    Thaum::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 12, abs_y: 1))
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 12, abs_y: 1))
 
     assert_equal app.right, app.focused_sigil
   end
@@ -150,7 +150,7 @@ class TestMouseDispatch < Minitest::Test
     app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
     app.wire_sigils
 
-    Thaum::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 1, abs_y: 1))
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 1, abs_y: 1))
 
     assert_nil app.focused_sigil
     # Sigil still receives on_mouse regardless of focusable?.
@@ -163,7 +163,7 @@ class TestMouseDispatch < Minitest::Test
     app.wire_sigils
     app.instance_variable_set(:@focused_sigil, app.left)
 
-    Thaum::Dispatch.from_queue(app: app, event: mouse(action: :release, abs_x: 12, abs_y: 1))
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: mouse(action: :release, abs_x: 12, abs_y: 1))
 
     assert_equal app.left, app.focused_sigil
   end
@@ -174,7 +174,7 @@ class TestMouseDispatch < Minitest::Test
     app.wire_sigils
     app.clear_dirty
 
-    Thaum::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 3, abs_y: 2))
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 3, abs_y: 2))
 
     assert app.dirty?
   end
@@ -185,7 +185,7 @@ class TestMouseDispatch < Minitest::Test
     app.wire_sigils
     app.clear_dirty
 
-    Thaum::Dispatch.from_queue(app: app, event: mouse(action: :drag, abs_x: 3, abs_y: 2))
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: mouse(action: :drag, abs_x: 3, abs_y: 2))
 
     assert app.dirty?
   end
@@ -196,7 +196,7 @@ class TestMouseDispatch < Minitest::Test
     app.wire_sigils
     app.clear_dirty
 
-    Thaum::Dispatch.from_queue(
+    Thaum::Runtime::Dispatch.from_queue(
       app: app,
       event: Thaum::MouseEvent.new(button: :wheel_up, action: :scroll, abs_x: 3, abs_y: 2)
     )
@@ -213,7 +213,7 @@ class TestMouseDispatch < Minitest::Test
     app.first.instance_variable_set(:@rect, shared)
     app.second.instance_variable_set(:@rect, shared)
 
-    Thaum::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 5, abs_y: 5))
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 5, abs_y: 5))
 
     assert_empty app.first.events
     assert_equal 1, app.second.events.size

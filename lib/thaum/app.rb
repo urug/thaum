@@ -33,7 +33,7 @@ module Thaum
 
     # Who gets the :drag and :release events of the press in progress: the
     # Sigil (or modal) it hit, the App when it hit nothing, or
-    # Dispatch::SWALLOW once the capture was cancelled; nil between presses.
+    # Runtime::Dispatch::SWALLOW once the capture was cancelled; nil between presses.
     attr_accessor :mouse_capture
 
     # --- Quit ---
@@ -43,7 +43,7 @@ module Thaum
 
     # --- Suspend (Ctrl-Z) ---
 
-    # Set by Dispatch on Ctrl-Z; Runtime consumes it and runs the same
+    # Set by Dispatch on Ctrl-Z; Runtime::Loop consumes it and runs the same
     # suspend choreography as a SIGTSTP.
     def request_suspend = (@suspend_requested = true)
     def suspend_requested? = @suspend_requested
@@ -51,7 +51,7 @@ module Thaum
 
     # --- Clipboard ---
 
-    # Set by Runtime#start.
+    # Set by Runtime::Loop#start.
     attr_writer :thaum_terminal
 
     # Base64 bytes of an OSC 52 payload past which copy_to_clipboard warns.
@@ -116,7 +116,7 @@ module Thaum
         Thaum.safe_invoke("App#handle_tab_cycle") { handle_tab_cycle(event) }
       end
 
-      Dispatch.invoke_handler(target: self, event:, label: "App##{handler_name_for(event)}")
+      Runtime::Dispatch.invoke_handler(target: self, event:, label: "App##{handler_name_for(event)}")
     end
     alias dispatch_from_sigil dispatch_from_child
 

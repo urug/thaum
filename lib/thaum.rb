@@ -47,13 +47,13 @@ require_relative "thaum/concerns/tab_navigation"
 require_relative "thaum/app"
 require_relative "thaum/action"
 require_relative "thaum/tree"
-require_relative "thaum/hit_test"
-require_relative "thaum/painter"
-require_relative "thaum/dispatch"
-require_relative "thaum/tick_clock"
-require_relative "thaum/runtime"
-require_relative "thaum/run_loop"
-require_relative "thaum/suspender"
+require_relative "thaum/runtime/hit_test"
+require_relative "thaum/runtime/painter"
+require_relative "thaum/runtime/dispatch"
+require_relative "thaum/runtime/tick_clock"
+require_relative "thaum/runtime/loop"
+require_relative "thaum/runtime/session"
+require_relative "thaum/runtime/suspender"
 require_relative "thaum/sigils/text"
 require_relative "thaum/sigils/text_input"
 require_relative "thaum/sigils/select"
@@ -143,7 +143,7 @@ module Thaum
 
   # Startup entry point. Blocks until app.quit is called. Returns nil.
   def self.run(app, tick: 0.1, threads: 4, log: nil)
-    RunLoop.run(app:, tick:, threads:, log:)
+    Runtime::Session.run(app:, tick:, threads:, log:)
   end
 
   # Quick-start: build an anonymous Thaum::App from the block body and run it,

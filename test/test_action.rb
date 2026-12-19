@@ -140,11 +140,11 @@ class TestAction < Minitest::Test
   def with_file_log
     Dir.mktmpdir("thaum-action") do |dir|
       path = File.join(dir, "thaum.log")
-      sink = Thaum::RunLoop.open_log_sink(path)
+      sink = Thaum::Runtime::Session.open_log_sink(path)
       begin
         yield
       ensure
-        Thaum::RunLoop.close_log_sink(sink)
+        Thaum::Runtime::Session.close_log_sink(sink)
       end
       File.read(path)
     end

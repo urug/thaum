@@ -3,7 +3,7 @@
 require "test_helper"
 require "thaum/test"
 
-class TestRuntime < Minitest::Test
+class TestLoop < Minitest::Test
   class Probe
     include Thaum::App
 
@@ -24,7 +24,7 @@ class TestRuntime < Minitest::Test
   def build
     app   = Probe.new
     queue = Thread::Queue.new
-    rt = Thaum::Runtime.new(
+    rt = Thaum::Runtime::Loop.new(
       app:, queue:,
       terminal: Thaum::Test::FakeTerminal.new(cols: 20, rows: 5),
       renderer: (@rend = Thaum::Test::CapturingRenderer.new),
@@ -51,8 +51,8 @@ class TestRuntime < Minitest::Test
   def test_app_copy_to_clipboard_writes_through_the_runtime_terminal
     app   = Probe.new
     term  = Thaum::Test::FakeTerminal.new(cols: 20, rows: 5)
-    rt = Thaum::Runtime.new(app:, queue: Thread::Queue.new, terminal: term,
-                            renderer: Thaum::Test::CapturingRenderer.new, cols: 20, rows: 5)
+    rt = Thaum::Runtime::Loop.new(app:, queue: Thread::Queue.new, terminal: term,
+                                  renderer: Thaum::Test::CapturingRenderer.new, cols: 20, rows: 5)
     refute app.copy_to_clipboard("early"), "no terminal before start"
 
     rt.start
@@ -64,8 +64,8 @@ class TestRuntime < Minitest::Test
   def test_app_copy_to_clipboard_warns_on_a_large_payload_and_still_sends
     app  = Probe.new
     term = Thaum::Test::FakeTerminal.new(cols: 20, rows: 5)
-    Thaum::Runtime.new(app:, queue: Thread::Queue.new, terminal: term,
-                       renderer: Thaum::Test::CapturingRenderer.new, cols: 20, rows: 5).start
+    Thaum::Runtime::Loop.new(app:, queue: Thread::Queue.new, terminal: term,
+                             renderer: Thaum::Test::CapturingRenderer.new, cols: 20, rows: 5).start
     fits = "a" * (Thaum::App::CLIPBOARD_WARN_BYTES / 4 * 3)
     over = "#{fits}a"
 
@@ -93,7 +93,7 @@ class TestRuntime < Minitest::Test
     out   = StringIO.new
     app   = Probe.new
     queue = Thread::Queue.new
-    rt = Thaum::Runtime.new(
+    rt = Thaum::Runtime::Loop.new(
       app:, queue:,
       terminal: Thaum::Test::FakeTerminal.new(cols: 20, rows: 5),
       renderer: Thaum::Rendering::Renderer.new(output: out),
