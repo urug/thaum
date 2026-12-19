@@ -8,7 +8,7 @@ require_relative "../examples/codex"
 class TestCodexExample < Minitest::Test
   def harness(&) = Thaum::Test::Harness.run(CodexApp.new, cols: 60, rows: 10, &)
 
-  def test_consulting_the_picker_brings_the_choice_back_to_the_order
+  def test_picking_a_customer_puts_the_name_on_the_order
     harness do |h|
       h.key("c")
 
@@ -19,27 +19,18 @@ class TestCodexExample < Minitest::Test
 
       assert_includes h.text, "Customer: Bob"
       assert_equal :order, h.app.shop.current_page_name
+      assert_empty h.app.shop.history
       assert_instance_of OrderPage, h.focused
     end
   end
 
-  def test_escape_from_the_picker_cancels_and_goes_back
+  def test_escape_from_the_picker_goes_back_without_a_pick
     harness do |h|
       h.key("c")
       h.key(:escape)
 
       assert_includes h.text, "Customer: (none)"
-      refute_predicate h.app.shop, :consulting?
-    end
-  end
-
-  def test_picking_while_browsing_reaches_the_app
-    harness do |h|
-      h.key("p")
-      h.key(:enter)
-
-      assert_includes h.text, "Alice (just browsing)"
-      assert_equal :customers, h.app.shop.current_page_name
+      assert_equal :order, h.app.shop.current_page_name
     end
   end
 
