@@ -543,6 +543,48 @@ class TestRepartitionDetach < Minitest::Test
     end
   end
 
+  # E, before A, answers A's n: 1 with an update_context of its own, so
+  # A's delivery resumes and hands A the stale n: 1 after the newer n: 2.
+  def test_sigil_whose_push_is_superseded_mid_delivery_ends_on_the_current_context
+    app = SelfContextApp.new
+    bumper = Probe.new(:e, app.log)
+    bumper.define_singleton_method(:on_update) do |context|
+      super(context)
+      @thaum_app.update_context(n: 2) if context[:n] == 1
+    end
+    app.define_singleton_method(:partition) do
+      vertical do
+        region(height: 1) { bumper }
+        region(height: 1) { @a }
+      end
+    end
+    harness(app) do
+      a_updates = app.log.select { |e| e[0] == :update && e[1] == :a }
+
+      assert_equal [:update, :a, 2], a_updates.last
+    end
+  end
+
+  # E, before A, raises on A's n: 1, so that delivery never reaches A.
+  def test_sigil_whose_push_never_reached_it_gets_it_after_on_mount
+    app = SelfContextApp.new
+    broken = Probe.new(:e, app.log)
+    broken.define_singleton_method(:on_update) { |_| raise "broken" }
+    app.define_singleton_method(:partition) do
+      vertical do
+        region(height: 1) { broken }
+        region(height: 1) { @a }
+      end
+    end
+    capture_io do
+      harness(app) do
+        a_events = app.log.select { |e| e[1] == :a }
+
+        assert_equal [%i[mount a], [:update, :a, 1]], a_events
+      end
+    end
+  end
+
   def test_sigil_mounted_by_repartition_updating_context_from_on_mount_gets_it_once
     app = PairApp.new
     harness(app) do
