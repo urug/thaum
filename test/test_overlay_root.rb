@@ -48,6 +48,79 @@ class TestOverlayRoot < Minitest::Test
     end
   end
 
+  # An Octagram holding the given children side by side.
+  class Row
+    include Thaum::Octagram
+
+    attr_accessor :children
+
+    def initialize(children) = @children = children
+
+    def partition
+      kids = children
+      horizontal { kids.each { |c| region(width: 1) { c } } }
+    end
+  end
+
+  # Two Octagrams on row 0, `left` and `right`, each holding Text children.
+  class TwoRowsOverlay
+    include Thaum::Overlay
+
+    attr_reader :left, :right
+
+    def initialize(left, right)
+      @left  = Row.new(left)
+      @right = Row.new(right)
+    end
+
+    def partition
+      l = left
+      r = right
+      vertical do
+        region(height: 1) do
+          horizontal do
+            region(width: 5) { l }
+            region(width: 5) { r }
+          end
+        end
+        region(height: :fill) { nil }
+      end
+    end
+  end
+
+  # A plain Layout (no handlers) holding the given children side by side.
+  class PlainRow
+    include Thaum::Layout
+
+    attr_accessor :children
+
+    def initialize(children) = @children = children
+
+    def partition
+      kids = children
+      horizontal { kids.each { |c| region(width: 1) { c } } }
+    end
+  end
+
+  # One plain Layout on row 0.
+  class PlainOverlay
+    include Thaum::Overlay
+
+    attr_reader :row
+
+    def initialize(children) = @row = PlainRow.new(children)
+
+    def partition
+      r = row
+      vertical do
+        region(height: 1) { r }
+        region(height: :fill) { nil }
+      end
+    end
+  end
+
+  def letter(char) = Thaum::Text.new(content: char)
+
   def harness(app, &) = Thaum::Test::Harness.run(app, cols: 10, rows: 3, &)
 
   def test_an_overlay_is_its_own_root_and_its_nodes_have_it_as_theirs
@@ -102,6 +175,88 @@ class TestOverlayRoot < Minitest::Test
       h.tick
 
       assert_equal "aaaaaaaaaa\nbbQR bbbbb\ncccccccccc", h.text
+    end
+  end
+
+  def test_a_nested_repartition_inside_an_overlay_updates_the_overlays_leaf_index_and_not_the_apps
+    app = RowsApp.new
+    harness(app) do
+      a = letter("a")
+      b = letter("b")
+      overlay = TwoRowsOverlay.new([a], [])
+      app.thaum_open_overlay(overlay)
+      overlay.right.children = [b]
+      overlay.right.repartition
+
+      assert_equal [a, b], overlay.thaum_leaf_sigils
+      assert_equal app.rows, app.thaum_leaf_sigils
+      assert_same overlay, b.thaum_root
+      assert b.thaum_mounted
+    end
+  end
+
+  def test_a_sigil_moved_between_octagrams_inside_an_overlay_stays_mounted
+    app = RowsApp.new
+    harness(app) do
+      moved = letter("m")
+      overlay = TwoRowsOverlay.new([moved], [])
+      app.thaum_open_overlay(overlay)
+      log = []
+      moved.define_singleton_method(:on_unmount) { log << :unmount }
+      overlay.right.children = [moved]
+      overlay.left.children  = []
+      overlay.right.repartition
+      overlay.left.repartition
+
+      assert_empty log
+      assert moved.thaum_mounted
+      assert_same overlay, moved.thaum_root
+    end
+  end
+
+  def test_a_sigil_repartitioned_out_of_an_overlay_is_detached
+    app = RowsApp.new
+    harness(app) do
+      gone = letter("g")
+      overlay = TwoRowsOverlay.new([gone], [])
+      app.thaum_open_overlay(overlay)
+      overlay.left.children = []
+      overlay.left.repartition
+
+      refute gone.thaum_mounted
+      assert_nil gone.thaum_root
+      assert_empty overlay.thaum_leaf_sigils
+    end
+  end
+
+  def test_an_overlay_repartitioning_itself_keeps_its_leaves_apart_from_the_apps
+    app = RowsApp.new
+    harness(app) do |h|
+      overlay = LabelOverlay.new
+      app.thaum_open_overlay(overlay)
+      overlay.label.content = "QQQ"
+      overlay.repartition
+      h.tick
+
+      assert_equal [overlay.label], overlay.thaum_leaf_sigils
+      assert_equal app.rows, app.thaum_leaf_sigils
+      assert_equal "aaaaaaaaaa\nbbQQQbbbbb\ncccccccccc", h.text
+    end
+  end
+
+  def test_a_plain_layout_inside_an_overlay_can_repartition
+    app = RowsApp.new
+    harness(app) do |h|
+      added = letter("p")
+      overlay = PlainOverlay.new([])
+      app.thaum_open_overlay(overlay)
+      overlay.row.children = [added]
+      overlay.row.repartition
+      h.tick
+
+      assert added.thaum_mounted
+      assert_equal [added], overlay.thaum_leaf_sigils
+      assert_equal "paaaaaaaaa", h.text.lines.first.chomp
     end
   end
 end

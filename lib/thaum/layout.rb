@@ -69,7 +69,7 @@ module Thaum
       return if target.nil? || (is_a?(Octagram) && @thaum_mounted == false)
 
       app = thaum_repartition_app
-      return if thaum_removed_plain_layout?(app)
+      return if thaum_removed_plain_layout?(thaum_root || app)
 
       # A deferred request keeps only an explicit rect: @rect is read when it runs.
       (app || self).serialize_repartition(self, rect) { repartition_pass(app, target) }
@@ -116,11 +116,15 @@ module Thaum
       return false unless new_leaves
 
       new_octagrams = thaum_collect_octagrams
-      # Splice the new subtree into the App's leaf list (focus, hit-testing
+      # The App serializes every repartition and delivers context; the root
+      # (the App, or the overlay this subtree is in) owns the leaf index
+      # and decides what is still in the tree.
+      root = thaum_root || app
+      # Splice the new subtree into the root's leaf list (focus, hit-testing
       # and ancestors' focus_order validation read it).
-      app.thaum_reindex_leaves if app && !app.equal?(self)
+      root.thaum_reindex_leaves if root && !root.equal?(self)
 
-      removed_leaves, removed_octagrams = thaum_left_tree(app, old_leaves - new_leaves, old_octagrams - new_octagrams)
+      removed_leaves, removed_octagrams = thaum_left_tree(root, old_leaves - new_leaves, old_octagrams - new_octagrams)
       # Leaves first, then Octagrams inner before outer (reverse pre-order).
       removed = removed_leaves + removed_octagrams.reverse
 
