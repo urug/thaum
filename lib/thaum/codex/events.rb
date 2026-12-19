@@ -2,6 +2,13 @@
 
 module Thaum
   module Codex
+    # Naming: a request is an imperative with no suffix (TurnTo, Back,
+    # Answer); a notification is past tense with an Event suffix
+    # (TurnedEvent). These are public API, and because Codex is included,
+    # each one hides a same-named top-level constant inside a user's Codex
+    # class (see codex.rb). Don't add more without updating
+    # test/codex/test_constants.rb and the README.
+    #
     # Request events: a page (or chrome) emits these to navigate the
     # innermost enclosing Codex. Thaum::Codex::Navigation builds them for you.
     TurnTo = Event.define(:page, :remember) do
