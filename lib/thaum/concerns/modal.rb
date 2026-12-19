@@ -69,7 +69,7 @@ module Thaum
       # Framework-internal: the run loop's initial focus when App#on_mount
       # opened a modal. Saved (without on_focus) for hide_modal to restore,
       # unless a focus was already saved.
-      def seed_focus_under_modal(sigil)
+      def thaum_seed_focus_under_modal(sigil)
         return if @previous_focus
 
         @previous_focus = sigil
@@ -78,7 +78,7 @@ module Thaum
       # Called by the framework on ResizeEvent after the layout repartitions.
       # Re-centers a default-centered modal on the new terminal dimensions.
       # Modals with explicit x/y stay put.
-      def recompute_modal_rect
+      def thaum_recompute_modal_rect
         return unless @modal_sigil && @modal_centered
 
         @modal_rect = compute_modal_rect(width: @modal_decl_w, height: @modal_decl_h, x: nil, y: nil)

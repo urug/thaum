@@ -87,7 +87,7 @@ module Thaum
       Thaum.safe_invoke("#{self.class} #{event.class.name.split('::').last} request") { handle_request(event) }
     end
 
-    # Framework-internal, asked by App#refocus when the focused Sigil left
+    # Framework-internal, asked by App#thaum_refocus when the focused Sigil left
     # the tree. When it left with one of this Codex's pages and another page
     # is now shown, remember it as the left page's focus and return the
     # shown page's: its remembered Sigil if still there, else its first
@@ -99,7 +99,7 @@ module Thaum
     # but still lists the lost Sigil, which is how the left page is found.
     # It fails only if one Sigil instance is shared by two pages; then the
     # wrong page could claim.
-    def claim_focus(lost)
+    def thaum_claim_focus(lost)
       left  = page_holding(lost) or return
       shown = shown_page_name
       return if shown.nil? || shown == left

@@ -80,7 +80,7 @@ module Thaum
         if (focused = app.focused_sigil)
           Thaum.safe_invoke("#{focused.class}#on_key") { focused.on_key(event) }
         else
-          Thaum.safe_invoke("App#handle_tab_cycle") { app.handle_tab_cycle(event) } if event.key == :tab
+          Thaum.safe_invoke("App#thaum_handle_tab_cycle") { app.thaum_handle_tab_cycle(event) } if event.key == :tab
           Thaum.safe_invoke("App#on_key") { app.on_key(event) }
         end
         true

@@ -82,7 +82,7 @@ module Thaum
         first = Thaum.safe_invoke("App#initial_focus") { @app.initial_focus }
         return unless first
         # A modal opened in App#on_mount holds focus; hide_modal restores this.
-        return @app.seed_focus_under_modal(first) if @app.modal_active?
+        return @app.thaum_seed_focus_under_modal(first) if @app.modal_active?
 
         @app.set_initial_focus(first)
         Thaum.safe_invoke("#{first.class}#on_focus") { first.on_focus }
@@ -109,7 +109,7 @@ module Thaum
         Thaum.safe_invoke("App#repartition") do
           @app.repartition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
         end
-        Thaum.safe_invoke("App#recompute_modal_rect") { @app.recompute_modal_rect }
+        Thaum.safe_invoke("App#thaum_recompute_modal_rect") { @app.thaum_recompute_modal_rect }
       end
 
       def paint_if_dirty

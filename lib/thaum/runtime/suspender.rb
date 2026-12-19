@@ -30,7 +30,7 @@ module Thaum
         Thaum.safe_invoke("App#repartition(resume)") do
           app.repartition(rect: Rect.new(x: 0, y: 0, width: cols, height: rows))
         end
-        Thaum.safe_invoke("App#recompute_modal_rect(resume)") { app.recompute_modal_rect }
+        Thaum.safe_invoke("App#thaum_recompute_modal_rect(resume)") { app.thaum_recompute_modal_rect }
         app.request_render
         [cols, rows, pending]
       end

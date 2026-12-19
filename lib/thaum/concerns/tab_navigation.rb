@@ -14,7 +14,7 @@ module Thaum
       # the inner Octagram as a single unit. The App falls back to the flat
       # focus_next/focus_prev path only when no Octagram boundaries are
       # involved — preserving existing behavior for Octagram-free apps.
-      def handle_tab_cycle(event)
+      def thaum_handle_tab_cycle(event)
         direction = event.shift? ? :prev : :next
         sigil = @focused_sigil
 

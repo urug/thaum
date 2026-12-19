@@ -113,7 +113,7 @@ module Thaum
       return if @modal_sigil && event.is_a?(KeyEvent) && event.key == :tab
 
       if event.is_a?(KeyEvent) && event.key == :tab
-        Thaum.safe_invoke("App#handle_tab_cycle") { handle_tab_cycle(event) }
+        Thaum.safe_invoke("App#thaum_handle_tab_cycle") { thaum_handle_tab_cycle(event) }
       end
 
       Runtime::Dispatch.invoke_handler(target: self, event:, label: "App##{handler_name_for(event)}")

@@ -83,7 +83,7 @@ class TestTabErrors < Minitest::Test
 
       assert_equal [:tab], app.keys
       assert_nil h.focused
-      assert_match(/unhandled exception in App#handle_tab_cycle: RuntimeError: boom in focus_order/, err)
+      assert_match(/unhandled exception in App#thaum_handle_tab_cycle: RuntimeError: boom in focus_order/, err)
     end
   end
 
@@ -108,7 +108,7 @@ class TestTabErrors < Minitest::Test
       assert_equal [:tab], app.keys
       assert_same app.first, h.focused
       assert_equal [:on_focus], app.first.calls
-      assert_match(/unhandled exception in App#handle_tab_cycle: RuntimeError: boom in focus_order/, err)
+      assert_match(/unhandled exception in App#thaum_handle_tab_cycle: RuntimeError: boom in focus_order/, err)
     end
   end
 

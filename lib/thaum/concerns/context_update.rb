@@ -70,7 +70,7 @@ module Thaum
         return unless Lifecycle.mount(node)
 
         thaum_deliver_context(node)
-        focus_after_mount(node) if node.is_a?(Sigil)
+        thaum_focus_after_mount(node) if node.is_a?(Sigil)
       end
 
       # No-op before the first update_context.

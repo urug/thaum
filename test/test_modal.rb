@@ -340,7 +340,7 @@ class TestModal < Minitest::Test
 
     # Simulate the run-loop resize handling.
     app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 100, height: 30))
-    app.recompute_modal_rect
+    app.thaum_recompute_modal_rect
 
     post = app.modal_rect
     assert_equal (100 - 20) / 2, post.x
@@ -354,7 +354,7 @@ class TestModal < Minitest::Test
     app.show_modal(sigil: modal, width: 20, height: 10, x: 3, y: 4)
 
     app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 100, height: 30))
-    app.recompute_modal_rect
+    app.thaum_recompute_modal_rect
 
     post = app.modal_rect
     assert_equal 3, post.x

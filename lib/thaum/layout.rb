@@ -114,7 +114,7 @@ module Thaum
       removed = removed_leaves + removed_octagrams.reverse
 
       # Blur a removed focused Sigil before it unmounts; refocus after mounts.
-      lost = app&.release_focus(removed: removed_leaves)
+      lost = app&.thaum_release_focus(removed: removed_leaves)
 
       # Fire on_unmount for removed Sigils and Octagrams (a removed
       # Octagram's descendants included), cancel their timers and reset
@@ -135,7 +135,7 @@ module Thaum
         added.each { |node| Lifecycle.mount(node) }
       end
 
-      Thaum.safe_invoke("App#refocus") { app&.refocus(lost:, removed: removed_leaves, order_before:) }
+      Thaum.safe_invoke("App#thaum_refocus") { app&.thaum_refocus(lost:, removed: removed_leaves, order_before:) }
 
       # Re-validate focus_order after structural change, from the App when
       # known: an ancestor's focus_order covers this subtree too.
