@@ -26,6 +26,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pointer capture for mouse drags (see Upgrading). `Sigil#mouse_captured?` is true from a `:press` dispatched to the Sigil until its `:release`, and false once the capture is cancelled. A Sigil that leaves the tree mid-drag loses the capture without an `on_mouse_leave`. `:move` and `:scroll` are still routed by position during a capture.
 - `TextArea` scrolls while a selection drag is held above or below it, even with the pointer standing still. Each step (`TextArea::AUTO_SCROLL_INTERVAL`, 0.05s, at most one per tick) moves the cursor as many rows as the pointer is past the edge, so dragging farther scrolls faster. It stops when the drag comes back inside, on release, and when the capture ends. This replaces 0.4.0's "a drag that leaves the TextArea stops at its edge". Each step keeps the pointer's column, so with `wrap: :none` a hold past a corner also scrolls sideways. A drag past only the left or right edge scrolls only when the pointer moves.
 
+### Fixed
+
+- An Octagram that emits a `TickEvent` or `ResizeEvent` now logs the "dropping" warning through the log sink at WARN, as a Sigil does. It used to print to stderr, behind the alternate screen where nobody saw it.
+
 ## [0.4.0] - 2026-12-18
 
 ### Upgrading from 0.3

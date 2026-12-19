@@ -100,4 +100,33 @@ class TestLogRouting < Minitest::Test
 
     assert_match(/WARN  dropping Thaum::TickEvent/, sink.lines.first)
   end
+
+  class TickOctagram
+    include Thaum::Octagram
+
+    def initialize(child:) = @child = child
+    def partition = vertical { region(height: :fill) { @child } }
+  end
+
+  class TickOctagramApp
+    include Thaum::App
+
+    attr_reader :oct
+
+    def initialize = @oct = TickOctagram.new(child: TickSigil.new)
+    def partition = vertical { region(height: :fill) { @oct } }
+    def on_event(_event); end
+  end
+
+  def test_octagram_emit_guard_warning_routes_to_sink_at_warn
+    app = TickOctagramApp.new
+    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    app.wire_sigils
+
+    Thaum::Log.sink = (sink = RecordingSink.new)
+    _out, err = capture_io { app.oct.emit(Thaum::ResizeEvent.new(width: 80, height: 24)) }
+
+    assert_match(/WARN  dropping Thaum::ResizeEvent from .*TickOctagram/, sink.lines.first)
+    assert_empty err, "the warning goes to the log, not stderr behind the alternate screen"
+  end
 end
