@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-18
+
+### Upgrading from 0.3
+
+- `TreeView` caches its visible rows. After changing a Node's `children` in place, or reordering `roots` in place, call `tree.invalidate_rows`; in 0.3.0 the next render picked the change up on its own. Expand, collapse, `current=` and the new `roots=` already do it for you.
+- `Panel::WEIGHTS` is gone; the glyphs live in `Canvas::BORDERS`. `Panel.new(weight:)`, `Panel#weight` and `Canvas#border(style: :single / :thick)` still work but warn once: rename to `style:`, `#style`, `:light` and `:heavy`.
+- Some border glyphs change, so snapshot tests of apps that join Panels or cross lines of different weights need regenerating: one Panel over two draws `┬` instead of `┼`, Panels of different styles draw each neighbor's arms in its own style, and heavy lines crossing double ones merge into one glyph instead of keeping the last one drawn.
+- The mouse wheel over a `TextArea` scrolls it and no longer bubbles to its parent.
+- A tab pasted into a `TextArea` becomes spaces up to the next tab stop (`tab_width:`, default 4) instead of a single space.
+
 ### Added
 
 - `Panel#abutting(side)` returns the other Panels mounted in the same App whose rect touches that side and shares some of its length, joined or not. `Panel#neighbors(side)` returns the ones among them that join back across it (`join: :bottom` above a `join: :top` Panel). Both read the live tree, so a Panel that `repartition` removed never counts, and both return `[]` before the Panel has an App and a rect.
