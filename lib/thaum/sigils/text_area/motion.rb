@@ -3,14 +3,22 @@
 module Thaum
   class TextArea
     # Cursor movement for the movement keys: by cluster, by word (Ctrl or
-    # Alt with Left/Right), by visual row, Home/End and the ends of the text.
+    # Alt with Left/Right, or Alt-B/Alt-F), by visual row, Home/End and the
+    # ends of the text.
     # None of it touches the text, the selection or the view; Selection#move
-    # and render handle those.
+    # (which Alt-B/Alt-F go through) and render handle those.
     #
     # Reads TextArea's @lines, @row, @col, @goal, @page and its visual-row
     # mapping.
     module Motion
       EMOJI = /\p{Extended_Pictographic}|[\u{FE0F}\u{20E3}]/
+
+      # Readline's word back/forward, which macOS terminals without "Option
+      # as Meta" send for Option-Left/Right, as the arrow they stand for.
+      # Only lowercase: the parser reports Alt-Shift-B as "B" with no shift
+      # flag, and readline has no selecting word motion for a terminal to map
+      # Option-Shift-arrow to, so an uppercase one is an app shortcut.
+      ALT_WORD_ARROWS = { "b" => :left, "f" => :right }.freeze
 
       private
 
@@ -28,6 +36,14 @@ module Thaum
       end
 
       def word_key?(event) = event.ctrl? || event.alt?
+
+      # Alt-B/Alt-F with no other modifier, moved as the Alt-arrow they stand
+      # for, so a selection and the view behave as for Ctrl/Alt-Left/Right.
+      # nil for any other key.
+      def move_by_word(event)
+        arrow = ALT_WORD_ARROWS[event.key] if event.alt? && !event.ctrl? && !event.shift?
+        move(event.with(key: arrow)) if arrow
+      end
 
       # A word is a run of letters, digits, underscores and marks; everything
       # else (spaces, punctuation, emoji, line breaks) is between words. An

@@ -110,6 +110,42 @@ class TestTextAreaWords < Minitest::Test
     assert_equal [0, 7], press(a, alt(:right)).cursor
   end
 
+  # macOS Option-Left/Right without "Option as Meta" arrive as ESC b / ESC f.
+  def test_alt_b_and_alt_f_move_by_word_and_are_consumed
+    a = area(value: "foo bar")
+    emitted = recording_emits(a)
+    assert_equal [0, 4], press(a, alt("b")).cursor
+    assert_equal [0, 0], press(a, alt("b")).cursor
+    assert_equal [0, 3], press(a, alt("f")).cursor
+    assert_equal [0, 7], press(a, alt("f")).cursor
+    assert_equal "foo bar", a.value
+    assert_empty emitted
+  end
+
+  def test_alt_b_drops_the_selection_and_moves_like_ctrl_left
+    a = press(area(value: "foo bar"), key(:left, shift: true), key(:left, shift: true), alt("b"))
+    assert_nil a.selection
+    assert_equal [0, 4], a.cursor
+  end
+
+  def test_alt_b_and_alt_f_parse_from_the_terminal_and_move_by_word
+    a = area(value: "foo bar")
+    Thaum::Input::Parser.new.parse("\eb\eb\ef").each { |e| a.on_key(e) }
+    assert_equal [0, 3], a.cursor
+  end
+
+  # The parser reports Option-Shift-B as "B" with no shift flag, so it can't
+  # be told from a deliberate Alt-Shift-B shortcut: it bubbles, unclaimed.
+  def test_uppercase_alt_b_and_alt_f_and_ctrl_alt_variants_still_bubble
+    keys = [alt("B"), alt("F"), alt("b", ctrl: true), alt("f", ctrl: true)]
+    a = area(value: "foo bar")
+    emitted = recording_emits(a)
+    press(a, *keys)
+    assert_equal keys, emitted
+    assert_equal [0, 7], a.cursor
+    assert_nil a.selection
+  end
+
   def test_punctuation_separates_words
     a = start(area(value: "foo.bar(baz)"))
     assert_equal [0, 3], press(a, ctrl(:right)).cursor
