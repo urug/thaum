@@ -70,6 +70,58 @@ class TestLogViewSigil < Minitest::Test
     assert_equal 2, view.size
   end
 
+  def test_runs_whose_first_style_is_nil_are_one_line
+    runs = [["INFO ", nil], ["disk full", Style.new(fg: :red)]]
+    view = Thaum::LogView.new
+    view.append(runs)
+
+    assert_equal 1, view.size
+    assert_equal runs, view.lines.first.content
+  end
+
+  def test_runs_whose_first_style_is_a_theme_token_are_one_line
+    runs = [["WARN ", :warning_fg], ["slow", nil]]
+    view = Thaum::LogView.new
+    view.append(runs)
+
+    assert_equal 1, view.size
+    assert_equal runs, view.lines.first.content
+  end
+
+  def test_an_array_of_string_arrays_is_still_several_lines
+    view = Thaum::LogView.new
+    view.append([%w[a b], ["c"]])
+
+    assert_equal %w[a b c], view.lines.map(&:content)
+  end
+
+  def test_rejects_a_run_style_that_is_not_a_style_or_a_theme_token
+    view = Thaum::LogView.new
+
+    error = assert_raises(ArgumentError) { view.append([["a", nil], ["b", :not_a_theme_field]]) }
+    assert_match(/\ALogView run style: must be nil, a Rendering::Style or a Theme token \(.*error_fg.*\), got :not_a/,
+                 error.message)
+    assert_equal 0, view.size
+  end
+
+  def test_rejects_runs_mixed_with_plain_lines
+    view = Thaum::LogView.new
+
+    error = assert_raises(ArgumentError) { view.append([["a", Style.new], "plain"]) }
+    assert_match(/LogView append: .*runs/, error.message)
+    assert_equal 0, view.size
+  end
+
+  def test_rejects_malformed_runs_instead_of_splitting_them_into_lines
+    view = Thaum::LogView.new
+
+    [[["a", Style.new, "extra"]], [[123, :warning_fg]], ["a", Style.new(fg: :red)], ["x", :error_fg]].each do |input|
+      error = assert_raises(ArgumentError, input.inspect) { view.append(input) }
+      assert_match(/LogView append: .*runs/, error.message)
+    end
+    assert_equal 0, view.size
+  end
+
   def test_append_requests_a_render
     app = Minitest::Mock.new
     app.expect(:request_render, nil)
@@ -342,6 +394,24 @@ class TestLogViewSigil < Minitest::Test
     render(view)
 
     assert_equal theme.bg, @buffer.cell(x: 0, y: 0).style.bg
+  end
+
+  def test_a_theme_token_run_is_resolved_against_the_current_theme
+    view = Thaum::LogView.new
+    view.append([["!", :error_fg], ["ok", nil]])
+    render(view)
+
+    assert_equal theme.error_fg, @buffer.cell(x: 0, y: 0).style.fg
+    assert_equal theme.fg, @buffer.cell(x: 1, y: 0).style.fg
+    assert_equal theme.bg, @buffer.cell(x: 1, y: 0).style.bg
+
+    other = Thaum::Themes::NORD
+    @buffer = Thaum::Rendering::Buffer.new(width: 20, height: 3)
+    view.render(canvas: Thaum::Rendering::Canvas.new(buffer: @buffer,
+                                                     rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 3)),
+                theme: other)
+
+    assert_equal other.error_fg, @buffer.cell(x: 0, y: 0).style.fg
   end
 
   def test_paused_marker_is_highlighted_so_it_shows_without_color

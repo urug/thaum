@@ -211,7 +211,8 @@ token or a raw color. A token is a Symbol naming a `Theme` member, such as
 render, so switching themes recolors them. A raw color is a `"#rrggbb"` String
 or a `["#rrggbb", :ansi_name]` pair, where the ANSI name is used at 16 colors.
 `LogView#append(style:)` takes a `Rendering::Style`, or a token used as the
-foreground. A Text over a colored surface can match it with `bg:` (e.g.
+foreground, and so does each run of a styled line
+(`append([["WARN ", :warning_fg], ["slow", nil]])`). A Text over a colored surface can match it with `bg:` (e.g.
 `Text.new(content: "Ready", bg: :bar_bg)`), and `fg:` sets its text color;
 `fg: :bar_fg` is the color `StatusBar` and `Tabs` use for text on `bar_bg`.
 A theme that doesn't set `bar_fg` gets its `fg`.
