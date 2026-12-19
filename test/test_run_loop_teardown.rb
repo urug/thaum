@@ -64,7 +64,7 @@ class TestRunLoopTeardown < Minitest::Test
   def run_loop(reader:)
     Thaum::Terminal.stub(:new, @terminal) do
       Thaum::Runtime.stub(:new, FakeRuntime.new) do
-        Thaum::InputReader.stub(:new, reader) do
+        Thaum::Input::Reader.stub(:new, reader) do
           Thaum::RunLoop.run(app: Object.new, tick: 60)
         end
       end

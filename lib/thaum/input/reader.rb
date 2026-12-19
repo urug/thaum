@@ -1,0 +1,165 @@
+# frozen_string_literal: true
+
+module Thaum
+  module Input
+    # Reads raw bytes from an input stream in a background thread and pushes KeyEvents onto a queue.
+    class Reader
+      ESCAPE_TIMEOUT = 0.05 # seconds to wait after a bare \e before treating it as Escape
+      MAX_ESCAPE_EXTENDS = 4 # cap extend reads so malformed input can't hang the reader
+      # Seconds of silence after which an open bracketed paste is ended without
+      # its \e[201~. See #run.
+      PASTE_IDLE_TIMEOUT = 1.0
+
+      ESC = "\e"
+      CSI_INTRO   = 0x5b  # '[' — Control Sequence Introducer
+      SS3_INTRO   = 0x4f  # 'O' — Single Shift 3
+      OSC_INTRO   = 0x5d  # ']' — Operating System Command
+      SGR_MOUSE_MARKER = 0x3c # '<' — SGR mouse introducer
+      CSI_FINAL_RANGE  = 0x40..0x7e # any byte in this range terminates a CSI
+      SGR_MOUSE_FINAL  = [0x4d, 0x6d].freeze # 'M' / 'm' terminate an SGR mouse sequence
+      # Requires the leading digit of a numbered OSC reply, so a plain Alt-] isn't delayed.
+      UNTERMINATED_OSC = /\A\e\]\d[^\x00-\x1f]*\z/
+
+      def initialize(input:, queue:, parser: Parser.new, paste_idle_timeout: PASTE_IDLE_TIMEOUT)
+        @input  = input
+        @queue  = queue
+        @parser = parser
+        @paste_idle_timeout = paste_idle_timeout
+        @thread = nil
+        @carry  = "".b # partial UTF-8 character held back from the previous read
+      end
+
+      def start
+        @thread = Thread.new { run }
+      end
+
+      def stop
+        return unless @thread
+
+        # Give the thread a moment to finish on its own (e.g. input already closed).
+        # If it's still blocked in readpartial, interrupt it so stop doesn't wait out
+        # the full join timeout (~1s) on every quit.
+        @thread.kill unless @thread.join(0.1)
+        @thread.join(1)
+        @thread = nil
+      end
+
+      def alive?
+        @thread&.alive? || false
+      end
+
+      private
+
+      def run
+        loop do
+          if paste_idle?
+            push(@parser.parse(take_carry) + @parser.end_paste)
+            next
+          end
+
+          push(@parser.parse(read_chunk))
+        end
+      rescue IOError
+        # input closed — deliver a paste still open at EOF, then exit cleanly
+        push(@parser.parse(take_carry) + @parser.end_paste)
+      end
+
+      def push(events) = events.each { |event| @queue.push(event) }
+
+      # An open bracketed paste with no bytes for @paste_idle_timeout is ended
+      # without its \e[201~. A terminal that never sends the terminator would
+      # otherwise keep the parser in paste mode for good, and in raw mode Ctrl-C
+      # (\x03) and Ctrl-Z (\x1a) are plain bytes it would swallow as paste text,
+      # so the user could neither quit nor suspend.
+      def paste_idle?
+        @parser.paste_pending? && !@input.wait_readable(@paste_idle_timeout)
+      end
+
+      def take_carry
+        carry = @carry
+        @carry = "".b
+        carry
+      end
+
+      def read_chunk
+        bytes = @carry + @input.readpartial(1024)
+        # The chunk may end in the middle of an escape sequence (a bare ESC, or
+        # an in-progress CSI/SS3/mouse sequence whose final byte hasn't arrived)
+        # or in the middle of a multibyte UTF-8 character. Extend the read while
+        # that's the case and more bytes are available, bounded by MAX_ESCAPE_EXTENDS
+        # so malformed input can't hang the reader.
+        # A genuinely-bare ESC keypress resolves to :escape once wait_readable
+        # times out (no more bytes) and we return what we have.
+        extends = 0
+        while pending?(bytes) && extends < MAX_ESCAPE_EXTENDS && @input.wait_readable(ESCAPE_TIMEOUT)
+          bytes += @input.readpartial(1024)
+          extends += 1
+        end
+        hold_back_partial_char(bytes)
+      end
+
+      # If the extends ran out with a character still split, keep its bytes
+      # (and an Alt-prefix ESC right before it) for the next read rather than
+      # letting the parser drop them as invalid.
+      def hold_back_partial_char(bytes)
+        cut = GroundKeys.incomplete_utf8_start(bytes)
+        @carry = "".b
+        return bytes unless cut
+
+        cut -= 1 if cut.positive? && bytes.getbyte(cut - 1) == ESC.ord
+        @carry = bytes.byteslice(cut, bytes.bytesize - cut)
+        bytes.byteslice(0, cut)
+      end
+
+      def pending?(bytes) = pending_escape?(bytes) || GroundKeys.incomplete_utf8_tail?(bytes)
+
+      # True when `bytes` ends with an incomplete escape sequence — a trailing
+      # ESC that the parser cannot yet dispatch as a complete sequence. Covers
+      # the forms the parser recognizes: CSI (\e[ … final byte 0x40–0x7e,
+      # with SGR mouse \e[< … terminated by M/m), SS3 (\eO needs one more byte),
+      # OSC (\e] … BEL or ST), and a lone trailing ESC. A complete
+      # bracketed-paste START (\e[200~) is NOT pending — paste accumulation is
+      # handled statefully by the parser.
+      def pending_escape?(bytes)
+        esc = bytes.byterindex(ESC)
+        return false if esc.nil?
+
+        # A complete bracketed-paste START (\e[200~) is treated as a normal,
+        # dispatchable CSI here (its '~' is a CSI final byte), so it is NOT
+        # pending — the parser takes over paste accumulation statefully. A
+        # *partial* marker (e.g. \e[2 / \e[200) is an incomplete CSI and stays
+        # pending so we keep reading until the '~' arrives.
+        tail = bytes.byteslice(esc, bytes.bytesize - esc)
+        incomplete_escape_tail?(tail)
+      end
+
+      # `tail` starts at an ESC byte. Returns true if it is NOT yet a complete,
+      # dispatchable escape sequence.
+      def incomplete_escape_tail?(tail)
+        return true if tail.bytesize == 1 # lone trailing ESC
+
+        case tail.getbyte(1)
+        when CSI_INTRO then incomplete_csi_tail?(tail)
+        when SS3_INTRO then tail.bytesize < 3 # \eO needs exactly one more byte
+        when OSC_INTRO then tail.b.match?(UNTERMINATED_OSC)
+        else false # \e + ground key (Alt+key); a split multibyte key is caught by GroundKeys.incomplete_utf8_tail?
+        end
+      end
+
+      # `tail` begins with \e[. SGR mouse (\e[<) terminates on M/m; a plain CSI
+      # terminates on any byte in 0x40–0x7e. Incomplete until that final byte.
+      def incomplete_csi_tail?(tail)
+        return true if ["\e[", "\e[["].include?(tail) # "\e[[" is a Linux console F1-F5 missing its last byte
+
+        sgr = tail.getbyte(2) == SGR_MOUSE_MARKER
+        body_start = sgr ? 3 : 2
+        body = tail.byteslice(body_start, tail.bytesize - body_start)
+        body.each_byte.none? { |b| csi_final?(b, sgr: sgr) }
+      end
+
+      def csi_final?(byte, sgr:)
+        sgr ? SGR_MOUSE_FINAL.include?(byte) : CSI_FINAL_RANGE.cover?(byte)
+      end
+    end
+  end
+end

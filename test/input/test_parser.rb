@@ -2,9 +2,9 @@
 
 require "test_helper"
 
-class TestEscapeParser < Minitest::Test
+class TestInputParser < Minitest::Test
   def parse(bytes)
-    Thaum::EscapeParser.parse(bytes)
+    Thaum::Input::Parser.parse(bytes)
   end
 
   def key(k:, ctrl: false, alt: false, shift: false)
@@ -383,7 +383,7 @@ class TestEscapeParser < Minitest::Test
   end
 
   def test_paste_spanning_two_parse_calls
-    parser = Thaum::EscapeParser.new
+    parser = Thaum::Input::Parser.new
     first  = parser.parse("\e[200~hel")
     second = parser.parse("lo\e[201~done")
     assert_equal [], first, "no events while paste body is incomplete"
@@ -415,7 +415,7 @@ class TestEscapeParser < Minitest::Test
   end
 
   def test_paste_multibyte_char_split_across_reads_is_reassembled
-    parser = Thaum::EscapeParser.new
+    parser = Thaum::Input::Parser.new
     assert_equal [], parser.parse("\e[200~caf\xC3".b)
     event = parser.parse("\xA9\e[201~".b).first
     assert_equal "café", event.text
@@ -430,14 +430,14 @@ class TestEscapeParser < Minitest::Test
   end
 
   # --- Paste markers split across parse() calls ---
-  # The InputReader only hides a split marker when the rest arrives within
+  # The Reader only hides a split marker when the rest arrives within
   # ESCAPE_TIMEOUT; on a slow link the parser sees the halves in separate calls.
 
   def test_paste_end_marker_split_at_every_offset
-    (1...Thaum::EscapeParser::PASTE_END.bytesize).each do |cut|
-      head = Thaum::EscapeParser::PASTE_END.byteslice(0, cut)
-      tail = Thaum::EscapeParser::PASTE_END.byteslice(cut..)
-      parser = Thaum::EscapeParser.new
+    (1...Thaum::Input::Parser::PASTE_END.bytesize).each do |cut|
+      head = Thaum::Input::Parser::PASTE_END.byteslice(0, cut)
+      tail = Thaum::Input::Parser::PASTE_END.byteslice(cut..)
+      parser = Thaum::Input::Parser.new
       first = parser.parse("\e[200~abc#{head}")
       second = parser.parse("#{tail}xy")
       assert_equal [], first, "cut=#{cut}: nothing emitted before the marker completes"
@@ -446,13 +446,13 @@ class TestEscapeParser < Minitest::Test
   end
 
   def test_paste_end_marker_split_one_byte_per_call
-    parser = Thaum::EscapeParser.new
-    events = ["\e[200~ab", *Thaum::EscapeParser::PASTE_END.chars, "\r"].flat_map { |c| parser.parse(c) }
+    parser = Thaum::Input::Parser.new
+    events = ["\e[200~ab", *Thaum::Input::Parser::PASTE_END.chars, "\r"].flat_map { |c| parser.parse(c) }
     assert_equal [paste("ab"), key(k: :enter)], events
   end
 
   def test_partial_end_marker_that_does_not_complete_stays_in_the_paste
-    parser = Thaum::EscapeParser.new
+    parser = Thaum::Input::Parser.new
     assert_equal [], parser.parse("\e[200~a\e[20")
     assert_equal [paste("a\e[20x")], parser.parse("x\e[201~")
   end
@@ -470,8 +470,8 @@ class TestEscapeParser < Minitest::Test
   # would otherwise submit a form or dismiss a modal).
 
   def test_oversized_paste_is_flushed_and_stays_in_paste_mode
-    max = Thaum::EscapeParser::MAX_PASTE_BYTES
-    parser = Thaum::EscapeParser.new
+    max = Thaum::Input::Parser::MAX_PASTE_BYTES
+    parser = Thaum::Input::Parser.new
     events = parser.parse("\e[200~#{'x' * (max + 10)}".b)
     assert_equal 1, events.size, "paste flushed once it exceeds the cap"
     assert_instance_of Thaum::PasteEvent, events.first
@@ -481,8 +481,8 @@ class TestEscapeParser < Minitest::Test
   end
 
   def test_oversized_paste_flushed_across_reads
-    max = Thaum::EscapeParser::MAX_PASTE_BYTES
-    parser = Thaum::EscapeParser.new
+    max = Thaum::Input::Parser::MAX_PASTE_BYTES
+    parser = Thaum::Input::Parser.new
     assert_equal [], parser.parse("\e[200~#{'x' * (max - 1)}".b)
     events = parser.parse("yyyy".b)
     assert_equal 1, events.size
@@ -491,25 +491,25 @@ class TestEscapeParser < Minitest::Test
   end
 
   def test_oversized_flush_keeps_a_split_end_marker
-    max = Thaum::EscapeParser::MAX_PASTE_BYTES
-    parser = Thaum::EscapeParser.new
+    max = Thaum::Input::Parser::MAX_PASTE_BYTES
+    parser = Thaum::Input::Parser.new
     events = parser.parse("\e[200~#{'x' * max}\e[20".b)
     assert_equal [paste("x" * max)], events
     assert_equal [key(k: "z")], parser.parse("1~z")
   end
 
   def test_oversized_flush_keeps_a_split_utf8_character
-    max = Thaum::EscapeParser::MAX_PASTE_BYTES
-    parser = Thaum::EscapeParser.new
+    max = Thaum::Input::Parser::MAX_PASTE_BYTES
+    parser = Thaum::Input::Parser.new
     events = parser.parse("\e[200~#{'x' * max}\xC3".b)
     assert_equal [paste("x" * max)], events
     assert_equal [paste("\u00e9")], parser.parse("\xA9\e[201~".b)
   end
 
-  # --- Ending a paste early (InputReader's idle timeout) ---
+  # --- Ending a paste early (Reader's idle timeout) ---
 
   def test_end_paste_flushes_and_leaves_paste_mode
-    parser = Thaum::EscapeParser.new
+    parser = Thaum::Input::Parser.new
     assert_equal [], parser.parse("\e[200~abc")
     assert parser.paste_pending?
     assert_equal [paste("abc")], parser.end_paste
@@ -518,26 +518,26 @@ class TestEscapeParser < Minitest::Test
   end
 
   def test_end_paste_emits_held_partial_marker_as_text
-    parser = Thaum::EscapeParser.new
+    parser = Thaum::Input::Parser.new
     parser.parse("\e[200~a\e[20")
     assert_equal [paste("a\e[20")], parser.end_paste
   end
 
   def test_end_paste_after_oversized_flush_with_nothing_buffered_emits_nothing
-    parser = Thaum::EscapeParser.new
-    parser.parse("\e[200~#{'x' * Thaum::EscapeParser::MAX_PASTE_BYTES}".b)
+    parser = Thaum::Input::Parser.new
+    parser.parse("\e[200~#{'x' * Thaum::Input::Parser::MAX_PASTE_BYTES}".b)
     assert_equal [], parser.end_paste
     refute parser.paste_pending?
   end
 
   def test_end_paste_outside_a_paste_is_a_noop
-    parser = Thaum::EscapeParser.new
+    parser = Thaum::Input::Parser.new
     refute parser.paste_pending?
     assert_equal [], parser.end_paste
   end
 
   def test_late_paste_end_after_end_paste_is_dropped
-    parser = Thaum::EscapeParser.new
+    parser = Thaum::Input::Parser.new
     parser.parse("\e[200~abc")
     parser.end_paste
     assert_equal [key(k: "d")], parser.parse("d\e[201~")

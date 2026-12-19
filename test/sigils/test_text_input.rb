@@ -283,7 +283,7 @@ class TestTextInputWidget < Minitest::Test
     # End to end from raw terminal bytes: the harness's #paste builds a
     # UTF-8 PasteEvent directly and would bypass the parser's decoding.
     i = Thaum::TextInput.new(value: "naïve ")
-    event = Thaum::EscapeParser.parse("\e[200~caf\xC3\xA9\e[201~".b).first
+    event = Thaum::Input::Parser.parse("\e[200~caf\xC3\xA9\e[201~".b).first
     i.on_paste(event)
     assert_equal "naïve café", i.value
     assert_equal 10, i.cursor
