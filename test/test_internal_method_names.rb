@@ -10,7 +10,8 @@ require "test_helper"
 #
 # A new method failing here: if users are meant to call or override it, add
 # it to PUBLIC (and document it); otherwise prefix it with thaum_ or make it
-# private.
+# private. The check is exact, so dropping or renaming a public method fails
+# too: that is an API change, and belongs under Upgrading in the CHANGELOG.
 class TestInternalMethodNames < Minitest::Test
   PUBLIC = {
     Thaum::App => %i[
