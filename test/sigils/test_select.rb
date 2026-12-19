@@ -120,4 +120,109 @@ class TestSelectWidget < Minitest::Test
     assert_equal "0", buffer.row_text(y: 0).strip
     assert_equal "4", buffer.row_text(y: 4).strip
   end
+  # --- Shrinking items ---
+
+  def key(name) = Thaum::KeyEvent.new(key: name)
+
+  def capture_emits(sigil)
+    emitted = []
+    sigil.define_singleton_method(:emit) { |e| emitted << e }
+    emitted
+  end
+
+  def test_constructor_clamps_cursor_past_end
+    s = Thaum::Select.new(items: %w[a b c], cursor: 9)
+    assert_equal 2, s.cursor
+    assert_equal "c", s.current
+  end
+
+  def test_constructor_clamps_negative_cursor
+    s = Thaum::Select.new(items: %w[a b c], cursor: -1)
+    assert_equal 0, s.cursor
+    assert_equal "a", s.current
+  end
+
+  def test_constructor_with_empty_items_and_cursor_does_not_raise
+    s = Thaum::Select.new(items: [], cursor: 3)
+    assert_equal 0, s.cursor
+    assert_nil s.current
+  end
+
+  def test_items_writer_replaces_items_and_clamps_cursor
+    s = Thaum::Select.new(items: (1..8).map(&:to_s), cursor: 7)
+    s.items = %w[x y]
+    assert_equal %w[x y], s.items
+    assert_equal 1, s.cursor
+    assert_equal "y", s.current
+  end
+
+  def test_items_writer_keeps_cursor_in_range
+    s = Thaum::Select.new(items: %w[a b c], cursor: 1)
+    s.items = %w[d e f g]
+    assert_equal 1, s.cursor
+  end
+
+  def test_items_writer_to_empty_does_not_raise
+    s = Thaum::Select.new(items: %w[a b c], cursor: 2)
+    s.items = []
+    assert_equal 0, s.cursor
+    assert_nil s.current
+    emitted = capture_emits(s)
+    s.on_key(key(:enter))
+    assert_empty emitted
+    s.render(canvas: canvas, theme: theme)
+  end
+
+  def test_items_writer_requests_render
+    s = Thaum::Select.new(items: %w[a b c])
+    renders = 0
+    s.define_singleton_method(:request_render) { renders += 1 }
+    s.items = %w[d]
+    assert_equal 1, renders
+  end
+
+  def test_in_place_shrink_clamps_cursor_for_enter
+    s = Thaum::Select.new(items: (1..8).map(&:to_s))
+    7.times { s.on_key(key(:down)) }
+    s.items.replace(%w[x y])
+    emitted = capture_emits(s)
+    s.on_key(key(:enter))
+    assert_equal 1, emitted.first.index
+    assert_equal "y", emitted.first.item
+  end
+
+  def test_in_place_shrink_clamps_cursor_for_navigation
+    s = Thaum::Select.new(items: (1..8).map(&:to_s))
+    7.times { s.on_key(key(:down)) }
+    s.items.replace(%w[x y])
+    s.on_key(key(:up))
+    assert_equal 0, s.cursor
+    assert_equal "x", s.current
+  end
+
+  def test_in_place_shrink_renders_items_and_highlights_cursor
+    s = Thaum::Select.new(items: (0..9).map(&:to_s), cursor: 9)
+    s.items.replace(%w[x y])
+    s.render(canvas: canvas, theme: theme)
+    assert_equal "x", buffer.row_text(y: 0).strip
+    assert_equal "y", buffer.row_text(y: 1).strip
+    assert_equal theme.selection, buffer.cell(x: 0, y: 1).style.bg
+  end
+
+  def test_in_place_shrink_to_empty_does_not_emit
+    s = Thaum::Select.new(items: %w[a b c], cursor: 2)
+    s.items.clear
+    emitted = capture_emits(s)
+    s.on_key(key(:enter))
+    assert_empty emitted
+    assert_nil s.current
+  end
+
+  def test_cursor_stays_where_drawn_when_items_grow_back
+    s = Thaum::Select.new(items: (0..9).map(&:to_s), cursor: 9)
+    s.items.replace(%w[x y])
+    s.render(canvas: canvas, theme: theme)
+    s.items.replace((0..9).map(&:to_s))
+    assert_equal 1, s.cursor
+  end
 end
