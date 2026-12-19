@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Upgrading from 0.5
+
+- `Seq::FG`, `Seq::BG`, `Seq.color`, `Seq.truecolor`, `Seq::CELL_MOTION_ON` and `Seq::CELL_MOTION_OFF` are gone, with no alias. Thaum never used them, and none was documented, but code that read them raises `NameError` or `NoMethodError`. For a color escape, call `Thaum::Rendering::Color.to_escape(color, capability:, base: 38)` (`base: 48` for background), which takes an ANSI name such as `:red` or `:default`, or a `"#rrggbb"` hex, and degrades it to the terminal's capability; `Rendering::Color.detect(ENV)` gives the `capability:`. For the bare SGR code, `Seq::FG[:red]` is now `Rendering::Color::ANSI_16[:red][:fg]` (and `[:bg]` for `BG`). `ANSI_16` has no `:default` entry: that code is 39 for foreground and 49 for background. For button-held mouse motion, write `"\e[?1002h"` and `"\e[?1002l"` yourself.
+
 ### Fixed
 
 - `Layout#horizontal` and `#vertical` no longer give the last `:fill` region space the parent doesn't have. When fixed and percentage regions already overflowed the parent, the last fill could get a few columns or rows past the parent's edge: with width 80 and widths `[81, :fill, :fill, :fill]`, the last fill was 1 column wide, and with 4 fills it was 2. Every fill is now 0 there, unless its `min:` raises it.
