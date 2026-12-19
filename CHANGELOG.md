@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `on_mouse_leave` still fires when a captured drag crosses out of its Sigil, but no other Sigil gets hover or `on_mouse_leave` until the release. A capture that ends without a release calls `on_mouse_leave` if the Sigil hadn't had one. That happens when a modal opens, or when a `:move` or a second `:press` shows the release was lost. A second button pressed during a drag counts as a second `:press`. A modal that closes mid-drag, or a Sigil that leaves the tree, hears no `on_mouse_leave`: unmount resets it. Either way the rest of that drag is dropped.
 - `Button` ignores a `:drag` or `:release` outside its rect: no hover, no click.
 - `Thaum::Color` is now `Thaum::Rendering::Color`, next to the rest of the drawing code. The old name still works but warns once: rename it.
+- Solarized Light draws `StatusBar` labels and inactive `Tabs` in the new `bar_fg`, `#073642` (base02), which is darker than its `fg`. Snapshot tests of apps on that theme need regenerating. The other built-in themes and custom themes render as before (see Added).
+- `Thaum::DISPLAY_WIDTH_OPTIONS` and `Thaum.library_width` are gone, with no alias: they are private to `Thaum::Rendering::Glyphs` now. Neither was documented, but code that read them raises `NameError` or `NoMethodError`. For the same width, call `Unicode::DisplayWidth.of(str, ambiguous: 1, emoji: false)`.
 
 ### Added
 
