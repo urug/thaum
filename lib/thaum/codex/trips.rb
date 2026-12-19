@@ -12,6 +12,7 @@ module Thaum
         # Consulted the page it was on: no turn there, none back.
         def in_place? = from == page
       end
+      private_constant :Trip
 
       # Go to `page`, and come back here with the value it answers. Returns
       # the page's name, or nil when consulting the current page in place.
@@ -69,5 +70,6 @@ module Thaum
         end
       end
     end
+    private_constant :Trips
   end
 end
