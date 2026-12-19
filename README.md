@@ -191,7 +191,9 @@ render, so switching themes recolors them. A raw color is a `"#rrggbb"` String
 or a `["#rrggbb", :ansi_name]` pair, where the ANSI name is used at 16 colors.
 `LogView#append(style:)` takes a `Rendering::Style`, or a token used as the
 foreground. A Text over a colored surface can match it with `bg:` (e.g.
-`Text.new(content: "Ready", bg: :bar_bg)`), and `fg:` sets its text color.
+`Text.new(content: "Ready", bg: :bar_bg)`), and `fg:` sets its text color;
+`fg: :bar_fg` is the color `StatusBar` and `Tabs` use for text on `bar_bg`.
+A theme that doesn't set `bar_fg` gets its `fg`.
 
 `Canvas` and `Rendering::Style` have no theme, so they only take raw colors.
 There, a Symbol is an ANSI color name (`Style.new(fg: :red)`). In a Sigil

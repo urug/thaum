@@ -71,6 +71,14 @@ class TestTextWidget < Minitest::Test
     assert_equal theme.accent, buffer.cell(x: 1, y: 0).style.fg
   end
 
+  def test_bar_tokens_draw_a_label_in_the_themes_bar_colors
+    bar = theme.with(bar_fg: "#abcdef")
+    Thaum::Text.new(content: "hi", bg: :bar_bg, fg: :bar_fg).render(canvas: canvas, theme: bar)
+
+    assert_equal "#abcdef", buffer.cell(x: 0, y: 0).style.fg
+    assert_equal bar.bar_bg, buffer.cell(x: 0, y: 0).style.bg
+  end
+
   def test_hex_fg_draws_the_content_in_that_color
     Thaum::Text.new(content: "hi", fg: "#ff0000").render(canvas: canvas, theme: theme)
 

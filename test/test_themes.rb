@@ -50,6 +50,29 @@ class TestThemes < Minitest::Test
     assert_equal t.accent, t.info_fg
     assert_equal t.dim, t.muted_fg
     assert_equal t.dim, t.disabled_fg
+    assert_equal t.fg, t.bar_fg
+  end
+
+  def test_bar_fg_can_be_set_apart_from_fg
+    t = Thaum::Themes::NORD.with(bar_fg: "#abcdef")
+
+    assert_equal "#abcdef", t.bar_fg
+    refute_equal t.fg, t.bar_fg
+  end
+
+  # Built-ins leave bar_fg to its default, so bars render as they did
+  # before the token existed, except where fg is too faint on bar_bg.
+  def test_built_in_themes_draw_bar_text_in_fg_unless_it_is_too_faint
+    Thaum::Themes::BY_NAME.except(:solarized_light).each do |name, theme|
+      assert_equal theme.fg, theme.bar_fg, name.to_s
+    end
+  end
+
+  def test_bar_fg_contrasts_with_bar_bg
+    Thaum::Themes::BY_NAME.each do |name, theme|
+      ratio = Thaum::Themes.send(:contrast_ratio, hex_a: theme.bar_fg, hex_b: theme.bar_bg)
+      assert_operator ratio, :>=, 4.0, name.to_s
+    end
   end
 
   def test_names_match_lookup_keys

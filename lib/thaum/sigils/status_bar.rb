@@ -48,7 +48,7 @@ module Thaum
         label = label(seg)
         label_w = Thaum.display_width(label)
         start = x
-        canvas.text(content: label, x: x, fg: theme.fg, bg: theme.bar_bg)
+        canvas.text(content: label, x: x, fg: theme.bar_fg, bg: theme.bar_bg)
         x += label_w
         finish = [x, width].min
         @ranges << [start, finish]

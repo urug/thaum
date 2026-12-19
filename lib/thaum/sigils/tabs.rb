@@ -51,7 +51,7 @@ module Thaum
       width = Thaum.display_width(cell)
       active = idx == @active
       bg     = active ? theme.selection : theme.bar_bg
-      fg     = active ? theme.selection_fg : theme.fg
+      fg     = active ? theme.selection_fg : theme.bar_fg
       canvas.fill(fg: fg, bg: bg, x: x, width: width, highlight: active)
       canvas.text(content: cell, x: x, fg: fg, bg: bg)
       width

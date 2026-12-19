@@ -6,18 +6,22 @@ module Thaum
     :selection, :selection_fg, :pressed, :hover,
     :input_bg, :bar_bg,
     :success_fg, :warning_fg, :error_fg, :info_fg,
-    :muted_fg, :disabled_fg
+    :muted_fg, :disabled_fg,
+    :bar_fg
   ) do
     # New semantic fields are optional to keep existing Theme.new callers
     # working. Each defaults off an earlier required field, chosen to be
-    # safe and legible.
+    # safe and legible. bar_fg, the text color on bar_bg (StatusBar,
+    # inactive Tabs), comes last so positional callers keep their order;
+    # built-in themes leave it at fg unless fg is too faint on bar_bg.
     def initialize(
       bg:, fg:, accent:, border:, dim:,
       selection:, selection_fg:, pressed:,
       input_bg:, bar_bg:,
       hover: selection,
       success_fg: accent, warning_fg: accent, error_fg: accent, info_fg: accent,
-      muted_fg: dim, disabled_fg: dim
+      muted_fg: dim, disabled_fg: dim,
+      bar_fg: fg
     )
       super
     end
@@ -185,6 +189,7 @@ module Thaum
       pressed:      "#ddd6c1",
       input_bg:     "#eee8d5",
       bar_bg:       "#ddd6c1",
+      bar_fg:       "#073642", # base02: fg (base00) is 3.07:1 on bar_bg
       success_fg:   "#859900",
       warning_fg:   "#b58900",
       error_fg:     "#dc322f",
@@ -227,6 +232,7 @@ module Thaum
 
     CONTRAST_RULES = [
       [:fg, :bg, 4.0],
+      [:bar_fg, :bar_bg, 4.0],
       [:selection_fg, :selection, 4.3],
       [:accent, :bg, 2.5],
       [:muted_fg, :bg, 2.0],
