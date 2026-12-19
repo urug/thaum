@@ -27,6 +27,11 @@ module Thaum
       OSC_INTRO = 0x5d         # ']' for Operating System Command
       OSC_BODY = 0x20..0xff
       BEL = 0x07
+      # SGR Cb bit for the extra buttons 8-11 (back, forward and so on). Their
+      # low bits reuse 0-3, so read as left/middle/right they would click.
+      SGR_EXTRA_BUTTONS = 128
+      # Wheel codes in the low two Cb bits: 2 and 3 are horizontal scroll.
+      WHEEL_BUTTONS = %i[wheel_up wheel_down wheel_left wheel_right].freeze
       # "1;" + modifier. Limited to the xterm modifier values because a cursor
       # position reply (\e[row;colR) shares its final byte with modified F3.
       KEY_MODIFIER_PARAMS = /\A1;([2-9]|1[0-6])\z/
@@ -176,6 +181,8 @@ module Thaum
         return nil if parts.size != 3
 
         cb = parts[0].to_i
+        return nil if cb.anybits?(SGR_EXTRA_BUTTONS)
+
         cx = parts[1].to_i
         cy = parts[2].to_i
 
@@ -206,8 +213,7 @@ module Thaum
 
       def button_and_action(btn_bits:, final:, wheel:, motion:)
         if wheel
-          button = btn_bits.zero? ? :wheel_up : :wheel_down
-          [button, :scroll]
+          [WHEEL_BUTTONS[btn_bits], :scroll]
         elsif final == "m"
           # Release. SGR encodes the released button in the low bits;
           # value 3 historically means "unknown" — leave button nil.

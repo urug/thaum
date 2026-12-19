@@ -18,7 +18,8 @@ module Thaum
   TickEvent   = Event.define(:time, :delta)
 
   # SGR mouse event. Actions: :press / :release / :drag / :scroll.
-  # Scroll direction is folded into `button` (:wheel_up / :wheel_down).
+  # Scroll direction is folded into `button` (:wheel_up / :wheel_down, or
+  # :wheel_left / :wheel_right for a sideways swipe).
   # Modifier booleans (shift/alt/ctrl) come from the SGR Cb bits.
   #
   # `x`/`y` are canvas-relative to the receiving Sigil and are set by the

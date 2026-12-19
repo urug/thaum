@@ -473,6 +473,15 @@ class TestTextArea < Minitest::Test
     assert_empty emitted
   end
 
+  def test_horizontal_wheel_bubbles_without_scrolling
+    a = area(value: ten_lines)
+    emitted = recording_emits(a)
+    buffer, = render(wheel(wheel(a, :left), :right))
+
+    assert_equal "line7", top_line(buffer)
+    assert_equal %i[wheel_left wheel_right], emitted.map(&:button)
+  end
+
   def test_wheel_up_scrolls_the_view_without_moving_the_cursor
     a = area(value: ten_lines)
     render(a) # cursor on line 9: shows 7-9

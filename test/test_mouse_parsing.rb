@@ -54,6 +54,51 @@ class TestMouseParsing < Minitest::Test
     assert_equal :scroll, ev.action
   end
 
+  # 66 and 67 are horizontal scroll: a sideways swipe in iTerm2, kitty,
+  # WezTerm and Ghostty. They must not read as wheel_down.
+  def test_wheel_left_scroll
+    ev = parse("\e[<66;5;5M").first
+    assert_equal :wheel_left, ev.button
+    assert_equal :scroll, ev.action
+  end
+
+  def test_wheel_right_scroll
+    ev = parse("\e[<67;5;5M").first
+    assert_equal :wheel_right, ev.button
+    assert_equal :scroll, ev.action
+  end
+
+  def test_wheel_keeps_modifiers
+    # 64 | 4 (shift) | 16 (ctrl) | 2 (left)
+    ev = parse("\e[<86;5;5M").first
+    assert_equal :wheel_left, ev.button
+    assert ev.shift?
+    assert ev.ctrl?
+  end
+
+  # Bit 128 marks the extra buttons 8-11 (back, forward and so on). Their
+  # low bits must not be read as left/middle/right, so the whole sequence
+  # is consumed and dropped.
+  def test_extra_buttons_are_dropped
+    %w[128 129 130 131].each do |cb|
+      assert_empty parse("\e[<#{cb};5;5M"), "press #{cb}"
+      assert_empty parse("\e[<#{cb};5;5m"), "release #{cb}"
+    end
+  end
+
+  def test_extra_button_drag_is_dropped
+    assert_empty parse("\e[<160;5;5M") # 128 | 32 (motion)
+  end
+
+  def test_extra_button_with_modifiers_is_dropped
+    assert_empty parse("\e[<148;5;5M") # 128 | 4 (shift) | 16 (ctrl)
+  end
+
+  def test_extra_button_drops_without_eating_neighbours
+    events = parse("a\e[<128;5;5Mb")
+    assert_equal(%w[a b], events.map(&:key))
+  end
+
   def test_motion_without_button_is_a_move
     # Cb = 35 = 32 (motion) | 3 (no button). Under any-event tracking
     # (1003) this is a plain hover — the cursor moved with nothing held.
