@@ -13,8 +13,16 @@ class TestCanvasFillChar < Minitest::Test
 
   def chars = (0...@buf.width).map { |x| @buf.cell(x: x, y: 0).char }
 
+  # Fills the first `width` cells of a row that starts "abcdefgh", so a
+  # fill that wrote nothing, or wrote past its region, shows.
+  def fill_seeded(char, width:)
+    @canvas.text(content: "abcdefgh")
+    @canvas.fill(char: char, width: width)
+    chars
+  end
+
   def test_empty_char_keeps_following_text_in_its_column
-    @canvas.fill(char: "", width: 3)
+    fill_seeded("", width: 3)
     @canvas.text(content: "XYZ", x: 3)
     out = StringIO.new
     Thaum::Rendering::Renderer.new(output: out).render(@buf)
@@ -22,38 +30,31 @@ class TestCanvasFillChar < Minitest::Test
   end
 
   def test_empty_char_fills_with_spaces
-    @canvas.fill(char: "", width: 3)
-    assert_equal [" ", " ", " "], chars.first(3)
+    assert_equal [" ", " ", " ", "d", "e"], fill_seeded("", width: 3).first(5)
   end
 
   def test_lone_combining_mark_fills_with_spaces
-    @canvas.fill(char: "\u0301", width: 3)
-    assert_equal [" ", " ", " "], chars.first(3)
+    assert_equal [" ", " ", " ", "d", "e"], fill_seeded("\u0301", width: 3).first(5)
   end
 
   def test_wide_char_fills_with_spaces
-    @canvas.fill(char: "あ", width: 4)
-    assert_equal [" ", " ", " ", " ", " "], chars.first(5)
+    assert_equal [" ", " ", " ", " ", "e", "f"], fill_seeded("あ", width: 4).first(6)
   end
 
   def test_more_than_one_cluster_fills_with_spaces
-    @canvas.fill(char: "ab", width: 3)
-    assert_equal [" ", " ", " "], chars.first(3)
+    assert_equal [" ", " ", " ", "d", "e"], fill_seeded("ab", width: 3).first(5)
   end
 
   # One column wide in all, but two clusters: a, then a zero-width space.
   def test_two_clusters_one_column_wide_fills_with_spaces
-    @canvas.fill(char: "a\u200B", width: 3)
-    assert_equal [" ", " ", " "], chars.first(3)
+    assert_equal [" ", " ", " ", "d", "e"], fill_seeded("a\u200B", width: 3).first(5)
   end
 
   def test_one_column_cluster_is_kept
-    @canvas.fill(char: "e\u0301", width: 2)
-    assert_equal ["e\u0301", "e\u0301", " "], chars.first(3)
+    assert_equal %W[e\u0301 e\u0301 c], fill_seeded("e\u0301", width: 2).first(3)
   end
 
   def test_one_column_non_ascii_char_is_kept
-    @canvas.fill(char: "─", width: 2)
-    assert_equal ["─", "─", " "], chars.first(3)
+    assert_equal ["─", "─", "c"], fill_seeded("─", width: 2).first(3)
   end
 end
