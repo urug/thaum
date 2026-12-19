@@ -20,7 +20,7 @@ class TestMixinConstants < Minitest::Test
     # Public events, documented with the shadowing hazard in the README's
     # "Name clashes".
     "Thaum::Codex" => %i[
-      Answer Back Consult Navigation TurnFirst TurnLast TurnNext TurnPrev TurnTo TurnedEvent
+      Back Navigation TurnFirst TurnLast TurnNext TurnPrev TurnTo TurnedEvent
     ]
   }.freeze
 
