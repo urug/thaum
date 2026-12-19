@@ -3,14 +3,13 @@
 require "test_helper"
 
 # Thaum::Codex is a mixin, so every constant in it is visible unqualified
-# inside each class that includes it. private_constant blocks only the
-# qualified form (const_get ignores it too, so these tests spell names out).
+# inside each class that includes it. Its internals live in the private
+# Thaum::CodexInternals instead; test/test_mixin_constants.rb checks the
+# whole ancestor chain, private constants included.
 class TestCodexConstants < Minitest::Test
   # The public request and notification events, plus Navigation. A new
-  # constant in Codex is visible in every user's Codex class: keep it out of
-  # the mixin, or at least make it private_constant (see codex.rb). This
-  # guards Codex's own constants only; public constants of the modules it
-  # includes (Octagram and its concerns) leak into a Codex class too.
+  # constant in Codex is visible in every user's Codex class: put it in
+  # CodexInternals (see codex.rb).
   PUBLIC = %i[
     Back Navigation TurnFirst TurnLast TurnNext TurnPrev TurnTo TurnedEvent
   ].freeze
@@ -32,6 +31,10 @@ class TestCodexConstants < Minitest::Test
       refute Thaum::Codex.method_defined?(verb), verb
       refute Thaum::Codex::Navigation.method_defined?(verb), verb
     end
+  end
+
+  def test_internals_holder_is_private
+    assert_raises(NameError) { Thaum::CodexInternals }
   end
 end
 

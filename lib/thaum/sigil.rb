@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
 module Thaum
-  module Sigil
-    include Concerns::Scheduling
-
-    def self.included(base) = base.extend(ClassMethods)
-
+  # Sigil's constants, kept out of Sigil: users include Sigil, so a constant
+  # inside it would hide their own top-level constant of the same name
+  # in every Sigil class. See test/test_mixin_constants.rb.
+  module SigilInternals
     # Class-level declarations mixed into every Sigil.
     module ClassMethods
       # Declare attributes whose writer requests a render when the value
@@ -27,6 +26,13 @@ module Thaum
         end
       end
     end
+  end
+  private_constant :SigilInternals
+
+  module Sigil
+    include Concerns::Scheduling
+
+    def self.included(base) = base.extend(SigilInternals::ClassMethods)
 
     attr_accessor :rect, :thaum_app, :thaum_mounted
 

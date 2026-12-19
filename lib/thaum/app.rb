@@ -1,6 +1,19 @@
 # frozen_string_literal: true
 
 module Thaum
+  # App's constants, kept out of App: users include App, so a constant
+  # inside it would hide their own top-level constant of the same name
+  # in every App class. See test/test_mixin_constants.rb.
+  module AppInternals
+    # Class methods added on include.
+    module ClassMethods
+      # Build and run an instance: `SomeApp.run(log: "/path")`. Forwards the
+      # same options as Thaum.run.
+      def run(**) = Thaum.run(new, **)
+    end
+  end
+  private_constant :AppInternals
+
   module App
     include Layout
     include Concerns::FocusHandoff
@@ -15,14 +28,7 @@ module Thaum
                                "place the Codex as the App's only region instead"
       end
 
-      base.extend(ClassMethods)
-    end
-
-    # Class methods added on include.
-    module ClassMethods
-      # Build and run an instance: `SomeApp.run(log: "/path")`. Forwards the
-      # same options as Thaum.run.
-      def run(**) = Thaum.run(new, **)
+      base.extend(AppInternals::ClassMethods)
     end
 
     # Readers spelled out rather than attr_reader'd, so the methods carry
