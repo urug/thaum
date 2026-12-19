@@ -1,16 +1,87 @@
 # frozen_string_literal: true
 
 module Thaum
+  # Codex's internal constants, kept out of Codex: users include Codex, so
+  # a constant inside it would hide their own top-level constant of the same
+  # name in every Codex class.
+  module CodexInternals
+    # Raised by change_page when the page turned to could not be shown.
+    class TurnFailed < StandardError; end
+
+    # Most entries `history` keeps; the oldest is dropped past this.
+    HISTORY_LIMIT = 100
+
+    # Request events that map straight onto an argument-free verb.
+    PLAIN_REQUESTS = {
+      Codex::TurnNext => :turn_next, Codex::TurnPrev => :turn_prev,
+      Codex::TurnFirst => :turn_first, Codex::TurnLast => :turn_last, Codex::Back => :back
+    }.freeze
+
+    # Page declarations, recorded on the class.
+    module ClassMethods
+      # Declare pages by class, built with no arguments on first visit.
+      def pages(**name_to_class)
+        name_to_class.each do |name, klass|
+          unless klass.is_a?(Class)
+            raise PageDeclarationError,
+                  "#{codex_label}.pages #{name.inspect}: expected a Class, got #{klass.inspect}"
+          end
+
+          declare_page(name, klass)
+        end
+      end
+
+      # Declare one page whose instance comes from the block, instance_exec'd
+      # on the Codex so it can read the Codex's ivars.
+      def page(name, &block)
+        raise PageDeclarationError, "#{codex_label}.page #{name.inspect} needs a block" unless block
+
+        declare_page(name, block)
+      end
+
+      # Opt in to turn_next / turn_prev wrapping at the ends of the order.
+      def wraps_around = (@codex_wraps_around = true)
+
+      def wraps_around?
+        return @codex_wraps_around if defined?(@codex_wraps_around)
+
+        superclass.respond_to?(:wraps_around?) && superclass.wraps_around?
+      end
+
+      def page_names = codex_page_table.keys
+
+      # Framework-internal: name => Class or Proc, inherited pages first.
+      def codex_page_table
+        inherited = superclass.respond_to?(:codex_page_table) ? superclass.codex_page_table : {}
+        inherited.merge(@codex_pages || {})
+      end
+
+      # The class name for error messages (anonymous classes have none).
+      def codex_label = name || inspect
+
+      private
+
+      def declare_page(name, source)
+        unless name.is_a?(Symbol)
+          raise PageDeclarationError, "#{codex_label}: page name #{name.inspect} must be a Symbol"
+        end
+        raise DuplicatePageError, "#{codex_label} already declares page #{name.inspect}" if codex_page_table.key?(name)
+
+        (@codex_pages ||= {})[name] = source
+      end
+    end
+  end
+  private_constant :CodexInternals
+
   # A composite holding named pages in a fixed order, showing one at a time.
   # Place it in a region like any Octagram. See the README's "Codex" section.
   #
   # Contributors: users `include` this module, so every constant nested in
-  # it is visible unqualified inside their class and hides a top-level
-  # constant of the same name. private_constant does not prevent
-  # that; it only blocks `Thaum::Codex::X`. Don't add constants here: use a
-  # private method, or put the constant somewhere users don't include.
-  # Anything that must be here is private_constant unless it is public API.
-  # test/codex/test_constants.rb pins the list.
+  # it (or in a module it includes) is visible unqualified inside their class
+  # and hides a top-level constant of the same name. private_constant does
+  # not prevent that; it only blocks `Thaum::Codex::X`. Only the public
+  # events (codex/events.rb) and Navigation live here; put anything else in
+  # CodexInternals. test/test_mixin_constants.rb pins the list.
   module Codex
     include Octagram
 
@@ -20,23 +91,8 @@ module Thaum
                                "place the Codex as the App's only region instead"
       end
 
-      base.extend(ClassMethods)
+      base.extend(CodexInternals::ClassMethods)
     end
-
-    # Raised by change_page when the page turned to could not be shown.
-    class TurnFailed < StandardError; end
-    private_constant :TurnFailed
-
-    # Most entries `history` keeps; the oldest is dropped past this.
-    HISTORY_LIMIT = 100
-    private_constant :HISTORY_LIMIT
-
-    # Request events that map straight onto an argument-free verb.
-    PLAIN_REQUESTS = {
-      TurnNext => :turn_next, TurnPrev => :turn_prev,
-      TurnFirst => :turn_first, TurnLast => :turn_last, Back => :back
-    }.freeze
-    private_constant :PLAIN_REQUESTS
 
     # --- Queries ---
 
@@ -129,12 +185,12 @@ module Thaum
     def codex_built_pages = (@codex_built_pages ||= {})
     def codex_history     = (@codex_history ||= [])
 
-    def codex_request?(event) = event.is_a?(TurnTo) || PLAIN_REQUESTS.key?(event.class)
+    def codex_request?(event) = event.is_a?(TurnTo) || CodexInternals::PLAIN_REQUESTS.key?(event.class)
 
     def handle_request(event)
       return turn_to(page: event.page, remember: event.remember) if event.is_a?(TurnTo)
 
-      public_send(PLAIN_REQUESTS.fetch(event.class))
+      public_send(CodexInternals::PLAIN_REQUESTS.fetch(event.class))
     end
 
     def codex_page_focus = (@codex_page_focus ||= {})
@@ -213,7 +269,7 @@ module Thaum
     def navigation
       saved = [@current_page_name, codex_history.dup]
       yield
-    rescue TurnFailed
+    rescue CodexInternals::TurnFailed
       @current_page_name, @codex_history = saved
       nil
     end
@@ -250,7 +306,7 @@ module Thaum
       if @codex_failed_turn == serial
         codex_notices.delete(turned)
         announce_turns
-        raise TurnFailed
+        raise CodexInternals::TurnFailed
       end
       @thaum_app&.request_render
       announce_turns
@@ -280,62 +336,7 @@ module Thaum
 
     def push_history(name)
       codex_history << name
-      codex_history.shift while codex_history.size > HISTORY_LIMIT
+      codex_history.shift while codex_history.size > CodexInternals::HISTORY_LIMIT
     end
-
-    # Page declarations, recorded on the class.
-    module ClassMethods
-      # Declare pages by class, built with no arguments on first visit.
-      def pages(**name_to_class)
-        name_to_class.each do |name, klass|
-          unless klass.is_a?(Class)
-            raise PageDeclarationError,
-                  "#{codex_label}.pages #{name.inspect}: expected a Class, got #{klass.inspect}"
-          end
-
-          declare_page(name, klass)
-        end
-      end
-
-      # Declare one page whose instance comes from the block, instance_exec'd
-      # on the Codex so it can read the Codex's ivars.
-      def page(name, &block)
-        raise PageDeclarationError, "#{codex_label}.page #{name.inspect} needs a block" unless block
-
-        declare_page(name, block)
-      end
-
-      # Opt in to turn_next / turn_prev wrapping at the ends of the order.
-      def wraps_around = (@codex_wraps_around = true)
-
-      def wraps_around?
-        return @codex_wraps_around if defined?(@codex_wraps_around)
-
-        superclass.respond_to?(:wraps_around?) && superclass.wraps_around?
-      end
-
-      def page_names = codex_page_table.keys
-
-      # Framework-internal: name => Class or Proc, inherited pages first.
-      def codex_page_table
-        inherited = superclass.respond_to?(:codex_page_table) ? superclass.codex_page_table : {}
-        inherited.merge(@codex_pages || {})
-      end
-
-      # The class name for error messages (anonymous classes have none).
-      def codex_label = name || inspect
-
-      private
-
-      def declare_page(name, source)
-        unless name.is_a?(Symbol)
-          raise PageDeclarationError, "#{codex_label}: page name #{name.inspect} must be a Symbol"
-        end
-        raise DuplicatePageError, "#{codex_label} already declares page #{name.inspect}" if codex_page_table.key?(name)
-
-        (@codex_pages ||= {})[name] = source
-      end
-    end
-    private_constant :ClassMethods
   end
 end
