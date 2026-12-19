@@ -27,6 +27,11 @@ module Thaum
     # takes OSC 52 accepts BEL, and some older ones accept nothing else.
     def self.clipboard(text) = "\e]52;c;#{[text.b].pack('m0')}\a"
 
+    # tmux DCS passthrough: tmux hands +inner+ to the outer terminal
+    # untouched, if the pane has allow-passthrough on. Every ESC inside is
+    # doubled so tmux doesn't read it as the end of the DCS.
+    def self.tmux_passthrough(inner) = "\ePtmux;#{inner.gsub("\e", "\e\e")}\e\\"
+
     # Select Graphic Rendition (SGR) attributes
     RESET     = "\e[0m"
     BOLD      = "\e[1m"

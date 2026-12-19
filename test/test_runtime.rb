@@ -60,6 +60,23 @@ class TestRuntime < Minitest::Test
     assert_equal ["hi"], term.clipboard_writes
   end
 
+  # OSC 52 gives no answer, so true only says the sequence went out.
+  def test_app_copy_to_clipboard_warns_on_a_large_payload_and_still_sends
+    app  = Probe.new
+    term = Thaum::Test::FakeTerminal.new(cols: 20, rows: 5)
+    Thaum::Runtime.new(app:, queue: Thread::Queue.new, terminal: term,
+                       renderer: Thaum::Test::CapturingRenderer.new, cols: 20, rows: 5).start
+    fits = "a" * (Thaum::App::CLIPBOARD_WARN_BYTES / 4 * 3)
+    over = "#{fits}a"
+
+    quiet = capture_io { assert app.copy_to_clipboard(fits) }.last
+    assert_empty quiet
+    err = capture_io { assert app.copy_to_clipboard(over) }.last
+    assert_includes err, "[Thaum]"
+    assert_includes err, "copy_to_clipboard"
+    assert_equal [fits, over], term.clipboard_writes
+  end
+
   def test_drain_processes_all_queued_events_fifo
     app, queue, rt = build
     rt.start
