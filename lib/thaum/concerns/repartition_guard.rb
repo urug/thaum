@@ -2,9 +2,10 @@
 
 module Thaum
   module Concerns
-    # RepartitionGuard's constants. RepartitionGuard is included in every
+    # RepartitionGuard's constants, kept out of it: it is included in every
     # App, Octagram and Codex class, so a constant inside it would hide a
-    # user's top-level constant of the same name there.
+    # user's top-level constant of the same name there. See
+    # test/test_mixin_constants.rb.
     module RepartitionGuardInternals
       # Deferred passes drained after one top-level pass before the rest are
       # dropped: an on_mount that always repartitions (with a partition that
