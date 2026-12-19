@@ -46,6 +46,17 @@ class TestStatusBarWidget < Minitest::Test
     assert_includes row, "│"
   end
 
+  def test_labels_are_drawn_in_bar_fg
+    sb = Thaum::StatusBar.new(segments: %w[One Two])
+    buf = buffer
+    sb.render(canvas: canvas(buf), theme: theme.with(bar_fg: "#abcdef"))
+    row = buf.row_text(y: 0)
+
+    assert_equal "#abcdef", buf.cell(x: row.index("One"), y: 0).style.fg
+    assert_equal "#abcdef", buf.cell(x: row.index("Two"), y: 0).style.fg
+    assert_equal theme.dim, buf.cell(x: row.index("│"), y: 0).style.fg
+  end
+
   def test_renders_plain_and_clickable_segments
     sb = Thaum::StatusBar.new(segments: [
                                 "Plain",

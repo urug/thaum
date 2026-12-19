@@ -108,4 +108,15 @@ class TestTabsWidget < Minitest::Test
     assert b_idx
     assert_equal theme.selection, buf.cell(x: b_idx, y: 0).style.bg
   end
+
+  def test_inactive_tabs_are_drawn_in_bar_fg_and_the_active_one_in_selection_fg
+    t = Thaum::Tabs.new(labels: %w[A B C], active: 1)
+    buf = buffer
+    t.render(canvas: canvas(buf), theme: theme.with(bar_fg: "#abcdef"))
+    row = buf.row_text(y: 0)
+
+    assert_equal "#abcdef", buf.cell(x: row.index("A"), y: 0).style.fg
+    assert_equal "#abcdef", buf.cell(x: row.index("C"), y: 0).style.fg
+    assert_equal theme.selection_fg, buf.cell(x: row.index("B"), y: 0).style.fg
+  end
 end
