@@ -43,19 +43,21 @@ module Thaum
       # representing where we currently are (the sigil itself, or the inner
       # Octagram unit we just bubbled out of). Step one unit in `direction`.
       # If stepping would wrap past the scope boundary, or the scope has no
-      # focusable unit left, bubble to the parent scope. App scope wraps
-      # within itself (the final fallback). Units follow the App's
+      # focusable unit left, bubble to the parent scope. The root of the
+      # layer holding the keyboard (the App, or an overlay) wraps within
+      # itself and is never left. Units follow that root's
       # thaum_effective_focus_order, so Tab agrees with focus_next.
       def scoped_tab_target(sigil:, direction:)
-        order        = thaum_effective_focus_order
+        root         = thaum_keyboard_root
+        order        = root.thaum_effective_focus_order
         scope        = innermost_octagram_for(sigil)
         current_unit = sigil
 
         loop do
           units = scope.thaum_focus_scope_units(order: order)
-          unit  = next_unit(units:, current_unit:, direction:, wrap: scope.equal?(self))
+          unit  = next_unit(units:, current_unit:, direction:, wrap: scope.equal?(root))
           return resolve_unit(unit:, direction:, order:) if unit
-          return nil if scope.equal?(self)
+          return nil if scope.equal?(root)
 
           # Bubble to parent scope; the Octagram itself becomes the unit.
           current_unit = scope

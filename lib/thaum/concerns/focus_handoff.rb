@@ -10,6 +10,8 @@ module Thaum
         return if @modal_sigil || @making_way_for_modal
         return if @focused_sigil.equal?(sigil)
         return if sigil && !focusable_and_mounted?(sigil)
+        # A Sigil in a layer that does not hold the keyboard waits for it.
+        return if sigil && !sigil.thaum_root.equal?(thaum_keyboard_root)
 
         old = @focused_sigil
         @focused_sigil = sigil
@@ -36,7 +38,7 @@ module Thaum
       def focus_next
         return if @modal_sigil
 
-        leaves = thaum_effective_focus_order
+        leaves = thaum_keyboard_root.thaum_effective_focus_order
         return if leaves.empty?
 
         idx = @focused_sigil ? (leaves.index(@focused_sigil) || -1) : -1
@@ -46,7 +48,7 @@ module Thaum
       def focus_prev
         return if @modal_sigil
 
-        leaves = thaum_effective_focus_order
+        leaves = thaum_keyboard_root.thaum_effective_focus_order
         return if leaves.empty?
 
         idx = @focused_sigil ? (leaves.index(@focused_sigil) || 0) : 0
@@ -133,8 +135,10 @@ module Thaum
         candidate if candidate && focusable_and_mounted?(candidate)
       end
 
+      # Mounted here means in its root's leaf index: the App's, or an
+      # overlay's for a Sigil laid out in one.
       def focusable_and_mounted?(sigil)
-        sigil.focusable? && (@leaf_sigils || []).include?(sigil)
+        sigil.focusable? && (sigil.thaum_root&.thaum_leaf_sigils || []).include?(sigil)
       end
     end
   end

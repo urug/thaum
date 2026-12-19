@@ -14,5 +14,15 @@ module Thaum
 
     # An overlay is the root of its own tree.
     def thaum_root = self
+
+    # Whether the overlay takes the keyboard when it opens. By default it
+    # does when it holds a focusable Sigil; override to return false for
+    # an overlay that shows focusable Sigils but leaves the keys below it,
+    # such as an autocomplete list.
+    def focusable? = (thaum_leaf_sigils || []).any?(&:focusable?)
+
+    # The Sigil focused when the overlay takes the keyboard. Defaults to
+    # the first focusable Sigil, as on the App.
+    def initial_focus = (thaum_leaf_sigils || []).find(&:focusable?)
   end
 end
