@@ -42,44 +42,57 @@ module Thaum
       # Walk scopes from innermost outward. At each scope, find the unit
       # representing where we currently are (the sigil itself, or the inner
       # Octagram unit we just bubbled out of). Step one unit in `direction`.
-      # If stepping would wrap past the scope boundary, bubble to the parent
-      # scope. App scope wraps within itself (the final fallback).
+      # If stepping would wrap past the scope boundary, or the scope has no
+      # focusable unit left, bubble to the parent scope. App scope wraps
+      # within itself (the final fallback). Units follow the App's
+      # effective_focus_order, so Tab agrees with focus_next.
       def scoped_tab_target(sigil:, direction:)
-        scope         = innermost_octagram_for(sigil)
-        current_unit  = sigil
+        order        = effective_focus_order
+        scope        = innermost_octagram_for(sigil)
+        current_unit = sigil
 
         loop do
-          units = scope.focus_scope_units
-          idx   = units.index(current_unit)
-          # Defensive: if current_unit isn't in this scope's units, treat as
-          # entering from before the first (next) or after the last (prev).
-          return resolve_unit(unit: units.first, direction: direction) if idx.nil? && !units.empty?
+          units = scope.focus_scope_units(order: order)
+          unit  = next_unit(units:, current_unit:, direction:, wrap: scope.equal?(self))
+          return resolve_unit(unit:, direction:, order:) if unit
+          return nil if scope.equal?(self)
 
-          step      = direction == :next ? 1 : -1
-          new_idx   = idx + step
-          in_bounds = new_idx >= 0 && new_idx < units.size
-
-          if in_bounds
-            return resolve_unit(unit: units[new_idx], direction: direction)
-          elsif scope.equal?(self)
-            # At App scope — wrap.
-            wrapped = direction == :next ? units.first : units.last
-            return resolve_unit(unit: wrapped, direction: direction)
-          else
-            # Bubble to parent scope; the Octagram itself becomes the unit.
-            current_unit = scope
-            scope        = innermost_octagram_for(scope) || self
-          end
+          # Bubble to parent scope; the Octagram itself becomes the unit.
+          current_unit = scope
+          scope        = innermost_octagram_for(scope) || self
         end
       end
 
+      # The unit after (or before) current_unit, or nil past the scope's
+      # boundary unless `wrap`. A current_unit that isn't in `units` (it
+      # stopped being focusable, or is an Octagram with nothing focusable
+      # left) enters the scope at its first unit for Tab and its last for
+      # Shift-Tab. nil when the scope has no units.
+      def next_unit(units:, current_unit:, direction:, wrap:)
+        edge = direction == :next ? units.first : units.last
+        idx  = units.index(current_unit)
+        return edge if idx.nil?
+
+        new_idx = idx + (direction == :next ? 1 : -1)
+        return units[new_idx] if new_idx.between?(0, units.size - 1)
+
+        edge if wrap
+      end
+
       # Drill into a unit to get the focusable Sigil to focus. Plain Sigil →
-      # itself. Octagram → first (or last) focusable leaf.
-      def resolve_unit(unit:, direction:)
+      # itself. Octagram → its first (or last) focusable leaf in `order`,
+      # else in declaration order.
+      def resolve_unit(unit:, direction:, order:)
         return unit if unit.is_a?(Sigil)
         return nil  unless unit.respond_to?(:first_focusable_leaf)
 
-        direction == :next ? unit.first_focusable_leaf : unit.last_focusable_leaf
+        leaves = unit.subtree_leaves || []
+        inside = order.select { |leaf| leaf.focusable? && leaves.any? { |l| l.equal?(leaf) } }
+        if direction == :next
+          inside.first || unit.first_focusable_leaf
+        else
+          inside.last || unit.last_focusable_leaf
+        end
       end
 
       # Innermost enclosing Octagram in the handler chain, or nil if none
