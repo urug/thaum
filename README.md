@@ -194,10 +194,12 @@ pointer crosses out, and no other Sigil gets hover or leave until the release.
 `:move` and `:scroll` are routed by position as usual.
 
 A capture ends early, with `on_mouse_leave` if the Sigil hadn't had one, when a
-modal opens or closes or a `:move` or second `:press` shows that the
-release went missing (say it happened in another window). The rest of the drag
-then goes nowhere. A Sigil that leaves the tree mid-drag loses its capture too,
-but it doesn't get `on_mouse_leave`, because it is no longer mounted.
+modal opens or a `:move` or second `:press` shows that the release went
+missing (say it happened in another window). A second button pressed during
+the drag counts as that second `:press`. A modal that closes mid-drag, or a
+Sigil that leaves the tree, loses its capture too, but it doesn't get
+`on_mouse_leave`: unmounting resets it. Either way the rest of the drag goes
+nowhere.
 `mouse_captured?` says whether a Sigil holds the capture now. `TextArea` uses it to
 keep scrolling a selection drag held above or below its edge.
 

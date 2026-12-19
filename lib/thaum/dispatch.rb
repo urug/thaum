@@ -119,12 +119,17 @@ module Thaum
 
     # Under any-motion tracking a :move reports that no button is held, and
     # a second :press that the first was released somewhere we never heard
-    # about (another window, a lost focus). Either ends a held capture.
+    # about (another window, a lost focus). Either ends a held capture. A
+    # second button pressed while the first is held (a chord) looks the
+    # same and ends it too: the rest of that drag is routed by position.
     LOST_RELEASE = %i[press move].freeze
     CAPTURED     = %i[drag release].freeze
 
     def route_mouse(app:, modal:, event:)
-      cancel_capture(app: app, swallow: false) if app.mouse_capture && LOST_RELEASE.include?(event.action)
+      if app.mouse_capture && LOST_RELEASE.include?(event.action)
+        cancel_capture(app: app, swallow: false)
+        modal = app.modal_sigil # the leave handler may have opened one
+      end
 
       if app.mouse_capture
         if CAPTURED.include?(event.action)
@@ -172,7 +177,9 @@ module Thaum
       return if captor.equal?(SWALLOW)
       return deliver(app: app, target: app, event: event) if captor.equal?(app)
 
-      unless captor.rect && mounted?(app: app, sigil: captor)
+      # forget_captor covers a captor that left the tree; this is the cheap
+      # backstop, not a tree walk per drag.
+      unless captor.rect && captor.thaum_mounted && captor.thaum_app.equal?(app)
         app.mouse_capture = SWALLOW unless event.action == :release
         return
       end
@@ -281,7 +288,9 @@ module Thaum
       notify_mouse_leave(app: app, target: hit)
       Thaum.safe_invoke("App#focus") { app.focus(hit) } if hit && event.action == :press && hit.focusable?
       # Before on_mouse, so a press handler that opens a modal cancels it.
-      capture_press(app: app, event: event, captor: hit || app)
+      # A leave, blur or focus handler above may already have opened one,
+      # covering the hit Sigil: then the gesture belongs to nobody.
+      capture_press(app: app, event: event, captor: app.modal_sigil ? SWALLOW : hit || app)
       deliver(app: app, target: hit || app, event: event)
     end
   end

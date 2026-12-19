@@ -45,6 +45,23 @@ class TestPointerCapture < Minitest::Test
     end
   end
 
+  # A Probe whose on_mouse_leave runs a block, for handlers that open or
+  # close modals while a capture is being cancelled.
+  class LeaveHook < Probe
+    attr_accessor :on_leave
+
+    def on_mouse_leave
+      super
+      on_leave&.call
+    end
+  end
+
+  # Records on_blur and on_unmount too, to catch a teardown that runs twice.
+  class LifecycleProbe < LeaveHook
+    def on_blur = (@log << [@name, :blur])
+    def on_unmount = (@log << [@name, :unmount])
+  end
+
   def run_app(app = PairApp.new, &)
     Thaum::Test::Harness.run(app, cols: 30, rows: 5) { |h| yield h, app }
   end
@@ -257,6 +274,71 @@ class TestPointerCapture < Minitest::Test
       h.mouse(action: :release, button: :left, x: 12, y: 2)
 
       assert_empty app.log
+    end
+  end
+
+  # hide_modal clears its state before any callback; cancelling the
+  # capture must not run a leave handler ahead of that.
+  def test_hide_modal_mid_drag_runs_the_modal_teardown_once
+    run_app do |h, app|
+      modal = LifecycleProbe.new(:modal, app.log)
+      modal.on_leave = -> { app.hide_modal }
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 10, y: 1)
+      h.mouse(action: :press, button: :left, x: 12, y: 2)
+      app.log.clear
+      app.hide_modal
+
+      assert_equal 1, app.log.count(%i[modal blur])
+      assert_equal 1, app.log.count(%i[modal unmount])
+      assert_nil app.modal_sigil
+    end
+  end
+
+  def test_leave_handler_that_shows_a_modal_during_hide_does_not_orphan_it
+    run_app do |h, app|
+      modal = LeaveHook.new(:modal, app.log)
+      other = Probe.new(:other, app.log)
+      modal.on_leave = -> { app.show_modal(sigil: other, width: 4, height: 1, x: 0, y: 0) }
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 10, y: 1)
+      h.mouse(action: :press, button: :left, x: 12, y: 2)
+      app.hide_modal
+
+      assert(app.modal_sigil.nil? || other.thaum_mounted)
+      refute(other.thaum_mounted && !app.modal_sigil.equal?(other), "a mounted modal the App doesn't know about")
+    end
+  end
+
+  # A leave handler run by the press itself can open a modal. The press
+  # still reaches the Sigil it hit, but the drag that follows belongs to
+  # nobody: the Sigil is under a modal now.
+  def test_press_whose_leave_handler_opens_a_modal_is_not_captured
+    app = PairApp.new
+    hook = LeaveHook.new(:a, app.log)
+    app.instance_variable_set(:@a, hook)
+    run_app(app) do |h, _|
+      h.mouse(action: :move, x: 2, y: 1)
+      hook.on_leave = -> { app.show_modal(sigil: Probe.new(:modal, app.log), width: 4, height: 1, x: 25, y: 4) }
+      h.mouse(action: :press, button: :left, x: 12, y: 1)
+      app.log.clear
+      h.mouse(action: :drag, button: :left, x: 13, y: 1)
+      h.mouse(action: :release, button: :left, x: 13, y: 1)
+
+      assert_empty app.log
+      refute_predicate app.b, :mouse_captured?
+    end
+  end
+
+  def test_lost_release_whose_leave_handler_opens_a_modal_routes_to_the_modal
+    app = PairApp.new
+    hook = LeaveHook.new(:a, app.log)
+    app.instance_variable_set(:@a, hook)
+    run_app(app) do |h, _|
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+      hook.on_leave = -> { app.show_modal(sigil: Probe.new(:modal, app.log), width: 10, height: 3, x: 10, y: 0) }
+      app.log.clear
+      h.mouse(action: :press, button: :left, x: 12, y: 1)
+
+      assert_equal [%i[a leave], [:modal, :press, 2, 1]], app.log
     end
   end
 end

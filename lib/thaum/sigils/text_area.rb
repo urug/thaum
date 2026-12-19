@@ -138,10 +138,7 @@ module Thaum
 
     # A press held through an unmount must not keep scrolling on a remount.
     # (Unmount already cancelled the timer itself.)
-    def reset_pointer_state
-      @auto_scroll = nil
-      @edge_drag   = nil
-    end
+    def reset_pointer_state = forget_auto_scroll
 
     def render(canvas:, theme:)
       return unless canvas.width.positive? && canvas.height.positive?
@@ -189,16 +186,24 @@ module Thaum
       @auto_scroll = every(AUTO_SCROLL_INTERVAL) { auto_scroll_step }
     end
 
+    # Renders only when the step moved the cursor: held at the first or
+    # last line, it keeps running quietly until the release.
     def auto_scroll_step
       return stop_auto_scroll unless @edge_drag && mouse_captured?
 
+      before = cursor
       select_at(@edge_drag)
-      request_render
+      request_render unless cursor == before
     end
 
     def stop_auto_scroll
       @auto_scroll&.cancel
-      reset_pointer_state
+      forget_auto_scroll
+    end
+
+    def forget_auto_scroll
+      @auto_scroll = nil
+      @edge_drag   = nil
     end
 
     # Tab stops are display columns from the start of the line, so the first

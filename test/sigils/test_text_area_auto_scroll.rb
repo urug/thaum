@@ -108,4 +108,31 @@ class TestTextAreaAutoScroll < Minitest::Test
       assert_equal 16, row(area)
     end
   end
+
+  def test_a_modal_opening_mid_drag_stops_the_scroll
+    app = AreaApp.new
+    Thaum::Test::Harness.run(app, cols: 20, rows: 10) do |h|
+      h.mouse(action: :press, button: :left, x: 0, y: 2)
+      h.mouse(action: :drag, button: :left, x: 0, y: 1)
+      app.show_modal(sigil: Thaum::Text.new(content: "hi"), width: 4, height: 1, x: 10, y: 8)
+      h.tick
+
+      assert_equal 16, row(app.area)
+    end
+  end
+
+  def test_wrapped_rows_scroll_by_visual_row
+    app = AreaApp.new
+    app.area.wrap = :char
+    app.area.value = "abcdefghijklmnopqrstuvwxyz" * 6 # 156 chars, 8 rows at width 20; rows 5..7 shown
+    Thaum::Test::Harness.run(app, cols: 20, rows: 10) do |h|
+      h.mouse(action: :press, button: :left, x: 0, y: 4) # visual row 7, the last
+      h.mouse(action: :drag, button: :left, x: 0, y: 1)  # one row above the top: row 4
+
+      assert_equal [0, 80], app.area.cursor
+      h.tick
+
+      assert_equal [0, 60], app.area.cursor
+    end
+  end
 end
