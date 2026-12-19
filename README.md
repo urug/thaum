@@ -454,6 +454,24 @@ resume, so the test process is never stopped). Timers
 block form restores the global `Thaum::Action` queue and pool when it exits. If
 you use `Harness.new` instead, call `close` yourself.
 
+When an assertion fails inside `Harness.run`, the failure message lists the
+inputs sent so far (the latest 50) and the screen at that moment:
+
+```
+Expected "2" to include "5".
+
+Steps (3):
+  1. type "++"
+  2. tick 0.1 (t=0.1)
+  3. tick 0.1 (t=0.2)
+Screen (10x3):
+2
+```
+
+Passing runs print nothing extra, and skips and other errors are left alone.
+`steps` returns the same log as an Array, and `failure_report` the whole text, if
+you drive a `Harness.new` yourself.
+
 ### Unit-level: snapshots
 
 To test a single Sigil's rendering in isolation, render it into a `Buffer` and
