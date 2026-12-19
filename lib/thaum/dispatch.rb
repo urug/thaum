@@ -177,16 +177,35 @@ module Thaum
       return if captor.equal?(SWALLOW)
       return deliver(app: app, target: app, event: event) if captor.equal?(app)
 
-      # forget_captor covers a captor that left the tree; this is the cheap
-      # backstop, not a tree walk per drag.
-      unless captor.rect && captor.thaum_mounted && captor.thaum_app.equal?(app)
-        app.mouse_capture = SWALLOW unless event.action == :release
-        return
-      end
+      return swallow_rest(app: app, captor: captor) unless owns_pointer?(app: app, sigil: captor)
 
       inside = HitTest.point_in_rect?(x: event.abs_x, y: event.abs_y, rect: captor.rect)
       notify_mouse_leave(app: app, target: inside ? captor : nil)
+      # The leave handler may have hidden the captor, covered it with a
+      # modal, or cancelled the capture.
+      held = event.action == :release || app.mouse_capture.equal?(captor)
+      return swallow_rest(app: app, captor: captor) unless held && owns_pointer?(app: app, sigil: captor)
+
       deliver(app: app, target: captor, event: event)
+    end
+
+    # The captor can't take the rest of its drag any more. forget_captor
+    # and the modal code normally got here first; this is the backstop.
+    def swallow_rest(app:, captor:)
+      app.mouse_capture = SWALLOW if app.mouse_capture.equal?(captor)
+    end
+
+    # Still laid out in this App. A cheap check, not a tree walk: anything
+    # that leaves the tree is unmounted (thaum_mounted false, not the nil of
+    # a never-mounted Sigil), and a detached one loses its App too.
+    def attached?(app:, sigil:)
+      !sigil.rect.nil? && sigil.thaum_mounted != false && sigil.thaum_app.equal?(app)
+    end
+
+    # Attached, and not under a modal it isn't.
+    def owns_pointer?(app:, sigil:)
+      modal = app.modal_sigil
+      attached?(app: app, sigil: sigil) && (modal.nil? || modal.equal?(sigil))
     end
 
     # A :scroll while a press is captured goes to whatever is under the
@@ -209,6 +228,8 @@ module Thaum
       # the pointer — a press dragged out must not survive to a later
       # release inside.
       notify_mouse_leave(app: app, target: inside ? modal : nil)
+      # The previous target's leave handler may have hidden or replaced it.
+      inside &&= owns_pointer?(app: app, sigil: modal)
       capture_press(app: app, event: event, captor: inside ? modal : SWALLOW)
       deliver(app: app, target: modal, event: event) if inside
     end
@@ -290,8 +311,11 @@ module Thaum
       # Before on_mouse, so a press handler that opens a modal cancels it.
       # A leave, blur or focus handler above may already have opened one,
       # covering the hit Sigil: then the gesture belongs to nobody.
-      capture_press(app: app, event: event, captor: app.modal_sigil ? SWALLOW : hit || app)
-      deliver(app: app, target: hit || app, event: event)
+      # A leave handler that repartitioned the hit Sigil away leaves nothing
+      # to deliver to.
+      gone = hit && !attached?(app: app, sigil: hit)
+      capture_press(app: app, event: event, captor: app.modal_sigil || gone ? SWALLOW : hit || app)
+      deliver(app: app, target: hit || app, event: event) unless gone
     end
   end
 end

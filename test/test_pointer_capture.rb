@@ -341,4 +341,66 @@ class TestPointerCapture < Minitest::Test
       assert_equal [%i[a leave], [:modal, :press, 2, 1]], app.log
     end
   end
+
+  # Copilot on #73: a captured modal that hides itself on leave has no rect
+  # by the time the drag would be delivered.
+  def test_captured_modal_that_hides_itself_on_leave_gets_no_drag
+    run_app do |h, app|
+      modal = LeaveHook.new(:modal, app.log)
+      modal.on_leave = -> { app.hide_modal }
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 10, y: 1)
+      h.mouse(action: :press, button: :left, x: 12, y: 2)
+      h.mouse(action: :drag, button: :left, x: 2, y: 2)
+      h.mouse(action: :release, button: :left, x: 2, y: 2)
+
+      assert_equal [[:modal, :press, 2, 1], %i[modal leave]], app.log
+    end
+  end
+
+  def test_captured_release_whose_leave_opens_a_modal_is_not_delivered
+    run_app do |h, app|
+      hook = LeaveHook.new(:a, app.log)
+      app.instance_variable_set(:@a, hook)
+      app.repartition
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+      hook.on_leave = -> { app.show_modal(sigil: Probe.new(:modal, app.log), width: 4, height: 1, x: 25, y: 4) }
+      h.mouse(action: :release, button: :left, x: 12, y: 1)
+
+      assert_equal [[:a, :press, 2, 1], %i[a leave]], app.log
+    end
+  end
+
+  # Copilot on #73: pressing inside a modal can run the leave handler of a
+  # Sigil hovered before it opened, and that handler can hide the modal.
+  def test_press_into_a_modal_hidden_by_a_leave_handler_is_swallowed
+    run_app do |h, app|
+      hook = LeaveHook.new(:a, app.log)
+      app.instance_variable_set(:@a, hook)
+      app.repartition
+      h.mouse(action: :move, x: 2, y: 1)
+      app.show_modal(sigil: Probe.new(:modal, app.log), width: 10, height: 3, x: 10, y: 1)
+      hook.on_leave = -> { app.hide_modal }
+      h.mouse(action: :press, button: :left, x: 12, y: 2)
+      h.mouse(action: :drag, button: :left, x: 13, y: 2)
+
+      assert_equal [[:a, :move, 2, 1], %i[a leave]], app.log
+    end
+  end
+
+  def test_press_on_a_sigil_a_leave_handler_removed_is_dropped
+    run_app do |h, app|
+      hook = LeaveHook.new(:a, app.log)
+      app.instance_variable_set(:@a, hook)
+      app.repartition
+      h.mouse(action: :move, x: 2, y: 1)
+      hook.on_leave = lambda {
+        app.show_b = false
+        app.repartition
+      }
+      h.mouse(action: :press, button: :left, x: 12, y: 1)
+      h.mouse(action: :drag, button: :left, x: 13, y: 1)
+
+      assert_equal [[:a, :move, 2, 1], %i[a leave]], app.log
+    end
+  end
 end
