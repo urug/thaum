@@ -80,19 +80,16 @@ module Thaum
       end
 
       # Drill into a unit to get the focusable Sigil to focus. Plain Sigil →
-      # itself. Octagram → its first (or last) focusable leaf in `order`,
-      # else in declaration order.
+      # itself. Octagram → its first (or last) unit in `order`, drilled into
+      # the same way, so entering an Octagram agrees with stepping through
+      # its units even when `order` interleaves nested Octagrams' leaves.
       def resolve_unit(unit:, direction:, order:)
         return unit if unit.is_a?(Sigil)
-        return nil  unless unit.respond_to?(:first_focusable_leaf)
+        return nil  unless unit.respond_to?(:focus_scope_units)
 
-        leaves = unit.subtree_leaves || []
-        inside = order.select { |leaf| leaf.focusable? && leaves.any? { |l| l.equal?(leaf) } }
-        if direction == :next
-          inside.first || unit.first_focusable_leaf
-        else
-          inside.last || unit.last_focusable_leaf
-        end
+        units = unit.focus_scope_units(order:)
+        edge  = direction == :next ? units.first : units.last
+        edge && resolve_unit(unit: edge, direction:, order:)
       end
 
       # Innermost enclosing Octagram in the handler chain, or nil if none

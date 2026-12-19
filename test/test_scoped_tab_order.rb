@@ -112,6 +112,18 @@ class TestScopedTabOrder < Minitest::Test
     assert_equal focus_next_walk(app, b, 3), tab_walk(app, b, 3)
   end
 
+  # An App focus_order that interleaves a nested Octagram's leaves with a
+  # sibling's can't be followed leaf by leaf, but Tab and Shift-Tab must
+  # still reach every unit, each the reverse of the other.
+  def test_interleaved_focus_order_still_reaches_every_unit_both_ways
+    a, b, c = boxes(%i[a b c])
+    outer = Group.new([Group.new([a, c]), b])
+    app = mount(HostApp.new([outer], order: [a, b, c]))
+
+    assert_equal [a, c, b, a], tab_walk(app, a, 3)
+    assert_equal [a, b, c, a], tab_walk(app, a, 3, shift: true)
+  end
+
   # ---- Bug B: nothing focusable left in the scope -----------------------
 
   def test_tab_bubbles_out_of_an_octagram_with_nothing_focusable
