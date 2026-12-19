@@ -28,6 +28,14 @@ class TestRenamedConstant < Minitest::Test
     Thaum.deprecate_renamed_constant(self, :Pong, to: "TestRenamedConstant::OldHome::Ping")
   end
 
+  class ParentHost
+    Thaum.deprecate_renamed_constant(self, :LIMIT, to: "TestRenamedConstant::NewHome::LIMIT")
+  end
+
+  class ChildHost < ParentHost
+    def self.limit_unqualified = LIMIT
+  end
+
   class RecordingSink
     attr_reader :lines
 
@@ -90,6 +98,35 @@ class TestRenamedConstant < Minitest::Test
   def test_other_missing_names_still_raise_name_error
     error = assert_raises(NameError) { OldHome::Nope }
     assert_equal :Nope, error.name
+  end
+
+  def test_subclass_reaches_a_rename_registered_on_its_superclass
+    _, err = capture_io do
+      assert_same NewHome::LIMIT, ChildHost::LIMIT
+      assert_same NewHome::LIMIT, ChildHost.limit_unqualified
+      assert_same NewHome::LIMIT, ParentHost::LIMIT
+    end
+
+    assert_equal 1, err.scan("ParentHost::LIMIT is deprecated").size
+  end
+
+  def test_declaring_a_name_a_superclass_still_supplies_raises
+    parent = Class.new { const_set(:SUPPLIED, 1) }
+    child = Class.new(parent)
+
+    error = assert_raises(ArgumentError) do
+      Thaum.deprecate_renamed_constant(child, :SUPPLIED, to: "TestRenamedConstant::NewHome::LIMIT")
+    end
+    assert_match(/SUPPLIED is still defined/, error.message)
+  end
+
+  # A top-level constant of the same name doesn't count: Host::String never
+  # reaches ::String, so the rename still has something to do.
+  def test_a_top_level_constant_of_the_same_name_does_not_block_the_rename
+    host = Class.new
+    Thaum.deprecate_renamed_constant(host, :String, to: "TestRenamedConstant::NewHome::LIMIT")
+
+    capture_io { assert_equal 4096, host::String }
   end
 
   def test_old_name_is_not_a_defined_constant

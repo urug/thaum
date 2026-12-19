@@ -26,6 +26,10 @@ module Thaum
   # declared: the new constant's file may load after the declaration. Using
   # the old name before that file has defined it raises NameError. The old
   # name is not a real constant: defined? and const_defined? don't see it.
+  #
+  # Subclasses of a host class reach the old name too. Classes that include
+  # a host module don't: const_missing runs on the includer, which the hook
+  # never sees. For a constant in a mixin, assign a plain alias instead.
   def self.deprecate_renamed_constant(host, old_name, to:)
     RenamedConstants.register(host, old_name.to_sym, to.to_s)
   end
@@ -38,18 +42,19 @@ module Thaum
     class Cycle < NameError; end
 
     # Prepended to each host's singleton class, so a host's own
-    # const_missing, if it has one, still sees every other name.
+    # const_missing, if it has one, still sees every other name. A subclass
+    # inherits the hook, so the lookup walks its ancestors to find the host.
     module Hook
       def const_missing(name)
-        new_path = RENAMES[self]&.[](name)
-        return super unless new_path
+        host = ancestors.find { |mod| RENAMES[mod]&.key?(name) }
+        return super unless host
 
-        RenamedConstants.resolve(self, name, new_path)
+        RenamedConstants.resolve(host, name, RENAMES[host][name])
       end
     end
 
     def self.register(host, old_name, new_path)
-      raise ArgumentError, "#{label(host, old_name)} is still defined" if host.const_defined?(old_name, false)
+      raise ArgumentError, "#{label(host, old_name)} is still defined" if supplied?(host, old_name)
 
       RENAMES.compute_if_absent(host) { Concurrent::Map.new }[old_name] = new_path
       host.singleton_class.prepend(Hook)
@@ -83,8 +88,15 @@ module Thaum
       end
     end
 
+    # Whether host::name finds a constant already, in the host or anything it
+    # inherits or includes. Object and above don't count: Host::String never
+    # reaches the top-level String.
+    def self.supplied?(host, name)
+      host.ancestors.take_while { |mod| mod != Object }.any? { |mod| mod.const_defined?(name, false) }
+    end
+
     def self.label(host, name) = "#{host.name || host.inspect}::#{name}"
-    private_class_method :guarded, :label
+    private_class_method :guarded, :supplied?, :label
   end
   private_constant :RenamedConstants
 end
