@@ -302,7 +302,7 @@ class TestButtonWidget < Minitest::Test
   def test_mounting_schedules_no_timer
     b = button(label: "OK")
     b.on_mouse(mouse(action: :press))
-    b.advance_timers(10)
+    b.thaum_advance_timers(10)
 
     assert_predicate b, :pressed?
   end

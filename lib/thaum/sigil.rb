@@ -83,7 +83,7 @@ module Thaum
     def mouse_captured? = @thaum_app&.mouse_capture.equal?(self) || false
 
     # Framework-internal: called on unmount, right after on_unmount and
-    # cancel_timers, so pointer state (a held press, a hover) can't survive
+    # thaum_cancel_timers, so pointer state (a held press, a hover) can't survive
     # to a remount even when on_unmount skips `super` or raises. Dispatch
     # forgets a detached Sigil instead of sending on_mouse_leave. Override
     # in a Sigil that tracks pointer state; the default does nothing.

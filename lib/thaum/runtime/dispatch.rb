@@ -292,11 +292,11 @@ module Thaum
         tick_node(modal, event, label: modal.class) if modal
       end
 
-      # advance_timers needs no safe_invoke — Timer wraps each callback
+      # thaum_advance_timers needs no safe_invoke — Timer wraps each callback
       # itself, so only a framework bug could raise here and that should not
       # be swallowed.
       def tick_node(node, event, label:)
-        node.advance_timers(event.delta)
+        node.thaum_advance_timers(event.delta)
         Thaum.safe_invoke("#{label}#on_tick") { node.on_tick(event) }
       end
 

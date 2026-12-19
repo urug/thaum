@@ -31,12 +31,12 @@ module Thaum
       # `on_tick`, so overriding `on_tick` without `super` cannot stop a
       # node's own timers. Skips building a Scheduler for nodes that never
       # scheduled anything.
-      def advance_timers(delta) = @scheduler&.advance(delta)
+      def thaum_advance_timers(delta) = @scheduler&.advance(delta)
 
       # Framework-internal: called on unmount, after this node's
       # `on_unmount`, so an `on_unmount` that skips `super` or raises cannot
       # leak a node's timers.
-      def cancel_timers = @scheduler&.cancel_all
+      def thaum_cancel_timers = @scheduler&.cancel_all
     end
   end
 end
