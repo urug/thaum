@@ -48,19 +48,19 @@ module Thaum
       # plain Layouts only) or a nested Octagram (which appears as one unit and
       # is itself a scope). Plain Layouts are transparent — their units are
       # flattened into the parent scope.
-      def focus_scope_units
-        result = []
-        (subtree_children || []).each do |child|
-          case child
-          when Sigil
-            result << child if child.focusable?
-          when Octagram
-            result << child if child.focusable_descendant?
-          else
-            result.concat(child.focus_scope_units) if child.respond_to?(:focus_scope_units)
-          end
-        end
-        result
+      #
+      # Units are ordered by `order`, a list of leaf Sigils (by default this
+      # subtree's effective_focus_order; App Tab passes the App's, so an
+      # ancestor's focus_order counts too). Each unit takes the place of the
+      # first leaf in `order` that it covers; units `order` doesn't cover
+      # follow in declaration order. A focus_order that interleaves one
+      # Octagram's leaves with others can't be kept at unit level: the
+      # Octagram goes where its first leaf is.
+      def focus_scope_units(order: effective_focus_order)
+        units = declared_scope_units
+        units.each_with_index.sort_by do |unit, i|
+          [order.index { |leaf| unit.equal?(leaf) || octagram_covers?(unit, leaf) } || order.size, i]
+        end.map(&:first)
       end
 
       # Recursively descend into this Octagram (or plain Layout) to find its
@@ -96,7 +96,29 @@ module Thaum
         !first_focusable_leaf.nil?
       end
 
+      protected
+
+      # focus_scope_units in declaration order.
+      def declared_scope_units
+        result = []
+        (subtree_children || []).each do |child|
+          case child
+          when Sigil
+            result << child if child.focusable?
+          when Octagram
+            result << child if child.focusable_descendant?
+          else
+            result.concat(child.declared_scope_units) if child.respond_to?(:declared_scope_units, true)
+          end
+        end
+        result
+      end
+
       private
+
+      def octagram_covers?(unit, leaf)
+        unit.is_a?(Octagram) && (unit.subtree_leaves || []).any? { |l| l.equal?(leaf) }
+      end
 
       def validate_focus_order_node
         order = focus_order
