@@ -9,6 +9,7 @@ module Thaum
   #   log.append(["two", "lines"])
   #   log.append("disk full", style: :error_fg)          # a theme token
   #   log.append([["WARN ", warn_style], ["slow", plain]]) # styled runs
+  #   log.append([["WARN ", :warning_fg], ["slow", nil]])   # token and nil runs
   #
   # It follows the tail by default. Scrolling up (arrows, PgUp, Home, wheel)
   # stops following; scrolling back to the bottom, or End, resumes it. Once
@@ -29,7 +30,8 @@ module Thaum
     WHEEL_STEP = ScrollView::WHEEL_STEP
     DEFAULT_MAX_LINES = 10_000
 
-    # content is a String or an Array of [String, Style] runs. style is nil,
+    # content is a String or an Array of [String, style] runs, where a run's
+    # style is nil, a Rendering::Style or a Theme token. style is nil,
     # a Rendering::Style, or a Theme token (:error_fg) used as the fg. A
     # Style's own colors are raw, so a Symbol in one is an ANSI name.
     Line = Data.define(:content, :style)
@@ -53,7 +55,10 @@ module Thaum
     def follow? = @follow
 
     # Appends a String (split on line breaks), an Array of Strings, one line
-    # of styled runs ([[String, Style], ...]), or an Array of such lines.
+    # of styled runs ([[String, style], ...], each style nil, a Style or a
+    # Theme token), or an Array of such lines. Raises ArgumentError for an
+    # Array that mixes runs with other lines or has a run style of another
+    # kind.
     # style: applies to String lines: a Rendering::Style, or a Theme color
     # name such as :error_fg.
     def append(line_or_lines, style: nil)
@@ -153,6 +158,7 @@ module Thaum
       when Array
         return [Line.new(content: own_runs(input), style: nil)] if runs?(input)
 
+        check_not_runs(input)
         input.flat_map { |item| to_lines(item, style) }
       else
         text_lines(input.to_s).map { |text| Line.new(content: text, style: style) }
@@ -172,16 +178,37 @@ module Thaum
       runs.map { |str, style| [str.to_s.dup.freeze, style].freeze }.freeze
     end
 
-    # One line of styled runs: [[String, Style], ...].
+    # One line of styled runs: [[String, style], ...], where every style is
+    # nil, a Rendering::Style or a Theme token.
     def runs?(array)
-      first = array.first
-      first.is_a?(Array) && first[1].is_a?(Rendering::Style)
+      !array.empty? && array.all? { |item| run?(item) && run_style?(item[1]) }
+    end
+
+    # Shaped like a run: [String, x] where x isn't text. ["a", "b"] is two lines.
+    def run?(item)
+      item.is_a?(Array) && item.size == 2 && item[0].is_a?(String) && !item[1].is_a?(String)
+    end
+
+    def run_style?(style) = style.nil? || style.is_a?(Rendering::Style) || Theme.token?(style)
+
+    # Raises rather than splitting broken runs into lines of garbage.
+    def check_not_runs(array)
+      bad = array.find { |item| run?(item) && !item[1].nil? }
+      return unless bad
+
+      unless run_style?(bad[1])
+        raise ArgumentError,
+              "LogView run style: must be nil, a Rendering::Style or a Theme token " \
+              "(#{Theme.members.join(', ')}), got #{bad[1].inspect}"
+      end
+
+      raise ArgumentError, "LogView append: a line of runs must hold only [String, style] runs, got #{array.inspect}"
     end
 
     def draw_line(canvas:, line:, y:, theme:)
       content = line.content
       if content.is_a?(Array)
-        canvas.text(content: content.map { |str, style| [str, themed(style, theme)] }, y: y)
+        canvas.text(content: content.map { |str, style| [str, themed(run_style(style, theme), theme)] }, y: y)
       else
         case (style = line.style)
         when Symbol then canvas.text(content: content, y: y, fg: theme.resolve(style))
@@ -189,6 +216,11 @@ module Thaum
         else             canvas.text(content: [[content, themed(style, theme)]], y: y)
         end
       end
+    end
+
+    # A token run style is resolved at draw time, so it follows theme changes.
+    def run_style(style, theme)
+      style.is_a?(Symbol) ? Rendering::Style.new(fg: theme.resolve(style)) : style
     end
 
     # Styled runs bypass Canvas's blending, so fill in the colors a Style
