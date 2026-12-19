@@ -38,7 +38,7 @@ module Thaum
     RENAMES = Concurrent::Map.new
     IN_FLIGHT = :thaum_renamed_constants_in_flight
 
-    # Raised when an old name's path leads back to it; passed through as is.
+    # Raised when an old name's path leads back to it.
     class Cycle < NameError; end
 
     # Prepended to each host's singleton class, so a host's own
@@ -65,9 +65,9 @@ module Thaum
       old = label(host, old_name)
       target = guarded([host, old_name], old, new_path) do
         Object.const_get(new_path)
-      rescue Cycle
-        raise
       rescue NameError => e
+        raise unless missing_segment?(e, new_path)
+
         raise NameError.new("#{old} was renamed to #{new_path}, which is not defined yet (#{e.message})", old_name)
       end
       Thaum.warn_deprecated("#{old} is deprecated, use #{new_path}")
@@ -95,8 +95,15 @@ module Thaum
       host.ancestors.take_while { |mod| mod != Object }.any? { |mod| mod.const_defined?(name, false) }
     end
 
+    # Only a plain NameError for a segment of the path means the target
+    # isn't defined. Anything else (a Cycle, a NoMethodError, a typo inside
+    # an autoloaded file) is the real error and passes through unchanged.
+    def self.missing_segment?(error, new_path)
+      error.instance_of?(NameError) && new_path.split("::").include?(error.name.to_s)
+    end
+
     def self.label(host, name) = "#{host.name || host.inspect}::#{name}"
-    private_class_method :guarded, :supplied?, :label
+    private_class_method :guarded, :supplied?, :missing_segment?, :label
   end
   private_constant :RenamedConstants
 end

@@ -36,6 +36,14 @@ class TestRenamedConstant < Minitest::Test
     def self.limit_unqualified = LIMIT
   end
 
+  module Autoloaded
+    autoload :Broken, File.expand_path("fixtures/renamed_constant/broken_target", __dir__)
+  end
+
+  module AutoloadHost
+    Thaum.deprecate_renamed_constant(self, :OLD, to: "TestRenamedConstant::Autoloaded::Broken")
+  end
+
   class RecordingSink
     attr_reader :lines
 
@@ -127,6 +135,15 @@ class TestRenamedConstant < Minitest::Test
     Thaum.deprecate_renamed_constant(host, :String, to: "TestRenamedConstant::NewHome::LIMIT")
 
     capture_io { assert_equal 4096, host::String }
+  end
+
+  # A NameError from code the lookup runs (here an autoloaded file) is that
+  # code's bug, not a missing target: it surfaces unchanged.
+  def test_name_error_inside_the_target_file_surfaces_unchanged
+    error = assert_raises(NameError) { capture_io { AutoloadHost::OLD } }
+
+    assert_equal :Misspeled, error.name
+    refute_match(/renamed/, error.message)
   end
 
   def test_old_name_is_not_a_defined_constant
