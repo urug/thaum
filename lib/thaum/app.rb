@@ -25,16 +25,28 @@ module Thaum
       def run(**) = Thaum.run(new, **)
     end
 
-    attr_reader :in_on_update, :modal_sigil, :modal_rect
+    # Readers spelled out rather than attr_reader'd, so the methods carry
+    # the thaum_ prefix while the instance variables keep their names.
+    def thaum_in_on_update = @in_on_update
+    def thaum_modal_sigil = @modal_sigil
+    def thaum_modal_rect = @modal_rect
 
     # The Sigil (or modal) the last mouse event was dispatched to, so
     # Dispatch can call on_mouse_leave when the pointer moves on.
-    attr_accessor :mouse_target
+    def thaum_mouse_target = @mouse_target
+
+    def thaum_mouse_target=(target)
+      @mouse_target = target
+    end
 
     # Who gets the :drag and :release events of the press in progress: the
     # Sigil (or modal) it hit, the App when it hit nothing, or
     # Runtime::Dispatch::SWALLOW once the capture was cancelled; nil between presses.
-    attr_accessor :mouse_capture
+    def thaum_mouse_capture = @mouse_capture
+
+    def thaum_mouse_capture=(captor)
+      @mouse_capture = captor
+    end
 
     # --- Quit ---
 
@@ -45,9 +57,9 @@ module Thaum
 
     # Set by Dispatch on Ctrl-Z; Runtime::Loop consumes it and runs the same
     # suspend choreography as a SIGTSTP.
-    def request_suspend = (@suspend_requested = true)
-    def suspend_requested? = @suspend_requested
-    def clear_suspend_request = (@suspend_requested = false)
+    def thaum_request_suspend = (@suspend_requested = true)
+    def thaum_suspend_requested? = @suspend_requested
+    def thaum_clear_suspend_request = (@suspend_requested = false)
 
     # --- Clipboard ---
 
@@ -74,12 +86,12 @@ module Thaum
     # --- Render dirty flag ---
 
     def request_render = (@dirty = true)
-    def dirty? = @dirty
-    def clear_dirty = (@dirty = false)
+    def thaum_dirty? = @dirty
+    def thaum_clear_dirty = (@dirty = false)
 
     # --- Mount wiring ---
 
-    def wire_sigils
+    def thaum_wire_sigils
       (@leaf_sigils || []).each { |s| s.thaum_app = self }
       wire_handler_parents(handler_parent: self, app: self)
     end
@@ -98,7 +110,7 @@ module Thaum
     # Used by the run loop to seed the initially-focused Sigil before
     # entering the main loop. Bypasses FocusHandoff#focus's mount check because
     # the mount pass has already run.
-    def set_initial_focus(sigil) = (@focused_sigil = sigil)
+    def thaum_set_initial_focus(sigil) = (@focused_sigil = sigil)
 
     # --- Dispatch from child (synchronous, main thread) ---
 
@@ -106,7 +118,7 @@ module Thaum
     # outermost Octagram (which propagates from its own children). Tab
     # cycling is intercepted before App#on_key so handlers see :tab with
     # focus already updated.
-    def dispatch_from_child(event)
+    def thaum_dispatch_from_child(event)
       # When a modal is active, bubbled Tab/Shift-Tab is eaten. Other
       # bubbled events still reach App handlers — emit from the modal Sigil
       # can therefore reach App#on_event so apps can react to modal events.
@@ -118,7 +130,6 @@ module Thaum
 
       Runtime::Dispatch.invoke_handler(target: self, event:, label: "App##{handler_name_for(event)}")
     end
-    alias dispatch_from_sigil dispatch_from_child
 
     # --- Theme (override to choose a non-default theme for this app) ---
 

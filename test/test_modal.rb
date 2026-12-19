@@ -72,7 +72,7 @@ class TestModal < Minitest::Test
   def mount_app
     app = TestApp.new
     app.run_partition(rect: RECT)
-    app.wire_sigils
+    app.thaum_wire_sigils
     app.validate_focus_order_tree
     app
   end
@@ -84,7 +84,7 @@ class TestModal < Minitest::Test
     modal  = Recorder.new
     app.show_modal(sigil: modal, width: 20, height: 10)
 
-    assert_same modal, app.modal_sigil
+    assert_same modal, app.thaum_modal_sigil
     assert_equal %i[mount focus], modal.events
     assert app.modal_active?
   end
@@ -93,7 +93,7 @@ class TestModal < Minitest::Test
     app   = mount_app
     modal = Recorder.new
     app.show_modal(sigil: modal, width: 20, height: 10)
-    rect = app.modal_rect
+    rect = app.thaum_modal_rect
 
     assert_equal 20, rect.width
     assert_equal 10, rect.height
@@ -105,7 +105,7 @@ class TestModal < Minitest::Test
     app   = mount_app
     modal = Recorder.new
     app.show_modal(sigil: modal, width: 20, height: 10, x: 5, y: 2)
-    rect = app.modal_rect
+    rect = app.thaum_modal_rect
 
     assert_equal 5,  rect.x
     assert_equal 2,  rect.y
@@ -138,7 +138,7 @@ class TestModal < Minitest::Test
 
     app.hide_modal
 
-    assert_nil app.modal_sigil
+    assert_nil app.thaum_modal_sigil
     refute app.modal_active?
     assert_equal %i[mount focus blur unmount], modal.events
     assert_same app.leaf, app.focused_sigil
@@ -148,7 +148,7 @@ class TestModal < Minitest::Test
   def test_hide_modal_with_no_modal_is_noop
     app = mount_app
     app.hide_modal # must not raise
-    assert_nil app.modal_sigil
+    assert_nil app.thaum_modal_sigil
   end
 
   def test_show_modal_replaces_existing_modal
@@ -161,7 +161,7 @@ class TestModal < Minitest::Test
 
     assert_equal %i[mount focus blur unmount], first.events
     assert_equal %i[mount focus], second.events
-    assert_same second, app.modal_sigil
+    assert_same second, app.thaum_modal_sigil
 
     # hide_modal still restores the original underlying focus.
     app.hide_modal
@@ -179,7 +179,7 @@ class TestModal < Minitest::Test
     evt = Thaum::KeyEvent.new(key: :escape)
     Thaum::Runtime::Dispatch.from_queue(app: app, event: evt)
 
-    assert_nil app.modal_sigil
+    assert_nil app.thaum_modal_sigil
     # Modal received on_blur + on_unmount but NOT the escape on_key.
     assert_equal %i[blur unmount], modal.events
   end
@@ -194,7 +194,7 @@ class TestModal < Minitest::Test
     Thaum::Runtime::Dispatch.from_queue(app: app, event: evt)
 
     # Modifier means modal still sees it; modal stays active.
-    assert_same modal, app.modal_sigil
+    assert_same modal, app.thaum_modal_sigil
     assert_equal [[:key, evt]], modal.events
   end
 
@@ -237,7 +237,7 @@ class TestModal < Minitest::Test
     app.focus(app.leaf)
 
     assert_nil app.focused_sigil
-    assert_same modal, app.modal_sigil
+    assert_same modal, app.thaum_modal_sigil
   end
 
   def test_bubbled_tab_from_modal_is_eaten
@@ -335,14 +335,14 @@ class TestModal < Minitest::Test
     app   = mount_app
     modal = Recorder.new
     app.show_modal(sigil: modal, width: 20, height: 10)
-    pre = app.modal_rect
+    pre = app.thaum_modal_rect
     assert_equal (80 - 20) / 2, pre.x
 
     # Simulate the run-loop resize handling.
     app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 100, height: 30))
     app.thaum_recompute_modal_rect
 
-    post = app.modal_rect
+    post = app.thaum_modal_rect
     assert_equal (100 - 20) / 2, post.x
     assert_equal (30 - 10) / 2, post.y
     assert_same post, modal.rect
@@ -356,7 +356,7 @@ class TestModal < Minitest::Test
     app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 100, height: 30))
     app.thaum_recompute_modal_rect
 
-    post = app.modal_rect
+    post = app.thaum_modal_rect
     assert_equal 3, post.x
     assert_equal 4, post.y
   end

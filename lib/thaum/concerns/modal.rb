@@ -47,7 +47,7 @@ module Thaum
         # Only the modal can hold a capture now. It is torn down below
         # (unmount resets its pointer state), so it hears no leave, and
         # whatever is left of its drag goes nowhere.
-        self.mouse_capture = Runtime::Dispatch::SWALLOW if mouse_capture
+        self.thaum_mouse_capture = Runtime::Dispatch::SWALLOW if thaum_mouse_capture
         # Cleared before any callback: on_blur and on_unmount may call
         # hide_modal (now a no-op) or show the next modal.
         clear_modal_state

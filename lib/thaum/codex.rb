@@ -81,7 +81,7 @@ module Thaum
     # Codex request events from a page or the chrome are handled here, ahead
     # of on_event, so an on_event override cannot break navigation. Every
     # other event, and an Answer with no consult open, goes on to on_event.
-    def dispatch_from_child(event)
+    def thaum_dispatch_from_child(event)
       return super unless codex_request?(event)
 
       Thaum.safe_invoke("#{self.class} #{event.class.name.split('::').last} request") { handle_request(event) }
@@ -286,7 +286,7 @@ module Thaum
 
     def announce_turns
       return if @codex_turn_depth.to_i.positive? || @codex_announcing
-      return @thaum_app.thaum_after_update(self) { announce_turns } if @thaum_app&.in_on_update
+      return @thaum_app.thaum_after_update(self) { announce_turns } if @thaum_app&.thaum_in_on_update
 
       @codex_announcing = true
       while (turned = codex_notices.shift)

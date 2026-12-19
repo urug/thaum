@@ -36,7 +36,7 @@ class TestDispatch < Minitest::Test
   def setup
     @app = CaptureApp.new
     @app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
-    @app.wire_sigils
+    @app.thaum_wire_sigils
   end
 
   def test_dispatch_event_routes_user_event_to_on_event
@@ -85,7 +85,7 @@ class TestDispatch < Minitest::Test
   def test_ctrl_z_requests_suspend_without_dispatch
     evt = Thaum::KeyEvent.new(key: "z", ctrl: true)
     Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
-    assert @app.suspend_requested?
+    assert @app.thaum_suspend_requested?
     assert_empty @app.keys_received
   end
 
@@ -96,7 +96,7 @@ class TestDispatch < Minitest::Test
 
     Thaum::Runtime::Dispatch.from_queue(app: @app, event: Thaum::KeyEvent.new(key: "z", ctrl: true))
 
-    assert @app.suspend_requested?
+    assert @app.thaum_suspend_requested?
     assert_empty received
   end
 
@@ -105,7 +105,7 @@ class TestDispatch < Minitest::Test
     evt = Thaum::KeyEvent.new(key: "z", ctrl: true)
     list = Signal.list.except("TSTP")
     Signal.stub(:list, list) { Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt) }
-    refute @app.suspend_requested?
+    refute @app.thaum_suspend_requested?
     assert_equal [evt], @app.keys_received
   end
 
@@ -148,9 +148,9 @@ class TestDispatch < Minitest::Test
   end
 
   def test_dispatch_event_sets_dirty_flag
-    refute @app.dirty?
+    refute @app.thaum_dirty?
     Thaum::Runtime::Dispatch.from_queue(app: @app, event: FakeEvent.new(payload: 1))
-    assert @app.dirty?
+    assert @app.thaum_dirty?
   end
 
   def test_dispatch_event_unknown_object_is_silently_ignored

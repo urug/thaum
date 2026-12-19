@@ -149,7 +149,7 @@ class TestOctagram < Minitest::Test
 
   def mount(app)
     app.run_partition(rect: rect)
-    app.wire_sigils
+    app.thaum_wire_sigils
     app.validate_focus_order_tree
     app
   end
@@ -279,7 +279,7 @@ class TestOctagram < Minitest::Test
     end.new
 
     app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 5))
-    app.wire_sigils
+    app.thaum_wire_sigils
 
     # Octagram itself keeps the outer rect; the leaf is laid out inside the inset.
     assert_equal Thaum::Rect.new(x: 0, y: 0, width: 10, height: 5), app.oct.rect

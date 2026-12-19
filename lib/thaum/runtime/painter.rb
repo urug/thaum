@@ -19,8 +19,8 @@ module Thaum
       # silently drops out-of-bounds cells, so an overflowing or fully off-
       # screen modal clips naturally.
       def paint_modal(app:, buffer:, theme:)
-        sigil = app.modal_sigil or return
-        rect  = app.modal_rect  or return
+        sigil = app.thaum_modal_sigil or return
+        rect  = app.thaum_modal_rect  or return
         return if rect.width <= 0 || rect.height <= 0
 
         canvas = Rendering::Canvas.new(buffer: buffer, rect: rect)

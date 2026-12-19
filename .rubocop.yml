@@ -24,11 +24,6 @@ Naming/MethodParameterName:
 Naming/PredicateMethod:
   Enabled: false
 
-# set_initial_focus is a deliberate framework-internal seeder, not an attr writer.
-Naming/AccessorMethodName:
-  Exclude:
-    - "lib/thaum/app.rb"
-
 Metrics/ClassLength:
   Max: 200
   Exclude:

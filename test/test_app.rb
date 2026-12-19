@@ -45,7 +45,7 @@ class TestApp < Minitest::Test
     @app  = MyApp.new
     @rect = Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24)
     @app.run_partition(rect: @rect)
-    @app.wire_sigils
+    @app.thaum_wire_sigils
   end
 
   def test_wire_sigils_sets_thaum_app
@@ -100,9 +100,9 @@ class TestApp < Minitest::Test
   end
 
   def test_request_render_sets_dirty
-    refute @app.dirty?
+    refute @app.thaum_dirty?
     @app.request_render
-    assert @app.dirty?
+    assert @app.thaum_dirty?
   end
 
   def test_focus_next_cycles

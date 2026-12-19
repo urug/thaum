@@ -104,7 +104,7 @@ class TestFocus < Minitest::Test
   # Helper to fully mount an App (partition + wire + validate)
   def mount(app)
     app.run_partition(rect: rect)
-    app.wire_sigils
+    app.thaum_wire_sigils
     app.validate_focus_order_tree
     app
   end

@@ -225,7 +225,7 @@ class TestLifecycleEdges < Minitest::Test
       app.fail = true
       capture_io { h.resize(80, 24) }
 
-      assert_equal Thaum::Rect.new(x: 20, y: 7, width: 40, height: 10), app.modal_rect
+      assert_equal Thaum::Rect.new(x: 20, y: 7, width: 40, height: 10), app.thaum_modal_rect
     end
   end
 
@@ -265,7 +265,7 @@ class TestLifecycleEdges < Minitest::Test
       app.log.clear
       app.hide_modal
 
-      assert_same toast, app.modal_sigil
+      assert_same toast, app.thaum_modal_sigil
       assert_same app, toast.thaum_app
       assert_equal 1, toast.scheduler.count
       assert_nil app.focused_sigil, "the new modal holds focus, not the Sigil under it"

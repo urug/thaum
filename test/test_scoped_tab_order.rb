@@ -48,7 +48,7 @@ class TestScopedTabOrder < Minitest::Test
 
   def mount(app)
     app.run_partition(rect:)
-    app.wire_sigils
+    app.thaum_wire_sigils
     app.validate_focus_order_tree
     app
   end

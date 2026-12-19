@@ -37,7 +37,7 @@ module Thaum
 
     def emit(event)
       app = @thaum_app or return
-      raise Thaum::EmitFromUpdateError, "emit called from on_update" if app.in_on_update
+      raise Thaum::EmitFromUpdateError, "emit called from on_update" if app.thaum_in_on_update
 
       if event.is_a?(Thaum::TickEvent) || event.is_a?(Thaum::ResizeEvent)
         Thaum.warn_internal("dropping #{event.class} from #{self.class}: " \
@@ -46,7 +46,7 @@ module Thaum
         return
       end
 
-      (@handler_parent || app).dispatch_from_child(event)
+      (@handler_parent || app).thaum_dispatch_from_child(event)
     end
 
     # Rendering — override in subclass
@@ -80,7 +80,7 @@ module Thaum
     # pointer is, with x/y relative to this rect (possibly negative or past
     # its edges). False once the capture is cancelled: a modal opened or
     # closed, this Sigil left the tree, or the release went missing.
-    def mouse_captured? = @thaum_app&.mouse_capture.equal?(self) || false
+    def mouse_captured? = @thaum_app&.thaum_mouse_capture.equal?(self) || false
 
     # Framework-internal: called on unmount, right after on_unmount and
     # thaum_cancel_timers, so pointer state (a held press, a hover) can't survive

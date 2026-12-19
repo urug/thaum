@@ -48,8 +48,8 @@ class TestSuspend < Minitest::Test
   def setup
     @app = SuspendApp.new
     @app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
-    @app.wire_sigils
-    @app.clear_dirty
+    @app.thaum_wire_sigils
+    @app.thaum_clear_dirty
     @app.partition_rects.clear
 
     @terminal = FakeTerminal.new(size: [80, 24])
@@ -136,9 +136,9 @@ class TestSuspend < Minitest::Test
   def test_handle_suspend_mounts_and_focuses_sigils_rebuilt_on_resume
     @app = FreshSigilApp.new
     @app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
-    @app.wire_sigils
+    @app.thaum_wire_sigils
     old = @app.leaf_sigils.first
-    @app.set_initial_focus(old)
+    @app.thaum_set_initial_focus(old)
 
     run_handle_suspend
 
@@ -154,14 +154,14 @@ class TestSuspend < Minitest::Test
 
     run_handle_suspend
 
-    assert_equal (100 - 20) / 2, @app.modal_rect.x
-    assert_equal (30 - 10) / 2, @app.modal_rect.y
+    assert_equal (100 - 20) / 2, @app.thaum_modal_rect.x
+    assert_equal (30 - 10) / 2, @app.thaum_modal_rect.y
   end
 
   def test_handle_suspend_marks_app_dirty_for_full_redraw
-    refute @app.dirty?
+    refute @app.thaum_dirty?
     run_handle_suspend
-    assert @app.dirty?
+    assert @app.thaum_dirty?
   end
 
   def test_handle_suspend_drains_queue_until_resume_and_returns_the_events
@@ -231,7 +231,7 @@ class TestSuspend < Minitest::Test
     assert_equal 1, @terminal.teardown_calls
     assert_equal 1, @terminal.setup_calls
     assert_equal 1, renderer.invalidations
-    refute @app.suspend_requested?, "request should be consumed"
+    refute @app.thaum_suspend_requested?, "request should be consumed"
     assert_equal 1, renderer.frames, "resume repaints"
   end
 
