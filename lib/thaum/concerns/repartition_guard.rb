@@ -2,6 +2,17 @@
 
 module Thaum
   module Concerns
+    # RepartitionGuard's constants. RepartitionGuard is included in every
+    # App, Octagram and Codex class, so a constant inside it would hide a
+    # user's top-level constant of the same name there.
+    module RepartitionGuardInternals
+      # Deferred passes drained after one top-level pass before the rest are
+      # dropped: an on_mount that always repartitions (with a partition that
+      # builds fresh nodes) would otherwise never settle.
+      MAX_DEFERRED_PASSES = 32
+    end
+    private_constant :RepartitionGuardInternals
+
     # Included by Layout (and so App and Octagram).
     # Serializes repartitions within one App (or root Layout): a repartition
     # requested while another is running — from on_mount, on_unmount,
@@ -9,11 +20,6 @@ module Thaum
     # pass diffs a settled tree. Also counts passes, so a walk that runs
     # user callbacks can tell the tree changed under it (Tree.walk_mounted).
     module RepartitionGuard
-      # Deferred passes drained after one top-level pass before the rest are
-      # dropped: an on_mount that always repartitions (with a partition that
-      # builds fresh nodes) would otherwise never settle.
-      MAX_DEFERRED_PASSES = 32
-
       # Bumped on every repartition pass in this App (or root Layout).
       def thaum_tree_generation = @tree_generation || 0
 
@@ -61,9 +67,10 @@ module Thaum
       def run_deferred_repartitions
         @draining_repartitions = true
         passes = 0
+        max_passes = RepartitionGuardInternals::MAX_DEFERRED_PASSES
         while (entry = @deferred_repartitions&.shift)
           node, rect = entry
-          next drop_deferred_repartitions(node) if (passes += 1) > MAX_DEFERRED_PASSES
+          next drop_deferred_repartitions(node) if (passes += 1) > max_passes
 
           # A queued pass's error is its own: logged, not raised out of the
           # unrelated call that happens to drain the queue.
@@ -75,7 +82,8 @@ module Thaum
 
       def drop_deferred_repartitions(node)
         @deferred_repartitions.clear
-        Thaum.warn_internal("dropped deferred repartitions after #{MAX_DEFERRED_PASSES} passes " \
+        max_passes = RepartitionGuardInternals::MAX_DEFERRED_PASSES
+        Thaum.warn_internal("dropped deferred repartitions after #{max_passes} passes " \
                             "(last: #{node.class}#repartition); does an on_mount always repartition?",
                             level: :error)
       end
