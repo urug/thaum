@@ -14,14 +14,6 @@ module Thaum
       def turn_first = emit(TurnFirst.new)
       def turn_last  = emit(TurnLast.new)
       def back       = emit(Back.new)
-
-      def consult(page:, on_cancel: nil, &block)
-        emit(Consult.new(page:, on_cancel:, callback: block))
-      end
-
-      # Ends the consult that brought the user here. With none open, the
-      # Answer keeps bubbling up, so an outer Codex or the App can handle it.
-      def answer(value) = emit(Answer.new(value:))
     end
   end
 end

@@ -9,8 +9,6 @@ class TestCodexRequests < Minitest::Test
   class Navigator < CodexFixtures::Label
     include Thaum::Codex::Navigation
 
-    attr_reader :answers
-
     KEYS = { "n" => :turn_next, "p" => :turn_prev, "f" => :turn_first, "l" => :turn_last, "b" => :back }.freeze
 
     def on_key(event)
@@ -19,13 +17,9 @@ class TestCodexRequests < Minitest::Test
       case event.key
       when "t" then turn_to(page: :three)
       when "r" then turn_to(page: :three, remember: false)
-      when "c" then consult(page: :picker, on_cancel: -> { record(:cancelled) }) { |v| record(v) }
-      when "a" then answer(:picked)
       else emit event
       end
     end
-
-    def record(value) = (@answers ||= []) << value
   end
 
   class Pages
@@ -86,38 +80,14 @@ class TestCodexRequests < Minitest::Test
     end
   end
 
-  def test_consult_and_answer_by_request
-    run_pages do |h|
-      c = h.app.codex
-      one = c.current_page
-      press(h, "c")
-
-      assert_equal :picker, c.current_page_name
-      press(h, "a")
-
-      assert_equal :one, c.current_page_name
-      assert_equal [:picked], one.answers
-    end
-  end
-
   def test_request_events_are_consumed_and_never_reach_on_event_or_the_app
     run_pages do |h|
       press(h, "n")
-      press(h, "c")
-      press(h, "a")
+      press(h, "t")
+      press(h, "b")
 
       assert_nil h.app.codex.seen&.grep(Thaum::Codex::TurnNext)&.first
       assert_empty h.app.events.grep_v(Thaum::Codex::TurnedEvent)
-    end
-  end
-
-  def test_answer_with_no_consult_open_propagates_to_the_app
-    run_pages do |h|
-      press(h, "a")
-      answers = h.app.events.grep(Thaum::Codex::Answer)
-
-      assert_equal [:picked], answers.map(&:value)
-      assert_equal answers, h.app.codex.seen.grep(Thaum::Codex::Answer)
     end
   end
 
@@ -162,39 +132,6 @@ class TestCodexRequests < Minitest::Test
       assert_same inner.current_page, h.focused
       # The inner TurnedEvent bubbles through the outer Codex to the App.
       assert_includes h.app.turned_events.map { |e| [e.from, e.to] }, %i[x y]
-    end
-  end
-
-  def test_answer_with_no_inner_consult_reaches_the_outer_consult
-    run_book(Outer.new) do |h|
-      outer = h.app.codex
-      got = nil
-      outer.consult(page: :inner) { |v| got = v }
-      h.app.focus(outer.current_page.current_page)
-      h.key("a")
-
-      assert_equal :picked, got
-      assert_equal :home, outer.current_page_name
-    end
-  end
-
-  def test_a_trip_waits_while_its_codex_is_out_of_sight
-    run_book(Outer.new) do |h|
-      outer = h.app.codex
-      outer.turn_to(page: :inner)
-      inner = outer.current_page
-      got = nil
-      inner.consult(page: :y) { |v| got = v }
-      outer.turn_to(page: :home)
-
-      refute inner.thaum_mounted
-      assert_predicate inner, :consulting?
-      outer.back
-
-      assert_equal :y, inner.current_page_name
-      assert_equal :x, inner.answer(:later)
-      assert_equal :later, got
-      assert_equal %i[home], outer.history
     end
   end
 

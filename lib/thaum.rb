@@ -73,7 +73,6 @@ require_relative "thaum/sigils/log_view"
 require_relative "thaum/octagrams/panel"
 require_relative "thaum/octagrams/panel/join_check"
 require_relative "thaum/codex/events"
-require_relative "thaum/codex/trips"
 require_relative "thaum/codex"
 require_relative "thaum/codex/navigation"
 

@@ -244,19 +244,15 @@ class TestCodexNavigation < Minitest::Test
     end
   end
 
-  def test_a_turn_whose_page_partition_raises_is_rolled_back_with_its_trip
+  def test_a_turn_whose_page_partition_raises_is_rolled_back
     run_book(Fragile.new) do |h|
       c = h.app.codex
-      cancelled = false
-      capture_io { assert_nil c.consult(page: :broken, on_cancel: -> { cancelled = true }) { nil } }
+      _out, err = capture_io { assert_nil c.turn_to(page: :broken) }
 
+      assert_match(/broken partition/, err)
       assert_equal :one, c.current_page_name
-      refute_predicate c, :consulting?
-      refute cancelled
+      assert_empty c.history
       assert_empty h.app.turned_events
-      capture_io { assert_nil c.turn_to(page: :broken) }
-
-      assert_equal :one, c.current_page_name
     end
   end
 

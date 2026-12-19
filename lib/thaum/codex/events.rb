@@ -2,8 +2,8 @@
 
 module Thaum
   module Codex
-    # Naming: a request is an imperative with no suffix (TurnTo, Back,
-    # Answer); a notification is past tense with an Event suffix
+    # Naming: a request is an imperative with no suffix (TurnTo, Back);
+    # a notification is past tense with an Event suffix
     # (TurnedEvent). These are public API, and because Codex is included,
     # each one hides a same-named top-level constant inside a user's Codex
     # class (see codex.rb). Don't add more without updating
@@ -19,12 +19,8 @@ module Thaum
     TurnFirst = Event.define
     TurnLast  = Event.define
     Back      = Event.define
-    Consult   = Event.define(:page, :on_cancel, :callback) do
-      def initialize(page:, on_cancel: nil, callback: nil) = super
-    end
-    Answer = Event.define(:value)
 
-    # Emitted upward after every turn, including answer and cancel returns.
+    # Emitted upward after every turn.
     TurnedEvent = Event.define(:from, :to)
   end
 end
