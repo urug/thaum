@@ -10,8 +10,9 @@ module Thaum
         return if @modal_sigil || @making_way_for_modal
         return if @focused_sigil.equal?(sigil)
         return if sigil && !focusable_and_mounted?(sigil)
-        # A Sigil in a layer that does not hold the keyboard waits for it.
-        return if sigil && !sigil.thaum_root.equal?(thaum_keyboard_root)
+        # A Sigil in a layer that does not hold the keyboard is focused when
+        # its layer gets the keyboard back.
+        return thaum_layer_focus[sigil.thaum_root] = sigil if sigil && !sigil.thaum_root.equal?(thaum_keyboard_root)
 
         old = @focused_sigil
         @focused_sigil = sigil

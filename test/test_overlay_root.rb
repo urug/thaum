@@ -259,4 +259,39 @@ class TestOverlayRoot < Minitest::Test
       assert_equal "paaaaaaaaa", h.text.lines.first.chomp
     end
   end
+
+  def test_closing_an_overlay_unmounts_its_nodes_and_stops_painting_it
+    app = RowsApp.new
+    harness(app) do |h|
+      overlay = LabelOverlay.new
+      app.thaum_open_overlay(overlay)
+      log = []
+      overlay.label.define_singleton_method(:on_unmount) { log << :label }
+      overlay.define_singleton_method(:on_unmount) { log << :overlay }
+
+      app.thaum_close_overlay(overlay)
+      h.tick
+
+      assert_equal %i[label overlay], log
+      assert_nil overlay.label.thaum_root
+      refute overlay.thaum_mounted
+      assert_empty app.thaum_overlays
+      assert_equal "aaaaaaaaaa\nbbbbbbbbbb\ncccccccccc", h.text
+    end
+  end
+
+  def test_closing_an_overlay_twice_does_nothing_the_second_time
+    app = RowsApp.new
+    harness(app) do
+      overlay = LabelOverlay.new
+      app.thaum_open_overlay(overlay)
+      app.thaum_close_overlay(overlay)
+      log = []
+      overlay.define_singleton_method(:on_unmount) { log << :overlay }
+
+      app.thaum_close_overlay(overlay)
+
+      assert_empty log
+    end
+  end
 end

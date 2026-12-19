@@ -185,4 +185,92 @@ class TestOverlayFocus < Minitest::Test
       assert_empty app.log
     end
   end
+
+  # --- closing ---------------------------------------------------------------
+
+  def test_closing_the_overlay_gives_the_keyboard_back_to_the_sigil_it_covered
+    app = FieldsApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      overlay = ListOverlay.new(x)
+      app.thaum_open_overlay(overlay)
+      app.log.clear
+
+      app.thaum_close_overlay(overlay)
+
+      assert_equal [%i[blur x], %i[focus a]], app.log
+      assert_same app.a, h.focused
+    end
+  end
+
+  def test_focusing_a_covered_sigil_takes_effect_when_its_layer_gets_the_keyboard_back
+    app = FieldsApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      overlay = ListOverlay.new(x)
+      app.thaum_open_overlay(overlay)
+      app.focus(app.b)
+      app.log.clear
+
+      app.thaum_close_overlay(overlay)
+
+      assert_equal [%i[blur x], %i[focus b]], app.log
+      assert_same app.b, h.focused
+    end
+  end
+
+  def test_closing_an_overlay_that_never_took_focus_leaves_the_keyboard_alone
+    app = FieldsApp.new
+    harness(app) do |h|
+      overlay = ListOverlay.new(Thaum::Text.new(content: "toast"))
+      app.thaum_open_overlay(overlay)
+      app.log.clear
+
+      app.thaum_close_overlay(overlay)
+
+      assert_empty app.log
+      assert_same app.a, h.focused
+    end
+  end
+
+  def test_closing_a_covered_overlay_leaves_the_keyboard_with_the_one_on_top
+    app = FieldsApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      y = Field.new(:y, app.log)
+      lower = ListOverlay.new(x)
+      upper = ListOverlay.new(y)
+      app.thaum_open_overlay(lower)
+      app.thaum_open_overlay(upper)
+      app.log.clear
+
+      app.thaum_close_overlay(lower)
+
+      assert_empty app.log
+      assert_same y, h.focused
+
+      app.thaum_close_overlay(upper)
+
+      assert_equal [%i[blur y], %i[focus a]], app.log
+      assert_same app.a, h.focused
+    end
+  end
+
+  def test_closing_the_top_overlay_gives_the_keyboard_to_the_one_below
+    app = FieldsApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      y = Field.new(:y, app.log)
+      lower = ListOverlay.new(x)
+      upper = ListOverlay.new(y)
+      app.thaum_open_overlay(lower)
+      app.thaum_open_overlay(upper)
+      app.log.clear
+
+      app.thaum_close_overlay(upper)
+
+      assert_equal [%i[blur y], %i[focus x]], app.log
+      assert_same x, h.focused
+    end
+  end
 end
