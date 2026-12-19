@@ -97,7 +97,7 @@ class TestMouseDispatch < Minitest::Test
 
   def test_hit_test_routes_to_sigil_under_cursor
     app = TwoSigilApp.new
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
     app.thaum_wire_sigils
 
     Thaum::Runtime::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 3, abs_y: 2))
@@ -109,7 +109,7 @@ class TestMouseDispatch < Minitest::Test
 
   def test_canvas_relative_coords_are_set
     app = TwoSigilApp.new
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
     app.thaum_wire_sigils
 
     # Click into the right region (which starts at x=10) at abs (12, 1)
@@ -125,7 +125,7 @@ class TestMouseDispatch < Minitest::Test
 
   def test_no_hit_routes_to_app
     app = TwoSigilApp.new
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
     app.thaum_wire_sigils
 
     Thaum::Runtime::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 50, abs_y: 50))
@@ -137,7 +137,7 @@ class TestMouseDispatch < Minitest::Test
 
   def test_press_transfers_focus_to_focusable_sigil
     app = TwoSigilApp.new
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
     app.thaum_wire_sigils
 
     Thaum::Runtime::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 12, abs_y: 1))
@@ -147,7 +147,7 @@ class TestMouseDispatch < Minitest::Test
 
   def test_press_does_not_transfer_focus_to_non_focusable_sigil
     app = NonFocusableApp.new
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
     app.thaum_wire_sigils
 
     Thaum::Runtime::Dispatch.from_queue(app: app, event: mouse(action: :press, abs_x: 1, abs_y: 1))
@@ -159,7 +159,7 @@ class TestMouseDispatch < Minitest::Test
 
   def test_release_does_not_change_focus
     app = TwoSigilApp.new
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
     app.thaum_wire_sigils
     app.instance_variable_set(:@focused_sigil, app.left)
 
@@ -170,7 +170,7 @@ class TestMouseDispatch < Minitest::Test
 
   def test_press_auto_dirties
     app = TwoSigilApp.new
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
     app.thaum_wire_sigils
     app.thaum_clear_dirty
 
@@ -181,7 +181,7 @@ class TestMouseDispatch < Minitest::Test
 
   def test_drag_auto_dirties
     app = TwoSigilApp.new
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
     app.thaum_wire_sigils
     app.thaum_clear_dirty
 
@@ -192,7 +192,7 @@ class TestMouseDispatch < Minitest::Test
 
   def test_scroll_auto_dirties
     app = TwoSigilApp.new
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
     app.thaum_wire_sigils
     app.thaum_clear_dirty
 
@@ -206,7 +206,7 @@ class TestMouseDispatch < Minitest::Test
 
   def test_last_in_render_order_wins_on_overlap
     app = OverlapApp.new
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 10))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 10))
     app.thaum_wire_sigils
     # Force both sigils to share the same rect — test that LATER one wins.
     shared = Thaum::Rect.new(x: 0, y: 0, width: 20, height: 10)

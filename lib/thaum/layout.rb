@@ -7,13 +7,21 @@ module Thaum
     include Concerns::KeyedSigils
     include Concerns::FocusTree
 
-    attr_reader :rect, :leaf_sigils, :subtree_leaves, :child_layouts, :subtree_children
+    attr_reader :rect
+
+    # The partition tree's bookkeeping, spelled out rather than
+    # attr_reader'd so the methods carry the thaum_ prefix while the
+    # instance variables keep their names.
+    def thaum_leaf_sigils = @leaf_sigils
+    def thaum_subtree_leaves = @subtree_leaves
+    def thaum_child_layouts = @child_layouts
+    def thaum_subtree_children = @subtree_children
 
     # Called by the run loop (or repartition) to assign geometry and walk the partition tree.
     # Returns the flat list of leaf Sigils in render order. If `partition`
     # raises, this node's previous tree and rect are restored before the
     # exception propagates.
-    def run_partition(rect:, collector: nil)
+    def thaum_run_partition(rect:, collector: nil)
       previous = [@rect, @leaf_sigils, @child_layouts, @subtree_children, @subtree_leaves]
       @rect = rect
       collector ||= []
@@ -23,7 +31,7 @@ module Thaum
       @subtree_children = []
       # An Octagram may inset the rect its children partition into so its
       # render hook (border, padding) survives. Plain Layout passes through.
-      @rect = inset_for_partition(rect)
+      @rect = thaum_inset_for_partition(rect)
       partition
       @rect = rect
       @subtree_leaves = collector[start..] || []
@@ -35,7 +43,7 @@ module Thaum
 
     # Override on Octagram (or any Layout) to inset the rect that this
     # node's children partition into. Defaults to identity.
-    def inset_for_partition(rect)
+    def thaum_inset_for_partition(rect)
       return rect unless respond_to?(:partition_inset)
 
       inset = partition_inset || {}
@@ -60,8 +68,8 @@ module Thaum
       # A detached Octagram's subtree is already unmounted (see Lifecycle.detach).
       return if target.nil? || (is_a?(Octagram) && @thaum_mounted == false)
 
-      app = repartition_app
-      return if removed_plain_layout?(app)
+      app = thaum_repartition_app
+      return if thaum_removed_plain_layout?(app)
 
       # A deferred request keeps only an explicit rect: @rect is read when it runs.
       (app || self).serialize_repartition(self, rect) { repartition_pass(app, target) }
@@ -71,7 +79,7 @@ module Thaum
     # Leaves and Octagrams get _handler_parent set to the innermost
     # enclosing Octagram (or the App when there is none). Plain Layout
     # nodes are transparent — their children inherit the outer parent.
-    def wire_handler_parents(handler_parent:, app:)
+    def thaum_wire_handler_parents(handler_parent:, app:)
       (@subtree_children || []).each do |child|
         case child
         when Sigil
@@ -80,9 +88,9 @@ module Thaum
         when Octagram
           child.handler_parent = handler_parent
           child.thaum_app      = app
-          child.wire_handler_parents(handler_parent: child, app: app)
+          child.thaum_wire_handler_parents(handler_parent: child, app: app)
         else
-          child.wire_plain_layout(handler_parent:, app:) if child.respond_to?(:wire_plain_layout)
+          child.thaum_wire_plain_layout(handler_parent:, app:) if child.respond_to?(:thaum_wire_plain_layout)
         end
       end
     end
@@ -97,19 +105,19 @@ module Thaum
       # the App's whole shared list, so diffing it would treat leaves
       # outside this subtree as removed.
       old_leaves    = @subtree_leaves || []
-      old_octagrams = collect_octagrams
+      old_octagrams = thaum_collect_octagrams
       # Focus repair needs the pre-change order to find a removed Sigil's neighbor.
-      order_before  = app ? app.effective_focus_order : []
+      order_before  = app ? app.thaum_effective_focus_order : []
 
-      new_leaves    = partition_or_restore(rect)
+      new_leaves    = thaum_partition_or_restore(rect)
       return false unless new_leaves
 
-      new_octagrams = collect_octagrams
+      new_octagrams = thaum_collect_octagrams
       # Splice the new subtree into the App's leaf list (focus, hit-testing
       # and ancestors' focus_order validation read it).
-      app.reindex_leaves if app && !app.equal?(self)
+      app.thaum_reindex_leaves if app && !app.equal?(self)
 
-      removed_leaves, removed_octagrams = left_tree(app, old_leaves - new_leaves, old_octagrams - new_octagrams)
+      removed_leaves, removed_octagrams = thaum_left_tree(app, old_leaves - new_leaves, old_octagrams - new_octagrams)
       # Leaves first, then Octagrams inner before outer (reverse pre-order).
       removed = removed_leaves + removed_octagrams.reverse
 
@@ -124,7 +132,7 @@ module Thaum
 
       # Rewire handler parents across the (possibly restructured) subtree so
       # newly-added Octagrams and Sigils see the right chain BEFORE on_mount.
-      wire_handler_parents(handler_parent: child_handler_parent, app: app) if app
+      thaum_wire_handler_parents(handler_parent: thaum_child_handler_parent, app: app) if app
 
       # Fire on_mount for newly-added Octagrams, then Sigils; each then
       # receives the App's current context, if any.
@@ -139,7 +147,7 @@ module Thaum
 
       # Re-validate focus_order after structural change, from the App when
       # known: an ancestor's focus_order covers this subtree too.
-      (app || self).validate_focus_order_tree
+      (app || self).thaum_validate_focus_order_tree
       Panel::JoinCheck.validate(app || self)
       true
     end
@@ -187,10 +195,10 @@ module Thaum
         child.rect = rect
         @leaf_sigils << child
         @subtree_children << child
-      elsif child.respond_to?(:run_partition)
+      elsif child.respond_to?(:thaum_run_partition)
         @child_layouts << child
         @subtree_children << child
-        child.run_partition(rect: rect, collector: @leaf_sigils)
+        child.thaum_run_partition(rect: rect, collector: @leaf_sigils)
       end
     end
 

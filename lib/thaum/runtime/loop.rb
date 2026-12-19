@@ -20,9 +20,9 @@ module Thaum
       # Mount pass + initial paint. Does not touch the terminal device or traps.
       def start
         @app.thaum_terminal = @terminal
-        @app.run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
+        @app.thaum_run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
         @app.thaum_wire_sigils
-        @app.validate_focus_order_tree
+        @app.thaum_validate_focus_order_tree
         Panel::JoinCheck.validate(@app)
         nodes = []
         Tree.walk(@app) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }

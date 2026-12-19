@@ -44,7 +44,7 @@ class TestApp < Minitest::Test
   def setup
     @app  = MyApp.new
     @rect = Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24)
-    @app.run_partition(rect: @rect)
+    @app.thaum_run_partition(rect: @rect)
     @app.thaum_wire_sigils
   end
 
@@ -72,7 +72,7 @@ class TestApp < Minitest::Test
   def test_focus_fires_on_focus_and_on_blur
     other = Counter.new
     other.thaum_app = @app
-    @app.leaf_sigils << other
+    @app.thaum_leaf_sigils << other
 
     focused_calls = []
     blurred_calls = []

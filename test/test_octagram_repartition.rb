@@ -60,7 +60,7 @@ class TestOctagramRepartition < Minitest::Test
 
   def test_app_leaf_list_includes_sigil_added_by_octagram_repartition
     run_grown do |h, _b|
-      assert_equal %w[a b out], h.app.leaf_sigils.map(&:label)
+      assert_equal %w[a b out], h.app.thaum_leaf_sigils.map(&:label)
     end
   end
 
@@ -113,8 +113,8 @@ class TestOctagramRepartition < Minitest::Test
 
       assert_equal 1, b.unmounts
       assert_equal 0, h.app.outside.unmounts
-      assert_equal %w[a out], h.app.leaf_sigils.map(&:label)
-      assert_equal %w[a], h.app.panel.subtree_leaves.map(&:label)
+      assert_equal %w[a out], h.app.thaum_leaf_sigils.map(&:label)
+      assert_equal %w[a], h.app.panel.thaum_subtree_leaves.map(&:label)
     end
   end
 

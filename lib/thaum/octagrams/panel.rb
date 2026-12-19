@@ -120,7 +120,7 @@ module Thaum
     def abutting(side)
       return [] if @thaum_app.nil? || @rect.nil?
 
-      @thaum_app.collect_octagrams.select do |other|
+      @thaum_app.thaum_collect_octagrams.select do |other|
         other.is_a?(Panel) && !other.equal?(self) && !other.rect.nil? && abuts?(other.rect, side)
       end
     end
@@ -143,7 +143,7 @@ module Thaum
     # True while the focused Sigil is inside this Panel.
     def focus_within?
       focused = @thaum_app&.focused_sigil
-      !focused.nil? && (subtree_leaves || []).include?(focused)
+      !focused.nil? && (thaum_subtree_leaves || []).include?(focused)
     end
 
     protected

@@ -93,7 +93,7 @@ module Thaum
 
     def thaum_wire_sigils
       (@leaf_sigils || []).each { |s| s.thaum_app = self }
-      wire_handler_parents(handler_parent: self, app: self)
+      thaum_wire_handler_parents(handler_parent: self, app: self)
     end
 
     def thaum_app_ref = self

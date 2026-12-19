@@ -130,7 +130,7 @@ module Thaum
 
       # Compute the modal's terminal-absolute rect from declared size + optional
       # x/y. When x/y are nil, centers on the App's current rect (set by
-      # run_partition to the terminal's dimensions). Overflow is allowed —
+      # thaum_run_partition to the terminal's dimensions). Overflow is allowed —
       # the Buffer drops out-of-bounds cells at paint time.
       def compute_modal_rect(width:, height:, x:, y:)
         app_rect = @screen_rect || @rect || Rect.new(x: 0, y: 0, width: 0, height: 0)

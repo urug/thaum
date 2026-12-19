@@ -45,14 +45,14 @@ module Thaum
       # If stepping would wrap past the scope boundary, or the scope has no
       # focusable unit left, bubble to the parent scope. App scope wraps
       # within itself (the final fallback). Units follow the App's
-      # effective_focus_order, so Tab agrees with focus_next.
+      # thaum_effective_focus_order, so Tab agrees with focus_next.
       def scoped_tab_target(sigil:, direction:)
-        order        = effective_focus_order
+        order        = thaum_effective_focus_order
         scope        = innermost_octagram_for(sigil)
         current_unit = sigil
 
         loop do
-          units = scope.focus_scope_units(order: order)
+          units = scope.thaum_focus_scope_units(order: order)
           unit  = next_unit(units:, current_unit:, direction:, wrap: scope.equal?(self))
           return resolve_unit(unit:, direction:, order:) if unit
           return nil if scope.equal?(self)
@@ -85,9 +85,9 @@ module Thaum
       # its units even when `order` interleaves nested Octagrams' leaves.
       def resolve_unit(unit:, direction:, order:)
         return unit if unit.is_a?(Sigil)
-        return nil  unless unit.respond_to?(:focus_scope_units)
+        return nil  unless unit.respond_to?(:thaum_focus_scope_units)
 
-        units = unit.focus_scope_units(order:)
+        units = unit.thaum_focus_scope_units(order:)
         edge  = direction == :next ? units.first : units.last
         edge && resolve_unit(unit: edge, direction:, order:)
       end

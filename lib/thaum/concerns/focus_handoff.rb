@@ -36,7 +36,7 @@ module Thaum
       def focus_next
         return if @modal_sigil
 
-        leaves = effective_focus_order
+        leaves = thaum_effective_focus_order
         return if leaves.empty?
 
         idx = @focused_sigil ? (leaves.index(@focused_sigil) || -1) : -1
@@ -46,7 +46,7 @@ module Thaum
       def focus_prev
         return if @modal_sigil
 
-        leaves = effective_focus_order
+        leaves = thaum_effective_focus_order
         return if leaves.empty?
 
         idx = @focused_sigil ? (leaves.index(@focused_sigil) || 0) : 0
@@ -76,7 +76,7 @@ module Thaum
       end
 
       # Step 2, after the new Sigils mount: focus the next surviving Sigil
-      # after `lost` in `order_before` (the effective_focus_order captured
+      # after `lost` in `order_before` (the thaum_effective_focus_order captured
       # before repartition), wrapping; else, when every Sigil was rebuilt
       # into the same structure (a resize of an app that builds Sigils in
       # `partition`), the Sigil in lost's slot; else the first focusable in
@@ -120,13 +120,13 @@ module Thaum
         rotated = order_before.rotate(idx + 1)
         rotated.find { |s| !removed.include?(s) && focusable_and_mounted?(s) } ||
           same_slot(lost:, order_before:) ||
-          effective_focus_order.find { |s| focusable_and_mounted?(s) }
+          thaum_effective_focus_order.find { |s| focusable_and_mounted?(s) }
       end
 
       # The Sigil at lost's position in the new focus order, when the new
       # order has the same shape (same classes, same order) as the old one.
       def same_slot(lost:, order_before:)
-        now = effective_focus_order
+        now = thaum_effective_focus_order
         return unless now.map(&:class) == order_before.map(&:class)
 
         candidate = now[order_before.index(lost) || now.size]

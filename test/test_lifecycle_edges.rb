@@ -196,11 +196,11 @@ class TestLifecycleEdges < Minitest::Test
       app = h.app
       app.shell.inner.repartition
 
-      names = app.leaf_sigils.map(&:name)
+      names = app.thaum_leaf_sigils.map(&:name)
 
       assert_equal %i[top inner2], names
-      assert_same app, app.leaf_sigils.last.thaum_app
-      assert_same app.shell, app.leaf_sigils.last.handler_parent, "emits go to the enclosing Octagram"
+      assert_same app, app.thaum_leaf_sigils.last.thaum_app
+      assert_same app.shell, app.thaum_leaf_sigils.last.handler_parent, "emits go to the enclosing Octagram"
     end
   end
 

@@ -92,7 +92,7 @@ class TestLogRouting < Minitest::Test
 
   def test_emit_guard_warning_routes_to_sink_at_warn
     app = TickApp.new
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
     app.thaum_wire_sigils
 
     Thaum::Log.sink = (sink = RecordingSink.new)
@@ -120,7 +120,7 @@ class TestLogRouting < Minitest::Test
 
   def test_octagram_emit_guard_warning_routes_to_sink_at_warn
     app = TickOctagramApp.new
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
     app.thaum_wire_sigils
 
     Thaum::Log.sink = (sink = RecordingSink.new)

@@ -39,7 +39,7 @@ class TestSuspend < Minitest::Test
     end
 
     # Capture every repartition for assertions.
-    def run_partition(rect:, collector: nil)
+    def thaum_run_partition(rect:, collector: nil)
       @partition_rects << rect
       super
     end
@@ -47,7 +47,7 @@ class TestSuspend < Minitest::Test
 
   def setup
     @app = SuspendApp.new
-    @app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    @app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
     @app.thaum_wire_sigils
     @app.thaum_clear_dirty
     @app.partition_rects.clear
@@ -135,14 +135,14 @@ class TestSuspend < Minitest::Test
 
   def test_handle_suspend_mounts_and_focuses_sigils_rebuilt_on_resume
     @app = FreshSigilApp.new
-    @app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    @app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
     @app.thaum_wire_sigils
-    old = @app.leaf_sigils.first
+    old = @app.thaum_leaf_sigils.first
     @app.thaum_set_initial_focus(old)
 
     run_handle_suspend
 
-    fresh = @app.leaf_sigils.first
+    fresh = @app.thaum_leaf_sigils.first
     refute_same old, fresh
     assert_same @app, fresh.thaum_app
     assert_same fresh, @app.focused_sigil

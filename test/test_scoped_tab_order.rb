@@ -47,9 +47,9 @@ class TestScopedTabOrder < Minitest::Test
   def rect = Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24)
 
   def mount(app)
-    app.run_partition(rect:)
+    app.thaum_run_partition(rect:)
     app.thaum_wire_sigils
-    app.validate_focus_order_tree
+    app.thaum_validate_focus_order_tree
     app
   end
 

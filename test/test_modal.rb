@@ -71,9 +71,9 @@ class TestModal < Minitest::Test
 
   def mount_app
     app = TestApp.new
-    app.run_partition(rect: RECT)
+    app.thaum_run_partition(rect: RECT)
     app.thaum_wire_sigils
-    app.validate_focus_order_tree
+    app.thaum_validate_focus_order_tree
     app
   end
 
@@ -339,7 +339,7 @@ class TestModal < Minitest::Test
     assert_equal (80 - 20) / 2, pre.x
 
     # Simulate the run-loop resize handling.
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 100, height: 30))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 100, height: 30))
     app.thaum_recompute_modal_rect
 
     post = app.thaum_modal_rect
@@ -353,7 +353,7 @@ class TestModal < Minitest::Test
     modal = Recorder.new
     app.show_modal(sigil: modal, width: 20, height: 10, x: 3, y: 4)
 
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 100, height: 30))
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 100, height: 30))
     app.thaum_recompute_modal_rect
 
     post = app.thaum_modal_rect

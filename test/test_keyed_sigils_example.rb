@@ -11,7 +11,7 @@ class TestKeyedSigilsExample < Minitest::Test
   end
 
   # The second TextInput on screen (the first is the name field).
-  def advanced_field(app) = app.leaf_sigils.grep(Thaum::TextInput)[1]
+  def advanced_field(app) = app.thaum_leaf_sigils.grep(Thaum::TextInput)[1]
 
   def test_advanced_text_survives_hide_resize_and_show
     run_example do |h|
@@ -32,7 +32,7 @@ class TestKeyedSigilsExample < Minitest::Test
 
   def test_deleting_a_row_unmounts_its_button
     run_example do |h|
-      row = h.app.leaf_sigils.find { |s| s.is_a?(Thaum::Button) && s.label == "pears" }
+      row = h.app.thaum_leaf_sigils.find { |s| s.is_a?(Thaum::Button) && s.label == "pears" }
       h.app.focus(row)
       h.key(:enter)
 

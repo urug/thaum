@@ -94,7 +94,7 @@ module Thaum
     # focusable. Otherwise nil, and the App's usual rule applies. Asking at
     # refocus time, not at turn time, keeps it right when a turn's
     # repartition is deferred or a modal holds the focus.
-    # page_holding reads each built page's subtree_leaves as of its last
+    # page_holding reads each built page's thaum_subtree_leaves as of its last
     # partition. That is deliberate: a page just turned away is detached
     # but still lists the lost Sigil, which is how the left page is found.
     # It fails only if one Sigil instance is shared by two pages; then the
@@ -110,7 +110,7 @@ module Thaum
 
     # Framework-internal: records a failed pass of this Codex, so the turn
     # that asked for it can be rolled back (see change_page).
-    def partition_or_restore(rect)
+    def thaum_partition_or_restore(rect)
       super.tap { |result| @codex_failed_turn = @codex_turn_serial if result.nil? }
     end
 
@@ -150,7 +150,7 @@ module Thaum
     def page_holding(sigil)
       codex_built_pages.each do |name, page|
         return name if page.equal?(sigil)
-        return name if page.is_a?(Layout) && (page.subtree_leaves || []).any? { |s| s.equal?(sigil) }
+        return name if page.is_a?(Layout) && (page.thaum_subtree_leaves || []).any? { |s| s.equal?(sigil) }
       end
       nil
     end
@@ -163,11 +163,11 @@ module Thaum
       return remembered if remembered && focusable_here?(remembered)
 
       page = codex_built_pages[name]
-      page.is_a?(Sigil) ? (page if page.focusable?) : page.first_focusable_leaf
+      page.is_a?(Sigil) ? (page if page.focusable?) : page.thaum_first_focusable_leaf
     end
 
     def focusable_here?(sigil)
-      sigil.focusable? && (@thaum_app&.leaf_sigils || []).any? { |s| s.equal?(sigil) }
+      sigil.focusable? && (@thaum_app&.thaum_leaf_sigils || []).any? { |s| s.equal?(sigil) }
     end
 
     def build_page(name)

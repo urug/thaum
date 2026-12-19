@@ -7,9 +7,9 @@ module Thaum
     module_function
 
     def walk(node, &block)
-      (node.subtree_children || []).each do |child|
+      (node.thaum_subtree_children || []).each do |child|
         block.call(child)
-        walk(child, &block) if child.respond_to?(:subtree_children)
+        walk(child, &block) if child.respond_to?(:thaum_subtree_children)
       end
     end
 
@@ -37,7 +37,7 @@ module Thaum
     # began, skipping any node removed from `root`'s tree since; nodes
     # mounted mid-walk are not visited.
     def walk_mounted(root)
-      live = { generation: root.tree_generation, nodes: nil }
+      live = { generation: root.thaum_tree_generation, nodes: nil }
       snapshot(root).each do |node|
         yield node if still_mounted?(root, node, live)
       end
@@ -52,8 +52,8 @@ module Thaum
     # live[:nodes] stays nil until a repartition bumps the generation; the
     # live set is then rebuilt once per change, not once per node.
     def still_mounted?(root, node, live)
-      unless root.tree_generation == live[:generation]
-        live[:generation] = root.tree_generation
+      unless root.thaum_tree_generation == live[:generation]
+        live[:generation] = root.thaum_tree_generation
         live[:nodes] = Set.new.compare_by_identity
         walk(root) { |n| live[:nodes] << n }
       end

@@ -39,7 +39,7 @@ class TestTick < Minitest::Test
 
   def setup
     @app = TickingApp.new
-    @app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    @app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
     @app.thaum_wire_sigils
   end
 
@@ -137,7 +137,7 @@ class TestTick < Minitest::Test
     @app.define_singleton_method(:partition) do
       horizontal { region(width: :fill) { replacement } }
     end
-    @app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    @app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
     @app.thaum_wire_sigils
     dispatch_tick(0.1)
 
