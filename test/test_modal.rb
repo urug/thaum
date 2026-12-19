@@ -177,7 +177,7 @@ class TestModal < Minitest::Test
     modal.events.clear
 
     evt = Thaum::KeyEvent.new(key: :escape)
-    Thaum::Dispatch.from_queue(app: app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: evt)
 
     assert_nil app.modal_sigil
     # Modal received on_blur + on_unmount but NOT the escape on_key.
@@ -191,7 +191,7 @@ class TestModal < Minitest::Test
     modal.events.clear
 
     evt = Thaum::KeyEvent.new(key: :escape, shift: true)
-    Thaum::Dispatch.from_queue(app: app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: evt)
 
     # Modifier means modal still sees it; modal stays active.
     assert_same modal, app.modal_sigil
@@ -207,7 +207,7 @@ class TestModal < Minitest::Test
     modal.events.clear
 
     evt = Thaum::KeyEvent.new(key: :tab)
-    Thaum::Dispatch.from_queue(app: app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: evt)
 
     assert_empty(modal.events.select { |e| e.is_a?(Array) && e[0] == :key })
   end
@@ -219,7 +219,7 @@ class TestModal < Minitest::Test
     modal.events.clear
 
     evt = Thaum::KeyEvent.new(key: :tab, shift: true)
-    Thaum::Dispatch.from_queue(app: app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: evt)
 
     assert_empty(modal.events.select { |e| e.is_a?(Array) && e[0] == :key })
   end
@@ -267,7 +267,7 @@ class TestModal < Minitest::Test
     modal.events.clear
 
     evt = Thaum::KeyEvent.new(key: "x")
-    Thaum::Dispatch.from_queue(app: app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: evt)
 
     assert_equal [[:key, evt]], modal.events
     assert_empty app.leaf.events
@@ -282,7 +282,7 @@ class TestModal < Minitest::Test
     modal.events.clear
 
     evt = Thaum::PasteEvent.new(text: "hi")
-    Thaum::Dispatch.from_queue(app: app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: evt)
 
     assert_equal [[:paste, evt]], modal.events
     assert_empty app.leaf.events
@@ -295,7 +295,7 @@ class TestModal < Minitest::Test
     modal.events.clear
 
     evt = Thaum::KeyEvent.new(key: "x")
-    Thaum::Dispatch.from_queue(app: app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: evt)
 
     assert_equal [[:key, evt]], modal.events
   end
@@ -311,7 +311,7 @@ class TestModal < Minitest::Test
     modal.define_singleton_method(:on_tick) { |_e| order << :modal }
     app.show_modal(sigil: modal, width: 10, height: 5)
 
-    Thaum::Dispatch.from_queue(app: app, event: Thaum::TickEvent.new(time: 1.0, delta: 0.1))
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: Thaum::TickEvent.new(time: 1.0, delta: 0.1))
 
     assert_equal %i[app leaf modal], order
   end
@@ -370,8 +370,8 @@ class TestModal < Minitest::Test
     app.show_modal(sigil: modal, width: 4, height: 2, x: 10, y: 5)
 
     buffer = Thaum::Rendering::Buffer.new(width: 80, height: 24)
-    Thaum::Painter.paint_node(node: app, buffer: buffer, theme: app.theme)
-    Thaum::Painter.paint_modal(app: app, buffer: buffer, theme: app.theme)
+    Thaum::Runtime::Painter.paint_node(node: app, buffer: buffer, theme: app.theme)
+    Thaum::Runtime::Painter.paint_modal(app: app, buffer: buffer, theme: app.theme)
 
     # Modal cells: rows 5-6, cols 10-13 → "M"
     (5..6).each do |y|
@@ -393,8 +393,8 @@ class TestModal < Minitest::Test
     app.show_modal(sigil: modal, width: 10, height: 10, x: 75, y: 20)
 
     buffer = Thaum::Rendering::Buffer.new(width: 80, height: 24)
-    Thaum::Painter.paint_node(node: app, buffer: buffer, theme: app.theme)
-    Thaum::Painter.paint_modal(app: app, buffer: buffer, theme: app.theme)
+    Thaum::Runtime::Painter.paint_node(node: app, buffer: buffer, theme: app.theme)
+    Thaum::Runtime::Painter.paint_modal(app: app, buffer: buffer, theme: app.theme)
 
     # On-screen modal cells visible.
     assert_equal "M", buffer.cell(x: 75, y: 20).char

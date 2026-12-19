@@ -242,7 +242,7 @@ class TestOctagram < Minitest::Test
     app = SingleOctagramApp.new(oct_class: BackgroundDrawer)
     mount(app)
     buffer = Thaum::Rendering::Buffer.new(width: 10, height: 3)
-    Thaum::Painter.paint_node(node: app, buffer: buffer, theme: Thaum::Themes::DEFAULT)
+    Thaum::Runtime::Painter.paint_node(node: app, buffer: buffer, theme: Thaum::Themes::DEFAULT)
     # BackgroundDrawer writes "X" at (0,0); the child Leaf then fills row 0 with
     # input_bg and writes "L" at (0,0). The child draws ON TOP, so cell (0,0) is "L".
     assert_equal "L", buffer.cell(x: 0, y: 0).char
@@ -345,7 +345,7 @@ class TestOctagram < Minitest::Test
   def test_octagram_receives_on_tick
     app = mount(TickingApp.new)
     event = Thaum::TickEvent.new(time: 1.0, delta: 0.1)
-    Thaum::Dispatch.from_queue(app: app, event: event)
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: event)
     assert_equal [event], app.oct.ticks
     assert_equal [event], app.leaf.ticks
   end
@@ -442,7 +442,7 @@ class TestOctagram < Minitest::Test
     app = mount(app_class.new)
 
     tick = Thaum::TickEvent.new(time: 2.0, delta: 0.1)
-    Thaum::Dispatch.from_queue(app: app, event: tick)
+    Thaum::Runtime::Dispatch.from_queue(app: app, event: tick)
     assert_equal [tick], app.outer.ticks
     assert_equal [tick], app.inner.ticks
     assert_equal [tick], app.leaf.ticks

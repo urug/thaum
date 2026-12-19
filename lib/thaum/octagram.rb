@@ -61,7 +61,7 @@ module Thaum
 
     # Called by a child Sigil (or nested Octagram) when it emits.
     def dispatch_from_child(event)
-      Dispatch.invoke_handler(target: self, event: event, label: "#{self.class}##{handler_name_for(event)}")
+      Runtime::Dispatch.invoke_handler(target: self, event: event, label: "#{self.class}##{handler_name_for(event)}")
     end
 
     private
