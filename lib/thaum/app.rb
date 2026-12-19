@@ -54,12 +54,19 @@ module Thaum
     # Set by Runtime#start.
     attr_writer :thaum_terminal
 
+    # Base64 bytes of an OSC 52 payload past which copy_to_clipboard warns.
+    # Many terminals cap the sequence near here and cut it short or drop it.
+    CLIPBOARD_WARN_BYTES = 100_000
+
     # Put text on the system clipboard through the terminal (OSC 52).
-    # Returns false before the app is running. See the README for which
-    # terminals honor it.
+    # Returns false, sending nothing, before the app is running, and true
+    # once the sequence is written. OSC 52 has no reply, so true doesn't
+    # mean the terminal took it. A payload over CLIPBOARD_WARN_BYTES is
+    # still sent, with a warning. See the README for which terminals honor it.
     def copy_to_clipboard(text)
       return false unless @thaum_terminal
 
+      thaum_warn_large_clipboard(text)
       @thaum_terminal.copy_to_clipboard(text)
       true
     end
@@ -132,6 +139,14 @@ module Thaum
     end
 
     private
+
+    def thaum_warn_large_clipboard(text)
+      base64 = (text.bytesize + 2) / 3 * 4
+      return if base64 <= CLIPBOARD_WARN_BYTES
+
+      Thaum.warn_internal("copy_to_clipboard: #{base64} bytes of base64 is over #{CLIPBOARD_WARN_BYTES}; " \
+                          "many terminals cut a payload this size short or drop it", level: :warn)
+    end
 
     def focusable_leaves = (@leaf_sigils || []).select(&:focusable?)
 
