@@ -4,6 +4,7 @@ require "concurrent"
 require "unicode/display_width"
 
 require_relative "thaum/version"
+require_relative "thaum/errors"
 require_relative "thaum/rendering/style"
 require_relative "thaum/rendering/cell"
 require_relative "thaum/rect"
@@ -77,19 +78,6 @@ require_relative "thaum/codex"
 require_relative "thaum/codex/navigation"
 
 module Thaum
-  class Error < StandardError; end
-  class LayoutError < Error; end
-  class EmitFromUpdateError < Error; end
-  class FocusOrderError < Error; end
-  # A Codex was asked to turn to, or consult, a page it does not declare.
-  class MissingPageError < Error; end
-  # A Codex declared the same page name twice.
-  class DuplicatePageError < Error; end
-  # A Codex page declaration was malformed (not a Class, not a Symbol, no block).
-  class PageDeclarationError < Error; end
-  # Thaum::Codex and Thaum::App were included into the same class.
-  class CodexInAppError < Error; end
-
   # The logger `Thaum.log` returns — memoized, reads the active sink per call
   # so it tracks the per-run sink set by the run loop. No-op when no sink.
   def self.log
