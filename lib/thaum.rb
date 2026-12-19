@@ -4,7 +4,6 @@ require "concurrent"
 require "unicode/display_width"
 
 require_relative "thaum/version"
-require_relative "thaum/display_width"
 require_relative "thaum/rendering/style"
 require_relative "thaum/rendering/cell"
 require_relative "thaum/rect"
@@ -134,6 +133,12 @@ module Thaum
     warn_internal("unhandled exception in #{label}: #{Log.format_exception(e)}", level: :error)
     nil
   end
+
+  # Terminal columns +str+ occupies once Canvas has drawn it: one glyph per
+  # grapheme cluster, each 0-2 columns, control characters replaced by
+  # 1-column placeholders. Widgets measure through here so their layout
+  # agrees with what lands on screen. Internal: not part of the public API.
+  def self.display_width(str) = Rendering::Glyphs.string_width(str)
 
   # Startup entry point. Blocks until app.quit is called. Returns nil.
   def self.run(app, tick: 0.1, threads: 4, log: nil)
