@@ -242,7 +242,9 @@ module Thaum
     # Ctrl/Alt+char (or Enter) is a shortcut, not text.
     def plain?(event) = !(event.ctrl? || event.alt?)
 
-    def insert_or_bubble(event) = plain?(event) ? insert(event.key) : emit(event)
+    # Alt-B/Alt-F are the only character shortcuts TextArea keeps (besides
+    # the configurable copy, cut and select-all keys); the rest bubble.
+    def insert_or_bubble(event) = plain?(event) ? insert(event.key) : move_by_word(event) || emit(event)
 
     # Returns nil for keys TextArea does not handle, so they bubble. A
     # handled key brings the view back to the cursor after the wheel.
