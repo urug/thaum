@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - `Layout#horizontal` and `#vertical` no longer give the last `:fill` region space the parent doesn't have. When fixed and percentage regions already overflowed the parent, the last fill could get a few columns or rows past the parent's edge: with width 80 and widths `[81, :fill, :fill, :fill]`, the last fill was 1 column wide, and with 4 fills it was 2. Every fill is now 0 there, unless its `min:` raises it.
+- The terminal cursor no longer drifts when cells change but the cursor stays put. Drawing a changed cell moves the terminal's cursor, and the renderer only put it back when its position changed, so a focused `TextInput`'s caret could show up next to a ticking `Spinner`. A shown cursor is now put back after every frame that writes cells.
 
 ## [0.5.0] - 2026-12-18
 

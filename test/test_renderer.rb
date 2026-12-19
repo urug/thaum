@@ -50,6 +50,37 @@ class TestRenderer < Minitest::Test
     assert_includes @output.string, Thaum::Seq.cursor_pos(x: 4, y: 1)
   end
 
+  # Writing a dirty span leaves the terminal cursor at its end, so a shown
+  # cursor has to be put back even when its position didn't change.
+  def test_cell_change_puts_an_unchanged_cursor_back
+    b1 = buf(width: 10, height: 2)
+    b1.cursor = [2, 0]
+    @renderer.render(b1)
+    @output.truncate(0)
+    @output.rewind
+
+    b2 = buf(width: 10, height: 2)
+    b2.cursor = [2, 0]
+    canvas(b2).text(content: "X", x: 7, y: 1)
+    @renderer.render(b2)
+    assert_equal "#{Thaum::Seq::SYNC_BEGIN}\e[2;8HX\e[0m" \
+                 "#{Thaum::Seq.cursor_pos(x: 3, y: 1)}#{Thaum::Seq::CURSOR_SHOW}#{Thaum::Seq::SYNC_END}",
+                 @output.string
+  end
+
+  def test_unchanged_frame_writes_nothing
+    b1 = buf(width: 5, height: 1)
+    b1.cursor = [2, 0]
+    @renderer.render(b1)
+    @output.truncate(0)
+    @output.rewind
+
+    b2 = buf(width: 5, height: 1)
+    b2.cursor = [2, 0]
+    @renderer.render(b2)
+    assert_equal "", @output.string
+  end
+
   # --- Character output ---
 
   def test_renders_characters
