@@ -3,9 +3,9 @@
 require "test_helper"
 require "minitest/mock"
 
-# Drives RunLoop.run headlessly (fake terminal, runtime, and input reader) to
+# Drives Session.run headlessly (fake terminal, loop, and input reader) to
 # check what it leaves behind for a host process that keeps running.
-class TestRunLoopTeardown < Minitest::Test
+class TestSessionTeardown < Minitest::Test
   SIGNALS = %w[WINCH TSTP CONT].freeze
 
   class FakeTerminal
@@ -17,7 +17,7 @@ class TestRunLoopTeardown < Minitest::Test
     def teardown = (@teardown_calls += 1)
   end
 
-  class FakeRuntime
+  class FakeLoop
     def start = nil
     def run = nil
   end
@@ -41,7 +41,7 @@ class TestRunLoopTeardown < Minitest::Test
   end
 
   def test_run_restores_the_host_signal_handlers
-    run_loop(reader: FakeReader.new)
+    run_session(reader: FakeReader.new)
 
     SIGNALS.each do |sig|
       assert_same @host_handlers[sig], current_handler(sig), "#{sig} handler not restored"
@@ -50,7 +50,7 @@ class TestRunLoopTeardown < Minitest::Test
 
   def test_terminal_and_traps_are_restored_even_if_a_teardown_step_raises
     capture_io do
-      run_loop(reader: FakeReader.new(stop_error: RuntimeError.new("reader boom")))
+      run_session(reader: FakeReader.new(stop_error: RuntimeError.new("reader boom")))
     end
 
     assert_equal 1, @terminal.teardown_calls
@@ -61,11 +61,11 @@ class TestRunLoopTeardown < Minitest::Test
 
   private
 
-  def run_loop(reader:)
+  def run_session(reader:)
     Thaum::Terminal.stub(:new, @terminal) do
-      Thaum::Runtime.stub(:new, FakeRuntime.new) do
+      Thaum::Runtime::Loop.stub(:new, FakeLoop.new) do
         Thaum::Input::Reader.stub(:new, reader) do
-          Thaum::RunLoop.run(app: Object.new, tick: 60)
+          Thaum::Runtime::Session.run(app: Object.new, tick: 60)
         end
       end
     end

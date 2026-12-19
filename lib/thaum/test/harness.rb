@@ -2,7 +2,7 @@
 
 module Thaum
   module Test
-    # Drives a real app through the real Runtime with no TTY and no background
+    # Drives a real app through the real Runtime::Loop with no TTY and no background
     # threads. Push input/ticks/resizes; assert on the rendered Buffer + state.
     class Harness
       # How many of the latest steps a failure report lists.
@@ -42,7 +42,7 @@ module Thaum
 
         install_action_globals
 
-        @runtime = Runtime.new(
+        @runtime = Runtime::Loop.new(
           app:, queue: @queue,
           terminal: (@terminal = FakeTerminal.new(cols:, rows:)),
           renderer: @renderer, cols:, rows:,

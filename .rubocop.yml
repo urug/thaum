@@ -54,15 +54,15 @@ Metrics/ParameterLists:
   CountKeywordArgs: false
   Exclude:
     - "lib/thaum/rendering/canvas.rb"
-    - "lib/thaum/run_loop.rb"
+    - "lib/thaum/runtime/session.rb"
 
 Metrics/MethodLength:
   Max: 16
   Exclude:
     - "lib/thaum/rendering/**/*"
     - "lib/thaum/input/parser.rb"
-    - "lib/thaum/run_loop.rb"
-    - "lib/thaum/dispatch.rb"
+    - "lib/thaum/runtime/session.rb"
+    - "lib/thaum/runtime/dispatch.rb"
     - "lib/thaum/concerns/**/*"
     - "lib/thaum/layout.rb"
     - "lib/thaum/split.rb"
@@ -74,10 +74,10 @@ Metrics/AbcSize:
   Exclude:
     - "lib/thaum/rendering/**/*"
     - "lib/thaum/input/parser.rb"
-    - "lib/thaum/run_loop.rb"
-    - "lib/thaum/runtime.rb"
-    - "lib/thaum/dispatch.rb"
-    - "lib/thaum/painter.rb"
+    - "lib/thaum/runtime/session.rb"
+    - "lib/thaum/runtime/loop.rb"
+    - "lib/thaum/runtime/dispatch.rb"
+    - "lib/thaum/runtime/painter.rb"
     - "lib/thaum/themes.rb"
     - "lib/thaum/concerns/**/*"
     - "lib/thaum/layout.rb"
@@ -90,9 +90,9 @@ Metrics/CyclomaticComplexity:
   Exclude:
     - "lib/thaum/rendering/**/*"
     - "lib/thaum/input/parser.rb"
-    - "lib/thaum/run_loop.rb"
-    - "lib/thaum/dispatch.rb"
-    - "lib/thaum/painter.rb"
+    - "lib/thaum/runtime/session.rb"
+    - "lib/thaum/runtime/dispatch.rb"
+    - "lib/thaum/runtime/painter.rb"
     - "lib/thaum/concerns/**/*"
     - "lib/thaum/layout.rb"
     - "lib/thaum/split.rb"
@@ -103,9 +103,9 @@ Metrics/PerceivedComplexity:
   Exclude:
     - "lib/thaum/rendering/**/*"
     - "lib/thaum/input/parser.rb"
-    - "lib/thaum/run_loop.rb"
-    - "lib/thaum/dispatch.rb"
-    - "lib/thaum/painter.rb"
+    - "lib/thaum/runtime/session.rb"
+    - "lib/thaum/runtime/dispatch.rb"
+    - "lib/thaum/runtime/painter.rb"
     - "lib/thaum/concerns/**/*"
     - "lib/thaum/layout.rb"
     - "lib/thaum/split.rb"
