@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- An escape sequence split at the end of a long burst of input no longer turns into typed keys. The reader extends a read at most 4 times to finish a sequence, so a fast stream of mouse reports could still be cut mid-sequence, and the rest was delivered as keystrokes: `\e[<35;10;5M` became `;`, `1`, `0`, `;`, `5`, `M`, or a stray `:escape` when the cut fell right after the ESC. The unfinished tail now waits for the next read, as a split UTF-8 character already did. A lone ESC with nothing after it is still the Escape key.
 - `Layout#horizontal` and `#vertical` no longer give the last `:fill` region space the parent doesn't have. When fixed and percentage regions already overflowed the parent, the last fill could get a few columns or rows past the parent's edge: with width 80 and widths `[81, :fill, :fill, :fill]`, the last fill was 1 column wide, and with 4 fills it was 2. Every fill is now 0 there, unless its `min:` raises it.
 - The terminal cursor no longer drifts when cells change but the cursor stays put. Drawing a changed cell moves the terminal's cursor, and the renderer only put it back when its position changed, so a focused `TextInput`'s caret could show up next to a ticking `Spinner`. A shown cursor is now put back after every frame that writes cells.
 
