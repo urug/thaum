@@ -143,6 +143,13 @@ class TestSplit < Minitest::Test
     assert_equal [100, 0], widths(r)
   end
 
+  def test_fills_get_nothing_when_fixed_overflows_parent
+    r = cols({ width: 81 }, { width: :fill }, { width: :fill }, { width: :fill })
+
+    assert_equal [81, 0, 0, 0], widths(r)
+    assert_equal [81, 0, 0, 0, 0], widths(cols({ width: 81 }, *Array.new(4) { { width: :fill } }))
+  end
+
   def test_floor_at_zero_for_negative_size
     r = rows({ height: -3 }, { height: :fill }, height: 10)
 
