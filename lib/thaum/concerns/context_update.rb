@@ -9,9 +9,10 @@ module Thaum
     # hands the current context, if any, to each node right after its
     # on_mount, so a node is not updated before it has mounted. A node
     # whose own on_mount calls update_context is past that wait: it gets
-    # that update during on_mount and again from thaum_mount_node afterward.
+    # that update during on_mount, and thaum_mount_node does not repeat it.
     #
-    # Both halves share @context, @in_on_update and @awaiting_mount.
+    # Both halves share @context, @in_on_update, @awaiting_mount and
+    # @mounting.
     # Work that may not run during a delivery (a Codex's turn notices: their
     # emit would raise) waits in thaum_after_update until the flag clears.
     # Concerns::FocusHandoff#focus also reads @awaiting_mount, to defer
@@ -26,7 +27,7 @@ module Thaum
         begin
           deliver_update(cloned)
           # Modal Sigil receives on_update last, after the layout tree.
-          @modal_sigil&.on_update(cloned)
+          hand_update(@modal_sigil, cloned) if @modal_sigil
         ensure
           @in_on_update = false
           run_after_update
@@ -65,11 +66,19 @@ module Thaum
 
       # Mount `node`, then hand it the current context, if any — so a node
       # mounted after update_context does not wait for the next update.
+      # A node already handed the current context during its own on_mount
+      # (it pushed it, or answered with it) is not handed it again.
       def thaum_mount_node(node)
         @awaiting_mount&.delete(node)
-        return unless Lifecycle.mount(node)
+        (@mounting ||= {}.compare_by_identity)[node] = nil
+        begin
+          mounted = Lifecycle.mount(node)
+        ensure
+          handed = @mounting.delete(node)
+        end
+        return unless mounted
 
-        thaum_deliver_context(node)
+        thaum_deliver_context(node) unless handed.equal?(@context)
         thaum_focus_after_mount(node) if node.is_a?(Sigil)
       end
 
@@ -96,8 +105,15 @@ module Thaum
         Tree.walk_mounted(self) do |node|
           next unless node.is_a?(Sigil) || node.is_a?(Octagram)
 
-          node.on_update(context) unless @awaiting_mount&.include?(node)
+          hand_update(node, context) unless @awaiting_mount&.include?(node)
         end
+      end
+
+      # Notes what a node still in its on_mount was handed, for
+      # thaum_mount_node.
+      def hand_update(node, context)
+        @mounting[node] = context if @mounting&.key?(node)
+        node.on_update(context)
       end
 
       # Waits while a delivery or a mount batch is still under way. Taken
