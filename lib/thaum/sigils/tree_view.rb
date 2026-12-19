@@ -102,7 +102,7 @@ module Thaum
     def current = row_cache && @current
 
     # Index of the cursor among the visible rows.
-    def cursor = row_cache.index(@current) || 0
+    def cursor = row_cache.index(current) || 0
 
     def visible_nodes = node_rows.map(&:node)
 
@@ -111,8 +111,8 @@ module Thaum
     # anything that changes @expanded, or the children of an expanded Node,
     # must call it too: the cache reads both.
     def invalidate_rows
-      # Its ancestors, from the rows it was last shown in, for the next build.
-      @trail = @row_cache.ancestors(@current) if @row_cache
+      # Its path in the rows it was last shown in, for the next build.
+      @shown_path = @row_cache.path_to(@current) if @row_cache
       @row_cache = nil
       request_render
     end
@@ -217,7 +217,7 @@ module Thaum
 
     def row_cache
       @row_cache ||= Rows.new(roots: roots, expanded: @expanded, loading: loading_nodes)
-                         .tap { |rows| @current = rows.cursor_on(@current, ancestors: @trail) }
+                         .tap { |rows| @current = rows.cursor_on(@current, shown_path: @shown_path) }
     end
 
     def visible_rows = row_cache.list
@@ -238,7 +238,7 @@ module Thaum
     end
 
     def move(delta)
-      index = row_cache.node_index(@current) || 0
+      index = row_cache.node_index(current) || 0
       move_to((index + delta).clamp(0, [node_rows.length - 1, 0].max))
     end
 
@@ -358,22 +358,25 @@ module Thaum
       def node_index(node) = @node_index[node]
 
       # Where the cursor goes in these rows: node if it has one, else the
-      # nearest of its old ancestors (root first) that does, else the first
-      # root; nil when there are no rows.
-      def cursor_on(node, ancestors:)
+      # nearest ancestor it had in shown_path (a path_to from older rows, used
+      # only if it ends at node) that does, else the first root; nil when
+      # there are no rows.
+      def cursor_on(node, shown_path:)
         return node if node && @node_index.key?(node)
 
-        ancestors&.reverse_each&.find { |n| @node_index.key?(n) } || @node_rows.first&.node
+        path      = shown_path.to_a
+        ancestors = path.last.equal?(node) ? path[0...-1] : []
+        ancestors.reverse_each.find { |n| @node_index.key?(n) } || @node_rows.first&.node
       end
 
-      # The Nodes above node's first row, from its root down.
-      def ancestors(node)
+      # The Nodes from a root down to node's first row; empty if it has none.
+      def path_to(node)
         i = @index[node] or return []
         depth = @list[i].depth
-        @list[0...i].reverse_each.with_object([]) do |row, trail|
+        @list[0...i].reverse_each.with_object([node]) do |row, path|
           next unless row.depth < depth
 
-          trail.unshift(row.node)
+          path.unshift(row.node)
           depth = row.depth
         end
       end

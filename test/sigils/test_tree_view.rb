@@ -656,6 +656,16 @@ class TestTreeView < Minitest::Test
     assert_same node("test"), tree.current
   end
 
+  def test_invalidate_rows_ignores_the_ancestors_of_an_earlier_cursor
+    tree.current = node("src", "lib", "b.rb")
+    labels_shown
+    tree.invalidate_rows
+    tree.current = node("test", "t.rb") # rows not rebuilt in between
+    node("test").children.pop
+    tree.invalidate_rows
+    assert_same roots.first, tree.current # not b.rb, under the old cursor's ancestors
+  end
+
   def test_invalidate_rows_clears_the_cursor_when_the_tree_is_emptied
     labels_shown
     roots.clear
