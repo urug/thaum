@@ -105,4 +105,70 @@ class TestHarness < Minitest::Test
     assert_nil Thaum::Action.queue
     assert_nil Thaum::Action.pool
   end
+
+  def test_failed_assertion_reports_steps_and_screen
+    error = assert_raises(Minitest::Assertion) do
+      Thaum::Test::Harness.run(CounterApp.new, cols: 10, rows: 2) do |h|
+        h.type("++")
+        h.key("x", ctrl: true)
+        h.mouse(action: :press, button: :left, x: 3, y: 1)
+        h.paste("hi")
+        h.tick(delta: 0.25)
+        h.resize(12, 3)
+        assert_equal 3, h.app.count, "count is off"
+      end
+    end
+
+    message = error.message
+    assert_match(/count is off/, message)
+    assert_includes message, <<~STEPS
+      Steps (6):
+        1. type "++"
+        2. key "x" ctrl
+        3. mouse press left at (3, 1)
+        4. paste "hi"
+        5. tick 0.25 (t=0.25)
+        6. resize 12x3
+    STEPS
+    assert_includes message, "Screen (12x3):\n2"
+  end
+
+  def test_skip_is_not_annotated
+    error = assert_raises(Minitest::Skip) do
+      Thaum::Test::Harness.run(CounterApp.new) do |h|
+        h.key("+")
+        skip "not yet"
+      end
+    end
+    assert_equal "not yet", error.message
+  end
+
+  def test_other_errors_are_not_annotated
+    error = assert_raises(ArgumentError) do
+      Thaum::Test::Harness.run(CounterApp.new) do |h|
+        h.key("+")
+        raise ArgumentError, "boom"
+      end
+    end
+    assert_equal "boom", error.message
+  end
+
+  def test_step_log_lists_inputs_for_manual_harnesses
+    h = Thaum::Test::Harness.new(CounterApp.new, cols: 10, rows: 2)
+    h.key(:escape)
+    assert_equal ["key :escape"], h.steps
+  ensure
+    h&.close
+  end
+
+  def test_failure_report_lists_only_the_latest_steps
+    h = Thaum::Test::Harness.new(CounterApp.new, cols: 10, rows: 2)
+    (Thaum::Test::Harness::REPORTED_STEPS + 2).times { h.key("+") }
+    report = h.failure_report
+    assert_includes report, "Steps (52):\n  (2 earlier steps not shown)\n  3. key \"+\"\n"
+    assert_includes report, "  52. key \"+\"\nScreen (10x2):"
+    refute_includes report, "  2. key"
+  ensure
+    h&.close
+  end
 end
