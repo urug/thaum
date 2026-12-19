@@ -489,6 +489,130 @@ class TestRepartitionDetach < Minitest::Test
     end
   end
 
+  # --- exactly once per context change, per node ----------------------------
+
+  # A pushes a context from its own on_mount; B, mounted after it, doesn't.
+  class SelfContextApp
+    include Thaum::App
+
+    attr_reader :log, :a, :b
+
+    def initialize
+      @log = []
+      @a = Probe.new(:a, @log)
+      @b = Probe.new(:b, @log)
+      @a.define_singleton_method(:on_mount) do
+        super()
+        @thaum_app.update_context(n: 1)
+      end
+    end
+
+    def partition
+      vertical do
+        region(height: 1) { @a }
+        region(height: 1) { @b }
+      end
+    end
+  end
+
+  def test_sigil_updating_context_from_its_own_on_mount_gets_it_once
+    app = SelfContextApp.new
+    harness(app) do
+      a_events = app.log.select { |e| e[1] == :a }
+
+      assert_equal [%i[mount a], [:update, :a, 1]], a_events
+    end
+  end
+
+  def test_sigil_mounted_after_another_pushed_a_context_gets_it_once
+    app = SelfContextApp.new
+    harness(app) do
+      b_events = app.log.select { |e| e[1] == :b }
+
+      assert_equal [%i[mount b], [:update, :b, 1]], b_events
+    end
+  end
+
+  def test_context_changed_after_mount_still_reaches_the_sigil_that_set_it
+    app = SelfContextApp.new
+    harness(app) do
+      app.log.clear
+      app.update_context(n: 2)
+
+      assert_equal [[:update, :a, 2], [:update, :b, 2]], app.log
+    end
+  end
+
+  def test_sigil_mounted_by_repartition_updating_context_from_on_mount_gets_it_once
+    app = PairApp.new
+    harness(app) do
+      app.update_context(n: 1)
+      app.log.clear
+      app.swap!
+
+      c_events = app.log.select { |e| e[1] == :c }
+
+      assert_equal [%i[mount c], [:update, :c, 2]], c_events
+    end
+  end
+
+  def test_modal_updating_context_from_its_own_on_mount_gets_it_once
+    app = SwapApp.new
+    harness(app) do
+      app.update_context(n: 3)
+      app.log.clear
+      modal = Probe.new(:m, app.log)
+      modal.define_singleton_method(:on_mount) do
+        super()
+        @thaum_app.update_context(n: 4)
+      end
+      app.show_modal(sigil: modal, width: 4, height: 1)
+      m_events = app.log.select { |e| e[1] == :m }
+
+      assert_equal [%i[mount m], [:update, :m, 4]], m_events
+    end
+  end
+
+  # An Octagram that logs as Probe does and pushes a context from on_mount.
+  class ContextOctagram
+    include Thaum::Octagram
+
+    def initialize(log) = (@log = log)
+
+    def on_mount
+      @log << %i[mount oct]
+      @thaum_app.update_context(n: 5)
+    end
+
+    def on_update(context) = @log << [:update, :oct, context[:n]]
+
+    def partition
+      vertical { region(height: 1) { Thaum::Text.new(content: "o") } }
+    end
+  end
+
+  class ContextOctagramApp
+    include Thaum::App
+
+    attr_reader :log
+
+    def initialize
+      @log = []
+      @oct = ContextOctagram.new(@log)
+    end
+
+    def partition
+      vertical { region(height: 1) { @oct } }
+    end
+  end
+
+  def test_octagram_updating_context_from_its_own_on_mount_gets_it_once
+    app = ContextOctagramApp.new
+    harness(app) do
+      assert_equal [%i[mount oct], [:update, :oct, 5]], app.log
+    end
+  end
+
   # Q's on_mount queues an App repartition; once armed, the second
   # validation (the queued pass, not the outer one) raises.
   class QueuedFailApp < GenApp
