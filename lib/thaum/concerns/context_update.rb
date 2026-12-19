@@ -4,10 +4,12 @@ module Thaum
   module Concerns
     # Included by App.
     #
-    # The App's context snapshot and the mount protocol around it: every
-    # Sigil and Octagram receives the current context, if any, exactly
-    # once after its on_mount, whether it mounts before or after an
-    # update_context.
+    # The App's context snapshot and the mount protocol around it.
+    # update_context skips a node still awaiting its mount, and mount_node
+    # hands the current context, if any, to each node right after its
+    # on_mount, so a node is not updated before it has mounted. A node
+    # whose own on_mount calls update_context is past that wait: it gets
+    # that update during on_mount and again from mount_node afterward.
     #
     # Both halves share @context, @in_on_update and @awaiting_mount.
     # Concerns::FocusHandoff#focus also reads @awaiting_mount, to defer
