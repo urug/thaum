@@ -12,11 +12,18 @@ module Thaum
     include Layout
     include Concerns::Scheduling
 
-    attr_accessor :thaum_app, :handler_parent, :thaum_mounted
+    attr_accessor :thaum_app, :thaum_mounted
+
+    # The next outer Octagram, or the App: where emit sends events.
+    def thaum_handler_parent = @handler_parent
+
+    def thaum_handler_parent=(parent)
+      @handler_parent = parent
+    end
 
     # Marker so the framework's tree-walks can distinguish Octagrams
     # from plain Layouts (which don't participate in event dispatch).
-    def octagram? = true
+    def thaum_octagram? = true
 
     # Optional background — drawn before the Octagram's child sigils.
     # Override to paint a frame, border, or fill behind the children.

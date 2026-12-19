@@ -83,11 +83,11 @@ module Thaum
       (@subtree_children || []).each do |child|
         case child
         when Sigil
-          child.handler_parent = handler_parent
-          child.thaum_app      = app
+          child.thaum_handler_parent = handler_parent
+          child.thaum_app            = app
         when Octagram
-          child.handler_parent = handler_parent
-          child.thaum_app      = app
+          child.thaum_handler_parent = handler_parent
+          child.thaum_app            = app
           child.thaum_wire_handler_parents(handler_parent: child, app: app)
         else
           child.thaum_wire_plain_layout(handler_parent:, app:) if child.respond_to?(:thaum_wire_plain_layout)

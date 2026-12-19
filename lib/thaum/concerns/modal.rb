@@ -29,8 +29,8 @@ module Thaum
         @modal_centered   = centered
         @modal_decl_w     = width
         @modal_decl_h     = height
-        sigil.thaum_app      = self
-        sigil.handler_parent = self
+        sigil.thaum_app            = self
+        sigil.thaum_handler_parent = self
         sigil.rect = rect
 
         thaum_mount_node(sigil)

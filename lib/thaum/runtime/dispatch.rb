@@ -267,7 +267,7 @@ module Thaum
 
       # The remembered target may have been repartitioned out (or its modal
       # hidden) since the last mouse event; both detach it (thaum_app and
-      # handler_parent cleared), so it is forgotten rather than notified.
+      # thaum_handler_parent cleared), so it is forgotten rather than notified.
       # Walks only when the target changes, not per event.
       def mounted?(app:, sigil:)
         return true if sigil.equal?(app.thaum_modal_sigil)

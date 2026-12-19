@@ -41,7 +41,7 @@ module Thaum
       unmount(node)
       node.thaum_mounted  = false
       node.thaum_app      = nil
-      node.handler_parent = nil
+      node.thaum_handler_parent = nil
     end
   end
 end

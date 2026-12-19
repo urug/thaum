@@ -279,7 +279,7 @@ class TestResize < Minitest::Test
       first, second = h.app.panels
       assert_equal [1, 1], [first.mounts, first.unmounts]
       assert_equal [1, 0], [second.mounts, second.unmounts]
-      assert_same second, second.probe.handler_parent
+      assert_same second, second.probe.thaum_handler_parent
       assert_same h.app, second.probe.thaum_app
       assert_same second.probe, h.focused
     end

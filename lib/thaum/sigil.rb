@@ -28,7 +28,14 @@ module Thaum
       end
     end
 
-    attr_accessor :rect, :thaum_app, :handler_parent, :thaum_mounted
+    attr_accessor :rect, :thaum_app, :thaum_mounted
+
+    # The innermost enclosing Octagram, or the App: where emit sends events.
+    def thaum_handler_parent = @handler_parent
+
+    def thaum_handler_parent=(parent)
+      @handler_parent = parent
+    end
 
     # The safe-nav `&.` makes `focused_sigil` nil when no app is set; nil.equal?(self) is false.
     def focused?    = @thaum_app&.focused_sigil.equal?(self)

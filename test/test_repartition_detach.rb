@@ -67,7 +67,7 @@ class TestRepartitionDetach < Minitest::Test
       app.swap!
 
       assert_nil app.b.thaum_app
-      assert_nil app.b.handler_parent
+      assert_nil app.b.thaum_handler_parent
       assert_same app, app.c.thaum_app
     end
   end
@@ -198,9 +198,9 @@ class TestRepartitionDetach < Minitest::Test
       app.repartition
 
       assert_nil app.box.thaum_app
-      assert_nil app.box.handler_parent
+      assert_nil app.box.thaum_handler_parent
       assert_nil app.box.leaf1.thaum_app
-      assert_nil app.box.leaf1.handler_parent
+      assert_nil app.box.leaf1.thaum_handler_parent
     end
   end
 

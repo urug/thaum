@@ -129,7 +129,7 @@ class TestLifecycleEdges < Minitest::Test
       refute_includes app.log, %i[unmount mover]
       assert_same app, app.mover.thaum_app
       assert app.mover.thaum_mounted
-      assert_same app.right, app.mover.handler_parent
+      assert_same app.right, app.mover.thaum_handler_parent
     end
   end
 
@@ -200,7 +200,7 @@ class TestLifecycleEdges < Minitest::Test
 
       assert_equal %i[top inner2], names
       assert_same app, app.thaum_leaf_sigils.last.thaum_app
-      assert_same app.shell, app.thaum_leaf_sigils.last.handler_parent, "emits go to the enclosing Octagram"
+      assert_same app.shell, app.thaum_leaf_sigils.last.thaum_handler_parent, "emits go to the enclosing Octagram"
     end
   end
 

@@ -30,11 +30,11 @@ module Thaum
 
       # True when the Sigil's handler chain crosses at least one Octagram.
       def inside_octagram?(sigil)
-        parent = sigil.handler_parent
+        parent = sigil.thaum_handler_parent
         while parent
           return true if parent.is_a?(Octagram)
 
-          parent = parent.respond_to?(:handler_parent) ? parent.handler_parent : nil
+          parent = parent.respond_to?(:thaum_handler_parent) ? parent.thaum_handler_parent : nil
         end
         false
       end
@@ -95,11 +95,11 @@ module Thaum
       # Innermost enclosing Octagram in the handler chain, or nil if none
       # (focused sigil is directly under App with no Octagram between).
       def innermost_octagram_for(node)
-        parent = node.handler_parent
+        parent = node.thaum_handler_parent
         while parent
           return parent if parent.is_a?(Octagram)
 
-          parent = parent.respond_to?(:handler_parent) ? parent.handler_parent : nil
+          parent = parent.respond_to?(:thaum_handler_parent) ? parent.thaum_handler_parent : nil
         end
         nil
       end
