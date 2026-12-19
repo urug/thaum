@@ -3,7 +3,8 @@
 require "test_helper"
 
 # Direct tests of the focus-tree queries (Concerns::FocusTree). App-level
-# focus tests go through App#focus, which masks some of these results.
+# focus tests go through App#focus (Concerns::FocusHandoff), which masks
+# some of these results.
 class TestFocusTree < Minitest::Test
   class Box
     include Thaum::Sigil

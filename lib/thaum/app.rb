@@ -3,7 +3,7 @@
 module Thaum
   module App
     include Layout
-    include Concerns::Focus
+    include Concerns::FocusHandoff
     include Concerns::ContextUpdate
     include Concerns::Modal
     include Concerns::TabNavigation
@@ -96,7 +96,7 @@ module Thaum
     end
 
     # Used by the run loop to seed the initially-focused Sigil before
-    # entering the main loop. Bypasses Focus#focus's mount check because
+    # entering the main loop. Bypasses FocusHandoff#focus's mount check because
     # the mount pass has already run.
     def set_initial_focus(sigil) = (@focused_sigil = sigil)
 

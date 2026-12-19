@@ -2,6 +2,7 @@
 
 module Thaum
   module Concerns
+    # Included by App.
     module TabNavigation
       # Called by the framework before App#on_key sees a bubbled :tab.
       # Shift-Tab moves focus backward; plain Tab moves forward. The App's

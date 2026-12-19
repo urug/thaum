@@ -2,7 +2,8 @@
 
 module Thaum
   module Concerns
-    module Focus
+    # Included by App.
+    module FocusHandoff
       # --- Focus ---
 
       def focus(sigil)
