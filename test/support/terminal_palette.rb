@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# What a terminal actually displays for the escapes Thaum::Color emits.
+# What a terminal actually displays for the escapes Thaum::Rendering::Color emits.
 # XTERM_256 is written out independently of lib/thaum/color.rb on purpose:
 # deriving it from the code under test would hide a wrong cube level.
 module TerminalPalette
@@ -15,11 +15,11 @@ module TerminalPalette
 
   # against: the background a foreground is drawn on, as the renderer passes it.
   def displayed_hex(color, capability:, against: nil)
-    escape = Thaum::Color.to_escape(color, capability: capability, base: 48, against: against)
+    escape = Thaum::Rendering::Color.to_escape(color, capability: capability, base: 48, against: against)
     rgb = if capability == :"256"
             XTERM_256.fetch(escape[/5;(\d+)m/, 1].to_i)
           else
-            Thaum::Color::ANSI_16.each_value.find { |info| escape == "\e[#{info[:bg]}m" }.fetch(:rgb)
+            Thaum::Rendering::Color::ANSI_16.each_value.find { |info| escape == "\e[#{info[:bg]}m" }.fetch(:rgb)
           end
     hex_string(rgb)
   end

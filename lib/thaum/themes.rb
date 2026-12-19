@@ -51,12 +51,12 @@ module Thaum
       when String then hex?(value)
       when Array
         hex, fallback = value
-        value.size == 2 && hex?(hex) && (Color::ANSI_16.key?(fallback) || fallback == :default)
+        value.size == 2 && hex?(hex) && (Rendering::Color::ANSI_16.key?(fallback) || fallback == :default)
       else false
       end
     end
 
-    def self.hex?(value) = value.is_a?(String) && Color::HEX_COLOR_PATTERN.match?(value)
+    def self.hex?(value) = value.is_a?(String) && Rendering::Color::HEX_COLOR_PATTERN.match?(value)
     private_class_method :raw_color?, :hex?
 
     # The color a token names in this theme; anything else, unchanged.

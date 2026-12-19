@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Mouse drags use pointer capture. The Sigil (or modal) that gets a `:press` now gets every `:drag` and the `:release` of that press, wherever the pointer goes, with `x`/`y` relative to its own rect, so they can be negative or past its width and height. A custom `on_mouse` that treats every `:drag` or `:release` as "on me" must check the coordinates first. Other Sigils no longer see a drag that started elsewhere, or its release. A press on empty space sends that drag's events to `App#on_mouse`. Bubbled mouse events (a Sigil's default `on_mouse` emits) can now reach Octagrams and the App with out-of-rect coordinates.
 - `on_mouse_leave` still fires when a captured drag crosses out of its Sigil, but no other Sigil gets hover or `on_mouse_leave` until the release. A capture that ends without a release calls `on_mouse_leave` if the Sigil hadn't had one. That happens when a modal opens, or when a `:move` or a second `:press` shows the release was lost. A second button pressed during a drag counts as a second `:press`. A modal that closes mid-drag, or a Sigil that leaves the tree, hears no `on_mouse_leave`: unmount resets it. Either way the rest of that drag is dropped.
 - `Button` ignores a `:drag` or `:release` outside its rect: no hover, no click.
+- `Thaum::Color` is now `Thaum::Rendering::Color`, next to the rest of the drawing code. The old name still works but warns once: rename it.
 
 ### Added
 
