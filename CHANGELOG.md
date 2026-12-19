@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Upgrading from 0.4
 
 - `TextArea#value=` and `TextArea.new(value:)` now clean the text the way a paste does, so assigned and pasted text look the same. A tab becomes spaces up to the next `tab_width:` stop, counted from the start of its own line. Every other control character except the line break is dropped. These used to be stored as is and drawn as one-column placeholders (`␉`, `␛`). So `value` no longer returns tabs or control characters you assigned: with the default `tab_width: 4`, `"a\tb\e[31m"` reads back as `"a   b[31m"`. If you need the original text, keep your own copy before assigning it.
+- Ctrl-A in a focused `TextArea` selects all and no longer bubbles to its parent. Pass `select_all_keys: []` to `TextArea.new` to let it bubble again.
+- Ctrl-Left/Right and Alt-Left/Right in a `TextArea` move by word instead of by one character.
 
 ### Added
 
