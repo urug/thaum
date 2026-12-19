@@ -476,6 +476,8 @@ end
 
 `actual:` is a String. Use `buffer.to_text_snapshot` for plain text or `buffer.to_ansi_snapshot` to include colors and styles. The first run writes `test/snapshots/my_sigil/greeting.txt` (`.ans` if the string contains ANSI escapes) and passes with a warning. Re-run with `UPDATE_SNAPSHOTS=1` to refresh existing snapshots. To snapshot a whole screen mid-test, pass `harness.text`.
 
+`require "thaum/minitest"` mixes `assert_snapshot` into every `Minitest::Test`. To add it to another class, `include Thaum::Test::SnapshotMatcher`.
+
 ## Development
 
 ```bash

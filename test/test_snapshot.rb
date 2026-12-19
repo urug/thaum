@@ -129,3 +129,34 @@ class TestAssertSnapshot < Minitest::Test
     assert_path_exists "test/snapshots/plain.txt"
   end
 end
+
+class TestSnapshotMatcherNames < Minitest::Test
+  # A non-Minitest::Test host, so assert_snapshot can only come from the include.
+  class Host
+    include Minitest::Assertions
+
+    attr_accessor :assertions
+
+    def initialize = @assertions = 0
+  end
+
+  def test_minitest_test_includes_the_matcher
+    assert_includes Minitest::Test.ancestors, Thaum::Test::SnapshotMatcher
+  end
+
+  def test_old_name_is_the_same_module
+    assert_same Thaum::Test::SnapshotMatcher, Thaum::SnapshotMatcher
+  end
+
+  def test_old_name_can_be_included_by_hand
+    host = Class.new(Host) { include Thaum::SnapshotMatcher }.new
+    Dir.mktmpdir("thaum_snap") do |dir|
+      Dir.chdir(dir) do
+        capture_io { host.assert_snapshot(actual: "hi\n", name: "old_name") }
+        host.assert_snapshot(actual: "hi\n", name: "old_name")
+
+        assert_path_exists "test/snapshots/old_name.txt"
+      end
+    end
+  end
+end
