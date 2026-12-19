@@ -112,6 +112,16 @@ class TestLogViewSigil < Minitest::Test
     assert_equal 0, view.size
   end
 
+  def test_rejects_malformed_runs_instead_of_splitting_them_into_lines
+    view = Thaum::LogView.new
+
+    [[["a", Style.new, "extra"]], [[123, :warning_fg]], ["a", Style.new(fg: :red)], ["x", :error_fg]].each do |input|
+      error = assert_raises(ArgumentError, input.inspect) { view.append(input) }
+      assert_match(/LogView append: .*runs/, error.message)
+    end
+    assert_equal 0, view.size
+  end
+
   def test_append_requests_a_render
     app = Minitest::Mock.new
     app.expect(:request_render, nil)

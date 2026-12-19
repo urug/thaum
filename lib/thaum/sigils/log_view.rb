@@ -189,14 +189,24 @@ module Thaum
       item.is_a?(Array) && item.size == 2 && item[0].is_a?(String) && !item[1].is_a?(String)
     end
 
+    # A Style or token is never line text, so one in a list of lines, or in
+    # an Array inside it, marks runs that went wrong.
+    def meant_as_run?(item)
+      return run_marker?(item) unless item.is_a?(Array)
+
+      (run?(item) && !item[1].nil?) || item.any? { |part| run_marker?(part) }
+    end
+
+    def run_marker?(value) = value.is_a?(Rendering::Style) || Theme.token?(value)
+
     def run_style?(style) = style.nil? || style.is_a?(Rendering::Style) || Theme.token?(style)
 
     # Raises rather than splitting broken runs into lines of garbage.
     def check_not_runs(array)
-      bad = array.find { |item| run?(item) && !item[1].nil? }
+      bad = array.find { |item| meant_as_run?(item) }
       return unless bad
 
-      unless run_style?(bad[1])
+      if run?(bad) && !run_style?(bad[1])
         raise ArgumentError,
               "LogView run style: must be nil, a Rendering::Style or a Theme token " \
               "(#{Theme.members.join(', ')}), got #{bad[1].inspect}"
