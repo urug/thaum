@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "tree_view/carry_over"
 require_relative "tree_view/loading"
 
 module Thaum
