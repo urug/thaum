@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `Thaum::Color` is now `Thaum::Rendering::Color`, next to the rest of the drawing code. The old name still works but warns once: rename it.
 - Solarized Light draws `StatusBar` labels and inactive `Tabs` in the new `bar_fg`, `#073642` (base02), which is darker than its `fg`. Snapshot tests of apps on that theme need regenerating. The other built-in themes and custom themes render as before (see Added).
 - `Thaum::DISPLAY_WIDTH_OPTIONS` and `Thaum.library_width` are gone, with no alias: they are private to `Thaum::Rendering::Glyphs` now. Neither was documented, but code that read them raises `NameError` or `NoMethodError`. For the same width, call `Unicode::DisplayWidth.of(str, ambiguous: 1, emoji: false)`.
+- `Thaum::SnapshotMatcher` is now `Thaum::Test::SnapshotMatcher`, next to `Thaum::Test::Harness`. `require "thaum/minitest"` still adds `assert_snapshot` to every `Minitest::Test`, and the old name still works without a warning, so only a test that includes the module by hand needs to change, and it can wait.
 
 ### Added
 

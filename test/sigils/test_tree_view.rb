@@ -4,7 +4,7 @@ require "test_helper"
 require "thaum/minitest"
 
 class TestTreeView < Minitest::Test
-  include Thaum::SnapshotMatcher
+  include Thaum::Test::SnapshotMatcher
 
   Node = Thaum::TreeView::Node
 
