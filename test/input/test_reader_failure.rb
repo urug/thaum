@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "stringio"
+require "timeout"
 
 # A read error other than IOError (Errno::EIO when the terminal hangs up,
 # Errno::EBADF when stdin is closed underneath it) must not kill the reader
@@ -33,6 +35,37 @@ class TestInputReaderFailure < Minitest::Test
       assert_equal [:input_lost], drain
       assert_match(/input reader.*#{Regexp.escape(error.name)}/, err)
     end
+  end
+
+  # Fails the first write (the reader's warning) like a hung-up terminal, then
+  # accepts the rest so a regression's thread-death report can't crash the run.
+  class DyingStderr < StringIO
+    def write(*)
+      return super if @failed
+
+      @failed = true
+      raise Errno::EIO
+    end
+  end
+
+  # stderr is usually the same terminal that just hung up, so the warning
+  # itself can fail. The quit marker must still be queued.
+  def test_input_lost_is_queued_when_the_warning_cannot_be_written
+    dead_stderr = DyingStderr.new
+    @reader = Thaum::Input::Reader.new(input: FailingIO.new(Errno::EIO.new), queue: @queue)
+    begin
+      saved = $stderr
+      $stderr = dead_stderr
+      @reader.start
+      marker = @queue.pop(timeout: 1)
+      Timeout.timeout(1) { sleep 0.01 while @reader.alive? }
+    ensure
+      $stderr = saved
+    end
+
+    assert_equal :input_lost, marker
+    @reader.stop # re-raises if the warning's failure killed the thread
+    assert_empty drain
   end
 
   private

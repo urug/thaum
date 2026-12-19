@@ -78,8 +78,14 @@ module Thaum
       # closed underneath us) or a bug in parsing what was read.
       # Ctrl-C is a byte this thread would have turned into a quit, so tell
       # the run loop to quit rather than leave an app nobody can exit.
+      # The warning goes first so it is written before the run loop quits and
+      # teardown stops this thread, and it is guarded because stderr is often
+      # the same terminal that just failed: the marker is queued regardless.
       def input_lost(error)
         Thaum.warn_internal("input reader stopped: #{Log.format_exception(error)}", level: :error)
+      rescue StandardError
+        nil
+      ensure
         @queue.push(INPUT_LOST)
       end
 
