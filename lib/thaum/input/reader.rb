@@ -22,6 +22,8 @@ module Thaum
       SGR_MOUSE_FINAL  = [0x4d, 0x6d].freeze # 'M' / 'm' terminate an SGR mouse sequence
       # Requires the leading digit of a numbered OSC reply, so a plain Alt-] isn't delayed.
       UNTERMINATED_OSC = /\A\e\]\d[^\x00-\x1f]*\z/
+      # Pushed onto the queue when reading fails for good; Runtime::Loop quits on it.
+      INPUT_LOST = :input_lost
 
       def initialize(input:, queue:, parser: Parser.new, paste_idle_timeout: PASTE_IDLE_TIMEOUT)
         @input  = input
@@ -65,9 +67,27 @@ module Thaum
       rescue IOError
         # input closed — deliver a paste still open at EOF, then exit cleanly
         push(@parser.parse(take_carry) + @parser.end_paste)
+      rescue StandardError => e
+        input_lost(e)
       end
 
       def push(events) = events.each { |event| @queue.push(event) }
+
+      # Any other failure in the read loop ends input for good: a read error
+      # (Errno::EIO when the terminal hangs up, Errno::EBADF when stdin is
+      # closed underneath us) or a bug in parsing what was read.
+      # Ctrl-C is a byte this thread would have turned into a quit, so tell
+      # the run loop to quit rather than leave an app nobody can exit.
+      # The warning goes first so it is written before the run loop quits and
+      # teardown stops this thread, and it is guarded because stderr is often
+      # the same terminal that just failed: the marker is queued regardless.
+      def input_lost(error)
+        Thaum.warn_internal("input reader stopped: #{Log.format_exception(error)}", level: :error)
+      rescue StandardError
+        nil
+      ensure
+        @queue.push(INPUT_LOST)
+      end
 
       # An open bracketed paste with no bytes for @paste_idle_timeout is ended
       # without its \e[201~. A terminal that never sends the terminator would

@@ -41,16 +41,11 @@ module Thaum
       # One event-loop iteration's worth of work.
       def process(event)
         return if event == :resume
+        # The input reader died: no key, Ctrl-C included, can arrive any more.
+        return @app.quit if event == Input::Reader::INPUT_LOST
         return event.take { |tick| process(tick) } if event.is_a?(TickClock)
 
-        if event == :suspend
-          suspend(group: false)
-        else
-          resize(event) if event.is_a?(ResizeEvent)
-          Dispatch.from_queue(app: @app, event:)
-          # Ctrl-Z: Dispatch only sets the flag (it has no queue or terminal).
-          suspend(group: true) if @app.suspend_requested?
-        end
+        handle(event)
         # Both suspend paths repaint on resume (Terminal#setup cleared the screen).
         paint_if_dirty
       end
@@ -68,6 +63,17 @@ module Thaum
       end
 
       private
+
+      def handle(event)
+        if event == :suspend
+          suspend(group: false)
+        else
+          resize(event) if event.is_a?(ResizeEvent)
+          Dispatch.from_queue(app: @app, event:)
+          # Ctrl-Z: Dispatch only sets the flag (it has no queue or terminal).
+          suspend(group: true) if @app.suspend_requested?
+        end
+      end
 
       # Focus the App's initial_focus unless App#on_mount already chose one.
       def seed_focus
