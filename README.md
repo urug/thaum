@@ -432,11 +432,13 @@ something that already happened is past tense with an `Event` suffix
 **Name clashes.** Because you `include Thaum::Codex`, its public constants
 (`TurnTo`, `TurnNext`, `TurnPrev`, `TurnFirst`, `TurnLast`, `Back`,
 `TurnedEvent` and `Navigation`) are visible inside your Codex class,
-and Ruby finds them before your top-level constants. So are the public constants
-of the modules it includes in turn, such as `Thaum::Octagram`'s. If your app has its own
+and Ruby finds them before your top-level constants. If your app has its own
 top-level `Back`, a bare `Back` inside the Codex class means
-`Thaum::Codex::Back`; write `::Back` to reach yours. Including
-`Thaum::Codex::Navigation` in a page brings no constants with it.
+`Thaum::Codex::Back`; write `::Back` to reach yours. Those are the only
+ones: Thaum keeps its other constants out of the modules you include
+(`Codex`, `Octagram`, `Layout`, `App` and `Sigil`), with one exception: an
+App class sees `CLIPBOARD_WARN_BYTES` (from `Thaum::App`) the same way.
+Including `Thaum::Codex::Navigation` in a page brings no constants with it.
 
 ## Testing
 
