@@ -57,7 +57,7 @@ module Thaum
 
         @out << Seq::RESET if any_writes
 
-        emit_cursor(buffer: buffer, full_redraw: full_redraw)
+        emit_cursor(buffer: buffer, full_redraw: full_redraw, any_writes: any_writes)
 
         @prev_buffer = buffer
         return if @out.empty?
@@ -80,10 +80,12 @@ module Thaum
         [first, last]
       end
 
-      def emit_cursor(buffer:, full_redraw:)
+      # Writing cells moves the terminal cursor, so a shown cursor is put back
+      # after any write, not only when its position changed.
+      def emit_cursor(buffer:, full_redraw:, any_writes:)
         prev = @prev_buffer&.cursor
         curr = buffer.cursor
-        return unless full_redraw || prev != curr
+        return unless full_redraw || prev != curr || (any_writes && curr)
 
         if curr
           @out << Seq.cursor_pos(x: curr[0] + 1, y: curr[1] + 1) << Seq::CURSOR_SHOW
