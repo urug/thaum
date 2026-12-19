@@ -21,6 +21,7 @@ module Thaum
     # Replace the rows, keeping the cursor on the same index or on the last
     # row if there are fewer now.
     def rows=(new_rows)
+      @cursor = cursor # settle against the old rows first
       @rows   = new_rows
       @cursor = cursor
       @offset = @offset.clamp(0, @cursor)

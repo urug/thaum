@@ -342,4 +342,12 @@ class TestTableWidget < Minitest::Test
     t.rows.concat(big_rows.drop(5))
     assert_equal 4, t.cursor
   end
+
+  def test_rows_writer_keeps_cursor_seen_after_in_place_shrink
+    t = Thaum::Table.new(headers: headers, rows: big_rows)
+    t.on_key(key(:end))
+    t.rows.slice!(5..)
+    t.rows = big_rows
+    assert_equal 4, t.cursor
+  end
 end

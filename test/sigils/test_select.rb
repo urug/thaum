@@ -225,4 +225,23 @@ class TestSelectWidget < Minitest::Test
     s.items.replace((0..9).map(&:to_s))
     assert_equal 1, s.cursor
   end
+
+  def test_items_writer_keeps_clamped_constructor_cursor_when_list_grows
+    s = Thaum::Select.new(items: %w[a b c], cursor: 9)
+    s.items = (0..9).map(&:to_s)
+    assert_equal 2, s.cursor
+  end
+
+  def test_items_writer_keeps_cursor_seen_after_in_place_shrink
+    s = Thaum::Select.new(items: (0..7).map(&:to_s), cursor: 7)
+    s.items.replace(%w[x y])
+    s.items = (0..7).map(&:to_s)
+    assert_equal 1, s.cursor
+  end
+
+  def test_clamped_constructor_cursor_survives_in_place_growth
+    s = Thaum::Select.new(items: %w[a b c], cursor: 9)
+    s.items.push(*%w[d e f g h i j])
+    assert_equal 2, s.cursor
+  end
 end

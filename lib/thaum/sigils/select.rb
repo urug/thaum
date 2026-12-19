@@ -12,11 +12,13 @@ module Thaum
     def initialize(items:, cursor: 0)
       @items  = items
       @cursor = cursor
+      @cursor = self.cursor
     end
 
     # Replace the items, keeping the cursor on the same index or on the last
     # item if the list got shorter.
     def items=(new_items)
+      @cursor = cursor # settle against the old items first
       @items  = new_items
       @cursor = cursor
       request_render
