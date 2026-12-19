@@ -68,7 +68,7 @@ module Thaum
     Row = Data.define(:node, :depth, :guides, :last)
 
     PAGE_STEP  = 10
-    WHEEL_STEP = 3
+    WHEEL_STEP = ScrollView::WHEEL_STEP
 
     # Nodes from nested Hashes: a Hash value is a branch, nil a leaf, and an
     # Array a list of leaf labels (or further Hashes).

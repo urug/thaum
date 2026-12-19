@@ -26,7 +26,7 @@ module Thaum
   class LogView
     include Sigil
 
-    WHEEL_STEP = 3
+    WHEEL_STEP = ScrollView::WHEEL_STEP
     DEFAULT_MAX_LINES = 10_000
 
     # content is a String or an Array of [String, Style] runs. style is nil,
