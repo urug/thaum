@@ -44,7 +44,9 @@ module Thaum
   #
   # The visible rows are cached. Expanding, collapsing and setting `current`
   # refresh them; after changing Nodes in place (adding or removing children,
-  # reordering roots), call `invalidate_rows`.
+  # reordering roots), call `invalidate_rows`. If that removed the cursor's
+  # Node, the cursor moves to its nearest ancestor still in the tree, else to
+  # the first root (nil once the tree is empty).
   #
   # `roots=` replaces the whole tree, keeping expansion and the cursor on the
   # same Node objects, or with `key:` on new Nodes whose key matches.
@@ -81,7 +83,7 @@ module Thaum
       end
     end
 
-    attr_reader :roots, :current, :offset
+    attr_reader :roots, :offset
 
     # key: a callable from Node to a value (its value, a path) that roots=
     # uses to match old nodes to new ones. Without it, matching is by identity.
@@ -96,6 +98,9 @@ module Thaum
       @follow       = true
     end
 
+    # Building the rows re-checks it (see invalidate_rows).
+    def current = row_cache && @current
+
     # Index of the cursor among the visible rows.
     def cursor = row_cache.index(@current) || 0
 
@@ -106,6 +111,8 @@ module Thaum
     # anything that changes @expanded, or the children of an expanded Node,
     # must call it too: the cache reads both.
     def invalidate_rows
+      # Its ancestors, from the rows it was last shown in, for the next build.
+      @trail = @row_cache.ancestors(@current) if @row_cache
       @row_cache = nil
       request_render
     end
@@ -208,7 +215,10 @@ module Thaum
 
     private
 
-    def row_cache = @row_cache ||= Rows.new(roots: roots, expanded: @expanded, loading: loading_nodes)
+    def row_cache
+      @row_cache ||= Rows.new(roots: roots, expanded: @expanded, loading: loading_nodes)
+                         .tap { |rows| @current = rows.cursor_on(@current, ancestors: @trail) }
+    end
 
     def visible_rows = row_cache.list
 
@@ -238,7 +248,7 @@ module Thaum
     end
 
     def expand_or_step_in
-      node = @current or return
+      node = current or return
       if expanded?(node)
         @current = node.children.first if node.children # nil while loading
       else
@@ -247,18 +257,17 @@ module Thaum
     end
 
     def collapse_or_step_out
-      node = @current or return
+      node = current or return
       return user_toggle(node) if expanded?(node)
 
-      parent = path_of(node)[-2]
-      @current = parent if parent
+      @current = path_of(node)&.[](-2) || node # a root, or removed in place: stays
     end
 
     def activate
-      node = @current or return
-      return user_toggle(node) if expandable?(node)
+      path = path_of(current) or return # none, or removed in place and not yet invalidated
+      return user_toggle(path.last) if expandable?(path.last)
 
-      emit SelectedEvent.new(node: node, path: path_of(node))
+      emit SelectedEvent.new(node: path.last, path: path)
     end
 
     def user_toggle(node)
@@ -347,6 +356,27 @@ module Thaum
       def index(node) = @index[node]
 
       def node_index(node) = @node_index[node]
+
+      # Where the cursor goes in these rows: node if it has one, else the
+      # nearest of its old ancestors (root first) that does, else the first
+      # root; nil when there are no rows.
+      def cursor_on(node, ancestors:)
+        return node if node && @node_index.key?(node)
+
+        ancestors&.reverse_each&.find { |n| @node_index.key?(n) } || @node_rows.first&.node
+      end
+
+      # The Nodes above node's first row, from its root down.
+      def ancestors(node)
+        i = @index[node] or return []
+        depth = @list[i].depth
+        @list[0...i].reverse_each.with_object([]) do |row, trail|
+          next unless row.depth < depth
+
+          trail.unshift(row.node)
+          depth = row.depth
+        end
+      end
 
       private
 

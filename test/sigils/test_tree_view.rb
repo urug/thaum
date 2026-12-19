@@ -630,6 +630,63 @@ class TestTreeView < Minitest::Test
     assert_equal 1, renders
   end
 
+  def test_invalidate_rows_moves_the_cursor_off_a_removed_node_to_its_parent
+    tree.current = node("src", "lib", "b.rb")
+    labels_shown
+    node("src", "lib").children.pop
+    tree.invalidate_rows
+    assert_same node("src", "lib"), tree.current
+    assert_equal 1, tree.cursor
+  end
+
+  def test_invalidate_rows_moves_the_cursor_to_the_nearest_ancestor_still_shown
+    roots.push(roots.shift) # so src isn't the first root, where the cursor would go anyway
+    tree.current = node("src", "lib", "b.rb")
+    labels_shown
+    node("src").children.shift # lib, and b.rb with it
+    tree.invalidate_rows
+    assert_same node("src"), tree.current
+  end
+
+  def test_invalidate_rows_moves_the_cursor_to_the_first_root_when_its_root_is_gone
+    tree.current = node("src", "lib", "b.rb")
+    labels_shown
+    roots.shift
+    tree.invalidate_rows
+    assert_same node("test"), tree.current
+  end
+
+  def test_invalidate_rows_clears_the_cursor_when_the_tree_is_emptied
+    labels_shown
+    roots.clear
+    tree.invalidate_rows
+    assert_nil tree.current
+    press(:left)
+    press(:enter)
+  end
+
+  def test_keys_after_removing_the_current_node_act_on_the_tree_as_it_is
+    tree.current = node("src", "lib", "b.rb")
+    labels_shown
+    removed = node("src", "lib").children.pop
+    tree.invalidate_rows
+    emitted = capture
+    press(:enter) # lib: toggles closed, no SelectedEvent for b.rb
+    refute(emitted.any? { |e| e.is_a?(Thaum::TreeView::SelectedEvent) && e.node.equal?(removed) })
+    press(:left)
+    assert_same node("src"), tree.current
+  end
+
+  def test_left_and_enter_ignore_a_current_node_removed_without_invalidating
+    tree.current = node("src", "lib", "b.rb")
+    labels_shown
+    node("src", "lib").children.pop
+    emitted = capture
+    press(:left)
+    press(:enter)
+    assert_empty emitted
+  end
+
   def test_visible_nodes_cannot_be_used_to_change_the_rows
     tree.visible_nodes.clear
     assert_equal %w[src test README], labels_shown
