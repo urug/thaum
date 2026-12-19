@@ -7,12 +7,17 @@ module Thaum
   # for Thaum's own renames, not part of the public API.
   #
   #   module Thaum
-  #     deprecate_renamed_constant self, :Color, to: "Thaum::Rendering::Color"
+  #     module Rendering
+  #       # Rendering::FG_BASE was renamed to Rendering::Color::FG_BASE.
+  #       Thaum.deprecate_renamed_constant(self, :FG_BASE, to: "Thaum::Rendering::Color::FG_BASE")
+  #     end
   #   end
   #
-  # Thaum::Color then returns Thaum::Rendering::Color itself, so a renamed
-  # module or class keeps its methods, nested constants and identity, and a
-  # renamed value is the same object. Each use calls warn_deprecated, which
+  # Declare it in the module that held the old name. The old name returns
+  # the new constant itself: a renamed value is the same object, and after
+  # Thaum.deprecate_renamed_constant(Thaum, :Color, to: "Thaum::Rendering::Color")
+  # Thaum::Color is Thaum::Rendering::Color, with its methods, nested
+  # constants and identity. Each use calls warn_deprecated, which
   # logs once per process (to the log sink when there is one). Nothing is
   # memoized with const_set, so Thaum::Test.reset_deprecation_warnings makes
   # it warn again.

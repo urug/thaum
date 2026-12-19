@@ -92,6 +92,22 @@ class TestRenamedConstant < Minitest::Test
     assert_equal :Nope, error.name
   end
 
+  def test_old_name_is_not_a_defined_constant
+    assert_nil defined?(OldHome::LIMIT)
+    refute OldHome.const_defined?(:LIMIT)
+  end
+
+  # The hook is prepended, so it runs before the host's own const_missing
+  # and hands it every name it doesn't own.
+  def test_host_with_its_own_const_missing_keeps_it_for_other_names
+    host = Module.new
+    def host.const_missing(_name) = :own
+    Thaum.deprecate_renamed_constant(host, :LIMIT, to: "TestRenamedConstant::NewHome::LIMIT")
+
+    capture_io { assert_equal 4096, host::LIMIT }
+    assert_equal :own, host::Other
+  end
+
   def test_declaring_a_name_that_is_still_defined_raises
     host = Module.new
     host.const_set(:STILL_HERE, 1)
