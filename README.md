@@ -122,7 +122,7 @@ bundle exec ruby examples/theme_picker.rb    # cycle the built-in themes
 bundle exec ruby examples/layout_demo.rb     # nested Layout DSL + border junctions
 bundle exec ruby examples/octagram_picker.rb # picker packaged as an Octagram
 bundle exec ruby examples/keyed_sigils.rb    # sigil(key) keeps state across repartitions
-bundle exec ruby examples/codex.rb           # pages, history, consult/answer
+bundle exec ruby examples/codex.rb           # pages, history, navigating by events
 bundle exec ruby examples/panel.rb           # Panel borders, joined junctions, focus accent
 bundle exec ruby examples/tree_view_async.rb # TreeView children listed by a background Action
 ```
@@ -379,8 +379,6 @@ its first focusable one); focus in the chrome stays in the chrome.
 | `turn_next` / `turn_prev` | the next / previous page in declaration order |
 | `turn_first` / `turn_last` | the first / last page |
 | `back` | the previous page in `history` |
-| `consult(page: :name, on_cancel: nil) { \|answer\| }` | the named page, until it answers |
-| `answer(value)` | back to the page that consulted, calling its block |
 
 Each verb returns the new page's name, or `nil` when it did not turn (already
 there, at an end of the order, nothing to go back to). Turning past the last
@@ -392,22 +390,16 @@ fails to show (its factory or `partition` raises), the error is logged and the
 turn is undone: same page, same history, no `on_turned`, and the verb returns
 `nil`. The Codex binds no keys.
 
-**Consult and answer.** `consult` sends the user to a page to get a value back,
-for example to pick a customer. The consulted page does not know who asked; it
-calls `answer(value)`, and the Codex returns to the consulting page and calls the
-block. A trip lasts only while its page is showing: turning anywhere else
-(including `back`) cancels it, calls `on_cancel` if given, and never calls the
-block. A consulted page may consult another page in turn. With no consult open,
-an `Answer` keeps bubbling up to an outer Codex or the App, so a picker can also
-be visited with `turn_to` and the App decides what a pick means there.
-
 **Pages navigate by events.** Any Sigil or Octagram can be a page as it is. To
 navigate from inside one, optionally `include Thaum::Codex::Navigation`, which
 gives it the same verbs, each emitting a request event (`Thaum::Codex::TurnTo`,
-`TurnNext`, `Back`, `Consult`, `Answer`, ...) that the innermost enclosing Codex
-handles:
+`TurnNext`, `Back`, ...) that the innermost enclosing Codex handles. A page
+reports anything else, such as a pick, with an ordinary event of its own, which
+goes on to the Codex's `on_event` and up to the App:
 
 ```ruby
+CustomerPicked = Thaum::Event.define(:name)
+
 class CustomerPicker
   include Thaum::Octagram
   include Thaum::Codex::Navigation
@@ -418,7 +410,8 @@ class CustomerPicker
   def on_event(event)
     return emit(event) unless event.is_a?(Thaum::Select::SelectedEvent)
 
-    answer(event.item)
+    emit(CustomerPicked.new(name: event.item))
+    back
   end
 end
 ```
@@ -432,17 +425,17 @@ announced once the context has reached every node, since nothing may emit
 during an update.
 
 The names follow one rule: a request a page sends to the Codex is an imperative
-with no suffix (`TurnTo`, `Back`, `Consult`, `Answer`), and a notification of
+with no suffix (`TurnTo`, `Back`), and a notification of
 something that already happened is past tense with an `Event` suffix
 (`TurnedEvent`).
 
 **Name clashes.** Because you `include Thaum::Codex`, its public constants
-(`TurnTo`, `TurnNext`, `TurnPrev`, `TurnFirst`, `TurnLast`, `Back`, `Consult`,
-`Answer`, `TurnedEvent` and `Navigation`) are visible inside your Codex class,
+(`TurnTo`, `TurnNext`, `TurnPrev`, `TurnFirst`, `TurnLast`, `Back`,
+`TurnedEvent` and `Navigation`) are visible inside your Codex class,
 and Ruby finds them before your top-level constants. So are the public constants
 of the modules it includes in turn, such as `Thaum::Octagram`'s. If your app has its own
-top-level `Answer`, a bare `Answer` inside the Codex class means
-`Thaum::Codex::Answer`; write `::Answer` to reach yours. Including
+top-level `Back`, a bare `Back` inside the Codex class means
+`Thaum::Codex::Back`; write `::Back` to reach yours. Including
 `Thaum::Codex::Navigation` in a page brings no constants with it.
 
 ## Testing

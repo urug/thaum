@@ -38,8 +38,7 @@ class TestInternalMethodNames < Minitest::Test
     Thaum::Codex => %i[
       back current_page current_page_name first_page? history last_page? on_turned partition
       turn_first turn_last turn_next turn_prev turn_to
-    ],
-    Thaum::Codex.const_get(:Trips) => %i[answer consult consulting?]
+    ]
   }.freeze
 
   PUBLIC.each do |mod, allowed|

@@ -5,7 +5,7 @@ module Thaum
   class LayoutError < Error; end
   class EmitFromUpdateError < Error; end
   class FocusOrderError < Error; end
-  # A Codex was asked to turn to, or consult, a page it does not declare.
+  # A Codex was asked to turn to a page it does not declare.
   class MissingPageError < Error; end
   # A Codex declared the same page name twice.
   class DuplicatePageError < Error; end

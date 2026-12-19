@@ -5,15 +5,14 @@ module Thaum
   # Place it in a region like any Octagram. See the README's "Codex" section.
   #
   # Contributors: users `include` this module, so every constant nested in
-  # it (or in Trips) is visible unqualified inside their class and hides a
-  # top-level constant of the same name. private_constant does not prevent
+  # it is visible unqualified inside their class and hides a top-level
+  # constant of the same name. private_constant does not prevent
   # that; it only blocks `Thaum::Codex::X`. Don't add constants here: use a
   # private method, or put the constant somewhere users don't include.
   # Anything that must be here is private_constant unless it is public API.
   # test/codex/test_constants.rb pins the list.
   module Codex
     include Octagram
-    include Trips
 
     def self.included(base)
       if base.include?(Thaum::App)
@@ -67,20 +66,20 @@ module Thaum
     def turn_first = turn(self.class.page_names.first, push: true)
     def turn_last  = turn(self.class.page_names.last, push: true)
 
-    # Return to the previous history entry. From a page consulted in place,
-    # cancel that trip and stay (returns nil).
+    # Return to the previous history entry.
     def back
-      return if cancel_in_place_trip
-
       navigation do
         dest = pop_back_entry
-        go_back_to(dest) if dest
+        next unless dest
+
+        change_page(current_page_name, dest, push: false)
+        dest
       end
     end
 
     # Codex request events from a page or the chrome are handled here, ahead
     # of on_event, so an on_event override cannot break navigation. Every
-    # other event, and an Answer with no consult open, goes on to on_event.
+    # other event goes on to on_event.
     def thaum_dispatch_from_child(event)
       return super unless codex_request?(event)
 
@@ -130,19 +129,12 @@ module Thaum
     def codex_built_pages = (@codex_built_pages ||= {})
     def codex_history     = (@codex_history ||= [])
 
-    def codex_request?(event)
-      return consulting? if event.is_a?(Answer)
-
-      event.is_a?(TurnTo) || event.is_a?(Consult) || PLAIN_REQUESTS.key?(event.class)
-    end
+    def codex_request?(event) = event.is_a?(TurnTo) || PLAIN_REQUESTS.key?(event.class)
 
     def handle_request(event)
-      case event
-      when TurnTo  then turn_to(page: event.page, remember: event.remember)
-      when Consult then consult(page: event.page, on_cancel: event.on_cancel, &event.callback)
-      when Answer  then answer(event.value)
-      else              public_send(PLAIN_REQUESTS.fetch(event.class))
-      end
+      return turn_to(page: event.page, remember: event.remember) if event.is_a?(TurnTo)
+
+      public_send(PLAIN_REQUESTS.fetch(event.class))
     end
 
     def codex_page_focus = (@codex_page_focus ||= {})
@@ -205,35 +197,24 @@ module Thaum
       codex_history.pop
     end
 
-    def go_back_to(dest)
-      left = trips_left_for(dest)
-      # Back to the consulter: history as it was before the consult.
-      @codex_history = left.last.history if left.last&.from == dest
-      change_page(current_page_name, dest, push: false)
-      cancel_trips(left)
-      dest
-    end
-
     def turn(dest, push:)
       return if dest.nil? || dest == current_page_name
 
       navigation do
-        left = trips_left_for(dest)
         change_page(current_page_name, dest, push:)
-        cancel_trips(left)
         dest
       end
     end
 
     # Run a verb's state changes; when the page it turns to fails to show
     # (its factory or partition raised, and the layout was restored), put
-    # current page, history and trips back and return nil, with no hook,
-    # event or callback run for it.
+    # current page and history back and return nil, with no hook or event
+    # run for it.
     def navigation
-      saved = [@current_page_name, codex_history.dup, codex_trips.dup]
+      saved = [@current_page_name, codex_history.dup]
       yield
     rescue TurnFailed
-      @current_page_name, @codex_history, @codex_trips = saved
+      @current_page_name, @codex_history = saved
       nil
     end
 
