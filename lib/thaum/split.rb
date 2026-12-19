@@ -14,8 +14,9 @@ module Thaum
       total       = axis == :cols ? parent.width : parent.height
       fixed_total = specs.sum { |s| integer_size(val: s[:opts][key], total: total) || 0 }
       fill_count  = specs.count { |s| s[:opts][key] == :fill }
-      fill_size   = fill_count.positive? ? (total - fixed_total) / fill_count : 0
-      leftover    = fill_count.positive? ? (total - fixed_total) % fill_count : 0
+      available   = [total - fixed_total, 0].max
+      fill_size   = fill_count.positive? ? available / fill_count : 0
+      leftover    = fill_count.positive? ? available % fill_count : 0
 
       offset = axis == :cols ? parent.x : parent.y
       specs.each_with_index.map do |spec, i|
