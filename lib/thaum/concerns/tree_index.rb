@@ -2,6 +2,7 @@
 
 module Thaum
   module Concerns
+    # Included by Layout (and so App and Octagram).
     # Bookkeeping walks over a Layout's existing partition tree
     # (@subtree_children). Layout#repartition uses them to diff a subtree
     # before and after re-partitioning and to resync the App afterwards.

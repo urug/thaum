@@ -2,6 +2,7 @@
 
 module Thaum
   module Concerns
+    # Included by App, Sigil and Octagram.
     # Timer scheduling for Apps, Sigils, and Octagrams.
     #
     #   timer = after(2.0) { hide }

@@ -2,6 +2,7 @@
 
 module Thaum
   module Concerns
+    # Included by Layout (and so App and Octagram).
     # Read-only queries over a Layout's partition tree for focus: the Tab
     # order of a subtree, the units of a focus scope, the first and last
     # focusable leaf, and focus_order validation. Reads the tree through
