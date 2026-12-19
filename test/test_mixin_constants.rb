@@ -8,7 +8,7 @@ require "test_helper"
 # (it only blocks `Thaum::X::Y`), so an internal constant has to live outside
 # the ancestor chain, in a module nobody includes.
 class TestMixinConstants < Minitest::Test
-  MIXINS = %i[App Layout Octagram Sigil Codex].freeze
+  MIXINS = %i[App Layout Octagram Overlay Sigil Codex].freeze
 
   # Constants a mixin's ancestor may hold on purpose, by ancestor. Anything
   # else found through an including class's ancestors is a leak.

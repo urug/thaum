@@ -2,8 +2,9 @@
 
 module Thaum
   module Runtime
-    # Paints the App + modal tree into a fresh Buffer and hands it to the
-    # Renderer. Called once per dirty frame from the run loop.
+    # Paints the App's tree, then each overlay bottom first, then the modal,
+    # into a fresh Buffer and hands it to the Renderer. Called once per
+    # dirty frame from the run loop.
     module Painter
       module_function
 
@@ -11,6 +12,7 @@ module Thaum
         theme  = app.theme
         buffer = Rendering::Buffer.new(width: cols, height: rows)
         paint_node(node: app, buffer: buffer, theme: theme)
+        app.thaum_overlays.each { |overlay| paint_node(node: overlay, buffer: buffer, theme: theme) }
         paint_modal(app: app, buffer: buffer, theme: theme)
         renderer.render(buffer)
       end

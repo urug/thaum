@@ -19,6 +19,7 @@ module Thaum
     include Concerns::FocusHandoff
     include Concerns::ContextUpdate
     include Concerns::Modal
+    include Concerns::OverlayStack
     include Concerns::TabNavigation
     include Concerns::Scheduling
 
