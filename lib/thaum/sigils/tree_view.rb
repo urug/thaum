@@ -257,10 +257,10 @@ module Thaum
     end
 
     def collapse_or_step_out
-      node = current or return
-      return user_toggle(node) if expanded?(node)
+      path = path_of(current) or return # none, or removed in place and not yet invalidated
+      return user_toggle(path.last) if expanded?(path.last)
 
-      @current = path_of(node)&.[](-2) || node # a root, or removed in place: stays
+      @current = path[-2] || path.last
     end
 
     def activate

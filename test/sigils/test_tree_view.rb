@@ -697,6 +697,17 @@ class TestTreeView < Minitest::Test
     assert_empty emitted
   end
 
+  def test_left_ignores_an_expanded_current_node_removed_without_invalidating
+    tree.current = node("src", "lib", "a.rb")
+    lib = tree.current = node("src", "lib")
+    labels_shown
+    node("src").children.shift
+    emitted = capture
+    press(:left)
+    assert_empty emitted
+    assert tree.expanded?(lib)
+  end
+
   def test_visible_nodes_cannot_be_used_to_change_the_rows
     tree.visible_nodes.clear
     assert_equal %w[src test README], labels_shown
