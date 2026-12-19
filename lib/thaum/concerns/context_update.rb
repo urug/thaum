@@ -2,6 +2,14 @@
 
 module Thaum
   module Concerns
+    # The App's context snapshot and the mount protocol around it: every
+    # Sigil and Octagram receives the current context, if any, exactly
+    # once after its on_mount, whether it mounts before or after an
+    # update_context.
+    #
+    # Both halves share @context, @in_on_update and @awaiting_mount.
+    # Concerns::Focus#focus also reads @awaiting_mount, to defer on_focus
+    # until the Sigil has mounted.
     module ContextUpdate
       # --- Context ---
 
@@ -19,7 +27,11 @@ module Thaum
         request_render
       end
 
-      # Framework-internal. Mount `nodes` inside the block, each through
+      # --- Mounting (framework-internal) ---
+      #
+      # Called by Runtime#start, Layout#repartition_pass and Concerns::Modal.
+
+      # Mount `nodes` inside the block, each through
       # mount_node. Until its turn a node is skipped by update_context, so an
       # update pushed from an earlier on_mount reaches it after its own
       # on_mount, once, rather than before it and again after.
