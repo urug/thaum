@@ -41,6 +41,10 @@ module Thaum
         first...last
       end
 
+      # Leaving the tree forgets the last press, so a click after a remount
+      # is never the second half of a double-click.
+      def reset_pointer_state = forget_click
+
       def selected_text
         range = selection or return ""
         (r1, c1), (r2, c2) = range.begin, range.end
@@ -102,6 +106,8 @@ module Thaum
         @last_click = nil
         true
       end
+
+      def forget_click = @last_click = nil
 
       # Selects the run of clusters of the same kind (word, space or other)
       # around (row, col), the cursor at its end. Past the end of a line it

@@ -132,6 +132,19 @@ class TestTextAreaWords < Minitest::Test
     assert_equal [0, 4], press(a, ctrl(:right)).cursor
   end
 
+  def test_emoji_that_start_with_a_word_character_are_not_part_of_a_word
+    %W[1\uFE0F\u20E3 \u2139\uFE0F 1\u20E3].each do |emoji|
+      a = start(area(value: "foo#{emoji}bar"))
+      assert_equal [0, 3], press(a, ctrl(:right)).cursor, emoji.inspect
+      assert_equal [0, 7], press(a, ctrl(:right)).cursor, emoji.inspect
+    end
+  end
+
+  def test_digits_and_combining_marks_stay_part_of_a_word
+    a = start(area(value: "a1e\u0301b c"))
+    assert_equal [0, 4], press(a, ctrl(:right)).cursor
+  end
+
   def test_ctrl_shift_right_selects_a_word
     a = press(start(area(value: "foo bar")), ctrl(:right, shift: true))
     assert_equal "foo", a.selected_text
@@ -220,6 +233,38 @@ class TestTextAreaWords < Minitest::Test
     2.times { click(a, x: 5) }
     drag(a, x: 10)
     assert_equal "bar ba", a.selected_text
+  end
+
+  def test_double_click_selects_a_word_but_not_a_neighbouring_emoji
+    a = clocked("foo\u2139\uFE0Fbar")
+    2.times { click(a, x: 1) }
+    assert_equal "foo", a.selected_text
+  end
+
+  def test_assigning_the_value_forgets_the_last_click
+    a = clocked("foo bar")
+    click(a, x: 5)
+    a.value = "abc def"
+    click(a, x: 5)
+    assert_nil a.selection
+    assert_equal [0, 5], a.cursor
+  end
+
+  def test_an_edit_forgets_the_last_click
+    a = clocked("foo bar")
+    click(a, x: 5)
+    press(a, "x", :backspace)
+    click(a, x: 5)
+    assert_nil a.selection
+  end
+
+  def test_unmounting_forgets_the_last_click
+    a = clocked("foo bar")
+    click(a, x: 5)
+    a.reset_pointer_state
+    click(a, x: 5)
+    assert_nil a.selection
+    assert_equal [0, 5], a.cursor
   end
 
   def test_default_clock_is_monotonic

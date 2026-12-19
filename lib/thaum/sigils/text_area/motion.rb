@@ -10,6 +10,8 @@ module Thaum
     # Reads TextArea's @lines, @row, @col, @goal, @page and its visual-row
     # mapping.
     module Motion
+      EMOJI = /\p{Extended_Pictographic}|[\u{FE0F}\u{20E3}]/
+
       private
 
       def move_cursor(event)
@@ -28,8 +30,10 @@ module Thaum
       def word_key?(event) = event.ctrl? || event.alt?
 
       # A word is a run of letters, digits, underscores and marks; everything
-      # else (spaces, punctuation, emoji, line breaks) is between words.
-      def word_char?(cluster) = cluster.match?(/\A[[:word:]]/)
+      # else (spaces, punctuation, emoji, line breaks) is between words. An
+      # emoji can start with a word character (keycap 1️⃣, ℹ️), so a cluster
+      # with a pictograph, emoji presentation or a keycap (EMOJI) is not one.
+      def word_char?(cluster) = cluster.match?(/\A[[:word:]]/) && !cluster.match?(EMOJI)
 
       # Back over what lies between words, across line starts, then to the
       # start of the word before it.
