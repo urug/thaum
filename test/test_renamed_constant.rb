@@ -24,6 +24,8 @@ class TestRenamedConstant < Minitest::Test
   module OldHome
     Thaum.deprecate_renamed_constant(self, :LIMIT, to: "TestRenamedConstant::NewHome::LIMIT")
     Thaum.deprecate_renamed_constant(self, :Moved, to: "TestRenamedConstant::NewHome::Moved")
+    Thaum.deprecate_renamed_constant(self, :Ping, to: "TestRenamedConstant::OldHome::Pong")
+    Thaum.deprecate_renamed_constant(self, :Pong, to: "TestRenamedConstant::OldHome::Ping")
   end
 
   class RecordingSink
@@ -98,6 +100,12 @@ class TestRenamedConstant < Minitest::Test
       Thaum.deprecate_renamed_constant(host, :STILL_HERE, to: "TestRenamedConstant::NewHome::LIMIT")
     end
     assert_match(/STILL_HERE is still defined/, error.message)
+  end
+
+  # Ping and Pong name each other: resolving one must not loop forever.
+  def test_old_name_that_resolves_back_to_itself_raises_name_error
+    error = assert_raises(NameError) { capture_io { OldHome::Ping } }
+    assert_match(/OldHome::Ping .*resolves back to itself/, error.message)
   end
 
   # PR #74's Thaum::Color forwarder recursed until the stack overflowed when

@@ -29,6 +29,9 @@ module Thaum
     RENAMES = Concurrent::Map.new
     IN_FLIGHT = :thaum_renamed_constants_in_flight
 
+    # Raised when an old name's path leads back to it; passed through as is.
+    class Cycle < NameError; end
+
     # Prepended to each host's singleton class, so a host's own
     # const_missing, if it has one, still sees every other name.
     module Hook
@@ -50,8 +53,10 @@ module Thaum
 
     def self.resolve(host, old_name, new_path)
       old = label(host, old_name)
-      target = begin
+      target = guarded([host, old_name], old, new_path) do
         Object.const_get(new_path)
+      rescue Cycle
+        raise
       rescue NameError => e
         raise NameError.new("#{old} was renamed to #{new_path}, which is not defined yet (#{e.message})", old_name)
       end
@@ -59,8 +64,22 @@ module Thaum
       target
     end
 
+    # Two old names that point at each other would otherwise recurse until
+    # the stack overflows. Fiber-local, like the constant lookup it guards.
+    def self.guarded(key, old, new_path)
+      in_flight = (Thread.current[IN_FLIGHT] ||= {})
+      raise Cycle.new("#{old} resolves back to itself through #{new_path}", key.last) if in_flight[key]
+
+      in_flight[key] = true
+      begin
+        yield
+      ensure
+        in_flight.delete(key)
+      end
+    end
+
     def self.label(host, name) = "#{host.name || host.inspect}::#{name}"
-    private_class_method :label
+    private_class_method :guarded, :label
   end
   private_constant :RenamedConstants
 end
