@@ -11,7 +11,7 @@ module Thaum
       sink       = open_log_sink(log)
       terminal   = Terminal.new
       queue      = Thread::Queue.new
-      capability = Color.detect(ENV)
+      capability = Rendering::Color.detect(ENV)
       warn "[Thaum] color not supported, rendering without color" if capability == :none
       renderer   = Rendering::Renderer.new(capability: capability)
       pool       = Concurrent::FixedThreadPool.new(threads)

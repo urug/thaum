@@ -131,7 +131,7 @@ class TestThemes < Minitest::Test
   def themes_where_same(one, other, capability:)
     Thaum::Themes::BY_NAME.select do |_name, theme|
       escapes = [one, other].map do |key|
-        Thaum::Color.to_escape(theme.public_send(key), capability: capability, base: 48)
+        Thaum::Rendering::Color.to_escape(theme.public_send(key), capability: capability, base: 48)
       end
       escapes.uniq.one?
     end.keys
