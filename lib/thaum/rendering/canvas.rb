@@ -37,8 +37,10 @@ module Thaum
 
       # Fills the local region (x, y, width, height), clipped to this canvas.
       # highlight: true or false sets Style#highlight; nil keeps each cell's.
+      # char must be one grapheme cluster one column wide; anything else ("",
+      # a lone combining mark, a wide glyph, several clusters) fills with " ".
       def fill(char: " ", fg: nil, bg: nil, x: 0, y: 0, width: @rect.width, height: @rect.height, highlight: nil)
-        char = Glyphs.sanitize(char)
+        char = fill_char(char)
         cols = [x, 0].max...[x + width, @rect.width].min
         rows = [y, 0].max...[y + height, @rect.height].min
         rows.each do |ly|
@@ -131,6 +133,17 @@ module Thaum
       private
 
       def child_canvas(rect) = Canvas.new(buffer: @buffer, rect: rect)
+
+      # char, sanitized, if it is exactly one cluster one column wide, else
+      # " ". The renderer writes each cell's char as is, so a cell holding 0
+      # or 2 columns would put the rest of the row in the wrong columns.
+      def fill_char(char)
+        char = Glyphs.sanitize(char)
+        return char if char.ascii_only? && char.length == 1
+
+        clusters = char.each_grapheme_cluster.first(2)
+        clusters.size == 1 && Glyphs.width(char) == 1 ? char : " "
+      end
 
       # BORDERS' entry for style, accepting a deprecated name with a warning.
       def border_chars(style)
