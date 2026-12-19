@@ -29,7 +29,7 @@ module Thaum
 
         @runtime = Runtime.new(
           app:, queue: @queue,
-          terminal: FakeTerminal.new(cols:, rows:),
+          terminal: (@terminal = FakeTerminal.new(cols:, rows:)),
           renderer: @renderer, cols:, rows:,
           # Ctrl-Z: resume immediately instead of stopping the test process.
           stop: -> { @suspensions += 1 }
@@ -73,6 +73,8 @@ module Thaum
       def frames  = @renderer.frames
       def focused = @app.focused_sigil
       def running? = !@app.quit?
+      # Texts the app sent to App#copy_to_clipboard, oldest first.
+      def clipboard_writes = @terminal.clipboard_writes
 
       private
 

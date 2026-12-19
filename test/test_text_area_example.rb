@@ -36,10 +36,12 @@ class TestTextAreaExample < Minitest::Test
       h.type("two words").key(:left, shift: true).key(:left, shift: true).key("c", alt: true)
 
       assert_equal "ds", h.app.copied
+      assert_equal ["ds"], h.clipboard_writes
       assert_includes h.text, "Copied 2 characters"
 
       h.key("x", ctrl: true)
       assert_equal "two wor", h.focused.value
+      assert_equal %w[ds ds], h.clipboard_writes
     end
   end
 

@@ -44,6 +44,21 @@ module Thaum
     def suspend_requested? = @suspend_requested
     def clear_suspend_request = (@suspend_requested = false)
 
+    # --- Clipboard ---
+
+    # Set by Runtime#start.
+    attr_writer :thaum_terminal
+
+    # Put text on the system clipboard through the terminal (OSC 52).
+    # Returns false before the app is running. See the README for which
+    # terminals honor it.
+    def copy_to_clipboard(text)
+      return false unless @thaum_terminal
+
+      @thaum_terminal.copy_to_clipboard(text)
+      true
+    end
+
     # --- Render dirty flag ---
 
     def request_render = (@dirty = true)

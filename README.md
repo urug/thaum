@@ -246,6 +246,32 @@ pruned automatically, so per-record keys like `sigil([:row, id])` need a
 method (an `attr_reader :sigil`, say) shadows the helper, so rename that
 attribute.
 
+## Copying to the clipboard
+
+`App#copy_to_clipboard(text)` asks the terminal to put `text` on the system
+clipboard, using the OSC 52 escape sequence. Because it travels in the
+terminal's output stream, it works over SSH too. It returns `false`, and sends
+nothing, when the app isn't running yet. `TextArea` copy and cut only emit
+`TextArea::CopiedEvent`, so wiring them to the clipboard is one line:
+
+```ruby
+def on_event(event)
+  copy_to_clipboard(event.text) if event.is_a?(Thaum::TextArea::CopiedEvent)
+end
+```
+
+The terminal decides whether the copy lands, and Thaum can't tell whether it
+did:
+
+- Not every terminal supports OSC 52, and some turn it off by default or ask
+  first (iTerm2, for one, has a setting that lets apps access the clipboard).
+- Terminals cap how much they accept, and a payload over the cap may be cut
+  short or dropped. Base64 makes it a third larger than the text. Small
+  selections are fine; for megabytes, write a file instead.
+- Inside tmux, the sequence reaches the outer terminal only with
+  `set -g set-clipboard on`. The default, `external`, ignores it from apps.
+  Thaum doesn't wrap the sequence in tmux passthrough.
+
 ## Codex: pages in a region
 
 A `Thaum::Codex` holds named pages in a fixed order and shows one at a time.
@@ -399,7 +425,8 @@ end
 Drive it with `key(:enter, ctrl: false, alt: false, shift: false)`, `type("text")`,
 `mouse(action: :press, button: :left, x:, y:)`, `paste("text")`, `tick(delta: 0.1)`,
 and `resize(cols, rows)`. Inspect with `text` (the screen as plain text), `buffer`,
-`frames` (the number of paints so far), `focused`, `app`, `running?` and
+`frames` (the number of paints so far), `focused`, `app`, `running?`,
+`clipboard_writes` (the texts passed to `copy_to_clipboard`, oldest first) and
 `suspensions` (suspends such as a Ctrl-Z press, simulated as an immediate
 resume, so the test process is never stopped). Timers
 (`after`/`every`) advance only on `tick`, so they're deterministic under test. The

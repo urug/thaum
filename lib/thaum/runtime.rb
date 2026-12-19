@@ -18,6 +18,7 @@ module Thaum
 
     # Mount pass + initial paint. Does not touch the terminal device or traps.
     def start
+      @app.thaum_terminal = @terminal
       @app.run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
       @app.wire_sigils
       @app.validate_focus_order_tree

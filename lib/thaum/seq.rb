@@ -22,6 +22,11 @@ module Thaum
     SYNC_BEGIN          = "\e[?2026h"
     SYNC_END            = "\e[?2026l"
 
+    # OSC 52: set the system clipboard ("c") to the base64 of the text's
+    # bytes. Terminated with BEL rather than ST (ESC \\): every terminal that
+    # takes OSC 52 accepts BEL, and some older ones accept nothing else.
+    def self.clipboard(text) = "\e]52;c;#{[text.b].pack('m0')}\a"
+
     # Select Graphic Rendition (SGR) attributes
     RESET     = "\e[0m"
     BOLD      = "\e[1m"

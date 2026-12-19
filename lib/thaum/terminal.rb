@@ -34,6 +34,14 @@ module Thaum
       [cols, rows]
     end
 
+    # Ask the terminal to put text on the system clipboard (OSC 52). It
+    # travels in-band, so it works over SSH; whether it lands is up to the
+    # terminal. See "Copying to the clipboard" in the README.
+    def copy_to_clipboard(text)
+      write Seq.clipboard(text)
+      @output.flush
+    end
+
     private
 
     def write(str) = @output.write(str)
