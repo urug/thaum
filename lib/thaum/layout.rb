@@ -130,7 +130,7 @@ module Thaum
       # receives the App's current context, if any.
       added = (new_octagrams - old_octagrams) + (new_leaves - old_leaves)
       if app
-        app.awaiting_mount(added) { added.each { |node| app.mount_node(node) } }
+        app.thaum_awaiting_mount(added) { added.each { |node| app.thaum_mount_node(node) } }
       else
         added.each { |node| Lifecycle.mount(node) }
       end

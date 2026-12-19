@@ -5,15 +5,15 @@ module Thaum
     # Included by App.
     #
     # The App's context snapshot and the mount protocol around it.
-    # update_context skips a node still awaiting its mount, and mount_node
+    # update_context skips a node still awaiting its mount, and thaum_mount_node
     # hands the current context, if any, to each node right after its
     # on_mount, so a node is not updated before it has mounted. A node
     # whose own on_mount calls update_context is past that wait: it gets
-    # that update during on_mount and again from mount_node afterward.
+    # that update during on_mount and again from thaum_mount_node afterward.
     #
     # Both halves share @context, @in_on_update and @awaiting_mount.
     # Work that may not run during a delivery (a Codex's turn notices: their
-    # emit would raise) waits in after_update until the flag clears.
+    # emit would raise) waits in thaum_after_update until the flag clears.
     # Concerns::FocusHandoff#focus also reads @awaiting_mount, to defer
     # on_focus until the Sigil has mounted.
     module ContextUpdate
@@ -39,7 +39,7 @@ module Thaum
       # context. Inside a mount batch that is once the batch has finished,
       # so the nodes mounted after this one have had it too. One block per
       # owner; a second call keeps the first.
-      def after_update(owner, &block)
+      def thaum_after_update(owner, &block)
         (@after_update ||= {}.compare_by_identity)[owner] ||= block
       end
 
@@ -48,10 +48,10 @@ module Thaum
       # Called by Runtime#start, Layout#repartition_pass and Concerns::Modal.
 
       # Mount `nodes` inside the block, each through
-      # mount_node. Until its turn a node is skipped by update_context, so an
+      # thaum_mount_node. Until its turn a node is skipped by update_context, so an
       # update pushed from an earlier on_mount reaches it after its own
       # on_mount, once, rather than before it and again after.
-      def awaiting_mount(nodes)
+      def thaum_awaiting_mount(nodes)
         @mount_batches = @mount_batches.to_i + 1
         @awaiting_mount ||= Set.new.compare_by_identity
         added = nodes.reject { |n| @awaiting_mount.include?(n) }
@@ -65,16 +65,16 @@ module Thaum
 
       # Mount `node`, then hand it the current context, if any — so a node
       # mounted after update_context does not wait for the next update.
-      def mount_node(node)
+      def thaum_mount_node(node)
         @awaiting_mount&.delete(node)
         return unless Lifecycle.mount(node)
 
-        deliver_context(node)
+        thaum_deliver_context(node)
         focus_after_mount(node) if node.is_a?(Sigil)
       end
 
       # No-op before the first update_context.
-      def deliver_context(node)
+      def thaum_deliver_context(node)
         return unless @context
 
         was_in_update = @in_on_update
@@ -91,7 +91,7 @@ module Thaum
 
       # An on_update that repartitions must not reach the nodes it removed,
       # and a node still awaiting its mount (an update pushed from another
-      # node's on_mount) waits for mount_node to deliver the context.
+      # node's on_mount) waits for thaum_mount_node to deliver the context.
       def deliver_update(context)
         Tree.walk_mounted(self) do |node|
           next unless node.is_a?(Sigil) || node.is_a?(Octagram)

@@ -286,7 +286,7 @@ module Thaum
 
     def announce_turns
       return if @codex_turn_depth.to_i.positive? || @codex_announcing
-      return @thaum_app.after_update(self) { announce_turns } if @thaum_app&.in_on_update
+      return @thaum_app.thaum_after_update(self) { announce_turns } if @thaum_app&.in_on_update
 
       @codex_announcing = true
       while (turned = codex_notices.shift)

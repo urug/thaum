@@ -85,7 +85,7 @@ class TestCodexTurnFromUpdate < Minitest::Test
     end
   end
 
-  # Queues a block with after_update from its on_update.
+  # Queues a block with thaum_after_update from its on_update.
   class Deferrer < CodexFixtures::Label
     def initialize(log)
       super("deferrer")
@@ -93,7 +93,7 @@ class TestCodexTurnFromUpdate < Minitest::Test
     end
 
     def on_update(_context)
-      @thaum_app.after_update(self) { @log << :deferred }
+      @thaum_app.thaum_after_update(self) { @log << :deferred }
     end
   end
 
@@ -189,7 +189,7 @@ class TestCodexTurnFromUpdate < Minitest::Test
     end
   end
 
-  # A page mounted mid-delivery gets the context through deliver_context;
+  # A page mounted mid-delivery gets the context through thaum_deliver_context;
   # that nested hand-over must not run what an earlier node queued.
   def test_after_update_waits_out_a_page_mounted_mid_delivery
     Thaum::Test::Harness.run(DeferrerApp.new(UpdatedBook.new), cols: 30, rows: 8) do |h|
