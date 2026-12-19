@@ -82,7 +82,7 @@ class TestSuspend < Minitest::Test
     # Pre-push :resume so the post-kill queue.pop returns immediately.
     @queue.push(:resume)
 
-    cols, rows = Thaum::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
+    cols, rows = Thaum::Runtime::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
     [cols, rows, kill_calls]
   ensure
     Process.singleton_class.send(:remove_method, :kill)
@@ -172,7 +172,7 @@ class TestSuspend < Minitest::Test
     @queue.push(:resume)
 
     _, _, pending = kill_stub_in_place do
-      Thaum::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
+      Thaum::Runtime::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
     end
 
     assert_equal [:something_else, key], pending
@@ -190,18 +190,18 @@ class TestSuspend < Minitest::Test
     @queue.push(:resume)
 
     _, _, pending = kill_stub_in_place do
-      Thaum::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
+      Thaum::Runtime::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
     end
 
     assert_equal [key], pending
   end
 
-  # Replay stops at quit, like Runtime#drain and #run do.
+  # Replay stops at quit, like Loop#drain and #run do.
   def test_replay_after_resume_stops_once_the_app_quits
     received = []
     @app.define_singleton_method(:on_key) { |e| received << e }
-    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
-                                 renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24)
+    runtime = Thaum::Runtime::Loop.new(app: @app, queue: @queue, terminal: @terminal,
+                                       renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24)
     @queue.push(Thaum::KeyEvent.new(key: "c", ctrl: true))
     @queue.push(Thaum::KeyEvent.new(key: "d"))
     @queue.push(:resume)
@@ -213,11 +213,11 @@ class TestSuspend < Minitest::Test
   end
 
   # Raw mode disables ISIG, so Ctrl-Z arrives as a KeyEvent rather than
-  # SIGTSTP. Runtime must run the same suspend path as the signal does.
+  # SIGTSTP. The Loop must run the same suspend path as the signal does.
   def test_ctrl_z_key_runs_the_suspend_path
     renderer = Thaum::Test::CapturingRenderer.new
-    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
-                                 renderer:, cols: 80, rows: 24)
+    runtime = Thaum::Runtime::Loop.new(app: @app, queue: @queue, terminal: @terminal,
+                                       renderer:, cols: 80, rows: 24)
     @queue.push(:resume)
     kill_calls = []
 
@@ -237,8 +237,8 @@ class TestSuspend < Minitest::Test
 
   # An external `kill -TSTP <pid>` targeted only us; keep it that way.
   def test_sigtstp_sentinel_stops_only_this_process
-    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
-                                 renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24)
+    runtime = Thaum::Runtime::Loop.new(app: @app, queue: @queue, terminal: @terminal,
+                                       renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24)
     @queue.push(:resume)
     kill_calls = []
     kill_stub_in_place(kill_calls) { runtime.process(:suspend) }
@@ -249,8 +249,8 @@ class TestSuspend < Minitest::Test
   # cleared alt screen blank until the next event arrives.
   def test_sigtstp_sentinel_repaints_on_resume
     renderer = Thaum::Test::CapturingRenderer.new
-    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
-                                 renderer:, cols: 80, rows: 24)
+    runtime = Thaum::Runtime::Loop.new(app: @app, queue: @queue, terminal: @terminal,
+                                       renderer:, cols: 80, rows: 24)
     @queue.push(:resume)
     kill_stub_in_place { runtime.process(:suspend) }
     assert_equal 1, renderer.frames, "resume repaints"
@@ -262,8 +262,8 @@ class TestSuspend < Minitest::Test
   def test_events_queued_during_suspend_are_delivered_after_resume
     received = []
     @app.define_singleton_method(:on_event) { |e| received << e }
-    runtime = Thaum::Runtime.new(app: @app, queue: @queue, terminal: @terminal,
-                                 renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24)
+    runtime = Thaum::Runtime::Loop.new(app: @app, queue: @queue, terminal: @terminal,
+                                       renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24)
     done = FetchDone.new(payload: 1)
     @queue.push(done)
     @queue.push(:suspend)
@@ -284,7 +284,7 @@ class TestSuspend < Minitest::Test
     Signal.trap("TSTP", marker)
     assert_output(nil, /Suspender.stop_process: Errno::EPERM/) do
       Process.stub(:kill, ->(*) { raise Errno::EPERM }) do
-        Thaum::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
+        Thaum::Runtime::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue)
       end
     end
     assert_equal 1, @terminal.setup_calls
@@ -297,7 +297,7 @@ class TestSuspend < Minitest::Test
   # forever with the terminal torn down.
   def test_suspend_returns_when_the_stop_is_discarded
     worker = Thread.new do
-      kill_stub_in_place { Thaum::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue) }
+      kill_stub_in_place { Thaum::Runtime::Suspender.suspend(app: @app, terminal: @terminal, queue: @queue) }
     end
     finished = worker.join(5)
     worker.kill unless finished
@@ -310,7 +310,7 @@ class TestSuspend < Minitest::Test
     trapped = []
     Signal.stub(:list, Signal.list.except("TSTP", "CONT")) do
       Signal.stub(:trap, ->(sig, *) { trapped << sig }) do
-        assert_equal({}, Thaum::RunLoop.install_suspend_traps(queue: @queue))
+        assert_equal({}, Thaum::Runtime::Session.install_suspend_traps(queue: @queue))
       end
     end
     assert_empty trapped
@@ -320,7 +320,7 @@ class TestSuspend < Minitest::Test
     # SIGCONT is harmless to deliver to ourselves (we're not stopped), so we
     # use it to prove install_suspend_traps wires a queue-push handler.
     # TSTP can't be tested this way without actually stopping the process.
-    Thaum::RunLoop.install_suspend_traps(queue: @queue)
+    Thaum::Runtime::Session.install_suspend_traps(queue: @queue)
     Process.kill("CONT", Process.pid)
 
     msg = @queue.pop(timeout: 1)

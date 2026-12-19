@@ -60,7 +60,7 @@ class TestTick < Minitest::Test
     end
 
     evt = Thaum::TickEvent.new(time: 1.0, delta: 0.1)
-    Thaum::Dispatch.from_queue(app: @app, event: evt)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
 
     assert_equal %i[app left right], @app.order
     assert_equal [evt], @app.ticks
@@ -70,19 +70,21 @@ class TestTick < Minitest::Test
 
   def test_tick_does_not_set_dirty_by_default
     refute @app.dirty?
-    Thaum::Dispatch.from_queue(app: @app, event: Thaum::TickEvent.new(time: 1.0, delta: 0.1))
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: Thaum::TickEvent.new(time: 1.0, delta: 0.1))
     refute @app.dirty?, "tick alone should not request render"
   end
 
   def test_tick_handler_can_request_render
     @app.define_singleton_method(:on_tick) { |_e| request_render }
-    Thaum::Dispatch.from_queue(app: @app, event: Thaum::TickEvent.new(time: 1.0, delta: 0.1))
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: Thaum::TickEvent.new(time: 1.0, delta: 0.1))
     assert @app.dirty?
   end
 
   # --- scheduler advancement ---
 
-  def dispatch_tick(delta) = Thaum::Dispatch.from_queue(app: @app, event: Thaum::TickEvent.new(time: 0.0, delta:))
+  def dispatch_tick(delta)
+    Thaum::Runtime::Dispatch.from_queue(app: @app, event: Thaum::TickEvent.new(time: 0.0, delta:))
+  end
 
   def test_tick_advances_app_timers
     fired = false

@@ -71,7 +71,7 @@ class TestPaintHitOrder < Minitest::Test
     @app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 3))
     @app.wire_sigils
     @buffer = Thaum::Rendering::Buffer.new(width: 10, height: 3)
-    Thaum::Painter.paint_node(node: @app, buffer: @buffer, theme: @app.theme)
+    Thaum::Runtime::Painter.paint_node(node: @app, buffer: @buffer, theme: @app.theme)
   end
 
   def test_later_sibling_sigil_is_painted_and_hit_on_top
@@ -92,7 +92,7 @@ class TestPaintHitOrder < Minitest::Test
   def test_every_painted_cell_hits_the_sigil_that_painted_it
     (0...3).each do |y|
       (0...9).each do |x|
-        hit = Thaum::HitTest.hit(app: @app, abs_x: x, abs_y: y)
+        hit = Thaum::Runtime::HitTest.hit(app: @app, abs_x: x, abs_y: y)
         assert_equal @buffer.cell(x: x, y: y).char, hit&.char, "paint and hit disagree at (#{x},#{y})"
       end
     end
@@ -102,6 +102,6 @@ class TestPaintHitOrder < Minitest::Test
 
   def assert_on_top(sigil, x:, y:)
     assert_equal sigil.char, @buffer.cell(x: x, y: y).char, "painted at (#{x},#{y})"
-    assert_same sigil, Thaum::HitTest.hit(app: @app, abs_x: x, abs_y: y), "hit at (#{x},#{y})"
+    assert_same sigil, Thaum::Runtime::HitTest.hit(app: @app, abs_x: x, abs_y: y), "hit at (#{x},#{y})"
   end
 end

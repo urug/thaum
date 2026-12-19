@@ -4,7 +4,7 @@ require "test_helper"
 require "thaum/test"
 
 # End-to-end coverage that was impossible before the harness: events flow
-# through the real Runtime (process -> Dispatch -> dirty -> Painter) and the
+# through the real Runtime::Loop (process -> Dispatch -> dirty -> Painter) and the
 # rendered Buffer reflects the result.
 class TestHarnessIntegration < Minitest::Test
   class TickApp

@@ -5,7 +5,7 @@ require "minitest/mock"
 require "thaum/test"
 
 # The tick timer keeps firing while the main thread is stuck in a handler.
-# These run the real build_tick_task body and the real Runtime on one thread
+# These run the real build_tick_task body and the real Runtime::Loop on one thread
 # with a fake clock: `beat` is one firing of the timer, `elapse` moves time
 # and fires the beats that fall inside it. No sleeps, no background threads.
 class TestTickBacklog < Minitest::Test
@@ -47,7 +47,7 @@ class TestTickBacklog < Minitest::Test
     @queue = Thread::Queue.new
     @app   = RecordingApp.new
     @beat  = capture_timer_body
-    @runtime = Thaum::Runtime.new(
+    @runtime = Thaum::Runtime::Loop.new(
       app: @app, queue: @queue, terminal: Thaum::Test::FakeTerminal.new(cols: 80, rows: 24),
       renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24
     )
@@ -176,7 +176,7 @@ class TestTickBacklog < Minitest::Test
       nil
     end
     Concurrent::TimerTask.stub(:new, capture) do
-      with_clock { Thaum::RunLoop.build_tick_task(queue: @queue, interval: INTERVAL) }
+      with_clock { Thaum::Runtime::Session.build_tick_task(queue: @queue, interval: INTERVAL) }
     end
     body
   end
