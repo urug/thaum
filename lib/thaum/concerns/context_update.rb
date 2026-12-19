@@ -9,7 +9,7 @@ module Thaum
     # hands the current context, if any, to each node right after its
     # on_mount, so a node is not updated before it has mounted. A node
     # whose own on_mount calls update_context is past that wait: it gets
-    # that update during on_mount and again from thaum_mount_node afterward.
+    # that update during on_mount, and thaum_mount_node does not repeat it.
     #
     # Both halves share @context, @in_on_update and @awaiting_mount.
     # Work that may not run during a delivery (a Codex's turn notices: their
@@ -65,11 +65,14 @@ module Thaum
 
       # Mount `node`, then hand it the current context, if any — so a node
       # mounted after update_context does not wait for the next update.
+      # A context pushed during its own on_mount already reached it, so it
+      # is not handed that one again.
       def thaum_mount_node(node)
         @awaiting_mount&.delete(node)
+        context = @context
         return unless Lifecycle.mount(node)
 
-        thaum_deliver_context(node)
+        thaum_deliver_context(node) if @context.equal?(context)
         thaum_focus_after_mount(node) if node.is_a?(Sigil)
       end
 
