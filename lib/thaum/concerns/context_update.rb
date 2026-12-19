@@ -12,6 +12,8 @@ module Thaum
     # that update during on_mount and again from mount_node afterward.
     #
     # Both halves share @context, @in_on_update and @awaiting_mount.
+    # Work that may not run during a delivery (a Codex's turn notices: their
+    # emit would raise) waits in after_update until the flag clears.
     # Concerns::FocusHandoff#focus also reads @awaiting_mount, to defer
     # on_focus until the Sigil has mounted.
     module ContextUpdate
@@ -27,8 +29,18 @@ module Thaum
           @modal_sigil&.on_update(cloned)
         ensure
           @in_on_update = false
+          run_after_update
         end
         request_render
+      end
+
+      # Framework-internal, for Codex: run the block once the delivery under
+      # way has finished, after every node (and the modal) has had the
+      # context. Inside a mount batch that is once the batch has finished,
+      # so the nodes mounted after this one have had it too. One block per
+      # owner; a second call keeps the first.
+      def after_update(owner, &block)
+        (@after_update ||= {}.compare_by_identity)[owner] ||= block
       end
 
       # --- Mounting (framework-internal) ---
@@ -40,12 +52,15 @@ module Thaum
       # update pushed from an earlier on_mount reaches it after its own
       # on_mount, once, rather than before it and again after.
       def awaiting_mount(nodes)
+        @mount_batches = @mount_batches.to_i + 1
         @awaiting_mount ||= Set.new.compare_by_identity
         added = nodes.reject { |n| @awaiting_mount.include?(n) }
         @awaiting_mount.merge(added)
         yield
       ensure
         @awaiting_mount.subtract(added)
+        @mount_batches -= 1
+        run_after_update
       end
 
       # Mount `node`, then hand it the current context, if any — so a node
@@ -68,6 +83,7 @@ module Thaum
           Thaum.safe_invoke("#{node.class}#on_update") { node.on_update(@context) }
         ensure
           @in_on_update = was_in_update
+          run_after_update
         end
       end
 
@@ -82,6 +98,19 @@ module Thaum
 
           node.on_update(context) unless @awaiting_mount&.include?(node)
         end
+      end
+
+      # Waits while a delivery or a mount batch is still under way. Taken
+      # before it runs, so a block that updates the context again queues for
+      # that delivery rather than this one.
+      def run_after_update
+        return if @in_on_update || @mount_batches.to_i.positive?
+
+        pending = @after_update
+        return if pending.nil? || pending.empty?
+
+        @after_update = nil
+        pending.each_value(&:call)
       end
 
       # Subscribers get an immutable snapshot, decoupled from the caller:
