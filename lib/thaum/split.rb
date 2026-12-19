@@ -13,26 +13,31 @@ module Thaum
     # to the last :fill region and to every region after it that is sized
     # like a :fill.
     def rects(parent:, axis:, specs:)
-      key         = axis == :cols ? :width : :height
-      total       = axis == :cols ? parent.width : parent.height
-      fixed_total = specs.sum { |s| integer_size(val: s[:opts][key], total: total) || 0 }
-      fill_count  = specs.count { |s| s[:opts][key] == :fill }
-      available   = [total - fixed_total, 0].max
-      fill_size   = fill_count.positive? ? available / fill_count : 0
-      leftover    = fill_count.positive? ? available % fill_count : 0
-
+      key    = axis == :cols ? :width : :height
+      total  = axis == :cols ? parent.width : parent.height
       offset = axis == :cols ? parent.x : parent.y
-      specs.each_with_index.map do |spec, i|
-        fill_index = specs[0..i].count { |s| s[:opts][key] == :fill } - 1
-        last_fill  = fill_index >= 0 && fill_index == fill_count - 1
+      sizes  = specs.map { |s| s[:opts][key] }
+      fill_size, leftover = fill_shares(sizes: sizes, total: total)
+      last_fill = sizes.rindex(:fill)
 
-        size = resolved_size(val: spec[:opts][key], total: total, fill_size: fill_size,
-                             extra: last_fill ? leftover : 0)
-        size = apply_min_max(size: size, min: spec[:opts][:min], max: spec[:opts][:max])
+      specs.each_with_index.map do |spec, i|
+        extra = last_fill && i >= last_fill ? leftover : 0
+        size  = fixed_size(val: sizes[i], total: total) || (fill_size + extra)
+        size  = apply_min_max(size: size, min: spec[:opts][:min], max: spec[:opts][:max])
         r = slice(parent: parent, axis: axis, offset: offset, size: size)
         offset += size
         r
       end
+    end
+
+    # Each :fill's share and the remainder: what fixed and percentage regions
+    # leave, never below 0, divided evenly among the :fill regions.
+    def fill_shares(sizes:, total:)
+      fills = sizes.count(:fill)
+      return [0, 0] if fills.zero?
+
+      fixed = sizes.sum { |val| fixed_size(val: val, total: total) || 0 }
+      [total - fixed, 0].max.divmod(fills)
     end
 
     # The Rect at `offset` along `axis`, `size` long, spanning `parent` across it.
@@ -44,20 +49,13 @@ module Thaum
       end
     end
 
-    def integer_size(val:, total:)
-      return val             if val.is_a?(Integer)
-      return nil             if val == :fill
+    # An Integer as is, a "N%" String as N% of total (floored), and nil for
+    # anything sized like a :fill: :fill itself, nil, or any other value.
+    def fixed_size(val:, total:)
+      return val                    if val.is_a?(Integer)
       return val.to_i * total / 100 if val.is_a?(String) && val.end_with?("%")
 
       nil
-    end
-
-    def resolved_size(val:, total:, fill_size:, extra:)
-      return val                    if val.is_a?(Integer)
-      return fill_size + extra      if val == :fill
-      return val.to_i * total / 100 if val.is_a?(String) && val.end_with?("%")
-
-      fill_size + extra # default to fill if unspecified
     end
 
     def apply_min_max(size:, min:, max:)
@@ -66,6 +64,6 @@ module Thaum
       [size, 0].max
     end
 
-    private_class_method :slice, :integer_size, :resolved_size, :apply_min_max
+    private_class_method :slice, :fill_shares, :fixed_size, :apply_min_max
   end
 end
