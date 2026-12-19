@@ -14,7 +14,7 @@ module Thaum
         @clipboard_writes = []
       end
 
-      def copy_to_clipboard(text) = @clipboard_writes << text
+      def copy_to_clipboard(text) = @clipboard_writes << text.dup.freeze
 
       def setup = nil
       def teardown = nil
