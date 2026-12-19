@@ -67,6 +67,47 @@ class TestCodexTurnFromUpdate < Minitest::Test
     end
   end
 
+  # A second turning Codex below the first, before the trailing Listener, so
+  # the second's turn mounts a page while the delivery is still under way.
+  class TwoBookApp < ListenerApp
+    def initialize(codex)
+      super
+      @second = UpdatedBook.new(@log)
+    end
+
+    def partition
+      vertical do
+        region(height: 1) { @chrome }
+        region(height: 3) { @codex }
+        region(height: 3) { @second }
+        region(height: 1) { @after }
+      end
+    end
+  end
+
+  # Queues a block with after_update from its on_update.
+  class Deferrer < CodexFixtures::Label
+    def initialize(log)
+      super("deferrer")
+      @log = log
+    end
+
+    def on_update(_context)
+      @thaum_app.after_update(self) { @log << :deferred }
+    end
+  end
+
+  # The Deferrer ahead of a turning Codex and a trailing Listener.
+  class DeferrerApp < ListenerApp
+    def partition
+      vertical do
+        region(height: 1)     { @deferrer ||= Deferrer.new(@log) }
+        region(height: :fill) { @codex }
+        region(height: 1)     { @after }
+      end
+    end
+  end
+
   def turns_of(app) = app.turned_events.map { |e| [e.from, e.to] }
 
   def run_listener_app(codex = UpdatedBook.new, &)
@@ -133,6 +174,26 @@ class TestCodexTurnFromUpdate < Minitest::Test
       assert_equal :two, app.codex.current_page_name
       assert_includes h.text, "page:two"
       assert_equal [%i[one two]], turns_of(app)
+    end
+  end
+
+  def test_turns_of_two_codexes_are_announced_after_the_whole_delivery
+    Thaum::Test::Harness.run(TwoBookApp.new(UpdatedBook.new), cols: 30, rows: 10) do |h|
+      h.app.update_context(page: :two)
+
+      assert_equal [:codex_update, :codex_update, :after_update,
+                    %i[on_turned one two], %i[event one two], %i[on_turned one two], %i[event one two]],
+                   h.app.log.grep_v(:one_update)
+    end
+  end
+
+  # A page mounted mid-delivery gets the context through deliver_context;
+  # that nested hand-over must not run what an earlier node queued.
+  def test_after_update_waits_out_a_page_mounted_mid_delivery
+    Thaum::Test::Harness.run(DeferrerApp.new(UpdatedBook.new), cols: 30, rows: 8) do |h|
+      h.app.update_context(page: :two)
+
+      assert_equal %i[codex_update after_update deferred], h.app.log.grep(Symbol) - [:one_update]
     end
   end
 end
