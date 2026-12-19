@@ -2,6 +2,7 @@
 
 module Thaum
   module Concerns
+    # Included by Layout (and so App and Octagram).
     # Serializes repartitions within one App (or root Layout): a repartition
     # requested while another is running — from on_mount, on_unmount,
     # on_focus — is queued and run once the running one finishes, so every

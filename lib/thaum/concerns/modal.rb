@@ -2,6 +2,7 @@
 
 module Thaum
   module Concerns
+    # Included by App.
     module Modal
       # --- Modal ---
 
