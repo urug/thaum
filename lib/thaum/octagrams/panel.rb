@@ -40,7 +40,7 @@ module Thaum
   #
   # Opting in on one side only draws the shared edge twice (┌──┐──┐). After
   # each partition the tree is checked and a one-sided join is logged once
-  # through Thaum.warn_internal (see Concerns::PanelJoins).
+  # through Thaum.warn_internal (see Panel::JoinCheck).
   class Panel
     include Octagram
 
@@ -130,7 +130,7 @@ module Thaum
     def neighbors(side) = abutting(side).select { |other| other.join.include?(OPPOSITE.fetch(side)) }
 
     # True the first time it is asked for a side, false after: the join
-    # check (Concerns::PanelJoins) logs each one-sided join once for this
+    # check (Panel::JoinCheck) logs each one-sided join once for this
     # Panel's lifetime, however many partitions see it.
     def first_join_warning?(side)
       @warned_joins ||= []

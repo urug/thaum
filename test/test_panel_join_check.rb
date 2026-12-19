@@ -138,6 +138,31 @@ class TestPanelJoinCheck < Minitest::Test
     assert_match(/"L2" has join: :right/, warnings.first)
   end
 
+  # Holds one child it can swap, so a repartition can change one side of a
+  # seam without touching the other.
+  class Slot
+    include Thaum::Octagram
+
+    attr_writer :child
+
+    def initialize(child) = @child = child
+    def partition = vertical { region(height: :fill) { @child } }
+  end
+
+  # The check walks from the App, not from the repartitioned node: a join
+  # outside the subtree can be left one-sided by a change inside it.
+  def test_a_nested_repartition_checks_panels_outside_its_subtree
+    slot = Slot.new(panel("R", :left))
+    Thaum::Test::Harness.run(Host.new(&side_by_side(panel("L", :right), slot)), cols: 10, rows: 6) do
+      assert_empty warnings
+      slot.child = panel("R2", [])
+      slot.repartition
+    end
+    assert_equal 1, warnings.size
+    assert_match(/Panel "L" has join: :right, but the Panel to its right \("R2"\) has no join: :left/,
+                 warnings.first)
+  end
+
   # One lower Panel abuts two upper ones, each over part of its width.
   def test_two_panels_over_one_joined_all_round_log_nothing
     a = panel("A", %i[right bottom])
@@ -197,7 +222,7 @@ class TestPanelJoinCheck < Minitest::Test
       end
     end.new(panel("L", :right), panel("R", :left))
     root.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 6))
-    root.validate_panel_joins_tree
+    Thaum::Panel::JoinCheck.validate(root)
     assert_empty warnings
   end
 

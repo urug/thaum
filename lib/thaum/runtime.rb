@@ -22,7 +22,7 @@ module Thaum
       @app.run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
       @app.wire_sigils
       @app.validate_focus_order_tree
-      @app.validate_panel_joins_tree
+      Panel::JoinCheck.validate(@app)
       nodes = []
       Tree.walk(@app) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
       @app.awaiting_mount(nodes) do
