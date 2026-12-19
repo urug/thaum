@@ -17,9 +17,17 @@ module Thaum
       KeyEvent.new(key: "x", ctrl: true)
     ].freeze
 
+    DEFAULT_SELECT_ALL_KEYS = [KeyEvent.new(key: "a", ctrl: true)].freeze
+
+    # Seconds between two presses on the same cluster for a double-click.
+    DOUBLE_CLICK_TIME = 0.5
+
+    DEFAULT_CLOCK = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+
     # The selected span of a TextArea: from @anchor, where it was started,
     # to the cursor. Shift with a movement key, or a mouse drag, extends it;
-    # an unshifted move drops it; an edit replaces it.
+    # an unshifted move drops it; an edit replaces it. A select-all key
+    # selects the whole text, and a double-click the word under the pointer.
     #
     # Reads TextArea's @lines, cursor and visual-row mapping; every edit
     # (splice, join_next_line, value=) clears @anchor.
@@ -48,7 +56,7 @@ module Thaum
       def move(event)
         if event.shift?
           @anchor ||= cursor
-        elsif (range = selection) && %i[left right].include?(event.key)
+        elsif (range = selection) && %i[left right].include?(event.key) && !word_key?(event)
           @anchor = nil
           place(*(event.key == :left ? range.begin : range.end))
           @follow = true
@@ -61,12 +69,65 @@ module Thaum
         true
       end
 
-      # A plain press starts a new selection at the cursor's new place; a
+      # Selects the whole text, the cursor at its end.
+      def select_all
+        place_at_end(@lines.length - 1)
+        @anchor = [0, 0]
+        @follow = true
+      end
+
+      def select_all_key?(event) = @select_all_keys.include?(event.to_h.slice(*SUBMIT_MATCH))
+
+      # A plain press starts a new selection at the cursor's new place, or,
+      # as the second press of a double-click, selects the word there; a
       # drag or Shift-press extends the current one to it.
       def mouse_select(row, col, extend:)
+        return select_word_at(row, col) if !extend && double_click?(row, col)
+
         anchor = extend ? (@anchor || cursor) : nil
         place(row, col)
         @anchor = anchor || cursor
+      end
+
+      # Records a plain press at (row, col) and says whether it is the second
+      # of a double-click: the same cluster, within DOUBLE_CLICK_TIME of the
+      # last plain press. A double-click is forgotten, so a third press
+      # starts over.
+      def double_click?(row, col)
+        now = @clock.call
+        last = @last_click
+        @last_click = [row, col, now]
+        return false unless last && last[0, 2] == [row, col] && now - last[2] <= DOUBLE_CLICK_TIME
+
+        @last_click = nil
+        true
+      end
+
+      # Selects the run of clusters of the same kind (word, space or other)
+      # around (row, col), the cursor at its end. Past the end of a line it
+      # takes the line's last cluster; an empty line selects nothing.
+      def select_word_at(row, col)
+        parts = clusters(row)
+        if parts.empty?
+          place(row, 0)
+          return @anchor = cursor
+        end
+
+        probe = [col, parts.length - 1].min
+        kind  = cluster_kind(parts[probe])
+        first = probe
+        first -= 1 while first.positive? && cluster_kind(parts[first - 1]) == kind
+        last = probe + 1
+        last += 1 while last < parts.length && cluster_kind(parts[last]) == kind
+        place(row, last)
+        @anchor = [row, first]
+      end
+
+      def cluster_kind(cluster)
+        if word_char?(cluster) then :word
+        elsif cluster.match?(/\A[[:space:]]/) then :space
+        else :other
+        end
       end
 
       # A copy or cut key emits the selected text; a cut also deletes it.

@@ -2,9 +2,10 @@
 
 module Thaum
   class TextArea
-    # Cursor movement for the movement keys: by cluster, by visual row,
-    # Home/End and the ends of the text. None of it touches the text, the
-    # selection or the view; Selection#move and render handle those.
+    # Cursor movement for the movement keys: by cluster, by word (Ctrl or
+    # Alt with Left/Right), by visual row, Home/End and the ends of the text.
+    # None of it touches the text, the selection or the view; Selection#move
+    # and render handle those.
     #
     # Reads TextArea's @lines, @row, @col, @goal, @page and its visual-row
     # mapping.
@@ -13,8 +14,8 @@ module Thaum
 
       def move_cursor(event)
         case event.key
-        when :left      then move_left
-        when :right     then move_right
+        when :left      then word_key?(event) ? move_word_left : move_left
+        when :right     then word_key?(event) ? move_word_right : move_right
         when :up        then move_vertical(-1)
         when :down      then move_vertical(1)
         when :page_up   then move_vertical(-@page)
@@ -22,6 +23,50 @@ module Thaum
         when :home      then event.ctrl? ? place(0, 0) : move_home
         when :end       then event.ctrl? ? place_at_end(@lines.length - 1) : move_end
         end
+      end
+
+      def word_key?(event) = event.ctrl? || event.alt?
+
+      # A word is a run of letters, digits, underscores and marks; everything
+      # else (spaces, punctuation, emoji, line breaks) is between words.
+      def word_char?(cluster) = cluster.match?(/\A[[:word:]]/)
+
+      # Back over what lies between words, across line starts, then to the
+      # start of the word before it.
+      def move_word_left
+        row, col = cursor
+        parts = clusters(row)
+        loop do
+          if col.positive? && !word_char?(parts[col - 1]) then col -= 1
+          elsif col.zero? && row.positive?
+            row -= 1
+            parts = clusters(row)
+            col = parts.length
+          else
+            break
+          end
+        end
+        col -= 1 while col.positive? && word_char?(parts[col - 1])
+        place(row, col)
+      end
+
+      # Forward over what lies between words, across line ends, then to the
+      # end of the word after it.
+      def move_word_right
+        row, col = cursor
+        parts = clusters(row)
+        loop do
+          if col < parts.length && !word_char?(parts[col]) then col += 1
+          elsif col == parts.length && row < @lines.length - 1
+            row += 1
+            parts = clusters(row)
+            col = 0
+          else
+            break
+          end
+        end
+        col += 1 while col < parts.length && word_char?(parts[col])
+        place(row, col)
       end
 
       def place(row, col)

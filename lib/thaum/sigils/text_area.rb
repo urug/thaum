@@ -21,6 +21,9 @@ module Thaum
   # sideways, and a wide character never splits across rows.
   #
   # Shift with a movement key, or a mouse drag, selects (see Selection).
+  # Ctrl or Alt with Left/Right moves by word, and with Shift selects by
+  # word. A select-all key (Ctrl-A by default) selects the whole text, and a
+  # double-click selects the word under the pointer.
   # Typing, Enter, Backspace, Delete or a paste replaces the selection.
   # With a selection, a copy key (Ctrl-Insert or Alt-C) emits CopiedEvent
   # with its text and a cut key (Shift-Delete or Ctrl-X) also deletes it;
@@ -51,7 +54,8 @@ module Thaum
     MOVEMENT_KEYS = %i[left right up down page_up page_down home end].freeze
 
     def initialize(value: "", submit_keys: DEFAULT_SUBMIT_KEYS, tab_width: 4, wrap: :none,
-                   copy_keys: DEFAULT_COPY_KEYS, cut_keys: DEFAULT_CUT_KEYS)
+                   copy_keys: DEFAULT_COPY_KEYS, cut_keys: DEFAULT_CUT_KEYS,
+                   select_all_keys: DEFAULT_SELECT_ALL_KEYS, clock: DEFAULT_CLOCK)
       unless tab_width.is_a?(Integer) && tab_width.positive?
         raise ArgumentError, "tab_width must be a positive Integer, got #{tab_width.inspect}"
       end
@@ -60,6 +64,9 @@ module Thaum
       @submit_keys = key_matchers(submit_keys)
       @copy_keys   = key_matchers(copy_keys)
       @cut_keys    = key_matchers(cut_keys)
+      @select_all_keys = key_matchers(select_all_keys)
+      @clock = clock # seconds, monotonic; times double-clicks
+      @last_click = nil # [line, cluster, time] of the last plain press
       @top     = 0   # logical line holding the first visible row
       @top_sub = 0   # which of that line's rows is first visible
       @left    = 0   # first visible display column (wrap: :none only)
@@ -97,6 +104,7 @@ module Thaum
     def on_key(event)
       return emit(SubmittedEvent.new(value: value)) if submit_key?(event)
       return if copy_or_cut(event)
+      return select_all if select_all_key?(event)
       return insert_or_bubble(event) if event.key.is_a?(String)
 
       handle_named_key(event) || emit(event)
