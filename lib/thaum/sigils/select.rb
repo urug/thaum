@@ -6,12 +6,27 @@ module Thaum
 
     SelectedEvent = Thaum::Event.define(:index, :item)
 
-    attr_reader :items, :cursor
+    attr_reader :items
 
+    # An out-of-range cursor is clamped to the items, as in Tabs.
     def initialize(items:, cursor: 0)
       @items  = items
       @cursor = cursor
+      @cursor = self.cursor
     end
+
+    # Replace the items, keeping the cursor on the same index or on the last
+    # item if the list got shorter.
+    def items=(new_items)
+      @cursor = cursor # settle against the old items first
+      @items  = new_items
+      @cursor = cursor
+      request_render
+    end
+
+    # Always within the items (0 when empty), even after the caller changed
+    # the items array in place.
+    def cursor = @cursor.clamp(0, [items.length - 1, 0].max)
 
     def current = items[cursor]
 
@@ -25,7 +40,8 @@ module Thaum
     end
 
     def render(canvas:, theme:)
-      offset = scroll_offset(canvas.height)
+      @cursor = cursor # settle an in-place shrink where it is drawn
+      offset  = scroll_offset(canvas.height)
       visible_range = offset...(offset + canvas.height)
 
       visible_range.each_with_index do |item_idx, row_idx|

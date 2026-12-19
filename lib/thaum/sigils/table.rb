@@ -8,7 +8,7 @@ module Thaum
 
     PAGE_STEP = 10
 
-    attr_reader :headers, :rows, :widths, :cursor, :offset
+    attr_reader :headers, :rows, :widths, :offset
 
     def initialize(headers:, rows:, widths: nil)
       @headers = headers
@@ -18,14 +18,28 @@ module Thaum
       @offset  = 0
     end
 
+    # Replace the rows, keeping the cursor on the same index or on the last
+    # row if there are fewer now.
+    def rows=(new_rows)
+      @cursor = cursor # settle against the old rows first
+      @rows   = new_rows
+      @cursor = cursor
+      @offset = @offset.clamp(0, @cursor)
+      request_render
+    end
+
+    # Always within the rows (0 when empty), even after the caller changed
+    # the rows array in place.
+    def cursor = @cursor.clamp(0, [rows.length - 1, 0].max)
+
     def on_key(event)
       case event.key
-      when :up        then @cursor = [@cursor - 1, 0].max
-      when :down      then @cursor = [@cursor + 1, rows.length - 1].min if rows.any?
+      when :up        then @cursor = [cursor - 1, 0].max
+      when :down      then @cursor = [cursor + 1, rows.length - 1].min if rows.any?
       when :home      then @cursor = 0
       when :end       then @cursor = rows.length - 1 if rows.any?
-      when :page_up   then @cursor = [@cursor - PAGE_STEP, 0].max
-      when :page_down then @cursor = [@cursor + PAGE_STEP, rows.length - 1].min if rows.any?
+      when :page_up   then @cursor = [cursor - PAGE_STEP, 0].max
+      when :page_down then @cursor = [cursor + PAGE_STEP, rows.length - 1].min if rows.any?
       when :enter     then emit_selected
       else                 emit event
       end
@@ -33,6 +47,7 @@ module Thaum
 
     def render(canvas:, theme:)
       canvas.fill(bg: theme.bg)
+      @cursor = cursor # settle an in-place shrink where it is drawn
       widths = effective_widths(canvas.width)
       visible_offset(canvas)
 
@@ -46,7 +61,7 @@ module Thaum
     def emit_selected
       return if rows.empty?
 
-      emit SelectedEvent.new(index: @cursor, row: rows[@cursor])
+      emit SelectedEvent.new(index: cursor, row: rows[cursor])
     end
 
     def render_header(canvas:, theme:, widths:)
@@ -72,7 +87,7 @@ module Thaum
         row_data = rows[file_idx] or break
         row      = canvas.row(i + 2) or break
 
-        selected = file_idx == @cursor
+        selected = file_idx == cursor
         bg = selected ? theme.selection : theme.bg
         fg = selected ? theme.selection_fg : theme.fg
         row.fill(fg: fg, bg: bg, highlight: selected)
@@ -103,10 +118,10 @@ module Thaum
       visible_rows = canvas.height - 2
       return @offset = 0 if visible_rows <= 0
 
-      if @cursor < @offset
-        @offset = @cursor
-      elsif @cursor >= @offset + visible_rows
-        @offset = @cursor - visible_rows + 1
+      if cursor < @offset
+        @offset = cursor
+      elsif cursor >= @offset + visible_rows
+        @offset = cursor - visible_rows + 1
       end
 
       max_offset = [rows.length - visible_rows, 0].max

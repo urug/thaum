@@ -251,4 +251,103 @@ class TestTableWidget < Minitest::Test
     assert_includes buffer.row_text(y: 0), "Name"
     assert_equal "─" * WIDTH, buffer.row_text(y: 1)
   end
+  # --- Shrinking rows ---
+
+  def key(name) = Thaum::KeyEvent.new(key: name)
+
+  def big_rows = (0..19).map { |i| ["row#{i}", i.to_s, "x"] }
+
+  def capture_emits(sigil)
+    emitted = []
+    sigil.define_singleton_method(:emit) { |e| emitted << e }
+    emitted
+  end
+
+  def test_rows_writer_replaces_rows_and_clamps_cursor_and_offset
+    t = Thaum::Table.new(headers: headers, rows: big_rows)
+    t.on_key(key(:end))
+    t.render(canvas: canvas, theme: theme)
+    t.rows = rows
+    assert_equal rows, t.rows
+    assert_equal 2, t.cursor
+    assert_operator t.offset, :<=, t.cursor
+    t.render(canvas: canvas, theme: theme)
+    assert_equal 0, t.offset
+    assert_includes buffer.row_text(y: 2), "Alice"
+    assert_equal theme.selection, buffer.cell(x: 0, y: 4).style.bg
+  end
+
+  def test_rows_writer_to_empty_does_not_raise
+    t = make
+    t.on_key(key(:end))
+    t.rows = []
+    assert_equal 0, t.cursor
+    emitted = capture_emits(t)
+    t.on_key(key(:enter))
+    assert_empty emitted
+    t.render(canvas: canvas, theme: theme)
+  end
+
+  def test_rows_writer_requests_render
+    t = make
+    renders = 0
+    t.define_singleton_method(:request_render) { renders += 1 }
+    t.rows = rows.first(1)
+    assert_equal 1, renders
+  end
+
+  def test_in_place_shrink_clamps_cursor_for_enter
+    t = Thaum::Table.new(headers: headers, rows: big_rows)
+    t.on_key(key(:end))
+    t.rows.slice!(5..)
+    emitted = capture_emits(t)
+    t.on_key(key(:enter))
+    assert_equal 4, emitted.first.index
+    assert_equal %w[row4 4 x], emitted.first.row
+  end
+
+  def test_in_place_shrink_clamps_cursor_for_navigation
+    t = Thaum::Table.new(headers: headers, rows: big_rows)
+    t.on_key(key(:end))
+    t.rows.slice!(5..)
+    t.on_key(key(:up))
+    assert_equal 3, t.cursor
+  end
+
+  def test_in_place_shrink_highlights_last_row
+    t = Thaum::Table.new(headers: headers, rows: big_rows)
+    t.on_key(key(:end))
+    t.render(canvas: canvas, theme: theme)
+    t.rows.slice!(5..)
+    t.render(canvas: canvas, theme: theme)
+    assert_includes buffer.row_text(y: 6), "row4"
+    assert_equal theme.selection, buffer.cell(x: 0, y: 6).style.bg
+  end
+
+  def test_in_place_shrink_to_empty_does_not_emit
+    t = make
+    t.on_key(key(:end))
+    t.rows.clear
+    emitted = capture_emits(t)
+    t.on_key(key(:enter))
+    assert_empty emitted
+    assert_equal 0, t.cursor
+  end
+
+  def test_cursor_stays_where_drawn_when_rows_grow_back
+    t = Thaum::Table.new(headers: headers, rows: big_rows)
+    t.on_key(key(:end))
+    t.rows.slice!(5..)
+    t.render(canvas: canvas, theme: theme)
+    t.rows.concat(big_rows.drop(5))
+    assert_equal 4, t.cursor
+  end
+
+  def test_rows_writer_keeps_cursor_seen_after_in_place_shrink
+    t = Thaum::Table.new(headers: headers, rows: big_rows)
+    t.on_key(key(:end))
+    t.rows.slice!(5..)
+    t.rows = big_rows
+    assert_equal 4, t.cursor
+  end
 end
