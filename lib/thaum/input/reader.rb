@@ -113,15 +113,29 @@ module Thaum
       end
 
       # Where the extends ran out with an escape sequence still incomplete and
-      # more bytes are on the way, the offset of its ESC. Without this its head
-      # is dropped and the rest parses as typed keys. A tail longer than
-      # MAX_ESCAPE_CARRY is not carried. Nor is one with nothing after it: a
-      # bare ESC keypress must still resolve to :escape.
+      # more bytes are on the way, the offset where that sequence starts.
+      # Without this its head is dropped and the rest parses as typed keys. A
+      # tail longer than MAX_ESCAPE_CARRY is not carried. Nor is one with
+      # nothing after it: a bare ESC keypress must still resolve to :escape.
       def escape_carry_start(bytes)
-        esc = bytes.byterindex(ESC)
-        return unless esc && bytes.bytesize - esc <= MAX_ESCAPE_CARRY && pending_escape?(bytes)
+        return unless pending_escape?(bytes)
 
-        esc if @input.wait_readable(ESCAPE_TIMEOUT)
+        start = sequence_start(bytes, bytes.byterindex(ESC))
+        return unless bytes.bytesize - start <= MAX_ESCAPE_CARRY
+
+        start if @input.wait_readable(ESCAPE_TIMEOUT)
+      end
+
+      # The last ESC may belong to what comes before it: an Alt-prefix ESC
+      # right before it (\e\e[A is Alt-Up), or, when it ends the bytes, the
+      # unterminated OSC whose ST (\e\\) it begins. Start there instead.
+      def sequence_start(bytes, esc)
+        return esc if esc.zero?
+        return esc - 1 if bytes.getbyte(esc - 1) == ESC.ord
+        return esc unless esc == bytes.bytesize - 1
+
+        osc = bytes.byterindex(ESC, esc - 1)
+        osc && bytes.byteslice(osc, esc - osc).b.match?(UNTERMINATED_OSC) ? osc : esc
       end
 
       # Where a character is still split, the offset of its lead byte (or of an

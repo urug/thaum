@@ -326,6 +326,26 @@ class TestInputReader < Minitest::Test
     assert_equal Array.new(6, MOUSE_MOVE), drain
   end
 
+  def test_alt_prefix_is_carried_with_an_escape_sequence_after_extends_run_out
+    # The cap lands after "\e\e[": both ESCs are carried, so the next read
+    # completes Alt-Up instead of leaving a stray Escape and a plain Up.
+    chunks = ["\e[", "A\e[", "A\e[", "A\e[", "A\e\e[", "A"]
+    @reader = Thaum::Input::Reader.new(input: FakeIO.new(*chunks), queue: @queue)
+    @reader.start
+    @reader.stop
+    assert_equal Array.new(4, Thaum::KeyEvent.new(key: :up)) + [Thaum::KeyEvent.new(key: :up, alt: true)], drain
+  end
+
+  def test_osc_split_inside_its_terminator_after_extends_run_out_is_carried_whole
+    # The cap lands between the ESC and the "\\" of the OSC's ST terminator:
+    # the whole OSC is carried, so its body isn't parsed as typed keys.
+    chunks = ["\e[", "A\e[", "A\e[", "A\e[", "A\e]11;rgb:0000/0000/0000\e", "\\x"]
+    @reader = Thaum::Input::Reader.new(input: FakeIO.new(*chunks), queue: @queue)
+    @reader.start
+    @reader.stop
+    assert_equal Array.new(4, Thaum::KeyEvent.new(key: :up)) + [Thaum::KeyEvent.new(key: "x")], drain
+  end
+
   def test_real_pipe_mouse_burst_past_the_read_cap_emits_only_mouse_events
     r, w = IO.pipe
     w.write("\e[<35;10;5M" * 700) # 7700 bytes: more than one capped read_chunk
