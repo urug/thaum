@@ -13,6 +13,18 @@ module Thaum
       end
     end
 
+    # The drawable nodes under root, in paint order: each Octagram (its
+    # background) before its children, and a later sibling after an
+    # earlier one, so later nodes draw on top. Yields root itself first
+    # when it is an Octagram. Painter draws in this order and HitTest takes
+    # the last Sigil that contains the point, so the two agree on which
+    # Sigil is on top. The modal is outside this order: Painter draws it
+    # last and Dispatch hit-tests it before the tree.
+    def draw_walk(root, &block)
+      block.call(root) if root.is_a?(Octagram)
+      walk(root) { |node| block.call(node) if node.is_a?(Sigil) || node.is_a?(Octagram) }
+    end
+
     # Every node under root, as an identity Set.
     def nodes(root)
       set = Set.new.compare_by_identity

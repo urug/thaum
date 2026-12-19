@@ -6,11 +6,11 @@ module Thaum
     module_function
 
     # Walk every leaf Sigil with an allocated rect, return the LAST one
-    # whose rect contains (abs_x, abs_y). Last-in-render-order wins on
-    # overlap, matching the draw walk in Painter.
+    # whose rect contains (abs_x, abs_y). Tree.draw_walk is the order
+    # Painter draws in, so on overlap the Sigil drawn on top wins.
     def hit(app:, abs_x:, abs_y:)
       hit = nil
-      Tree.walk(app) do |node|
+      Tree.draw_walk(app) do |node|
         next unless node.is_a?(Sigil)
 
         rect = node.rect or next
