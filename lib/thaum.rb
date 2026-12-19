@@ -5,6 +5,7 @@ require "unicode/display_width"
 
 require_relative "thaum/version"
 require_relative "thaum/errors"
+require_relative "thaum/renamed_constants"
 require_relative "thaum/rendering/style"
 require_relative "thaum/rendering/cell"
 require_relative "thaum/rect"
