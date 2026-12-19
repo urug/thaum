@@ -39,6 +39,10 @@ module Thaum
     SubmittedEvent = Thaum::Event.define(:value)
 
     WHEEL_STEP = ScrollView::WHEEL_STEP
+    # Seconds between auto-scroll steps while a selection drag is held past
+    # the top or bottom edge. Timers fire at most once per tick (0.1s by
+    # default), so the tick rate caps it.
+    AUTO_SCROLL_INTERVAL = 0.05
 
     DEFAULT_SUBMIT_KEYS = [
       KeyEvent.new(key: "s", ctrl: true),
@@ -124,12 +128,19 @@ module Thaum
       when :wheel_up   then scroll_rows(-WHEEL_STEP)
       when :wheel_down then scroll_rows(WHEEL_STEP)
       else
+        stop_auto_scroll
         return emit(event) unless event.button == :left && %i[press drag].include?(event.action)
 
-        index = (top_row + event.y).clamp(0, visual_rows.length - 1)
-        mouse_select(*logical_position(index, @left + event.x), extend: event.action == :drag || event.shift?)
-        @follow = true
+        select_at(event)
+        start_auto_scroll(event) if event.action == :drag && past_edge?(event)
       end
+    end
+
+    # A press held through an unmount must not keep scrolling on a remount.
+    # (Unmount already cancelled the timer itself.)
+    def reset_pointer_state
+      super # Selection forgets the last click
+      forget_auto_scroll
     end
 
     def render(canvas:, theme:)
@@ -150,6 +161,56 @@ module Thaum
 
     # Normalizes line breaks and drops every control character but tab and LF.
     def drop_controls(text) = normalize_breaks(text).gsub(/[^\t\n[:^cntrl:]]/, "")
+
+    # Moves the cursor to the row and column under the pointer. A drag to a
+    # row past the top or bottom edge (only a captured drag can be there)
+    # scrolls that row to the edge now, so the next auto-scroll step starts
+    # from the new view without waiting for a render. A press is always
+    # inside, and leaves the view to render.
+    def select_at(event)
+      index = (top_row + event.y).clamp(0, visual_rows.length - 1)
+      mouse_select(*logical_position(index, @left + event.x), extend: event.action == :drag || event.shift?)
+      @follow = true
+      return unless event.action == :drag
+
+      if index < top_row
+        self.top_row = index
+      elsif index >= top_row + @page
+        self.top_row = (index - @page + 1).clamp(0, last_top)
+      end
+    end
+
+    def past_edge?(event) = event.y.negative? || event.y >= @page
+
+    # Replays the last drag on each step: its row is as far past the edge
+    # as the pointer, so the farther out the pointer, the faster the scroll.
+    # Always extend: true, so a step never counts as a click.
+    def start_auto_scroll(event)
+      @edge_drag = event
+      return if @auto_scroll
+
+      @auto_scroll = every(AUTO_SCROLL_INTERVAL) { auto_scroll_step }
+    end
+
+    # Renders only when the step moved the cursor: held at the first or
+    # last line, it keeps running quietly until the release.
+    def auto_scroll_step
+      return stop_auto_scroll unless @edge_drag && mouse_captured?
+
+      before = cursor
+      select_at(@edge_drag)
+      request_render unless cursor == before
+    end
+
+    def stop_auto_scroll
+      @auto_scroll&.cancel
+      forget_auto_scroll
+    end
+
+    def forget_auto_scroll
+      @auto_scroll = nil
+      @edge_drag   = nil
+    end
 
     # Tab stops are display columns from the start of the line, so the first
     # pasted line counts what is already left of the cursor (or of the

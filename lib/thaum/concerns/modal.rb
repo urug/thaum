@@ -43,6 +43,10 @@ module Thaum
         sigil = @modal_sigil
         return if sigil.nil? || @making_way_for_modal
 
+        # Only the modal can hold a capture now. It is torn down below
+        # (unmount resets its pointer state), so it hears no leave, and
+        # whatever is left of its drag goes nowhere.
+        self.mouse_capture = Dispatch::SWALLOW if mouse_capture
         # Cleared before any callback: on_blur and on_unmount may call
         # hide_modal (now a no-op) or show the next modal.
         clear_modal_state
@@ -82,12 +86,15 @@ module Thaum
 
       private
 
-      # Blur and detach the active modal, or save and blur the focused Sigil
-      # under a first one. Until this returns, show_modal, hide_modal and
+      # Cancel a held capture, then blur and detach the active modal, or save
+      # and blur the focused Sigil under a first one. Until this returns, show_modal, hide_modal and
       # focus do nothing, so these callbacks can't recurse or leave behind a
       # modal the incoming one would overwrite.
       def make_way_for_modal
         @making_way_for_modal = true
+        # The pointer now belongs to the modal: a drag under it ends here,
+        # and the Sigil that held it hears on_mouse_leave.
+        Dispatch.cancel_capture(app: self, swallow: true)
         if (outgoing = @modal_sigil)
           Thaum.safe_invoke("#{outgoing.class}#on_blur") { outgoing.on_blur }
           Lifecycle.detach(outgoing)

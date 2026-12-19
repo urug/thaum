@@ -28,6 +28,7 @@ module Thaum
       node.cancel_timers
       return unless node.is_a?(Sigil)
 
+      Dispatch.forget_captor(node)
       Thaum.safe_invoke("#{node.class}#reset_pointer_state") { node.reset_pointer_state }
     end
 
