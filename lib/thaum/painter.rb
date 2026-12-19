@@ -26,23 +26,14 @@ module Thaum
       Thaum.safe_invoke("#{sigil.class}#render") { sigil.render(canvas: canvas, theme: theme) }
     end
 
-    # Recursive draw walk. Octagrams render their background first (so
-    # children draw on top of it). Plain Layout nodes are pass-through.
-    # Leaf Sigils render into their own rect.
+    # Draw every Octagram background and leaf Sigil under node into its
+    # own rect, in Tree.draw_walk order (later draws land on top). Nodes
+    # without a rect are skipped.
     def paint_node(node:, buffer:, theme:)
-      if node.is_a?(Octagram) && node.rect
-        canvas = Rendering::Canvas.new(buffer: buffer, rect: node.rect)
-        Thaum.safe_invoke("#{node.class}#render") { node.render(canvas: canvas, theme: theme) }
-      end
-
-      (node.subtree_children || []).each do |child|
-        if child.is_a?(Sigil)
-          r = child.rect or next
-          canvas = Rendering::Canvas.new(buffer: buffer, rect: r)
-          Thaum.safe_invoke("#{child.class}#render") { child.render(canvas: canvas, theme: theme) }
-        elsif child.respond_to?(:subtree_children)
-          paint_node(node: child, buffer: buffer, theme: theme)
-        end
+      Tree.draw_walk(node) do |drawable|
+        rect = drawable.rect or next
+        canvas = Rendering::Canvas.new(buffer: buffer, rect: rect)
+        Thaum.safe_invoke("#{drawable.class}#render") { drawable.render(canvas: canvas, theme: theme) }
       end
     end
   end
