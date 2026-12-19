@@ -58,4 +58,38 @@ class TestCanvasClipping < Minitest::Test
     assert_equal "            ", chars(y: 0)
     assert_equal "    cd      ", chars(y: 1)
   end
+
+  def rect(x, y, width, height) = Thaum::Rect.new(x: x, y: y, width: width, height: height)
+
+  def test_bottom_past_the_height_is_the_whole_canvas
+    assert_equal rect(4, 1, 4, 3), @canvas.bottom(5).rect
+
+    @canvas.bottom(5).fill(char: "#")
+    assert_equal "            ", chars(y: 0)
+    assert_equal "    ####    ", chars(y: 1)
+  end
+
+  def test_right_past_the_width_is_the_whole_canvas
+    assert_equal rect(4, 1, 4, 3), @canvas.right(6).rect
+
+    @canvas.right(6).fill(char: "#")
+    assert_equal "    ####    ", chars(y: 1)
+  end
+
+  def test_negative_edge_sizes_are_empty
+    assert_equal rect(4, 1, 4, 0), @canvas.top(-1).rect
+    assert_equal rect(4, 4, 4, 0), @canvas.bottom(-1).rect
+    assert_equal rect(4, 1, 0, 3), @canvas.left(-1).rect
+    assert_equal rect(8, 1, 0, 3), @canvas.right(-1).rect
+  end
+
+  def test_inset_wider_than_the_canvas_is_empty
+    assert_equal [0, 0], @canvas.inset(2).rect.to_h.values_at(:width, :height)
+    assert_equal [0, 0], @canvas.inset(left: 3, right: 3, top: 2, bottom: 2).rect.to_h.values_at(:width, :height)
+  end
+
+  def test_border_on_a_one_cell_canvas_gives_an_empty_inner_canvas
+    tiny = Thaum::Rendering::Canvas.new(buffer: @buf, rect: rect(0, 0, 1, 1))
+    assert_equal [0, 0], tiny.border.rect.to_h.values_at(:width, :height)
+  end
 end

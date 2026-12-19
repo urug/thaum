@@ -97,36 +97,40 @@ module Thaum
         child_canvas(Rect.new(x: @rect.x + rect.x, y: @rect.y + rect.y, width: rect.width, height: rect.height))
       end
 
+      # top/bottom/left/right clamp n to the canvas, so the edge canvas never
+      # reaches past it: n beyond the size gives the whole canvas, and a
+      # negative n an empty one.
       def top(n)
-        child_canvas(Rect.new(x: @rect.x, y: @rect.y, width: @rect.width, height: [n, @rect.height].min))
+        child_canvas(Rect.new(x: @rect.x, y: @rect.y, width: @rect.width, height: n.clamp(0, @rect.height)))
       end
 
       def bottom(n)
-        child_canvas(Rect.new(x: @rect.x, y: @rect.y + @rect.height - n, width: @rect.width,
-                              height: [n, @rect.height].min))
+        n = n.clamp(0, @rect.height)
+        child_canvas(Rect.new(x: @rect.x, y: @rect.y + @rect.height - n, width: @rect.width, height: n))
       end
 
       def left(n)
-        child_canvas(Rect.new(x: @rect.x, y: @rect.y, width: [n, @rect.width].min, height: @rect.height))
+        child_canvas(Rect.new(x: @rect.x, y: @rect.y, width: n.clamp(0, @rect.width), height: @rect.height))
       end
 
       def right(n)
-        child_canvas(Rect.new(x: @rect.x + @rect.width - n, y: @rect.y, width: [n, @rect.width].min,
-                              height: @rect.height))
+        n = n.clamp(0, @rect.width)
+        child_canvas(Rect.new(x: @rect.x + @rect.width - n, y: @rect.y, width: n, height: @rect.height))
       end
 
+      # An inset larger than the canvas gives an empty canvas, not a negative size.
       def inset(n_or_opts)
         if n_or_opts.is_a?(Integer)
           n = n_or_opts
-          child_canvas(Rect.new(x: @rect.x + n, y: @rect.y + n, width: @rect.width - (n * 2),
-                                height: @rect.height - (n * 2)))
+          child_canvas(Rect.new(x: @rect.x + n, y: @rect.y + n, width: [@rect.width - (n * 2), 0].max,
+                                height: [@rect.height - (n * 2), 0].max))
         else
           t = n_or_opts[:top]    || 0
           r = n_or_opts[:right]  || 0
           b = n_or_opts[:bottom] || 0
           l = n_or_opts[:left]   || 0
-          child_canvas(Rect.new(x: @rect.x + l, y: @rect.y + t, width: @rect.width - l - r,
-                                height: @rect.height - t - b))
+          child_canvas(Rect.new(x: @rect.x + l, y: @rect.y + t, width: [@rect.width - l - r, 0].max,
+                                height: [@rect.height - t - b, 0].max))
         end
       end
 
