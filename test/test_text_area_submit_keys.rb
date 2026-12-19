@@ -19,7 +19,7 @@ class TestTextAreaSubmitKeys < Minitest::Test
       slave.raw!
       master.write("\x13")
       assert slave.wait_readable(2), "0x13 never reached the app: IXON still on?"
-      events = Thaum::EscapeParser.parse(slave.read_nonblock(16))
+      events = Thaum::Input::Parser.parse(slave.read_nonblock(16))
 
       assert_equal [Thaum::KeyEvent.new(key: "s", ctrl: true)], events
       assert_includes Thaum::TextArea::DEFAULT_SUBMIT_KEYS, events.first
@@ -28,7 +28,7 @@ class TestTextAreaSubmitKeys < Minitest::Test
 
   # Alt-Enter arrives as ESC + CR (Option-as-Meta on macOS terminals).
   def test_alt_enter_decodes_to_a_default_submit_key
-    events = Thaum::EscapeParser.parse("\e\r")
+    events = Thaum::Input::Parser.parse("\e\r")
 
     assert_equal [Thaum::KeyEvent.new(key: :enter, alt: true)], events
     assert_includes Thaum::TextArea::DEFAULT_SUBMIT_KEYS, events.first

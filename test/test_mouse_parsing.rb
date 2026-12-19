@@ -4,7 +4,7 @@ require "test_helper"
 
 class TestMouseParsing < Minitest::Test
   def parse(bytes)
-    Thaum::EscapeParser.parse(bytes)
+    Thaum::Input::Parser.parse(bytes)
   end
 
   # SGR mouse: ESC [ < Cb ; Cx ; Cy (M|m)

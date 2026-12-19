@@ -27,7 +27,7 @@ module Thaum
       runtime = Runtime.new(app:, queue:, terminal:, renderer:, cols:, rows:)
       runtime.start
 
-      input_reader = InputReader.new(input: $stdin, queue: queue)
+      input_reader = Input::Reader.new(input: $stdin, queue: queue)
       input_reader.start
       tick_task.execute
 
@@ -47,7 +47,7 @@ module Thaum
       Thaum.safe_invoke("Terminal#teardown") { terminal&.teardown }
       Thaum.safe_invoke("RunLoop.restore_traps") { restore_traps(prev_traps) }
       Thaum.safe_invoke("tick task shutdown") { tick_task&.shutdown }
-      Thaum.safe_invoke("InputReader#stop") { input_reader&.stop }
+      Thaum.safe_invoke("Input::Reader#stop") { input_reader&.stop }
       Thaum.safe_invoke("pool shutdown") { shutdown_pool(pool:) }
       Thaum::Action.queue = nil
       Thaum::Action.pool  = nil
