@@ -3,6 +3,14 @@
 module Thaum
   # A composite holding named pages in a fixed order, showing one at a time.
   # Place it in a region like any Octagram. See the README's "Codex" section.
+  #
+  # Contributors: users `include` this module, so every constant nested in
+  # it (or in Trips) is visible unqualified inside their class and hides a
+  # top-level constant of the same name. private_constant does not prevent
+  # that; it only blocks `Thaum::Codex::X`. Don't add constants here: use a
+  # private method, or put the constant somewhere users don't include.
+  # Anything that must be here is private_constant unless it is public API.
+  # test/codex/test_constants.rb pins the list.
   module Codex
     include Octagram
     include Trips
@@ -22,12 +30,14 @@ module Thaum
 
     # Most entries `history` keeps; the oldest is dropped past this.
     HISTORY_LIMIT = 100
+    private_constant :HISTORY_LIMIT
 
     # Request events that map straight onto an argument-free verb.
     PLAIN_REQUESTS = {
       TurnNext => :turn_next, TurnPrev => :turn_prev,
       TurnFirst => :turn_first, TurnLast => :turn_last, Back => :back
     }.freeze
+    private_constant :PLAIN_REQUESTS
 
     # --- Queries ---
 
@@ -342,5 +352,6 @@ module Thaum
         (@codex_pages ||= {})[name] = source
       end
     end
+    private_constant :ClassMethods
   end
 end

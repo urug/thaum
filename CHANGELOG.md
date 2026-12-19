@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Upgrading from 0.5
+
+- `Thaum::Codex::HISTORY_LIMIT`, `Thaum::Codex::PLAIN_REQUESTS`, `Thaum::Codex::ClassMethods`, `Thaum::Codex::Trips` and `Thaum::Codex::Trips::Trip` are now private constants. None was documented, but code that named them raises `NameError`. The history limit is still 100 entries.
+
 ## [0.5.0] - 2026-12-18
 
 ### Upgrading from 0.4

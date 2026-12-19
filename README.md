@@ -425,6 +425,20 @@ After every turn the Codex runs `on_turned(from:, to:)`, then emits
 emitted whether or not anyone listens, so handle it in your App's `on_event` (as
 `examples/codex.rb` does) or the App warns about an unhandled event.
 
+The names follow one rule: a request a page sends to the Codex is an imperative
+with no suffix (`TurnTo`, `Back`, `Consult`, `Answer`), and a notification of
+something that already happened is past tense with an `Event` suffix
+(`TurnedEvent`).
+
+**Name clashes.** Because you `include Thaum::Codex`, its public constants
+(`TurnTo`, `TurnNext`, `TurnPrev`, `TurnFirst`, `TurnLast`, `Back`, `Consult`,
+`Answer`, `TurnedEvent` and `Navigation`) are visible inside your Codex class,
+and Ruby finds them before your top-level constants. So are the public constants
+of the modules it includes in turn, such as `Thaum::Octagram`'s. If your app has its own
+top-level `Answer`, a bare `Answer` inside the Codex class means
+`Thaum::Codex::Answer`; write `::Answer` to reach yours. Including
+`Thaum::Codex::Navigation` in a page brings no constants with it.
+
 ## Testing
 
 ### End-to-end: `Thaum::Test::Harness`
