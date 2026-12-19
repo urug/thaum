@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Codex: `claim_focus`.
 
   The public API keeps its names, including the hooks you override (`on_*`, `render`, `partition`, `partition_inset`, `focus_order`, `initial_focus`, `focusable?`, `reset_pointer_state`, `theme`) and `focused_sigil`, `quit?`, `modal_active?`, `scheduler`, `current_page_name` and `consulting?`.
+- A Sigil, Octagram or modal whose own `on_mount` calls `update_context` now gets `on_update` once with that context, not twice. An `on_update` that counts its calls, appends to a list or toggles state, and was written around the second call, will see one call where it saw two.
 
 ### Added
 
@@ -53,6 +54,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `Canvas#inset` and `#border` no longer give a canvas with a negative width or height when the inset is larger than the canvas: `inset(2)` on a 3×3 canvas, or `border` on a 1×1 one, now gives a 0-wide, 0-high canvas.
 - `TreeView#invalidate_rows` now moves the cursor off a Node that was removed in place. It goes to the nearest ancestor still in the tree, else to the first root, or to nil once the tree is empty. Before, `current` kept pointing at the removed Node: no row was highlighted, Up and Down started over from the top row, Left raised `NoMethodError` on every press, and Enter emitted a `SelectedEvent` with `path: nil`. Left and Enter now also do nothing on a Node removed without calling `invalidate_rows`, instead of raising or emitting.
 - A method in your App, Sigil, Octagram or Codex no longer silently replaces a framework method of the same name. The mixins' internals were public under plain names, so an App with its own `mount_node(node)` helper stopped every Sigil's `on_mount`, `on_update` and deferred `on_focus` with no error, and a Sigil with its own `advance_timers` never ran its `every` and `after` timers. The same went for dozens of others, such as `refocus`, `wire_sigils`, `run_partition`, `leaf_sigils` and `handler_parent`. They now start with `thaum_`, and a test fails if a mixin makes a new method public under a plain name without listing it as public API. See Upgrading.
+- A node whose `on_mount` calls `update_context` gets `on_update` once with that context. It used to get it twice: once during `on_mount`, from `update_context` itself, and again with the same context when the mount handed the current context over after `on_mount` returned. A Sigil doing `@thaum_app.update_context(n: 1)` in `on_mount` saw `on_update` with `n: 1` two times in a row. This held at startup, for a Sigil or Octagram added by a repartition, and for a modal from `show_modal`. Nodes mounted after it, and nodes mounted after an earlier context change, still get the context once after their own `on_mount`. See Upgrading.
 
 ## [0.5.0] - 2026-12-18
 
