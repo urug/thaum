@@ -303,4 +303,87 @@ class TestInputReader < Minitest::Test
     assert_equal [Thaum::KeyEvent.new(key: "x"), Thaum::KeyEvent.new(key: "日"),
                   Thaum::KeyEvent.new(key: "日"), Thaum::KeyEvent.new(key: "é", alt: true)], drain
   end
+  MOUSE_MOVE = Thaum::MouseEvent.new(button: nil, action: :move, abs_x: 9, abs_y: 4)
+
+  def test_escape_sequence_still_split_after_extends_run_out_is_carried_to_next_read
+    # Every chunk ends mid-sequence, so read_chunk exhausts MAX_ESCAPE_EXTENDS
+    # with "\e[<35" still at the tail. It must be carried into the next read,
+    # not parsed now, or the rest (";10;5M") decodes as typed keys.
+    chunks = ["\e[<35;10;5", "M\e[<35;1", "0;5M\e[<35", ";10;5M\e[<", "35;10;5M\e[<35", ";10;5M"]
+    @reader = Thaum::Input::Reader.new(input: FakeIO.new(*chunks), queue: @queue)
+    @reader.start
+    @reader.stop
+    assert_equal Array.new(5, MOUSE_MOVE), drain
+  end
+
+  def test_esc_still_split_off_its_sequence_after_extends_run_out_is_carried_to_next_read
+    # The cap lands right after an ESC with the rest of its sequence still to
+    # come: that ESC must be carried, not parsed as an Escape keypress.
+    chunks = ["\e[<35;10;5M\e", "[<35;10;5M\e", "[<35;10;5M\e", "[<35;10;5M\e", "[<35;10;5M\e", "[<35;10;5M"]
+    @reader = Thaum::Input::Reader.new(input: FakeIO.new(*chunks), queue: @queue)
+    @reader.start
+    @reader.stop
+    assert_equal Array.new(6, MOUSE_MOVE), drain
+  end
+
+  def test_alt_prefix_is_carried_with_an_escape_sequence_after_extends_run_out
+    # The cap lands after "\e\e[": both ESCs are carried, so the next read
+    # completes Alt-Up instead of leaving a stray Escape and a plain Up.
+    chunks = ["\e[", "A\e[", "A\e[", "A\e[", "A\e\e[", "A"]
+    @reader = Thaum::Input::Reader.new(input: FakeIO.new(*chunks), queue: @queue)
+    @reader.start
+    @reader.stop
+    assert_equal Array.new(4, Thaum::KeyEvent.new(key: :up)) + [Thaum::KeyEvent.new(key: :up, alt: true)], drain
+  end
+
+  def test_osc_split_inside_its_terminator_after_extends_run_out_is_carried_whole
+    # The cap lands between the ESC and the "\\" of the OSC's ST terminator:
+    # the whole OSC is carried, so its body isn't parsed as typed keys.
+    chunks = ["\e[", "A\e[", "A\e[", "A\e[", "A\e]11;rgb:0000/0000/0000\e", "\\x"]
+    @reader = Thaum::Input::Reader.new(input: FakeIO.new(*chunks), queue: @queue)
+    @reader.start
+    @reader.stop
+    assert_equal Array.new(4, Thaum::KeyEvent.new(key: :up)) + [Thaum::KeyEvent.new(key: "x")], drain
+  end
+
+  def test_real_pipe_mouse_burst_past_the_read_cap_emits_only_mouse_events
+    r, w = IO.pipe
+    w.write("\e[<35;10;5M" * 700) # 7700 bytes: more than one capped read_chunk
+    w.close
+    @reader = Thaum::Input::Reader.new(input: r, queue: @queue)
+    @reader.start
+    @reader.stop
+    r.close
+    assert_equal Array.new(700, MOUSE_MOVE), drain
+  end
+
+  # Like FakeIO, but once the chunks run out the input stays open: readpartial
+  # blocks instead of raising EOFError, as a terminal does between keypresses.
+  class OpenFakeIO < FakeIO
+    def readpartial(n)
+      sleep while @mutex.synchronize { @chunks.empty? }
+      super
+    end
+  end
+
+  def test_bare_escape_at_the_tail_after_extends_run_out_resolves_to_escape
+    # The extends run out on a lone ESC with nothing more to read: a real
+    # keypress, so it must be parsed now, not carried into a read that blocks
+    # until the next key.
+    chunks = ["\e[", "A\e[", "A\e[", "A\e[", "A\e"]
+    @reader = Thaum::Input::Reader.new(input: OpenFakeIO.new(*chunks), queue: @queue)
+    @reader.start
+    events = Timeout.timeout(2) { Array.new(5) { @queue.pop } }
+    assert_equal Array.new(4, Thaum::KeyEvent.new(key: :up)) + [Thaum::KeyEvent.new(key: :escape)], events
+  end
+
+  def test_carried_escape_tail_is_bounded
+    # An unterminated OSC that keeps growing past the cap is parsed, not
+    # carried forever.
+    body = "a" * Thaum::Input::Reader::MAX_ESCAPE_CARRY
+    chunks = ["\e]11;", body, body, body, body, "a", "\a"]
+    reader = Thaum::Input::Reader.new(input: FakeIO.new(*chunks), queue: @queue)
+    reader.send(:read_chunk)
+    assert_empty reader.instance_variable_get(:@carry)
+  end
 end

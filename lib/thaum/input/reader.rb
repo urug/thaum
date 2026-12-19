@@ -6,6 +6,9 @@ module Thaum
     class Reader
       ESCAPE_TIMEOUT = 0.05 # seconds to wait after a bare \e before treating it as Escape
       MAX_ESCAPE_EXTENDS = 4 # cap extend reads so malformed input can't hang the reader
+      # Longest escape-sequence tail carried into the next read once the extends
+      # run out. A longer tail is parsed as is, so malformed input can't grow it.
+      MAX_ESCAPE_CARRY = 256
       # Seconds of silence after which an open bracketed paste is ended without
       # its \e[201~. See #run.
       PASTE_IDLE_TIMEOUT = 1.0
@@ -26,7 +29,7 @@ module Thaum
         @parser = parser
         @paste_idle_timeout = paste_idle_timeout
         @thread = nil
-        @carry  = "".b # partial UTF-8 character held back from the previous read
+        @carry  = "".b # partial escape sequence or UTF-8 character held back from the previous read
       end
 
       def start
@@ -95,20 +98,53 @@ module Thaum
           bytes += @input.readpartial(1024)
           extends += 1
         end
-        hold_back_partial_char(bytes)
+        cut = (escape_carry_start(bytes) if extends == MAX_ESCAPE_EXTENDS) || partial_char_start(bytes)
+        hold_back(bytes, cut)
       end
 
-      # If the extends ran out with a character still split, keep its bytes
-      # (and an Alt-prefix ESC right before it) for the next read rather than
-      # letting the parser drop them as invalid.
-      def hold_back_partial_char(bytes)
-        cut = GroundKeys.incomplete_utf8_start(bytes)
+      # Keep bytes from `cut` on for the next read rather than letting the
+      # parser drop them as an incomplete sequence.
+      def hold_back(bytes, cut)
         @carry = "".b
         return bytes unless cut
 
-        cut -= 1 if cut.positive? && bytes.getbyte(cut - 1) == ESC.ord
         @carry = bytes.byteslice(cut, bytes.bytesize - cut)
         bytes.byteslice(0, cut)
+      end
+
+      # Where the extends ran out with an escape sequence still incomplete and
+      # more bytes are on the way, the offset where that sequence starts.
+      # Without this its head is dropped and the rest parses as typed keys. A
+      # tail longer than MAX_ESCAPE_CARRY is not carried. Nor is one with
+      # nothing after it: a bare ESC keypress must still resolve to :escape.
+      def escape_carry_start(bytes)
+        return unless pending_escape?(bytes)
+
+        start = sequence_start(bytes, bytes.byterindex(ESC))
+        return unless bytes.bytesize - start <= MAX_ESCAPE_CARRY
+
+        start if @input.wait_readable(ESCAPE_TIMEOUT)
+      end
+
+      # The last ESC may belong to what comes before it: an Alt-prefix ESC
+      # right before it (\e\e[A is Alt-Up), or, when it ends the bytes, the
+      # unterminated OSC whose ST (\e\\) it begins. Start there instead.
+      def sequence_start(bytes, esc)
+        return esc if esc.zero?
+        return esc - 1 if bytes.getbyte(esc - 1) == ESC.ord
+        return esc unless esc == bytes.bytesize - 1
+
+        osc = bytes.byterindex(ESC, esc - 1)
+        osc && bytes.byteslice(osc, esc - osc).b.match?(UNTERMINATED_OSC) ? osc : esc
+      end
+
+      # Where a character is still split, the offset of its lead byte (or of an
+      # Alt-prefix ESC right before it).
+      def partial_char_start(bytes)
+        cut = GroundKeys.incomplete_utf8_start(bytes)
+        return unless cut
+
+        cut.positive? && bytes.getbyte(cut - 1) == ESC.ord ? cut - 1 : cut
       end
 
       def pending?(bytes) = pending_escape?(bytes) || GroundKeys.incomplete_utf8_tail?(bytes)
