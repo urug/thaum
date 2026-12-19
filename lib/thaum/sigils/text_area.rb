@@ -138,7 +138,10 @@ module Thaum
 
     # A press held through an unmount must not keep scrolling on a remount.
     # (Unmount already cancelled the timer itself.)
-    def reset_pointer_state = forget_auto_scroll
+    def reset_pointer_state
+      super # Selection forgets the last click
+      forget_auto_scroll
+    end
 
     def render(canvas:, theme:)
       return unless canvas.width.positive? && canvas.height.positive?
@@ -159,14 +162,17 @@ module Thaum
     # Normalizes line breaks and drops every control character but tab and LF.
     def drop_controls(text) = normalize_breaks(text).gsub(/[^\t\n[:^cntrl:]]/, "")
 
-    # Moves the cursor to the row and column under the pointer. A row past
-    # the top or bottom edge (a captured drag) is scrolled to that edge now,
-    # so the next auto-scroll step starts from the new view without
-    # waiting for a render.
+    # Moves the cursor to the row and column under the pointer. A drag to a
+    # row past the top or bottom edge (only a captured drag can be there)
+    # scrolls that row to the edge now, so the next auto-scroll step starts
+    # from the new view without waiting for a render. A press is always
+    # inside, and leaves the view to render.
     def select_at(event)
       index = (top_row + event.y).clamp(0, visual_rows.length - 1)
       mouse_select(*logical_position(index, @left + event.x), extend: event.action == :drag || event.shift?)
       @follow = true
+      return unless event.action == :drag
+
       if index < top_row
         self.top_row = index
       elsif index >= top_row + @page
