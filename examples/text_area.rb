@@ -10,8 +10,9 @@
 # Ctrl-W cycles soft wrap (none, char, word), shown in the status line.
 # Shift with a movement key, or a mouse drag, selects. Alt-C or Ctrl-Insert
 # copies the selection and Ctrl-X or Shift-Delete cuts it: TextArea emits
-# CopiedEvent, and this app shows what was copied. A real app would hand
-# the text to the system clipboard.
+# CopiedEvent, and this app sends the text to the system clipboard with
+# copy_to_clipboard (OSC 52; tmux needs `set -g set-clipboard on`) and
+# shows what was copied.
 # Ctrl-S (or Alt-Enter) submits: the app records the note and clears the
 # field — TextArea itself never clears on submit.
 # Press esc to quit.
@@ -82,6 +83,7 @@ class TextAreaApp
   end
 
   def show_copied(text)
+    copy_to_clipboard(text)
     @copied = text
     @message = "Copied #{text.grapheme_clusters.length} characters"
   end

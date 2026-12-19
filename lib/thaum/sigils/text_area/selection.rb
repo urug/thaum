@@ -2,8 +2,9 @@
 
 module Thaum
   class TextArea
-    # Copied or cut text. A terminal app can't reach the system clipboard
-    # itself, so the app decides what a copy means.
+    # Copied or cut text. TextArea doesn't touch the clipboard itself, so
+    # the app decides what a copy means; App#copy_to_clipboard sends it to
+    # the system clipboard.
     CopiedEvent = Thaum::Event.define(:text)
 
     DEFAULT_COPY_KEYS = [

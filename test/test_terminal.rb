@@ -50,6 +50,19 @@ class TestTerminal < Minitest::Test
            "cursor must be shown before exiting alt screen"
   end
 
+  # OSC 52, clipboard "c", base64 of the UTF-8 bytes, BEL-terminated.
+  def test_copy_to_clipboard_writes_osc52_with_base64_payload
+    @terminal.copy_to_clipboard("héllo 😀")
+
+    assert_equal "\e]52;c;aMOpbGxvIPCfmIA=\a", @output.string
+  end
+
+  def test_copy_to_clipboard_sends_line_breaks_inside_the_payload
+    @terminal.copy_to_clipboard("a\nb")
+
+    assert_equal "\e]52;c;YQpi\a", @output.string
+  end
+
   def test_size_returns_width_height
     assert_equal [80, 24], @terminal.size
   end

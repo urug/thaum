@@ -48,6 +48,18 @@ class TestRuntime < Minitest::Test
     assert_equal 2, @rend.frames # initial paint + repaint
   end
 
+  def test_app_copy_to_clipboard_writes_through_the_runtime_terminal
+    app   = Probe.new
+    term  = Thaum::Test::FakeTerminal.new(cols: 20, rows: 5)
+    rt = Thaum::Runtime.new(app:, queue: Thread::Queue.new, terminal: term,
+                            renderer: Thaum::Test::CapturingRenderer.new, cols: 20, rows: 5)
+    refute app.copy_to_clipboard("early"), "no terminal before start"
+
+    rt.start
+    assert app.copy_to_clipboard("hi")
+    assert_equal ["hi"], term.clipboard_writes
+  end
+
   def test_drain_processes_all_queued_events_fifo
     app, queue, rt = build
     rt.start
