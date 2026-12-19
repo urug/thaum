@@ -303,6 +303,37 @@ class TestTextArea < Minitest::Test
     assert_equal "ab      c", a.value
   end
 
+  # --- value= cleans text like paste ---
+
+  def test_value_assignment_expands_tabs_from_the_start_of_each_line
+    a = area(value: "[]")
+    a.value = "\tx\nab\tc\nabcd\te\n日\tx"
+    assert_equal "    x\nab  c\nabcd    e\n日  x", a.value
+    assert_equal [3, 4], a.cursor
+  end
+
+  def test_value_assignment_drops_control_characters
+    a = area
+    a.value = "a\x03b\e[31mc\x7Fd\u0085e"
+    assert_equal "ab[31mcde", a.value
+  end
+
+  def test_initial_value_is_cleaned_with_the_given_tab_width
+    a = area(value: "ab\tc\x07", tab_width: 8)
+    assert_equal "ab      c", a.value
+  end
+
+  def test_value_assignment_still_normalizes_line_breaks
+    a = area
+    a.value = "a\r\nb\rc"
+    assert_equal "a\nb\nc", a.value
+  end
+
+  def test_value_with_tabs_renders_spaces_not_placeholders
+    buffer, = render(area(value: "\tx"))
+    assert_equal "    x", buffer.to_text_snapshot.lines.first.rstrip
+  end
+
   def test_tab_width_must_be_a_positive_integer
     [0, -1, 2.5, "4", nil].each do |bad|
       error = assert_raises(ArgumentError) { area(tab_width: bad) }

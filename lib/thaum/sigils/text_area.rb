@@ -72,9 +72,12 @@ module Thaum
 
     def value = @lines.join("\n")
 
-    # Replaces the text and puts the cursor at its end.
+    # Replaces the text and puts the cursor at its end. The text is cleaned
+    # as a paste is: line breaks normalized, tabs expanded to the tab stops
+    # of their own line, other control characters dropped. So +value+ need
+    # not return exactly what was assigned.
     def value=(text)
-      @lines = normalize_breaks(text.to_s).split("\n", -1)
+      @lines = drop_controls(text.to_s).split("\n", -1).map { |line| expand_line(line, +"") }
       @lines = [+""] if @lines.empty?
       @row = @lines.length - 1
       @col = clusters(@row).length
@@ -104,7 +107,7 @@ module Thaum
     # is dropped. The paste is consumed. It replaces the selection, except
     # that one which cleans to nothing changes nothing.
     def on_paste(event)
-      text = normalize_breaks(event.text).gsub(/[^\t\n[:^cntrl:]]/, "")
+      text = drop_controls(event.text)
       insert(expand_tabs(text)) unless text.empty?
     end
 
@@ -136,6 +139,9 @@ module Thaum
     private
 
     def normalize_breaks(text) = text.gsub(/\r\n?/, "\n")
+
+    # Normalizes line breaks and drops every control character but tab and LF.
+    def drop_controls(text) = normalize_breaks(text).gsub(/[^\t\n[:^cntrl:]]/, "")
 
     # Tab stops are display columns from the start of the line, so the first
     # pasted line counts what is already left of the cursor (or of the
