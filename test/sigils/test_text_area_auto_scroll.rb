@@ -109,6 +109,19 @@ class TestTextAreaAutoScroll < Minitest::Test
     end
   end
 
+  # A sideways swipe over the area mid-drag is ignored, like the vertical
+  # wheel: it neither scrolls nor ends the drag's auto-scroll.
+  def test_a_horizontal_wheel_mid_drag_keeps_the_scroll
+    run_app do |h, area|
+      h.mouse(action: :press, button: :left, x: 0, y: 2)
+      h.mouse(action: :drag, button: :left, x: 0, y: 1)
+      h.mouse(action: :scroll, button: :wheel_right, x: 0, y: 3)
+      h.tick
+
+      assert_equal 15, row(area)
+    end
+  end
+
   def test_a_modal_opening_mid_drag_stops_the_scroll
     app = AreaApp.new
     Thaum::Test::Harness.run(app, cols: 20, rows: 10) do |h|

@@ -127,6 +127,7 @@ module Thaum
       case event.button
       when :wheel_up   then scroll_rows(-WHEEL_STEP)
       when :wheel_down then scroll_rows(WHEEL_STEP)
+      when :wheel_left, :wheel_right then emit event
       else
         stop_auto_scroll
         return emit(event) unless event.button == :left && %i[press drag].include?(event.action)
