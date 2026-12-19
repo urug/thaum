@@ -47,9 +47,9 @@ class TestSigil < Minitest::Test
   def test_emit_routes_to_app
     dispatched = []
     fake_app = Object.new
-    fake_app.define_singleton_method(:dispatch_from_child) { |e| dispatched << e }
+    fake_app.define_singleton_method(:thaum_dispatch_from_child) { |e| dispatched << e }
     fake_app.define_singleton_method(:focused_sigil) { nil }
-    fake_app.define_singleton_method(:in_on_update) { false }
+    fake_app.define_singleton_method(:thaum_in_on_update) { false }
 
     @sigil.thaum_app = fake_app
     event = Thaum::KeyEvent.new(key: "x")

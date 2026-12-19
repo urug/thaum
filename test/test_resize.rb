@@ -59,7 +59,7 @@ class TestResize < Minitest::Test
     Thaum::Test::Harness.run(FreshApp.new, cols: 20, rows: 3) do |h|
       h.resize(30, 4)
 
-      leaf = h.app.leaf_sigils.first
+      leaf = h.app.thaum_leaf_sigils.first
       assert_same h.app, leaf.thaum_app
     end
   end
@@ -70,7 +70,7 @@ class TestResize < Minitest::Test
       h.resize(30, 4)
 
       refute_same old, h.focused
-      assert_same h.app.leaf_sigils.first, h.focused
+      assert_same h.app.thaum_leaf_sigils.first, h.focused
       h.type("x")
       assert_equal "", old.value
       assert_equal "x", h.focused.value
@@ -93,7 +93,7 @@ class TestResize < Minitest::Test
       h.resize(30, 4)
       h.resize(25, 5)
 
-      assert_same probe, h.app.leaf_sigils.first
+      assert_same probe, h.app.thaum_leaf_sigils.first
       assert_same probe, h.focused
       assert_equal [1, 0], [probe.mounts, probe.unmounts]
       assert_equal 25, probe.rect.width
@@ -129,7 +129,7 @@ class TestResize < Minitest::Test
       end
     end
 
-    def initial_focus = leaf_sigils.last
+    def initial_focus = thaum_leaf_sigils.last
   end
 
   %i[unmount mount].each do |hook|
@@ -139,7 +139,7 @@ class TestResize < Minitest::Test
         Thaum::Test::Harness.run(BoomApp.new(hook), cols: 20, rows: 3) do |h|
           h.resize(30, 4)
 
-          input = h.app.leaf_sigils.last
+          input = h.app.thaum_leaf_sigils.last
           assert_same h.app, input.thaum_app
           assert_same input, h.focused
         end
@@ -150,14 +150,14 @@ class TestResize < Minitest::Test
 
   def test_raising_on_blur_does_not_skip_wiring_or_refocus
     app = BoomApp.new(:blur)
-    def app.initial_focus = leaf_sigils.first
+    def app.initial_focus = thaum_leaf_sigils.first
 
     Thaum::Test::Harness.run(app, cols: 20, rows: 3) do |h|
       _, err = capture_io { h.resize(30, 4) }
 
       assert_match(/boom blur/, err)
-      assert_same h.app, h.app.leaf_sigils.last.thaum_app
-      assert_same h.app.leaf_sigils.first, h.focused
+      assert_same h.app, h.app.thaum_leaf_sigils.last.thaum_app
+      assert_same h.app.thaum_leaf_sigils.first, h.focused
     end
   end
 
@@ -179,11 +179,11 @@ class TestResize < Minitest::Test
   def test_focus_keeps_its_position_when_resize_rebuilds_the_same_structure
     Thaum::Test::Harness.run(FormApp.new, cols: 20, rows: 6) do |h|
       h.key(:tab).key(:tab)
-      assert_same h.app.leaf_sigils[2], h.focused
+      assert_same h.app.thaum_leaf_sigils[2], h.focused
 
       h.resize(30, 6)
 
-      assert_same h.app.leaf_sigils[2], h.focused
+      assert_same h.app.thaum_leaf_sigils[2], h.focused
     end
   end
 
@@ -236,7 +236,7 @@ class TestResize < Minitest::Test
       h.app.hide_modal
 
       refute_same old, h.focused
-      assert_same h.app.leaf_sigils.first, h.focused
+      assert_same h.app.thaum_leaf_sigils.first, h.focused
     end
   end
 
@@ -279,7 +279,7 @@ class TestResize < Minitest::Test
       first, second = h.app.panels
       assert_equal [1, 1], [first.mounts, first.unmounts]
       assert_equal [1, 0], [second.mounts, second.unmounts]
-      assert_same second, second.probe.handler_parent
+      assert_same second, second.probe.thaum_handler_parent
       assert_same h.app, second.probe.thaum_app
       assert_same second.probe, h.focused
     end
@@ -305,8 +305,8 @@ class TestResize < Minitest::Test
       _, err = capture_io { h.resize(20, 3) }
 
       assert_equal 1, err.scan("too narrow").size
-      assert_equal [old], h.app.leaf_sigils
-      assert_equal [old], h.app.subtree_leaves
+      assert_equal [old], h.app.thaum_leaf_sigils
+      assert_equal [old], h.app.thaum_subtree_leaves
       assert_same old, h.focused
       h.type("b")
       assert_equal "ab", old.value
@@ -318,12 +318,12 @@ class TestResize < Minitest::Test
     Thaum::Test::Harness.run(FragileApp.new, cols: 30, rows: 3) do |h|
       old = h.focused
       capture_io { h.resize(20, 3) }
-      assert_equal [old], h.app.leaf_sigils
+      assert_equal [old], h.app.thaum_leaf_sigils
 
       h.resize(40, 3)
 
       refute_same old, h.focused
-      assert_same h.app.leaf_sigils.first, h.focused
+      assert_same h.app.thaum_leaf_sigils.first, h.focused
       assert_same h.app, h.focused.thaum_app
     end
   end
@@ -479,14 +479,14 @@ class TestResize < Minitest::Test
   def test_run_partition_that_raises_restores_the_previous_tree
     app = ReusedLeafApp.new
     rect = Thaum::Rect.new(x: 0, y: 0, width: 30, height: 3)
-    leaves = app.run_partition(rect:)
+    leaves = app.thaum_run_partition(rect:)
     app.broken = true
 
-    assert_raises(RuntimeError) { app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 50, height: 3)) }
+    assert_raises(RuntimeError) { app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 50, height: 3)) }
 
-    assert_same leaves, app.leaf_sigils
-    assert_equal leaves, app.subtree_leaves
+    assert_same leaves, app.thaum_leaf_sigils
+    assert_equal leaves, app.thaum_subtree_leaves
     assert_equal rect, app.rect
-    assert_equal leaves, app.subtree_children
+    assert_equal leaves, app.thaum_subtree_children
   end
 end

@@ -32,8 +32,8 @@ class TestEmitGuards < Minitest::Test
 
   def setup
     @app = GuardApp.new
-    @app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
-    @app.wire_sigils
+    @app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    @app.thaum_wire_sigils
   end
 
   def test_emit_from_on_update_raises

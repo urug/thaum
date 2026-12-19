@@ -76,23 +76,23 @@ class TestSigilKey < Minitest::Test
 
   def test_inline_sigil_loses_typed_text_across_resize
     Thaum::Test::Harness.run(InlineApp.new, cols: 20, rows: 3) do |h|
-      h.app.focus(h.app.leaf_sigils.first)
+      h.app.focus(h.app.thaum_leaf_sigils.first)
       h.type("Ada")
       h.resize(30, 4)
 
-      assert_equal "", h.app.leaf_sigils.first.value
+      assert_equal "", h.app.thaum_leaf_sigils.first.value
     end
   end
 
   def test_keyed_sigil_keeps_typed_text_and_focus_across_resize
     Thaum::Test::Harness.run(KeyedApp.new, cols: 20, rows: 3) do |h|
-      input = h.app.leaf_sigils.first
+      input = h.app.thaum_leaf_sigils.first
       h.app.focus(input)
       h.type("Ada")
       h.resize(30, 4)
 
-      assert_equal "Ada", h.app.leaf_sigils.first.value
-      assert_same input, h.app.leaf_sigils.first
+      assert_equal "Ada", h.app.thaum_leaf_sigils.first.value
+      assert_same input, h.app.thaum_leaf_sigils.first
       assert_same input, h.focused
       assert_equal 1, h.app.builds
     end
@@ -100,18 +100,18 @@ class TestSigilKey < Minitest::Test
 
   def test_unused_key_keeps_its_instance_when_shown_again
     Thaum::Test::Harness.run(KeyedApp.new, cols: 20, rows: 3) do |h|
-      input = h.app.leaf_sigils.first
+      input = h.app.thaum_leaf_sigils.first
       h.app.focus(input)
       h.type("Ada")
 
       h.app.show_name = false
       h.app.repartition
-      refute_includes h.app.leaf_sigils, input
+      refute_includes h.app.thaum_leaf_sigils, input
 
       h.app.show_name = true
       h.app.repartition
 
-      assert_same input, h.app.leaf_sigils.first
+      assert_same input, h.app.thaum_leaf_sigils.first
       assert_equal "Ada", input.value
       assert input.thaum_mounted
       assert_equal 1, h.app.builds
@@ -120,12 +120,12 @@ class TestSigilKey < Minitest::Test
 
   def test_forget_builds_a_fresh_instance_on_the_next_pass
     Thaum::Test::Harness.run(KeyedApp.new, cols: 20, rows: 3) do |h|
-      input = h.app.leaf_sigils.first
+      input = h.app.thaum_leaf_sigils.first
 
       assert_same input, h.app.reset_name!
       h.app.repartition
 
-      refute_same input, h.app.leaf_sigils.first
+      refute_same input, h.app.thaum_leaf_sigils.first
       refute input.thaum_mounted
       assert_equal 2, h.app.builds
       assert_nil h.app.send(:forget, :missing)
@@ -161,12 +161,12 @@ class TestSigilKey < Minitest::Test
 
   def test_forget_and_repartition_resets_a_typed_field
     Thaum::Test::Harness.run(ResetApp.new, cols: 20, rows: 3) do |h|
-      old = h.app.leaf_sigils.first
+      old = h.app.thaum_leaf_sigils.first
       h.app.focus(old)
       h.type("Ada")
 
       h.app.reset_form
-      fresh = h.app.leaf_sigils.first
+      fresh = h.app.thaum_leaf_sigils.first
 
       refute_same old, fresh
       assert_equal 1, old.unmounts
@@ -180,20 +180,20 @@ class TestSigilKey < Minitest::Test
 
   def test_cache_is_per_layout_node_and_works_for_octagrams
     Thaum::Test::Harness.run(TwoPanelApp.new, cols: 20, rows: 3) do |h|
-      left, right = h.app.leaf_sigils
+      left, right = h.app.thaum_leaf_sigils
 
       refute_same left, right
 
       h.resize(30, 4)
 
-      assert_equal [left, right], h.app.leaf_sigils
+      assert_equal [left, right], h.app.thaum_leaf_sigils
       assert_equal 2, h.app.panel_builds
     end
   end
 
   def test_lookup_without_a_block_returns_the_built_instance
     Thaum::Test::Harness.run(KeyedApp.new, cols: 20, rows: 3) do |h|
-      assert_same h.app.leaf_sigils.first, h.app.send(:sigil, :name)
+      assert_same h.app.thaum_leaf_sigils.first, h.app.send(:sigil, :name)
     end
   end
 
@@ -228,7 +228,7 @@ class TestSigilKey < Minitest::Test
   def screen = Thaum::Rect.new(x: 0, y: 0, width: 20, height: 3)
 
   def test_same_key_in_two_regions_raises_layout_error
-    error = assert_raises(Thaum::LayoutError) { DuplicateKeyApp.new.run_partition(rect: screen) }
+    error = assert_raises(Thaum::LayoutError) { DuplicateKeyApp.new.thaum_run_partition(rect: screen) }
 
     assert_match(/Thaum::TextInput.*two regions.*DuplicateKeyApp/, error.message)
   end
@@ -237,7 +237,7 @@ class TestSigilKey < Minitest::Test
     app = DuplicateKeyApp.new
     app.octagram = true
 
-    assert_raises(Thaum::LayoutError) { app.run_partition(rect: screen) }
+    assert_raises(Thaum::LayoutError) { app.thaum_run_partition(rect: screen) }
   end
 
   def test_lookups_of_a_placed_key_are_still_allowed
@@ -284,7 +284,7 @@ class TestSigilKey < Minitest::Test
 
       h.app.boom = false
       h.app.repartition
-      field = h.app.leaf_sigils.last
+      field = h.app.thaum_leaf_sigils.last
       h.app.focus(field)
       h.type("yo")
 

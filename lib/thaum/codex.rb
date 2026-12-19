@@ -81,25 +81,25 @@ module Thaum
     # Codex request events from a page or the chrome are handled here, ahead
     # of on_event, so an on_event override cannot break navigation. Every
     # other event, and an Answer with no consult open, goes on to on_event.
-    def dispatch_from_child(event)
+    def thaum_dispatch_from_child(event)
       return super unless codex_request?(event)
 
       Thaum.safe_invoke("#{self.class} #{event.class.name.split('::').last} request") { handle_request(event) }
     end
 
-    # Framework-internal, asked by App#refocus when the focused Sigil left
+    # Framework-internal, asked by App#thaum_refocus when the focused Sigil left
     # the tree. When it left with one of this Codex's pages and another page
     # is now shown, remember it as the left page's focus and return the
     # shown page's: its remembered Sigil if still there, else its first
     # focusable. Otherwise nil, and the App's usual rule applies. Asking at
     # refocus time, not at turn time, keeps it right when a turn's
     # repartition is deferred or a modal holds the focus.
-    # page_holding reads each built page's subtree_leaves as of its last
+    # page_holding reads each built page's thaum_subtree_leaves as of its last
     # partition. That is deliberate: a page just turned away is detached
     # but still lists the lost Sigil, which is how the left page is found.
     # It fails only if one Sigil instance is shared by two pages; then the
     # wrong page could claim.
-    def claim_focus(lost)
+    def thaum_claim_focus(lost)
       left  = page_holding(lost) or return
       shown = shown_page_name
       return if shown.nil? || shown == left
@@ -110,7 +110,7 @@ module Thaum
 
     # Framework-internal: records a failed pass of this Codex, so the turn
     # that asked for it can be rolled back (see change_page).
-    def partition_or_restore(rect)
+    def thaum_partition_or_restore(rect)
       super.tap { |result| @codex_failed_turn = @codex_turn_serial if result.nil? }
     end
 
@@ -150,7 +150,7 @@ module Thaum
     def page_holding(sigil)
       codex_built_pages.each do |name, page|
         return name if page.equal?(sigil)
-        return name if page.is_a?(Layout) && (page.subtree_leaves || []).any? { |s| s.equal?(sigil) }
+        return name if page.is_a?(Layout) && (page.thaum_subtree_leaves || []).any? { |s| s.equal?(sigil) }
       end
       nil
     end
@@ -163,11 +163,11 @@ module Thaum
       return remembered if remembered && focusable_here?(remembered)
 
       page = codex_built_pages[name]
-      page.is_a?(Sigil) ? (page if page.focusable?) : page.first_focusable_leaf
+      page.is_a?(Sigil) ? (page if page.focusable?) : page.thaum_first_focusable_leaf
     end
 
     def focusable_here?(sigil)
-      sigil.focusable? && (@thaum_app&.leaf_sigils || []).any? { |s| s.equal?(sigil) }
+      sigil.focusable? && (@thaum_app&.thaum_leaf_sigils || []).any? { |s| s.equal?(sigil) }
     end
 
     def build_page(name)
@@ -286,7 +286,7 @@ module Thaum
 
     def announce_turns
       return if @codex_turn_depth.to_i.positive? || @codex_announcing
-      return @thaum_app.after_update(self) { announce_turns } if @thaum_app&.in_on_update
+      return @thaum_app.thaum_after_update(self) { announce_turns } if @thaum_app&.thaum_in_on_update
 
       @codex_announcing = true
       while (turned = codex_notices.shift)

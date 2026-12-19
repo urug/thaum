@@ -14,7 +14,7 @@ module Thaum
       # the inner Octagram as a single unit. The App falls back to the flat
       # focus_next/focus_prev path only when no Octagram boundaries are
       # involved — preserving existing behavior for Octagram-free apps.
-      def handle_tab_cycle(event)
+      def thaum_handle_tab_cycle(event)
         direction = event.shift? ? :prev : :next
         sigil = @focused_sigil
 
@@ -30,11 +30,11 @@ module Thaum
 
       # True when the Sigil's handler chain crosses at least one Octagram.
       def inside_octagram?(sigil)
-        parent = sigil.handler_parent
+        parent = sigil.thaum_handler_parent
         while parent
           return true if parent.is_a?(Octagram)
 
-          parent = parent.respond_to?(:handler_parent) ? parent.handler_parent : nil
+          parent = parent.respond_to?(:thaum_handler_parent) ? parent.thaum_handler_parent : nil
         end
         false
       end
@@ -45,14 +45,14 @@ module Thaum
       # If stepping would wrap past the scope boundary, or the scope has no
       # focusable unit left, bubble to the parent scope. App scope wraps
       # within itself (the final fallback). Units follow the App's
-      # effective_focus_order, so Tab agrees with focus_next.
+      # thaum_effective_focus_order, so Tab agrees with focus_next.
       def scoped_tab_target(sigil:, direction:)
-        order        = effective_focus_order
+        order        = thaum_effective_focus_order
         scope        = innermost_octagram_for(sigil)
         current_unit = sigil
 
         loop do
-          units = scope.focus_scope_units(order: order)
+          units = scope.thaum_focus_scope_units(order: order)
           unit  = next_unit(units:, current_unit:, direction:, wrap: scope.equal?(self))
           return resolve_unit(unit:, direction:, order:) if unit
           return nil if scope.equal?(self)
@@ -85,9 +85,9 @@ module Thaum
       # its units even when `order` interleaves nested Octagrams' leaves.
       def resolve_unit(unit:, direction:, order:)
         return unit if unit.is_a?(Sigil)
-        return nil  unless unit.respond_to?(:focus_scope_units)
+        return nil  unless unit.respond_to?(:thaum_focus_scope_units)
 
-        units = unit.focus_scope_units(order:)
+        units = unit.thaum_focus_scope_units(order:)
         edge  = direction == :next ? units.first : units.last
         edge && resolve_unit(unit: edge, direction:, order:)
       end
@@ -95,11 +95,11 @@ module Thaum
       # Innermost enclosing Octagram in the handler chain, or nil if none
       # (focused sigil is directly under App with no Octagram between).
       def innermost_octagram_for(node)
-        parent = node.handler_parent
+        parent = node.thaum_handler_parent
         while parent
           return parent if parent.is_a?(Octagram)
 
-          parent = parent.respond_to?(:handler_parent) ? parent.handler_parent : nil
+          parent = parent.respond_to?(:thaum_handler_parent) ? parent.thaum_handler_parent : nil
         end
         nil
       end

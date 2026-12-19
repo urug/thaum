@@ -148,9 +148,9 @@ class TestOctagram < Minitest::Test
   def rect = Thaum::Rect.new(x: 0, y: 0, width: 10, height: 3)
 
   def mount(app)
-    app.run_partition(rect: rect)
-    app.wire_sigils
-    app.validate_focus_order_tree
+    app.thaum_run_partition(rect: rect)
+    app.thaum_wire_sigils
+    app.thaum_validate_focus_order_tree
     app
   end
 
@@ -158,19 +158,19 @@ class TestOctagram < Minitest::Test
 
   def test_leaf_handler_parent_is_innermost_octagram
     app = mount(SingleOctagramApp.new)
-    assert_same app.oct, app.leaf.handler_parent
+    assert_same app.oct, app.leaf.thaum_handler_parent
   end
 
   def test_octagram_handler_parent_is_app
     app = mount(SingleOctagramApp.new)
-    assert_same app, app.oct.handler_parent
+    assert_same app, app.oct.thaum_handler_parent
   end
 
   def test_nested_chain_points_inward_first
     app = mount(NestedOctagramApp.new)
-    assert_same app.inner, app.leaf.handler_parent
-    assert_same app.outer, app.inner.handler_parent
-    assert_same app, app.outer.handler_parent
+    assert_same app.inner, app.leaf.thaum_handler_parent
+    assert_same app.outer, app.inner.thaum_handler_parent
+    assert_same app, app.outer.thaum_handler_parent
   end
 
   def test_thaum_app_is_set_on_octagram
@@ -278,8 +278,8 @@ class TestOctagram < Minitest::Test
       define_method(:partition) { vertical { region(height: :fill) { @oct } } }
     end.new
 
-    app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 5))
-    app.wire_sigils
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 5))
+    app.thaum_wire_sigils
 
     # Octagram itself keeps the outer rect; the leaf is laid out inside the inset.
     assert_equal Thaum::Rect.new(x: 0, y: 0, width: 10, height: 5), app.oct.rect
@@ -566,8 +566,8 @@ class TestOctagram < Minitest::Test
 
     assert_equal 1, app.oct.mounted, "newly added Octagram receives on_mount"
     assert_equal 1, app.leaf.mounted, "newly added child Sigil receives on_mount"
-    assert_same app.oct, app.leaf.handler_parent, "handler parents wired before mount"
-    assert_same app, app.oct.handler_parent
+    assert_same app.oct, app.leaf.thaum_handler_parent, "handler parents wired before mount"
+    assert_same app, app.oct.thaum_handler_parent
   end
 
   def test_repartition_wires_thaum_app_on_added_octagram

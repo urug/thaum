@@ -120,7 +120,7 @@ module Thaum
     def abutting(side)
       return [] if @thaum_app.nil? || @rect.nil?
 
-      @thaum_app.collect_octagrams.select do |other|
+      @thaum_app.thaum_collect_octagrams.select do |other|
         other.is_a?(Panel) && !other.equal?(self) && !other.rect.nil? && abuts?(other.rect, side)
       end
     end
@@ -143,7 +143,7 @@ module Thaum
     # True while the focused Sigil is inside this Panel.
     def focus_within?
       focused = @thaum_app&.focused_sigil
-      !focused.nil? && (subtree_leaves || []).include?(focused)
+      !focused.nil? && (thaum_subtree_leaves || []).include?(focused)
     end
 
     protected
@@ -213,15 +213,15 @@ module Thaum
 
     # Seams are drawn by one Panel only, so a focused neighbor's outline
     # can run over this Panel's cells. The Panels enclosing the focused
-    # Sigil are its handler_parent chain; those that are joined Panels
+    # Sigil are its thaum_handler_parent chain; those that are joined Panels
     # give the outlines this Panel accents where it draws on them. A Panel
     # below 2x2 draws no border, so it has no outline to continue.
     def neighbor_outlines
-      node = @thaum_app&.focused_sigil&.handler_parent
+      node = @thaum_app&.focused_sigil&.thaum_handler_parent
       outlines = []
       while node.is_a?(Octagram)
         outlines << node.outline_rect if node.is_a?(Panel) && node.bordered? && !node.join.empty?
-        node = node.handler_parent
+        node = node.thaum_handler_parent
       end
       outlines
     end

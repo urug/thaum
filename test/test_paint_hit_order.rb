@@ -68,8 +68,8 @@ class TestPaintHitOrder < Minitest::Test
 
   def setup
     @app = OverlapApp.new
-    @app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 3))
-    @app.wire_sigils
+    @app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 3))
+    @app.thaum_wire_sigils
     @buffer = Thaum::Rendering::Buffer.new(width: 10, height: 3)
     Thaum::Runtime::Painter.paint_node(node: @app, buffer: @buffer, theme: @app.theme)
   end

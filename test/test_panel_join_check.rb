@@ -221,7 +221,7 @@ class TestPanelJoinCheck < Minitest::Test
         end
       end
     end.new(panel("L", :right), panel("R", :left))
-    root.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 6))
+    root.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 6))
     Thaum::Panel::JoinCheck.validate(root)
     assert_empty warnings
   end

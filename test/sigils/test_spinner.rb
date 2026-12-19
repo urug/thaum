@@ -4,7 +4,7 @@ require "test_helper"
 
 class TestSpinnerWidget < Minitest::Test
   # Spinner registers its timer on mount, so tests mount before advancing.
-  # advance_timers stands in for the tick dispatch that drives it live.
+  # thaum_advance_timers stands in for the tick dispatch that drives it live.
   def spinner(**)
     Thaum::Spinner.new(**).tap(&:on_mount)
   end
@@ -40,40 +40,40 @@ class TestSpinnerWidget < Minitest::Test
 
   def test_advance_below_interval_does_not_advance_frame
     s = spinner(interval: 0.1)
-    s.advance_timers(0.05)
+    s.thaum_advance_timers(0.05)
 
     assert_equal 0, s.frame
   end
 
   def test_advance_at_or_above_interval_advances_frame
     s = spinner(interval: 0.1)
-    s.advance_timers(0.1)
+    s.thaum_advance_timers(0.1)
 
     assert_equal 1, s.frame
   end
 
   def test_advance_accumulates_remainder
     s = spinner(interval: 0.1)
-    s.advance_timers(0.07)
-    s.advance_timers(0.05)  # cumulative 0.12 → one advance, 0.02 of overshoot
+    s.thaum_advance_timers(0.07)
+    s.thaum_advance_timers(0.05)  # cumulative 0.12 → one advance, 0.02 of overshoot
 
     assert_equal 1, s.frame
 
-    s.advance_timers(0.08)  # 0.08 + 0.02 → another advance
+    s.thaum_advance_timers(0.08)  # 0.08 + 0.02 → another advance
 
     assert_equal 2, s.frame
   end
 
   def test_frame_wraps
     s = spinner(frames: %w[a b c], interval: 0.1)
-    3.times { s.advance_timers(0.1) }
+    3.times { s.thaum_advance_timers(0.1) }
 
     assert_equal 0, s.frame
   end
 
   def test_large_delta_advances_a_single_frame
     s = spinner(frames: %w[a b c d], interval: 0.1)
-    s.advance_timers(0.35)
+    s.thaum_advance_timers(0.35)
 
     assert_equal 1, s.frame, "the scheduler drops the backlog rather than fast-forwarding"
   end
@@ -85,7 +85,7 @@ class TestSpinnerWidget < Minitest::Test
 
     assert_equal "X", buf.row_text(y: 0)[0]
 
-    s.advance_timers(0.1)
+    s.thaum_advance_timers(0.1)
     s.render(canvas: canvas(buf), theme: theme)
 
     assert_equal "Y", buf.row_text(y: 0)[0]
@@ -95,7 +95,7 @@ class TestSpinnerWidget < Minitest::Test
     rerendered = false
     s = spinner(frames: %w[a b], interval: 0.1)
     s.define_singleton_method(:request_render) { rerendered = true }
-    s.advance_timers(0.1)
+    s.thaum_advance_timers(0.1)
 
     assert rerendered
   end
@@ -104,7 +104,7 @@ class TestSpinnerWidget < Minitest::Test
     rerendered = false
     s = spinner(frames: %w[a b], interval: 0.1)
     s.define_singleton_method(:request_render) { rerendered = true }
-    s.advance_timers(0.05)
+    s.thaum_advance_timers(0.05)
 
     refute rerendered
   end
@@ -113,7 +113,7 @@ class TestSpinnerWidget < Minitest::Test
     rerendered = false
     s = spinner(frames: %w[only], interval: 0.1)
     s.define_singleton_method(:request_render) { rerendered = true }
-    s.advance_timers(0.1)
+    s.thaum_advance_timers(0.1)
 
     refute rerendered
     assert_equal 0, s.frame

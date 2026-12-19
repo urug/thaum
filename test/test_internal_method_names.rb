@@ -1,0 +1,61 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# Every public method a mixin defines lands in each user class that
+# includes it, so a user method of the same name replaces it without a word
+# (see test_internal_method_collisions.rb). Plain names are kept for the
+# public API: methods users call, and hooks they override. Anything else a
+# mixin makes public must start with thaum_.
+#
+# A new method failing here: if users are meant to call or override it, add
+# it to PUBLIC (and document it); otherwise prefix it with thaum_ or make it
+# private. The check is exact, so dropping or renaming a public method fails
+# too: that is an API change, and belongs under Upgrading in the CHANGELOG.
+class TestInternalMethodNames < Minitest::Test
+  PUBLIC = {
+    Thaum::App => %i[
+      copy_to_clipboard on_event on_key on_mount on_mouse on_paste on_resize on_tick on_unmount
+      quit quit? repartition request_render theme
+    ],
+    Thaum::Concerns::Scheduling => %i[after every scheduler],
+    Thaum::Concerns::TabNavigation => [],
+    Thaum::Concerns::Modal => %i[hide_modal modal_active? show_modal],
+    Thaum::Concerns::ContextUpdate => %i[update_context],
+    Thaum::Concerns::FocusHandoff => %i[focus focus_next focus_prev focused_sigil initial_focus],
+    Thaum::Layout => %i[partition rect repartition],
+    Thaum::Concerns::FocusTree => %i[focus_order],
+    Thaum::Concerns::KeyedSigils => [],
+    Thaum::Concerns::RepartitionGuard => [],
+    Thaum::Concerns::TreeIndex => [],
+    Thaum::Octagram => %i[
+      emit on_event on_key on_mount on_mouse on_paste on_tick on_unmount on_update partition_inset render
+    ],
+    Thaum::Sigil => %i[
+      emit focusable? focused? mouse_captured? on_blur on_focus on_key on_mount on_mouse on_mouse_leave
+      on_paste on_tick on_unmount on_update rect rect= render request_render reset_pointer_state
+    ],
+    Thaum::Codex => %i[
+      back current_page current_page_name first_page? history last_page? on_turned partition
+      turn_first turn_last turn_next turn_prev turn_to
+    ],
+    Thaum::Codex.const_get(:Trips) => %i[answer consult consulting?]
+  }.freeze
+
+  PUBLIC.each do |mod, allowed|
+    define_method(:"test_#{mod.name.gsub('::', '_').downcase}_public_methods_are_api_or_thaum_prefixed") do
+      unprefixed = mod.public_instance_methods(false).reject { |m| m.start_with?("thaum_") }
+
+      assert_equal allowed.sort, unprefixed.sort,
+                   "#{mod} has public methods that are neither listed public API nor thaum_-prefixed"
+    end
+  end
+
+  # A mixin missing from PUBLIC would go unchecked.
+  def test_every_mixin_users_include_is_checked
+    included = [Thaum::App, Thaum::Layout, Thaum::Octagram, Thaum::Sigil, Thaum::Codex].flat_map(&:ancestors)
+    thaum_mixins = included.uniq.select { |m| m.instance_of?(Module) && m.name&.start_with?("Thaum::") }
+
+    assert_equal PUBLIC.keys.map(&:name).sort, thaum_mixins.map(&:name).sort
+  end
+end

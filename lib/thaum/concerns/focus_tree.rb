@@ -6,7 +6,7 @@ module Thaum
     # Read-only queries over a Layout's partition tree for focus: the Tab
     # order of a subtree, the units of a focus scope, the first and last
     # focusable leaf, and focus_order validation. Reads the tree through
-    # Layout's readers (subtree_children, subtree_leaves, child_layouts).
+    # Layout's readers (thaum_subtree_children, thaum_subtree_leaves, thaum_child_layouts).
     module FocusTree
       # Override on any Layout node (including App) to specify a Tab traversal
       # order for that subtree. Return an array of leaf Sigils. nil (default)
@@ -16,24 +16,24 @@ module Thaum
       # Walk this Layout node and every descendant Layout, raising
       # FocusOrderError if any defines a focus_order that does not exactly
       # cover the focusable leaves in its subtree.
-      def validate_focus_order_tree
+      def thaum_validate_focus_order_tree
         validate_focus_order_node
-        (child_layouts || []).each(&:validate_focus_order_tree)
+        (thaum_child_layouts || []).each(&:thaum_validate_focus_order_tree)
       end
 
       # Build the Tab traversal order for this subtree, recursively expanding
       # any nested Layout that itself has focus_order. When no focus_order is
       # defined at any level, this falls through to left-to-right leaf order.
-      def effective_focus_order
+      def thaum_effective_focus_order
         order = focus_order
         return order if order
 
         result = []
-        layout_subtree_in_order.each do |node|
+        thaum_layout_subtree_in_order.each do |node|
           if node.is_a?(Sigil)
             result << node if node.focusable?
           else
-            result.concat(node.effective_focus_order)
+            result.concat(node.thaum_effective_focus_order)
           end
         end
         result
@@ -41,7 +41,7 @@ module Thaum
 
       # The direct children of this Layout in declaration order — both Sigils
       # and nested Layouts. Built during partition (see place_child).
-      def layout_subtree_in_order = subtree_children || []
+      def thaum_layout_subtree_in_order = thaum_subtree_children || []
 
       # Scope units for Tab cycling within THIS focus scope. A "scope" is the
       # App or an Octagram. A unit is either a focusable Sigil (reached through
@@ -50,13 +50,13 @@ module Thaum
       # flattened into the parent scope.
       #
       # Units are ordered by `order`, a list of leaf Sigils (by default this
-      # subtree's effective_focus_order; App Tab passes the App's, so an
+      # subtree's thaum_effective_focus_order; App Tab passes the App's, so an
       # ancestor's focus_order counts too). Each unit takes the place of the
       # first leaf in `order` that it covers; units `order` doesn't cover
       # follow in declaration order. A focus_order that interleaves one
       # Octagram's leaves with others can't be kept at unit level: the
       # Octagram goes where its first leaf is.
-      def focus_scope_units(order: effective_focus_order)
+      def thaum_focus_scope_units(order: thaum_effective_focus_order)
         units = declared_scope_units
         units.each_with_index.sort_by do |unit, i|
           [order.index { |leaf| unit.equal?(leaf) || octagram_covers?(unit, leaf) } || order.size, i]
@@ -65,48 +65,48 @@ module Thaum
 
       # Recursively descend into this Octagram (or plain Layout) to find its
       # first focusable leaf — used when Tab enters an Octagram unit.
-      def first_focusable_leaf
-        (subtree_children || []).each do |child|
+      def thaum_first_focusable_leaf
+        (thaum_subtree_children || []).each do |child|
           case child
           when Sigil
             return child if child.focusable?
           else
-            leaf = child.first_focusable_leaf if child.respond_to?(:first_focusable_leaf)
+            leaf = child.thaum_first_focusable_leaf if child.respond_to?(:thaum_first_focusable_leaf)
             return leaf if leaf
           end
         end
         nil
       end
 
-      # Mirror of first_focusable_leaf for Shift-Tab entry.
-      def last_focusable_leaf
-        (subtree_children || []).reverse_each do |child|
+      # Mirror of thaum_first_focusable_leaf for Shift-Tab entry.
+      def thaum_last_focusable_leaf
+        (thaum_subtree_children || []).reverse_each do |child|
           case child
           when Sigil
             return child if child.focusable?
           else
-            leaf = child.last_focusable_leaf if child.respond_to?(:last_focusable_leaf)
+            leaf = child.thaum_last_focusable_leaf if child.respond_to?(:thaum_last_focusable_leaf)
             return leaf if leaf
           end
         end
         nil
       end
 
-      def focusable_descendant?
-        !first_focusable_leaf.nil?
+      def thaum_focusable_descendant?
+        !thaum_first_focusable_leaf.nil?
       end
 
       protected
 
-      # focus_scope_units in declaration order.
+      # thaum_focus_scope_units in declaration order.
       def declared_scope_units
         result = []
-        (subtree_children || []).each do |child|
+        (thaum_subtree_children || []).each do |child|
           case child
           when Sigil
             result << child if child.focusable?
           when Octagram
-            result << child if child.focusable_descendant?
+            result << child if child.thaum_focusable_descendant?
           else
             result.concat(child.declared_scope_units) if child.respond_to?(:declared_scope_units, true)
           end
@@ -117,7 +117,7 @@ module Thaum
       private
 
       def octagram_covers?(unit, leaf)
-        unit.is_a?(Octagram) && (unit.subtree_leaves || []).any? { |l| l.equal?(leaf) }
+        unit.is_a?(Octagram) && (unit.thaum_subtree_leaves || []).any? { |l| l.equal?(leaf) }
       end
 
       def validate_focus_order_node
@@ -129,7 +129,7 @@ module Thaum
                 "#{self.class}#focus_order must return an Array, got #{order.class}"
         end
 
-        focusable = (subtree_leaves || []).select(&:focusable?)
+        focusable = (thaum_subtree_leaves || []).select(&:focusable?)
         missing    = focusable - order
         extras     = order - focusable
         duplicates = order.tally.select { |_, c| c > 1 }.keys

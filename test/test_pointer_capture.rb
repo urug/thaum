@@ -290,7 +290,7 @@ class TestPointerCapture < Minitest::Test
 
       assert_equal 1, app.log.count(%i[modal blur])
       assert_equal 1, app.log.count(%i[modal unmount])
-      assert_nil app.modal_sigil
+      assert_nil app.thaum_modal_sigil
     end
   end
 
@@ -303,8 +303,8 @@ class TestPointerCapture < Minitest::Test
       h.mouse(action: :press, button: :left, x: 12, y: 2)
       app.hide_modal
 
-      assert(app.modal_sigil.nil? || other.thaum_mounted)
-      refute(other.thaum_mounted && !app.modal_sigil.equal?(other), "a mounted modal the App doesn't know about")
+      assert(app.thaum_modal_sigil.nil? || other.thaum_mounted)
+      refute(other.thaum_mounted && !app.thaum_modal_sigil.equal?(other), "a mounted modal the App doesn't know about")
     end
   end
 

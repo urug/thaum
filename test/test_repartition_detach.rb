@@ -67,7 +67,7 @@ class TestRepartitionDetach < Minitest::Test
       app.swap!
 
       assert_nil app.b.thaum_app
-      assert_nil app.b.handler_parent
+      assert_nil app.b.thaum_handler_parent
       assert_same app, app.c.thaum_app
     end
   end
@@ -198,9 +198,9 @@ class TestRepartitionDetach < Minitest::Test
       app.repartition
 
       assert_nil app.box.thaum_app
-      assert_nil app.box.handler_parent
+      assert_nil app.box.thaum_handler_parent
       assert_nil app.box.leaf1.thaum_app
-      assert_nil app.box.leaf1.handler_parent
+      assert_nil app.box.leaf1.thaum_handler_parent
     end
   end
 
@@ -216,7 +216,7 @@ class TestRepartitionDetach < Minitest::Test
 
       assert_empty app.log
       assert_nil app.box.leaf2.thaum_app
-      refute_includes app.leaf_sigils, app.box.leaf2
+      refute_includes app.thaum_leaf_sigils, app.box.leaf2
     end
   end
 
@@ -265,7 +265,7 @@ class TestRepartitionDetach < Minitest::Test
         %i[unmount q1], %i[unmount r1], %i[mount q2], %i[mount r2],
         %i[unmount q2], %i[unmount r2], %i[mount q3], %i[mount r3]
       ], app.log
-      assert_equal %i[q3 r3], app.leaf_sigils.map(&:name)
+      assert_equal %i[q3 r3], app.thaum_leaf_sigils.map(&:name)
       %i[q1 r1 q2 r2].each { |n| assert_nil app.sigils[n].thaum_app, "#{n} should be detached" }
     end
   end
@@ -332,22 +332,22 @@ class TestRepartitionDetach < Minitest::Test
   def test_raising_partition_restores_children_that_already_re_partitioned
     app = HalfBuiltApp.new
     harness(app) do |h|
-      old_leaf = app.box.subtree_leaves.first
+      old_leaf = app.box.thaum_subtree_leaves.first
       old_rect = old_leaf.rect
       app.broken = true
       capture_io { h.resize(20, 3) }
 
-      assert_equal [old_leaf], app.box.subtree_leaves
-      assert_same app.leaf_sigils, app.box.leaf_sigils
+      assert_equal [old_leaf], app.box.thaum_subtree_leaves
+      assert_same app.thaum_leaf_sigils, app.box.thaum_leaf_sigils
       assert_equal old_rect, old_leaf.rect
-      assert_same app, app.leaf_sigils.first.thaum_app
+      assert_same app, app.thaum_leaf_sigils.first.thaum_app
     end
   end
 
   def test_pass_that_raises_drops_repartitions_queued_during_it
     app = GenApp.new
     harness(app) do
-      app.define_singleton_method(:validate_focus_order_tree) { raise Thaum::FocusOrderError, "bad" }
+      app.define_singleton_method(:thaum_validate_focus_order_tree) { raise Thaum::FocusOrderError, "bad" }
       app.gen = 2
       assert_raises(Thaum::FocusOrderError) { app.repartition }
 
@@ -377,11 +377,11 @@ class TestRepartitionDetach < Minitest::Test
 
   def test_octagram_never_wired_to_an_app_can_repartition
     box = Box.new([])
-    box.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 2))
+    box.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 2))
     box.grown = true
     box.repartition
 
-    assert_equal [box.leaf1, box.leaf2], box.subtree_leaves
+    assert_equal [box.leaf1, box.leaf2], box.thaum_subtree_leaves
   end
 
   def test_already_mounted_sigil_entering_the_tree_gets_no_extra_on_update
@@ -494,7 +494,7 @@ class TestRepartitionDetach < Minitest::Test
   class QueuedFailApp < GenApp
     attr_accessor :fail_next_validation
 
-    def validate_focus_order_tree
+    def thaum_validate_focus_order_tree
       if fail_next_validation
         @validations = (@validations || 0) + 1
         raise Thaum::FocusOrderError, "queued pass broke focus_order" if @validations == 2

@@ -129,7 +129,7 @@ class TestLifecycleEdges < Minitest::Test
       refute_includes app.log, %i[unmount mover]
       assert_same app, app.mover.thaum_app
       assert app.mover.thaum_mounted
-      assert_same app.right, app.mover.handler_parent
+      assert_same app.right, app.mover.thaum_handler_parent
     end
   end
 
@@ -196,11 +196,11 @@ class TestLifecycleEdges < Minitest::Test
       app = h.app
       app.shell.inner.repartition
 
-      names = app.leaf_sigils.map(&:name)
+      names = app.thaum_leaf_sigils.map(&:name)
 
       assert_equal %i[top inner2], names
-      assert_same app, app.leaf_sigils.last.thaum_app
-      assert_same app.shell, app.leaf_sigils.last.handler_parent, "emits go to the enclosing Octagram"
+      assert_same app, app.thaum_leaf_sigils.last.thaum_app
+      assert_same app.shell, app.thaum_leaf_sigils.last.thaum_handler_parent, "emits go to the enclosing Octagram"
     end
   end
 
@@ -225,7 +225,7 @@ class TestLifecycleEdges < Minitest::Test
       app.fail = true
       capture_io { h.resize(80, 24) }
 
-      assert_equal Thaum::Rect.new(x: 20, y: 7, width: 40, height: 10), app.modal_rect
+      assert_equal Thaum::Rect.new(x: 20, y: 7, width: 40, height: 10), app.thaum_modal_rect
     end
   end
 
@@ -265,7 +265,7 @@ class TestLifecycleEdges < Minitest::Test
       app.log.clear
       app.hide_modal
 
-      assert_same toast, app.modal_sigil
+      assert_same toast, app.thaum_modal_sigil
       assert_same app, toast.thaum_app
       assert_equal 1, toast.scheduler.count
       assert_nil app.focused_sigil, "the new modal holds focus, not the Sigil under it"

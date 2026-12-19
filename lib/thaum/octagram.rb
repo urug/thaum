@@ -12,11 +12,18 @@ module Thaum
     include Layout
     include Concerns::Scheduling
 
-    attr_accessor :thaum_app, :handler_parent, :thaum_mounted
+    attr_accessor :thaum_app, :thaum_mounted
+
+    # The next outer Octagram, or the App: where emit sends events.
+    def thaum_handler_parent = @handler_parent
+
+    def thaum_handler_parent=(parent)
+      @handler_parent = parent
+    end
 
     # Marker so the framework's tree-walks can distinguish Octagrams
     # from plain Layouts (which don't participate in event dispatch).
-    def octagram? = true
+    def thaum_octagram? = true
 
     # Optional background — drawn before the Octagram's child sigils.
     # Override to paint a frame, border, or fill behind the children.
@@ -47,7 +54,7 @@ module Thaum
     # emit-from-on_update guard.
     def emit(event)
       app = @thaum_app or return
-      raise Thaum::EmitFromUpdateError, "emit called from on_update" if app.in_on_update
+      raise Thaum::EmitFromUpdateError, "emit called from on_update" if app.thaum_in_on_update
 
       if event.is_a?(Thaum::TickEvent) || event.is_a?(Thaum::ResizeEvent)
         Thaum.warn_internal("dropping #{event.class} from #{self.class}: " \
@@ -56,11 +63,11 @@ module Thaum
         return
       end
 
-      (@handler_parent || app).dispatch_from_child(event)
+      (@handler_parent || app).thaum_dispatch_from_child(event)
     end
 
     # Called by a child Sigil (or nested Octagram) when it emits.
-    def dispatch_from_child(event)
+    def thaum_dispatch_from_child(event)
       Runtime::Dispatch.invoke_handler(target: self, event: event, label: "#{self.class}##{handler_name_for(event)}")
     end
 

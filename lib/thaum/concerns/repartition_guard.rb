@@ -15,7 +15,7 @@ module Thaum
       MAX_DEFERRED_PASSES = 32
 
       # Bumped on every repartition pass in this App (or root Layout).
-      def tree_generation = @tree_generation || 0
+      def thaum_tree_generation = @tree_generation || 0
 
       protected
 
@@ -29,7 +29,7 @@ module Thaum
         queued_before = @deferred_repartitions&.dup
         begin
           @repartitioning = true
-          @tree_generation = tree_generation + 1
+          @tree_generation = thaum_tree_generation + 1
           completed = pass.call
         rescue StandardError
           drop_repartitions_queued_since(queued_before)

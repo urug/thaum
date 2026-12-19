@@ -20,18 +20,18 @@ module Thaum
       # Mount pass + initial paint. Does not touch the terminal device or traps.
       def start
         @app.thaum_terminal = @terminal
-        @app.run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
-        @app.wire_sigils
-        @app.validate_focus_order_tree
+        @app.thaum_run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
+        @app.thaum_wire_sigils
+        @app.thaum_validate_focus_order_tree
         Panel::JoinCheck.validate(@app)
         nodes = []
         Tree.walk(@app) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
-        @app.awaiting_mount(nodes) do
+        @app.thaum_awaiting_mount(nodes) do
           Thaum.safe_invoke("App#on_mount") { @app.on_mount }
           # An on_mount may repartition: nodes it removes are skipped, and the
           # ones it adds were mounted by that repartition.
           Tree.walk_mounted(@app) do |node|
-            @app.mount_node(node) if node.is_a?(Sigil) || node.is_a?(Octagram)
+            @app.thaum_mount_node(node) if node.is_a?(Sigil) || node.is_a?(Octagram)
           end
         end
         seed_focus
@@ -71,7 +71,7 @@ module Thaum
           resize(event) if event.is_a?(ResizeEvent)
           Dispatch.from_queue(app: @app, event:)
           # Ctrl-Z: Dispatch only sets the flag (it has no queue or terminal).
-          suspend(group: true) if @app.suspend_requested?
+          suspend(group: true) if @app.thaum_suspend_requested?
         end
       end
 
@@ -82,16 +82,16 @@ module Thaum
         first = Thaum.safe_invoke("App#initial_focus") { @app.initial_focus }
         return unless first
         # A modal opened in App#on_mount holds focus; hide_modal restores this.
-        return @app.seed_focus_under_modal(first) if @app.modal_active?
+        return @app.thaum_seed_focus_under_modal(first) if @app.modal_active?
 
-        @app.set_initial_focus(first)
+        @app.thaum_set_initial_focus(first)
         Thaum.safe_invoke("#{first.class}#on_focus") { first.on_focus }
       end
 
       # Shared by SIGTSTP (the :suspend sentinel) and Ctrl-Z (App flag).
       # Events that queued up while suspended are processed afterwards.
       def suspend(group:)
-        @app.clear_suspend_request
+        @app.thaum_clear_suspend_request
         @cols, @rows, pending =
           Suspender.suspend(app: @app, terminal: @terminal, queue: @queue, stop: @stop, group:)
         # Terminal#setup re-entered the alt screen, which cleared it.
@@ -109,13 +109,13 @@ module Thaum
         Thaum.safe_invoke("App#repartition") do
           @app.repartition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
         end
-        Thaum.safe_invoke("App#recompute_modal_rect") { @app.recompute_modal_rect }
+        Thaum.safe_invoke("App#thaum_recompute_modal_rect") { @app.thaum_recompute_modal_rect }
       end
 
       def paint_if_dirty
-        return unless @app.dirty?
+        return unless @app.thaum_dirty?
 
-        @app.clear_dirty
+        @app.thaum_clear_dirty
         Thaum.safe_invoke("render") { paint }
       end
 

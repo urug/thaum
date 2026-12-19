@@ -9,7 +9,7 @@ module Thaum
     #                       app.request_render itself unless the event opts
     #                       out.
     #   {.invoke_handler} — events bubbled from a Sigil's emit, called by the
-    #                       handler parent (App#dispatch_from_child or an
+    #                       handler parent (App#thaum_dispatch_from_child or an
     #                       Octagram) with itself as the target.
     module Dispatch
       module_function
@@ -23,11 +23,11 @@ module Thaum
           return
         end
         if suspend_shortcut?(event)
-          app.request_suspend
+          app.thaum_request_suspend
           return
         end
 
-        modal = app.modal_sigil
+        modal = app.thaum_modal_sigil
         auto_dirty =
           case event
           when KeyEvent   then route_key(app: app, modal: modal, event: event)
@@ -80,7 +80,7 @@ module Thaum
         if (focused = app.focused_sigil)
           Thaum.safe_invoke("#{focused.class}#on_key") { focused.on_key(event) }
         else
-          Thaum.safe_invoke("App#handle_tab_cycle") { app.handle_tab_cycle(event) } if event.key == :tab
+          Thaum.safe_invoke("App#thaum_handle_tab_cycle") { app.thaum_handle_tab_cycle(event) } if event.key == :tab
           Thaum.safe_invoke("App#on_key") { app.on_key(event) }
         end
         true
@@ -113,7 +113,7 @@ module Thaum
         true
       end
 
-      # What App#mouse_capture holds after a capture is cancelled mid-drag (a
+      # What App#thaum_mouse_capture holds after a capture is cancelled mid-drag (a
       # modal opened or closed, the captor left the tree): the :drag and
       # :release still to come belong to a gesture nobody owns any more.
       SWALLOW = :swallow
@@ -127,12 +127,12 @@ module Thaum
       CAPTURED     = %i[drag release].freeze
 
       def route_mouse(app:, modal:, event:)
-        if app.mouse_capture && LOST_RELEASE.include?(event.action)
+        if app.thaum_mouse_capture && LOST_RELEASE.include?(event.action)
           cancel_capture(app: app, swallow: false)
-          modal = app.modal_sigil # the leave handler may have opened one
+          modal = app.thaum_modal_sigil # the leave handler may have opened one
         end
 
-        if app.mouse_capture
+        if app.thaum_mouse_capture
           if CAPTURED.include?(event.action)
             route_captured(app: app, event: event)
           else
@@ -152,17 +152,17 @@ module Thaum
       # on_mouse_leave unless it already has since the pointer left it. With
       # swallow, the rest of the gesture's :drag and :release go nowhere.
       def cancel_capture(app:, swallow:)
-        captor = app.mouse_capture or return
+        captor = app.thaum_mouse_capture or return
 
-        app.mouse_capture = swallow ? SWALLOW : nil
-        notify_mouse_leave(app: app, target: nil) if captor.is_a?(Sigil) && app.mouse_target.equal?(captor)
+        app.thaum_mouse_capture = swallow ? SWALLOW : nil
+        notify_mouse_leave(app: app, target: nil) if captor.is_a?(Sigil) && app.thaum_mouse_target.equal?(captor)
       end
 
       # Lifecycle hook: a captor leaving the tree is forgotten, not notified
       # (reset_pointer_state covers it), and the rest of its drag goes nowhere.
       def forget_captor(sigil)
         app = sigil.thaum_app
-        app.mouse_capture = SWALLOW if app&.mouse_capture.equal?(sigil)
+        app.thaum_mouse_capture = SWALLOW if app&.thaum_mouse_capture.equal?(sigil)
       end
 
       # A :drag or :release of a captured press. Coordinates are relative to
@@ -171,10 +171,10 @@ module Thaum
       # leave (Button's press) stays dropped, but no other Sigil becomes the
       # mouse target until the release.
       def route_captured(app:, event:)
-        captor = app.mouse_capture
+        captor = app.thaum_mouse_capture
         # Cleared first, so a release handler that opens a modal or presses
         # anything sees no capture to cancel.
-        app.mouse_capture = nil if event.action == :release
+        app.thaum_mouse_capture = nil if event.action == :release
         return if captor.equal?(SWALLOW)
         return deliver(app: app, target: app, event: event) if captor.equal?(app)
 
@@ -184,7 +184,7 @@ module Thaum
         notify_mouse_leave(app: app, target: inside ? captor : nil)
         # The leave handler may have hidden the captor, covered it with a
         # modal, or cancelled the capture.
-        held = event.action == :release || app.mouse_capture.equal?(captor)
+        held = event.action == :release || app.thaum_mouse_capture.equal?(captor)
         return swallow_rest(app: app, captor: captor) unless held && owns_pointer?(app: app, sigil: captor)
 
         deliver(app: app, target: captor, event: event)
@@ -193,7 +193,7 @@ module Thaum
       # The captor can't take the rest of its drag any more. forget_captor
       # and the modal code normally got here first; this is the backstop.
       def swallow_rest(app:, captor:)
-        app.mouse_capture = SWALLOW if app.mouse_capture.equal?(captor)
+        app.thaum_mouse_capture = SWALLOW if app.thaum_mouse_capture.equal?(captor)
       end
 
       # Still laid out in this App. A cheap check, not a tree walk: anything
@@ -205,7 +205,7 @@ module Thaum
 
       # Attached, and not under a modal it isn't.
       def owns_pointer?(app:, sigil:)
-        modal = app.modal_sigil
+        modal = app.thaum_modal_sigil
         attached?(app: app, sigil: sigil) && (modal.nil? || modal.equal?(sigil))
       end
 
@@ -215,7 +215,7 @@ module Thaum
         x = event.abs_x
         y = event.abs_y
         if modal
-          rect = app.modal_rect
+          rect = app.thaum_modal_rect
           deliver(app: app, target: modal, event: event) if rect && HitTest.point_in_rect?(x: x, y: y, rect: rect)
         else
           deliver(app: app, target: HitTest.hit(app: app, abs_x: x, abs_y: y) || app, event: event)
@@ -223,7 +223,7 @@ module Thaum
       end
 
       def route_modal_mouse(app:, modal:, event:)
-        rect = app.modal_rect
+        rect = app.thaum_modal_rect
         inside = rect && HitTest.point_in_rect?(x: event.abs_x, y: event.abs_y, rect: rect)
         # Outside the rect the event is eaten, but the modal has still lost
         # the pointer — a press dragged out must not survive to a later
@@ -236,7 +236,7 @@ module Thaum
       end
 
       def capture_press(app:, event:, captor:)
-        app.mouse_capture = captor if event.action == :press
+        app.thaum_mouse_capture = captor if event.action == :press
       end
 
       # On a Sigil, with x/y relative to its rect; on the App, as is.
@@ -256,10 +256,10 @@ module Thaum
       # previous target when the pointer moves on: the next mouse event that
       # hits a different Sigil (or none) calls the old one's on_mouse_leave.
       def notify_mouse_leave(app:, target:)
-        previous = app.mouse_target
+        previous = app.thaum_mouse_target
         return if previous.equal?(target)
 
-        app.mouse_target = target
+        app.thaum_mouse_target = target
         return unless previous.is_a?(Sigil) && mounted?(app: app, sigil: previous)
 
         Thaum.safe_invoke("#{previous.class}#on_mouse_leave") { previous.on_mouse_leave }
@@ -267,10 +267,10 @@ module Thaum
 
       # The remembered target may have been repartitioned out (or its modal
       # hidden) since the last mouse event; both detach it (thaum_app and
-      # handler_parent cleared), so it is forgotten rather than notified.
+      # thaum_handler_parent cleared), so it is forgotten rather than notified.
       # Walks only when the target changes, not per event.
       def mounted?(app:, sigil:)
-        return true if sigil.equal?(app.modal_sigil)
+        return true if sigil.equal?(app.thaum_modal_sigil)
 
         Tree.walk(app) { |node| return true if node.equal?(sigil) }
         false
@@ -292,11 +292,11 @@ module Thaum
         tick_node(modal, event, label: modal.class) if modal
       end
 
-      # advance_timers needs no safe_invoke — Timer wraps each callback
+      # thaum_advance_timers needs no safe_invoke — Timer wraps each callback
       # itself, so only a framework bug could raise here and that should not
       # be swallowed.
       def tick_node(node, event, label:)
-        node.advance_timers(event.delta)
+        node.thaum_advance_timers(event.delta)
         Thaum.safe_invoke("#{label}#on_tick") { node.on_tick(event) }
       end
 
@@ -315,7 +315,7 @@ module Thaum
         # A leave handler that repartitioned the hit Sigil away leaves nothing
         # to deliver to.
         gone = hit && !attached?(app: app, sigil: hit)
-        capture_press(app: app, event: event, captor: app.modal_sigil || gone ? SWALLOW : hit || app)
+        capture_press(app: app, event: event, captor: app.thaum_modal_sigil || gone ? SWALLOW : hit || app)
         deliver(app: app, target: hit || app, event: event) unless gone
       end
     end

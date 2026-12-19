@@ -25,7 +25,7 @@ module Thaum
         node.thaum_mounted = false
         Thaum.safe_invoke("#{node.class}#on_unmount") { node.on_unmount }
       end
-      node.cancel_timers
+      node.thaum_cancel_timers
       return unless node.is_a?(Sigil)
 
       Runtime::Dispatch.forget_captor(node)
@@ -41,7 +41,7 @@ module Thaum
       unmount(node)
       node.thaum_mounted  = false
       node.thaum_app      = nil
-      node.handler_parent = nil
+      node.thaum_handler_parent = nil
     end
   end
 end

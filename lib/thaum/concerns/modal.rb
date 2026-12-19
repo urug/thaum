@@ -29,11 +29,11 @@ module Thaum
         @modal_centered   = centered
         @modal_decl_w     = width
         @modal_decl_h     = height
-        sigil.thaum_app      = self
-        sigil.handler_parent = self
+        sigil.thaum_app            = self
+        sigil.thaum_handler_parent = self
         sigil.rect = rect
 
-        mount_node(sigil)
+        thaum_mount_node(sigil)
         Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus }
 
         request_render
@@ -47,7 +47,7 @@ module Thaum
         # Only the modal can hold a capture now. It is torn down below
         # (unmount resets its pointer state), so it hears no leave, and
         # whatever is left of its drag goes nowhere.
-        self.mouse_capture = Runtime::Dispatch::SWALLOW if mouse_capture
+        self.thaum_mouse_capture = Runtime::Dispatch::SWALLOW if thaum_mouse_capture
         # Cleared before any callback: on_blur and on_unmount may call
         # hide_modal (now a no-op) or show the next modal.
         clear_modal_state
@@ -69,7 +69,7 @@ module Thaum
       # Framework-internal: the run loop's initial focus when App#on_mount
       # opened a modal. Saved (without on_focus) for hide_modal to restore,
       # unless a focus was already saved.
-      def seed_focus_under_modal(sigil)
+      def thaum_seed_focus_under_modal(sigil)
         return if @previous_focus
 
         @previous_focus = sigil
@@ -78,7 +78,7 @@ module Thaum
       # Called by the framework on ResizeEvent after the layout repartitions.
       # Re-centers a default-centered modal on the new terminal dimensions.
       # Modals with explicit x/y stay put.
-      def recompute_modal_rect
+      def thaum_recompute_modal_rect
         return unless @modal_sigil && @modal_centered
 
         @modal_rect = compute_modal_rect(width: @modal_decl_w, height: @modal_decl_h, x: nil, y: nil)
@@ -130,7 +130,7 @@ module Thaum
 
       # Compute the modal's terminal-absolute rect from declared size + optional
       # x/y. When x/y are nil, centers on the App's current rect (set by
-      # run_partition to the terminal's dimensions). Overflow is allowed —
+      # thaum_run_partition to the terminal's dimensions). Overflow is allowed —
       # the Buffer drops out-of-bounds cells at paint time.
       def compute_modal_rect(width:, height:, x:, y:)
         app_rect = @screen_rect || @rect || Rect.new(x: 0, y: 0, width: 0, height: 0)

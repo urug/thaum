@@ -26,7 +26,7 @@ module Thaum
 
       # Framework-internal: called right after `sigil` mounts. Fires the
       # on_focus that focus deferred, if the Sigil is still focused.
-      def focus_after_mount(sigil)
+      def thaum_focus_after_mount(sigil)
         return unless @focus_awaiting_mount.equal?(sigil)
 
         @focus_awaiting_mount = nil
@@ -36,7 +36,7 @@ module Thaum
       def focus_next
         return if @modal_sigil
 
-        leaves = effective_focus_order
+        leaves = thaum_effective_focus_order
         return if leaves.empty?
 
         idx = @focused_sigil ? (leaves.index(@focused_sigil) || -1) : -1
@@ -46,7 +46,7 @@ module Thaum
       def focus_prev
         return if @modal_sigil
 
-        leaves = effective_focus_order
+        leaves = thaum_effective_focus_order
         return if leaves.empty?
 
         idx = @focused_sigil ? (leaves.index(@focused_sigil) || 0) : 0
@@ -65,7 +65,7 @@ module Thaum
       #
       # Step 1, before the removed Sigils unmount: if the focused Sigil was
       # removed, blur it and return it (nil otherwise).
-      def release_focus(removed:)
+      def thaum_release_focus(removed:)
         lost = @focused_sigil
         return unless lost && removed.include?(lost)
 
@@ -76,15 +76,15 @@ module Thaum
       end
 
       # Step 2, after the new Sigils mount: focus the next surviving Sigil
-      # after `lost` in `order_before` (the effective_focus_order captured
+      # after `lost` in `order_before` (the thaum_effective_focus_order captured
       # before repartition), wrapping; else, when every Sigil was rebuilt
       # into the same structure (a resize of an app that builds Sigils in
       # `partition`), the Sigil in lost's slot; else the first focusable in
       # the new order; else nothing. A node in the tree that answers
-      # claim_focus(lost) with a Sigil (a Codex whose page was turned) wins
+      # thaum_claim_focus(lost) with a Sigil (a Codex whose page was turned) wins
       # over all of these. While a modal is up, the saved focus it will
       # restore is repaired the same way, without callbacks.
-      def refocus(lost:, removed:, order_before:)
+      def thaum_refocus(lost:, removed:, order_before:)
         if @previous_focus && removed.include?(@previous_focus)
           @previous_focus = claimed_focus(@previous_focus) ||
                             focus_successor(lost: @previous_focus, removed:, order_before:)
@@ -107,9 +107,9 @@ module Thaum
       # `lost`; nil when none does.
       def claimed_focus(lost)
         Tree.walk(self) do |node|
-          next unless node.respond_to?(:claim_focus)
+          next unless node.respond_to?(:thaum_claim_focus)
 
-          claimed = node.claim_focus(lost)
+          claimed = node.thaum_claim_focus(lost)
           return claimed if claimed
         end
         nil
@@ -120,13 +120,13 @@ module Thaum
         rotated = order_before.rotate(idx + 1)
         rotated.find { |s| !removed.include?(s) && focusable_and_mounted?(s) } ||
           same_slot(lost:, order_before:) ||
-          effective_focus_order.find { |s| focusable_and_mounted?(s) }
+          thaum_effective_focus_order.find { |s| focusable_and_mounted?(s) }
       end
 
       # The Sigil at lost's position in the new focus order, when the new
       # order has the same shape (same classes, same order) as the old one.
       def same_slot(lost:, order_before:)
-        now = effective_focus_order
+        now = thaum_effective_focus_order
         return unless now.map(&:class) == order_before.map(&:class)
 
         candidate = now[order_before.index(lost) || now.size]

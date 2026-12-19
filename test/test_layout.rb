@@ -80,7 +80,7 @@ class TestLayout < Minitest::Test
   def test_horizontal_assigns_widths
     app  = HorizApp.new
     rect = Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24)
-    app.run_partition(rect: rect)
+    app.thaum_run_partition(rect: rect)
 
     assert_equal 30, app.left.rect.width
     assert_equal 50, app.right.rect.width
@@ -89,7 +89,7 @@ class TestLayout < Minitest::Test
   def test_horizontal_assigns_x_positions
     app  = HorizApp.new
     rect = Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24)
-    app.run_partition(rect: rect)
+    app.thaum_run_partition(rect: rect)
 
     assert_equal 0,  app.left.rect.x
     assert_equal 30, app.right.rect.x
@@ -98,7 +98,7 @@ class TestLayout < Minitest::Test
   def test_horizontal_full_height_passed_through
     app  = HorizApp.new
     rect = Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24)
-    app.run_partition(rect: rect)
+    app.thaum_run_partition(rect: rect)
 
     assert_equal 24, app.left.rect.height
     assert_equal 24, app.right.rect.height
@@ -107,7 +107,7 @@ class TestLayout < Minitest::Test
   def test_vertical_assigns_heights
     app  = VertApp.new
     rect = Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24)
-    app.run_partition(rect: rect)
+    app.thaum_run_partition(rect: rect)
 
     assert_equal 1,  app.top.rect.height
     assert_equal 22, app.middle.rect.height
@@ -117,7 +117,7 @@ class TestLayout < Minitest::Test
   def test_vertical_assigns_y_positions
     app  = VertApp.new
     rect = Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24)
-    app.run_partition(rect: rect)
+    app.thaum_run_partition(rect: rect)
 
     assert_equal 0,  app.top.rect.y
     assert_equal 1,  app.middle.rect.y
@@ -127,17 +127,17 @@ class TestLayout < Minitest::Test
   def test_leaf_sigils_collected_in_order
     app  = HorizApp.new
     rect = Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24)
-    app.run_partition(rect: rect)
+    app.thaum_run_partition(rect: rect)
 
-    assert_equal [app.left, app.right], app.leaf_sigils
+    assert_equal [app.left, app.right], app.thaum_leaf_sigils
   end
 
   def test_nested_layout_via_helper_method
     app  = NestedApp.new
     rect = Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24)
-    app.run_partition(rect: rect)
+    app.thaum_run_partition(rect: rect)
 
-    assert_equal [app.sidebar, app.main, app.status], app.leaf_sigils
+    assert_equal [app.sidebar, app.main, app.status], app.thaum_leaf_sigils
     assert_equal 20, app.sidebar.rect.width
     assert_equal 60, app.main.rect.width
     assert_equal 1,  app.status.rect.height
@@ -164,7 +164,7 @@ class TestLayout < Minitest::Test
 
     app  = klass.new
     rect = Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24)
-    app.run_partition(rect: rect)
+    app.thaum_run_partition(rect: rect)
 
     assert_equal 20, app.a.rect.width
     assert_equal 60, app.b.rect.width
@@ -184,7 +184,7 @@ class TestLayout < Minitest::Test
     end
 
     err = assert_raises(Thaum::LayoutError) do
-      klass.new.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+      klass.new.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
     end
     assert_match(/height:/, err.message)
     assert_match(/horizontal/, err.message)
@@ -204,7 +204,7 @@ class TestLayout < Minitest::Test
     end
 
     err = assert_raises(Thaum::LayoutError) do
-      klass.new.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+      klass.new.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
     end
     assert_match(/width:/, err.message)
     assert_match(/vertical/, err.message)

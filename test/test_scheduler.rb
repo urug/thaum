@@ -274,7 +274,7 @@ class TestSchedulingConcern < Minitest::Test
     fired = false
     widget = Widget.new
     widget.after(0.5) { fired = true }
-    widget.advance_timers(0.5)
+    widget.thaum_advance_timers(0.5)
 
     assert fired
   end
@@ -283,7 +283,7 @@ class TestSchedulingConcern < Minitest::Test
     fired = false
     box = Box.new
     box.every(0.5) { fired = true }
-    box.advance_timers(0.5)
+    box.thaum_advance_timers(0.5)
 
     assert fired
   end
@@ -292,7 +292,7 @@ class TestSchedulingConcern < Minitest::Test
     fired = false
     shell = Shell.new
     shell.after(0.5) { fired = true }
-    shell.advance_timers(0.5)
+    shell.thaum_advance_timers(0.5)
 
     assert fired
   end
@@ -308,7 +308,7 @@ class TestSchedulingConcern < Minitest::Test
   end
 
   def test_advance_timers_without_any_scheduled_is_a_no_op
-    assert_nil Widget.new.advance_timers(1.0)
+    assert_nil Widget.new.thaum_advance_timers(1.0)
   end
 
   def test_after_returns_the_timer

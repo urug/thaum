@@ -39,8 +39,8 @@ class TestTick < Minitest::Test
 
   def setup
     @app = TickingApp.new
-    @app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
-    @app.wire_sigils
+    @app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    @app.thaum_wire_sigils
   end
 
   def test_tick_event_has_time_and_delta
@@ -69,15 +69,15 @@ class TestTick < Minitest::Test
   end
 
   def test_tick_does_not_set_dirty_by_default
-    refute @app.dirty?
+    refute @app.thaum_dirty?
     Thaum::Runtime::Dispatch.from_queue(app: @app, event: Thaum::TickEvent.new(time: 1.0, delta: 0.1))
-    refute @app.dirty?, "tick alone should not request render"
+    refute @app.thaum_dirty?, "tick alone should not request render"
   end
 
   def test_tick_handler_can_request_render
     @app.define_singleton_method(:on_tick) { |_e| request_render }
     Thaum::Runtime::Dispatch.from_queue(app: @app, event: Thaum::TickEvent.new(time: 1.0, delta: 0.1))
-    assert @app.dirty?
+    assert @app.thaum_dirty?
   end
 
   # --- scheduler advancement ---
@@ -137,8 +137,8 @@ class TestTick < Minitest::Test
     @app.define_singleton_method(:partition) do
       horizontal { region(width: :fill) { replacement } }
     end
-    @app.run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
-    @app.wire_sigils
+    @app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    @app.thaum_wire_sigils
     dispatch_tick(0.1)
 
     assert_equal 1, fires, "a sigil removed from the tree stops being ticked"

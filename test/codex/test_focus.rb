@@ -128,7 +128,7 @@ class TestCodexFocus < Minitest::Test
       a.show_second = false
       a.repartition
 
-      assert_nil c.claim_focus(a.second)
+      assert_nil c.thaum_claim_focus(a.second)
       # App rule: the next surviving Sigil after a2, wrapping, is the chrome.
       assert_same h.app.chrome, h.focused
     end

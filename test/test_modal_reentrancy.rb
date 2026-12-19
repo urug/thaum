@@ -79,7 +79,7 @@ class TestModalReentrancy < Minitest::Test
       h.key(:escape)
 
       assert_equal [%i[blur a], %i[unmount a], %i[focus base]], app.log
-      assert_nil app.modal_sigil
+      assert_nil app.thaum_modal_sigil
       assert_same app.base, app.focused_sigil
       assert_detached a
     end
@@ -94,7 +94,7 @@ class TestModalReentrancy < Minitest::Test
       h.key(:escape)
 
       assert_equal [%i[blur a], %i[mount b], %i[focus b], %i[unmount a]], app.log
-      assert_same b, app.modal_sigil
+      assert_same b, app.thaum_modal_sigil
       assert_nil app.focused_sigil
       assert_detached a
 
@@ -113,9 +113,9 @@ class TestModalReentrancy < Minitest::Test
       h.key(:escape)
 
       assert_equal [%i[blur a], %i[focus a]], app.log
-      assert_same a, app.modal_sigil
+      assert_same a, app.thaum_modal_sigil
       assert_same app, a.thaum_app
-      assert_equal app.modal_rect, a.rect
+      assert_equal app.thaum_modal_rect, a.rect
     end
   end
 
@@ -172,7 +172,7 @@ class TestModalReentrancy < Minitest::Test
       app.show(b)
 
       assert_equal [%i[blur a], %i[unmount a], %i[mount b], %i[focus b]], app.log
-      assert_same b, app.modal_sigil
+      assert_same b, app.thaum_modal_sigil
       assert_nil app.focused_sigil
       assert_detached a
       assert_detached c
@@ -193,7 +193,7 @@ class TestModalReentrancy < Minitest::Test
       app.show(a)
 
       assert_equal [%i[blur base], %i[mount a], %i[focus a]], app.log
-      assert_same a, app.modal_sigil
+      assert_same a, app.thaum_modal_sigil
       assert_detached c
 
       h.key(:escape)
