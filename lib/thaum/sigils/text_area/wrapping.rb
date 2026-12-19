@@ -31,7 +31,12 @@ module Thaum
 
       def logical_position(index, x) = visual_rows.logical_position(index, x)
 
-      def lines_changed = @visual_rows = nil
+      # The text, width or mode changed. A press before the change points at
+      # other text, so it can't start a double-click either.
+      def lines_changed
+        @visual_rows = nil
+        forget_click
+      end
 
       def wrapping? = @wrap != :none
 

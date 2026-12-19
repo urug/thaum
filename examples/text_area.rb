@@ -8,11 +8,12 @@
 # Paste keeps its line breaks. Click to place the cursor. The wheel
 # scrolls the view; the next key scrolls back to the cursor.
 # Ctrl-W cycles soft wrap (none, char, word), shown in the status line.
-# Shift with a movement key, or a mouse drag, selects. Alt-C or Ctrl-Insert
-# copies the selection and Ctrl-X or Shift-Delete cuts it: TextArea emits
-# CopiedEvent, and this app sends the text to the system clipboard with
-# copy_to_clipboard (OSC 52; tmux needs `set -g set-clipboard on`) and
-# shows what was copied.
+# Ctrl/Alt-left/right move by word. Shift with a movement key, or a mouse
+# drag, selects; Ctrl-A selects all and a double-click selects a word.
+# Alt-C or Ctrl-Insert copies the selection and Ctrl-X or Shift-Delete cuts
+# it: TextArea emits CopiedEvent, and this app sends the text to the system
+# clipboard with copy_to_clipboard (OSC 52; tmux needs `set -g
+# set-clipboard on`) and shows what was copied.
 # Ctrl-S (or Alt-Enter) submits: the app records the note and clears the
 # field — TextArea itself never clears on submit.
 # Press esc to quit.
@@ -27,7 +28,8 @@ class NoteHint
 
   def render(canvas:, theme:)
     canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " ctrl-s submit   alt-c copy   ctrl-x cut   ctrl-w wrap   esc quits", fg: theme.info_fg)
+    canvas.text(content: " ctrl-s submit   ctrl-a all   alt-c copy   ctrl-x cut   ctrl-w wrap   esc quits",
+                fg: theme.info_fg)
   end
 end
 
