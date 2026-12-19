@@ -19,6 +19,8 @@ module Thaum
         return if @making_way_for_modal
 
         centered = x.nil? && y.nil?
+        # The pointer now belongs to the modal; a drag under it ends here.
+        Dispatch.cancel_capture(app: self, swallow: true)
         make_way_for_modal
 
         rect = compute_modal_rect(width: width, height: height, x: x, y: y)
@@ -43,6 +45,7 @@ module Thaum
         sigil = @modal_sigil
         return if sigil.nil? || @making_way_for_modal
 
+        Dispatch.cancel_capture(app: self, swallow: true)
         # Cleared before any callback: on_blur and on_unmount may call
         # hide_modal (now a no-op) or show the next modal.
         clear_modal_state

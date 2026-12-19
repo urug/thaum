@@ -353,9 +353,9 @@ class TestHarnessIntegration < Minitest::Test
     end
   end
 
-  # The :release of a dragged-away press is routed to whatever is under the
-  # cursor, so it never reaches the Button. Dispatch's on_mouse_leave clears
-  # the press on the first event that hits elsewhere.
+  # Pointer capture sends the Button the :drag and :release of its press
+  # wherever they happen, but on_mouse_leave still fires when the drag
+  # crosses out and clears the press, so a release elsewhere is no click.
   def test_press_then_drag_away_clears_the_stuck_press
     app = ShortButtonApp.new
 

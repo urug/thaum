@@ -1,0 +1,262 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "thaum/test"
+
+# The Sigil that gets a :press keeps the :drag and :release events that
+# follow it, wherever the pointer goes, until the release.
+class TestPointerCapture < Minitest::Test
+  class Probe
+    include Thaum::Sigil
+
+    attr_reader :log
+
+    def initialize(name, log)
+      @name = name
+      @log  = log
+    end
+
+    def on_mouse(event) = (@log << [@name, event.action, event.x, event.y])
+    def on_mouse_leave = (@log << [@name, :leave])
+  end
+
+  # Two 10x5 Sigils side by side, A at x 0..9 and B at x 10..19, on a
+  # 30-column screen, so x 20..29 hits nothing.
+  class PairApp
+    include Thaum::App
+
+    attr_reader :a, :b, :log
+    attr_accessor :show_b
+
+    def initialize
+      @log    = []
+      @a      = Probe.new(:a, @log)
+      @b      = Probe.new(:b, @log)
+      @show_b = true
+    end
+
+    def on_mouse(event) = (@log << [:app, event.action, event.x, event.y])
+
+    def partition
+      horizontal do
+        region(width: 10) { @a }
+        region(width: 10) { @b } if @show_b
+      end
+    end
+  end
+
+  def run_app(app = PairApp.new, &)
+    Thaum::Test::Harness.run(app, cols: 30, rows: 5) { |h| yield h, app }
+  end
+
+  def test_drag_and_release_stay_with_the_pressed_sigil
+    run_app do |h, app|
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+      h.mouse(action: :drag, button: :left, x: 12, y: 3)
+      h.mouse(action: :release, button: :left, x: 13, y: 3)
+
+      assert_equal [[:a, :press, 2, 1], %i[a leave], [:a, :drag, 12, 3], [:a, :release, 13, 3]], app.log
+    end
+  end
+
+  def test_captured_coordinates_can_be_negative_or_past_the_edges
+    run_app do |h, app|
+      h.mouse(action: :press, button: :left, x: 12, y: 1)
+      h.mouse(action: :drag, button: :left, x: 3, y: 4)
+      h.mouse(action: :drag, button: :left, x: 25, y: 0)
+
+      assert_includes app.log, [:b, :drag, -7, 4]
+      assert_includes app.log, [:b, :drag, 15, 0]
+    end
+  end
+
+  def test_release_ends_the_capture
+    run_app do |h, app|
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+      h.mouse(action: :release, button: :left, x: 2, y: 1)
+      app.log.clear
+      h.mouse(action: :drag, button: :right, x: 12, y: 1)
+
+      assert_equal [%i[a leave], [:b, :drag, 2, 1]], app.log
+      refute_predicate app.a, :mouse_captured?
+    end
+  end
+
+  def test_mouse_captured_is_true_between_press_and_release
+    run_app do |h, app|
+      refute_predicate app.a, :mouse_captured?
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+
+      assert_predicate app.a, :mouse_captured?
+      refute_predicate app.b, :mouse_captured?
+    end
+  end
+
+  def test_leave_fires_once_on_exit_and_again_after_reentry
+    run_app do |h, app|
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+      h.mouse(action: :drag, button: :left, x: 12, y: 1)
+      h.mouse(action: :drag, button: :left, x: 14, y: 1)
+      h.mouse(action: :drag, button: :left, x: 3, y: 1)
+      h.mouse(action: :drag, button: :left, x: 15, y: 1)
+
+      assert_equal 2, app.log.count(%i[a leave])
+      assert_empty(app.log.reject { |entry| entry.first == :a })
+    end
+  end
+
+  def test_release_outside_leaves_the_next_move_to_enter_normally
+    run_app do |h, app|
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+      h.mouse(action: :release, button: :left, x: 12, y: 1)
+      h.mouse(action: :move, x: 13, y: 1)
+
+      assert_equal [:b, :move, 3, 1], app.log.last
+      assert_equal 1, app.log.count(%i[a leave])
+    end
+  end
+
+  def test_press_on_nothing_captures_the_app
+    run_app do |h, app|
+      h.mouse(action: :press, button: :left, x: 25, y: 1)
+      h.mouse(action: :drag, button: :left, x: 2, y: 1)
+      h.mouse(action: :release, button: :left, x: 12, y: 2)
+
+      assert_equal [[:app, :press, 25, 1], [:app, :drag, 2, 1], [:app, :release, 12, 2]], app.log
+    end
+  end
+
+  def test_scroll_while_captured_goes_to_the_sigil_under_the_pointer
+    run_app do |h, app|
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+      h.mouse(action: :scroll, button: :wheel_down, x: 12, y: 1)
+      h.mouse(action: :drag, button: :left, x: 3, y: 1)
+
+      assert_equal [[:a, :press, 2, 1], [:b, :scroll, 2, 1], [:a, :drag, 3, 1]], app.log
+      assert_predicate app.a, :mouse_captured?
+    end
+  end
+
+  # A :move means no button is held (any-motion tracking), and a second
+  # :press means the first one's release went missing, e.g. it happened
+  # in another window.
+  def test_move_while_captured_means_the_release_was_lost
+    run_app do |h, app|
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+      h.mouse(action: :move, x: 12, y: 1)
+      h.mouse(action: :drag, button: :left, x: 13, y: 1)
+
+      assert_equal [[:a, :press, 2, 1], %i[a leave], [:b, :move, 2, 1], [:b, :drag, 3, 1]], app.log
+      refute_predicate app.a, :mouse_captured?
+    end
+  end
+
+  def test_press_while_captured_means_the_release_was_lost
+    run_app do |h, app|
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+      h.mouse(action: :press, button: :left, x: 12, y: 1)
+
+      assert_equal [[:a, :press, 2, 1], %i[a leave], [:b, :press, 2, 1]], app.log
+      assert_predicate app.b, :mouse_captured?
+    end
+  end
+
+  def test_lost_release_sends_no_second_leave
+    run_app do |h, app|
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+      h.mouse(action: :drag, button: :left, x: 12, y: 1)
+      h.mouse(action: :move, x: 13, y: 1)
+
+      assert_equal 1, app.log.count(%i[a leave])
+    end
+  end
+
+  def test_captor_repartitioned_away_swallows_the_rest_of_the_drag
+    run_app do |h, app|
+      h.mouse(action: :press, button: :left, x: 12, y: 1)
+      app.show_b = false
+      app.repartition
+      app.log.clear
+      h.mouse(action: :drag, button: :left, x: 2, y: 1)
+      h.mouse(action: :release, button: :left, x: 2, y: 1)
+
+      assert_empty app.log
+      refute_predicate app.b, :mouse_captured?
+      h.mouse(action: :move, x: 3, y: 1)
+
+      assert_equal [[:a, :move, 3, 1]], app.log
+    end
+  end
+
+  # Unmount reset the Sigil's pointer state, so a drag that resumes after
+  # it comes back would belong to a press it no longer knows about.
+  def test_captor_removed_and_readded_mid_drag_does_not_get_the_drag_back
+    run_app do |h, app|
+      h.mouse(action: :press, button: :left, x: 12, y: 1)
+      app.show_b = false
+      app.repartition
+      app.show_b = true
+      app.repartition
+      app.log.clear
+      h.mouse(action: :drag, button: :left, x: 13, y: 1)
+
+      assert_empty app.log
+      refute_predicate app.b, :mouse_captured?
+    end
+  end
+
+  def test_show_modal_mid_drag_cancels_and_swallows_the_rest
+    run_app do |h, app|
+      modal = Probe.new(:modal, app.log)
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 0, y: 0)
+
+      assert_equal %i[a leave], app.log.last
+      refute_predicate app.a, :mouse_captured?
+      app.log.clear
+      h.mouse(action: :drag, button: :left, x: 3, y: 1)
+      h.mouse(action: :release, button: :left, x: 3, y: 1)
+
+      assert_empty app.log
+    end
+  end
+
+  def test_modal_captures_and_sees_coordinates_outside_its_rect
+    run_app do |h, app|
+      modal = Probe.new(:modal, app.log)
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 10, y: 1)
+      h.mouse(action: :press, button: :left, x: 12, y: 2)
+      h.mouse(action: :drag, button: :left, x: 5, y: 4)
+      h.mouse(action: :release, button: :left, x: 5, y: 4)
+
+      assert_equal [[:modal, :press, 2, 1], %i[modal leave], [:modal, :drag, -5, 3], [:modal, :release, -5, 3]],
+                   app.log
+    end
+  end
+
+  def test_hide_modal_mid_drag_swallows_the_rest
+    run_app do |h, app|
+      modal = Probe.new(:modal, app.log)
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 10, y: 1)
+      h.mouse(action: :press, button: :left, x: 12, y: 2)
+      app.hide_modal
+      app.log.clear
+      h.mouse(action: :drag, button: :left, x: 2, y: 1)
+      h.mouse(action: :release, button: :left, x: 2, y: 1)
+
+      assert_empty app.log
+    end
+  end
+
+  def test_press_outside_a_modal_swallows_its_drag_into_the_modal
+    run_app do |h, app|
+      modal = Probe.new(:modal, app.log)
+      app.show_modal(sigil: modal, width: 10, height: 3, x: 10, y: 1)
+      h.mouse(action: :press, button: :left, x: 2, y: 0)
+      h.mouse(action: :drag, button: :left, x: 12, y: 2)
+      h.mouse(action: :release, button: :left, x: 12, y: 2)
+
+      assert_empty app.log
+    end
+  end
+end

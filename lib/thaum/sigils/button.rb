@@ -2,9 +2,10 @@
 
 module Thaum
   # Clickable, focusable label. Activates on Enter/Space when focused, or on
-  # a left click. Tracks hover and pressed state from mouse events, which
-  # arrive only while the cursor is inside its rect (the dispatcher
-  # hit-tests before calling on_mouse), and drops both on on_mouse_leave.
+  # a left click. Tracks hover and pressed state from mouse events, and
+  # drops both on on_mouse_leave. A press dragged off the button keeps
+  # sending it :drag and :release (pointer capture), with x/y outside its
+  # rect: those are neither hover nor a click.
   class Button
     include Sigil
 
@@ -33,10 +34,9 @@ module Thaum
       end
     end
 
-    # The cursor left this rect, possibly mid-press: the :release of a press
-    # dragged elsewhere is routed to whatever is now underneath, so it will
-    # never arrive here. Mouse silence is not a signal: a held, stationary
-    # press reports nothing until its release.
+    # The cursor left this rect, possibly mid-press. Dragging back in does
+    # not re-arm the press. Mouse silence is not a signal: a held,
+    # stationary press reports nothing until its release.
     def on_mouse_leave = clear_transient_state
 
     # A press held through an unmount (a hidden modal, a repartitioned-away
@@ -47,6 +47,8 @@ module Thaum
     # that hit-tests to it rather than bubbling the ones it ignores.
     def on_mouse(event)
       return if disabled?
+
+      return clear_transient_state unless inside?(event)
 
       case event.action
       when :move, :drag then set_state(hovered: true)
@@ -64,6 +66,12 @@ module Thaum
     private
 
     def press = set_state(hovered: true, pressed: true)
+
+    # Without a rect (never laid out) every event counts as inside.
+    def inside?(event)
+      r = rect or return true
+      event.x.between?(0, r.width - 1) && event.y.between?(0, r.height - 1)
+    end
 
     # Only a release that follows a press *on this button* activates it.
     def release

@@ -31,6 +31,11 @@ module Thaum
     # Dispatch can call on_mouse_leave when the pointer moves on.
     attr_accessor :mouse_target
 
+    # Who gets the :drag and :release events of the press in progress: the
+    # Sigil (or modal) it hit, the App when it hit nothing, or
+    # Dispatch::SWALLOW once the capture was cancelled; nil between presses.
+    attr_accessor :mouse_capture
+
     # --- Quit ---
 
     def quit = (@quit_requested = true)

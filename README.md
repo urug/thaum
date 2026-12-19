@@ -26,6 +26,7 @@ Features:
 - Themes (8 built-in palettes — Solarized, Gruvbox, Catppuccin, …)
 - Event dispatch: keys (including non-ASCII UTF-8 input), bracketed paste, mouse (press/release/drag/move/scroll), ticks, resize, suspend/resume
 - Hover support: an `on_mouse_leave` hook on every Sigil, called when the pointer moves onto another Sigil or empty space
+- Pointer capture: the Sigil that gets a mouse press keeps that press's drag and release events wherever the pointer goes, with coordinates relative to its own rect (`mouse_captured?` says whether it holds one)
 - Timers — `after(secs) { … }` / `every(secs) { … }` on any App, Sigil, or Octagram, cancelable and deterministic under test. A node's timers are cancelled when it unmounts, so schedule recurring ones in `on_mount`
 - Safe output — control characters in drawn content render as visible placeholders (`␛`, `␉`, `␊`), so untrusted text can't inject escape sequences
 - Focus with Tab/Shift-Tab cycling and overridable `focus_order`
@@ -181,6 +182,24 @@ end
 ```
 
 `Button` already does this.
+
+### Drags and pointer capture
+
+A mouse `:press` captures the pointer for the Sigil it hits (or the App, over
+empty space). Until the `:release`, that Sigil gets every `:drag` and the
+`:release`, wherever the pointer is. `event.x`/`event.y` stay relative to its rect,
+so they can be negative or past its width and height: check them before you
+treat a drag or release as "on" the Sigil. `on_mouse_leave` still fires when the
+pointer crosses out, and no other Sigil gets hover or leave until the release.
+`:move` and `:scroll` are routed by position as usual.
+
+A capture ends early, with `on_mouse_leave` if the Sigil hadn't had one, when a
+modal opens or closes or a `:move` or second `:press` shows that the
+release went missing (say it happened in another window). The rest of the drag
+then goes nowhere. A Sigil that leaves the tree mid-drag loses its capture too,
+but it doesn't get `on_mouse_leave`, because it is no longer mounted.
+`mouse_captured?` says whether a Sigil holds the capture now. `TextArea` uses it to
+keep scrolling a selection drag held above or below its edge.
 
 ## Colors and theme tokens
 

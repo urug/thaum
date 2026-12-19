@@ -177,6 +177,30 @@ class TestButtonWidget < Minitest::Test
     assert_predicate b, :hovered?
   end
 
+  # A captured drag keeps arriving after the pointer leaves the rect, with
+  # x/y outside it.
+  def test_drag_outside_the_rect_is_not_hover
+    b = button(label: "OK")
+    b.rect = Thaum::Rect.new(x: 0, y: 0, width: 10, height: 1)
+    b.on_mouse(mouse(action: :drag, x: 12, y: 0))
+
+    refute_predicate b, :hovered?
+    b.on_mouse(mouse(action: :drag, x: 4, y: -1))
+
+    refute_predicate b, :hovered?
+  end
+
+  def test_release_outside_the_rect_does_not_activate
+    b = button(label: "OK")
+    b.rect = Thaum::Rect.new(x: 0, y: 0, width: 10, height: 1)
+    b.on_mouse(mouse(action: :press, x: 2, y: 0))
+    b.on_mouse(mouse(action: :release, x: 12, y: 0))
+
+    assert_empty b.emitted
+    refute_predicate b, :pressed?
+    refute_predicate b, :hovered?
+  end
+
   def test_left_press_sets_pressed_and_hovered
     b = button(label: "OK")
     b.on_mouse(mouse(action: :press))

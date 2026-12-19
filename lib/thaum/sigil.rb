@@ -75,6 +75,13 @@ module Thaum
     # Usually triggered by a :move, so it too must request its own render.
     def on_mouse_leave; end
 
+    # True between a :press dispatched to this Sigil and its :release:
+    # until then its :drag and :release events come here wherever the
+    # pointer is, with x/y relative to this rect (possibly negative or past
+    # its edges). False once the capture is cancelled: a modal opened or
+    # closed, this Sigil left the tree, or the release went missing.
+    def mouse_captured? = @thaum_app&.mouse_capture.equal?(self) || false
+
     # Framework-internal: called on unmount, right after on_unmount and
     # cancel_timers, so pointer state (a held press, a hover) can't survive
     # to a remount even when on_unmount skips `super` or raises. Dispatch
