@@ -98,9 +98,26 @@ class TestThemes < Minitest::Test
       bar_bg: "#111111"
     )
 
-    assert_raises(ArgumentError) do
-      Thaum::Themes.send(:validate_theme!, :bad, bad)
+    err = assert_raises(ArgumentError) do
+      Thaum::Themes.send(:validate_theme!, name: :bad, theme: bad)
     end
+    assert_match(%r{theme bad contrast too low for fg/bg}, err.message)
+  end
+
+  # A Theme is a resolved palette: defaults are filled in once, at
+  # construction, and with changes only the members it names.
+  def test_with_keeps_members_that_defaulted_from_the_one_it_changes
+    t = Thaum::Theme.new(
+      bg: "#000000", fg: "#ffffff", accent: "#00aaff", border: "#333333",
+      dim: "#777777", selection: "#111111", selection_fg: "#ffffff",
+      pressed: "#090909", input_bg: "#090909", bar_bg: "#050505"
+    )
+    changed = t.with(fg: "#eeeeee", selection: "#222222", accent: "#ff8800", dim: "#666666")
+
+    assert_equal "#ffffff", changed.bar_fg
+    assert_equal "#111111", changed.hover
+    %i[success_fg warning_fg error_fg info_fg].each { |key| assert_equal "#00aaff", changed.public_send(key), key }
+    %i[muted_fg disabled_fg].each { |key| assert_equal "#777777", changed.public_send(key), key }
   end
 
   def test_selection_is_distinct_from_bg_at_256_colors

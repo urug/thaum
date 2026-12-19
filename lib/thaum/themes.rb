@@ -14,6 +14,12 @@ module Thaum
     # safe and legible. bar_fg, the text color on bar_bg (StatusBar,
     # inactive Tabs), comes last so positional callers keep their order;
     # built-in themes leave it at fg unless fg is too faint on bar_bg.
+    #
+    # A Theme is a resolved palette: the defaults are copied in here, once,
+    # and every member holds a color. #with changes only the members it
+    # names, so theme.with(fg: x) keeps the old bar_fg; pass bar_fg: too if
+    # it should follow. This keeps to_h, ==, inspect and pattern matching
+    # showing the colors a theme draws with.
     def initialize(
       bg:, fg:, accent:, border:, dim:,
       selection:, selection_fg:, pressed:,

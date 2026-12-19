@@ -233,6 +233,27 @@ def render(canvas:, theme:)
 end
 ```
 
+### Custom themes
+
+`Thaum::Theme.new` takes ten colors. The other members are optional, and each
+one you leave out is copied from another member when the theme is built:
+
+| Member | Copied from |
+| --- | --- |
+| `hover` | `selection` |
+| `success_fg`, `warning_fg`, `error_fg`, `info_fg` | `accent` |
+| `muted_fg`, `disabled_fg` | `dim` |
+| `bar_fg` | `fg` |
+
+The copy happens once. A `Theme` holds every member as a color, and `with`
+changes only the members you name, so `theme.with(fg: "#ffffff")` keeps the
+old `bar_fg`. When you change a member, also pass the ones that should follow it:
+
+```ruby
+theme = Thaum::Themes::NORD
+lighter = theme.with(fg: "#ffffff", bar_fg: "#ffffff")
+```
+
 ## Keeping a Sigil across partitions
 
 `partition` runs again on every resize, resume and `repartition`, and Thaum
