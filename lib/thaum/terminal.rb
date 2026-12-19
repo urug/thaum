@@ -22,6 +22,12 @@ module Thaum
                           "Add `set -g set-clipboard on` (or `set -g allow-passthrough on`) to tmux.conf"
     private_constant :TMUX_CLIPBOARD_HELP
 
+    # Cursor shown before leaving the alt screen.
+    TEARDOWN_SEQUENCES = [
+      Seq::ANY_MOTION_OFF, Seq::SGR_MOUSE_OFF, Seq::BRACKETED_PASTE_OFF, Seq::CURSOR_SHOW, Seq::ALT_SCREEN_OFF
+    ].freeze
+    private_constant :TEARDOWN_SEQUENCES
+
     # +tmux+ looks up a tmux option by name (see TMUX_SHOW_OPTION), or is
     # nil outside tmux.
     def initialize(input: $stdin, output: $stdout, tmux: ENV.key?("TMUX") ? TMUX_SHOW_OPTION : nil)
@@ -40,12 +46,19 @@ module Thaum
       write Seq::ANY_MOTION_ON
     end
 
+    # Undo setup. The tty leaves raw mode whatever happens to the escape
+    # writes, and a write that fails (the output closed under us) doesn't
+    # skip the ones after it. The first write failure is raised once
+    # everything has been tried, so the caller can log it.
     def teardown
-      write Seq::ANY_MOTION_OFF
-      write Seq::SGR_MOUSE_OFF
-      write Seq::BRACKETED_PASTE_OFF
-      write Seq::CURSOR_SHOW
-      write Seq::ALT_SCREEN_OFF
+      failure = nil
+      TEARDOWN_SEQUENCES.each do |seq|
+        write seq
+      rescue SystemCallError, IOError => e
+        failure ||= e
+      end
+      raise failure if failure
+    ensure
       stty_restore(@original_stty)
     end
 
