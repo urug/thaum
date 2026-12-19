@@ -36,6 +36,10 @@ module Thaum
 
     attr_accessor :rect, :thaum_app, :thaum_mounted
 
+    # The root of the tree this Sigil is laid out in (today always the App);
+    # nil before it is wired and once it leaves the tree.
+    attr_accessor :thaum_root
+
     # The innermost enclosing Octagram, or the App: where emit sends events.
     def thaum_handler_parent = @handler_parent
 

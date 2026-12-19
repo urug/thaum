@@ -79,18 +79,21 @@ module Thaum
     # Leaves and Octagrams get _handler_parent set to the innermost
     # enclosing Octagram (or the App when there is none). Plain Layout
     # nodes are transparent — their children inherit the outer parent.
-    def thaum_wire_handler_parents(handler_parent:, app:)
+    # Every node, plain Layouts included, gets `root` as its thaum_root.
+    def thaum_wire_handler_parents(handler_parent:, app:, root:)
       (@subtree_children || []).each do |child|
         case child
         when Sigil
           child.thaum_handler_parent = handler_parent
           child.thaum_app            = app
+          child.thaum_root           = root
         when Octagram
           child.thaum_handler_parent = handler_parent
           child.thaum_app            = app
-          child.thaum_wire_handler_parents(handler_parent: child, app: app)
+          child.thaum_root           = root
+          child.thaum_wire_handler_parents(handler_parent: child, app:, root:)
         else
-          child.thaum_wire_plain_layout(handler_parent:, app:) if child.respond_to?(:thaum_wire_plain_layout)
+          child.thaum_wire_plain_layout(handler_parent:, app:, root:) if child.respond_to?(:thaum_wire_plain_layout)
         end
       end
     end
@@ -132,7 +135,7 @@ module Thaum
 
       # Rewire handler parents across the (possibly restructured) subtree so
       # newly-added Octagrams and Sigils see the right chain BEFORE on_mount.
-      thaum_wire_handler_parents(handler_parent: thaum_child_handler_parent, app: app) if app
+      thaum_wire_handler_parents(handler_parent: thaum_child_handler_parent, app: app, root: thaum_root) if app
 
       # Fire on_mount for newly-added Octagrams, then Sigils; each then
       # receives the App's current context, if any.

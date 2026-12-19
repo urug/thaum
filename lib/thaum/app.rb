@@ -99,10 +99,13 @@ module Thaum
 
     def thaum_wire_sigils
       (@leaf_sigils || []).each { |s| s.thaum_app = self }
-      thaum_wire_handler_parents(handler_parent: self, app: self)
+      thaum_wire_handler_parents(handler_parent: self, app: self, root: self)
     end
 
     def thaum_app_ref = self
+
+    # The App is the root of its own tree.
+    def thaum_root = self
 
     # The run loop passes the terminal size on resize and resume. It is kept
     # even when partition raises and the previous layout (and @rect) stay,

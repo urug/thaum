@@ -30,6 +30,7 @@ module Thaum
         @modal_decl_w     = width
         @modal_decl_h     = height
         sigil.thaum_app            = self
+        sigil.thaum_root           = self
         sigil.thaum_handler_parent = self
         sigil.rect = rect
 

@@ -7,13 +7,19 @@ module Thaum
     # (@subtree_children). Layout#repartition uses them to diff a subtree
     # before and after re-partitioning and to resync the App afterwards.
     module TreeIndex
+      # The root of the tree this Layout is laid out in (today always the
+      # App); nil before it is wired and once it leaves the tree. The App
+      # is its own root.
+      attr_accessor :thaum_root
+
       # Wire a nested plain Layout: remember the App it is in (an Octagram
-      # uses thaum_app) and its enclosing dispatch scope (the innermost
-      # Octagram, or the App), then wire its children to that scope.
-      def thaum_wire_plain_layout(handler_parent:, app:)
+      # uses thaum_app), its root and its enclosing dispatch scope (the
+      # innermost Octagram, or the App), then wire its children to that scope.
+      def thaum_wire_plain_layout(handler_parent:, app:, root:)
         @thaum_layout_app   = app
         @thaum_layout_scope = handler_parent
-        thaum_wire_handler_parents(handler_parent:, app:)
+        @thaum_root         = root
+        thaum_wire_handler_parents(handler_parent:, app:, root:)
       end
 
       # The App this node repartitions under: itself, an Octagram's
