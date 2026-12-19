@@ -33,6 +33,30 @@ module Thaum
       GRAY_LEVELS = (8..238).step(10).to_a.freeze
       private_constant :CUBE_LEVELS, :GRAY_LEVELS
 
+      # A "#rrggbb" String.
+      def self.hex?(value) = value.is_a?(String) && HEX_COLOR_PATTERN.match?(value)
+
+      # WCAG contrast ratio between two "#rrggbb" colors, from 1.0 to 21.0.
+      def self.contrast_ratio(hex_a:, hex_b:)
+        l1 = relative_luminance(hex_a)
+        l2 = relative_luminance(hex_b)
+        hi = [l1, l2].max
+        lo = [l1, l2].min
+        (hi + 0.05) / (lo + 0.05)
+      end
+
+      def self.relative_luminance(hex)
+        r = hex[1, 2].to_i(16) / 255.0
+        g = hex[3, 2].to_i(16) / 255.0
+        b = hex[5, 2].to_i(16) / 255.0
+
+        # WCAG sRGB transform
+        rs = r <= 0.03928 ? (r / 12.92) : (((r + 0.055) / 1.055)**2.4)
+        gs = g <= 0.03928 ? (g / 12.92) : (((g + 0.055) / 1.055)**2.4)
+        bs = b <= 0.03928 ? (b / 12.92) : (((b + 0.055) / 1.055)**2.4)
+        (0.2126 * rs) + (0.7152 * gs) + (0.0722 * bs)
+      end
+
       def self.detect(env)
         return :none if no_color?(env)
 
@@ -98,7 +122,7 @@ module Thaum
       def self.ansi_name(color)
         return color if ANSI_16.key?(color)
         return ansi_name(color[1]) if color.is_a?(Array)
-        return unless color.is_a?(String) && color.match?(HEX_COLOR_PATTERN)
+        return unless hex?(color)
 
         r, g, b = hex_rgb(color)
         hex_to_ansi(r: r, g: g, b: b)
@@ -137,7 +161,8 @@ module Thaum
       end
 
       private_class_method :no_color?, :named_escape, :hex_escape, :hex_to_256, :hex_to_ansi, # rubocop:disable Naming/VariableNumber
-                           :hex_rgb, :ansi_name, :nearest_cube_entry, :nearest_gray_entry, :nearest_step
+                           :hex_rgb, :ansi_name, :nearest_cube_entry, :nearest_gray_entry, :nearest_step,
+                           :relative_luminance
     end
   end
 end

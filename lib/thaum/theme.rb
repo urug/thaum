@@ -54,16 +54,15 @@ module Thaum
 
     def self.raw_color?(value)
       case value
-      when String then hex?(value)
+      when String then Rendering::Color.hex?(value)
       when Array
         hex, fallback = value
-        value.size == 2 && hex?(hex) && (Rendering::Color::ANSI_16.key?(fallback) || fallback == :default)
+        value.size == 2 && Rendering::Color.hex?(hex) &&
+          (Rendering::Color::ANSI_16.key?(fallback) || fallback == :default)
       else false
       end
     end
-
-    def self.hex?(value) = value.is_a?(String) && Rendering::Color::HEX_COLOR_PATTERN.match?(value)
-    private_class_method :raw_color?, :hex?
+    private_class_method :raw_color?
 
     # The color a token names in this theme; anything else, unchanged.
     def resolve(color) = Theme.token?(color) ? public_send(color) : color

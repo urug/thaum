@@ -199,9 +199,9 @@ module Thaum
       CONTRAST_RULES.each do |fg_key, bg_key, min|
         fg = theme.public_send(fg_key)
         bg = theme.public_send(bg_key)
-        next unless hex_color?(fg) && hex_color?(bg)
+        next unless Rendering::Color.hex?(fg) && Rendering::Color.hex?(bg)
 
-        ratio = contrast_ratio(hex_a: fg, hex_b: bg)
+        ratio = Rendering::Color.contrast_ratio(hex_a: fg, hex_b: bg)
         next if ratio >= min
 
         raise ArgumentError,
@@ -211,31 +211,7 @@ module Thaum
       true
     end
 
-    def self.hex_color?(value)
-      value.is_a?(String) && /\A#[0-9a-fA-F]{6}\z/.match?(value)
-    end
-
-    def self.contrast_ratio(hex_a:, hex_b:)
-      l1 = relative_luminance(hex_a)
-      l2 = relative_luminance(hex_b)
-      hi = [l1, l2].max
-      lo = [l1, l2].min
-      (hi + 0.05) / (lo + 0.05)
-    end
-
-    def self.relative_luminance(hex)
-      r = hex[1, 2].to_i(16) / 255.0
-      g = hex[3, 2].to_i(16) / 255.0
-      b = hex[5, 2].to_i(16) / 255.0
-
-      # WCAG sRGB transform
-      rs = r <= 0.03928 ? (r / 12.92) : (((r + 0.055) / 1.055)**2.4)
-      gs = g <= 0.03928 ? (g / 12.92) : (((g + 0.055) / 1.055)**2.4)
-      bs = b <= 0.03928 ? (b / 12.92) : (((b + 0.055) / 1.055)**2.4)
-      (0.2126 * rs) + (0.7152 * gs) + (0.0722 * bs)
-    end
-
-    private_class_method :validate_theme!, :hex_color?, :contrast_ratio, :relative_luminance
+    private_class_method :validate_theme!
 
     validate_all!
   end
