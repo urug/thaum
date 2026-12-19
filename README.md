@@ -275,8 +275,8 @@ The block runs once per key in that node, and every later pass gets the same
 instance back. It doesn't run again, so change the Sigil afterwards through its
 writers (or `rerenders_on`), not by editing the block: `Select#items=`,
 `Table#rows=` and `ScrollView#rows=` swap in a new list and keep the cursor or
-scroll position within it. Without a block,
-`sigil(key)` only looks the instance up, so a handler can read
+scroll position within it. Without a block, `sigil(key)` only looks the
+instance up, so a handler can read
 `sigil(:name).value` without keeping its own instance variable. A key that
 hasn't been built yet raises `KeyError`. Keys are scoped to the
 node that calls `sigil`: the same key in two Octagrams gives two instances.
