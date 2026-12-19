@@ -15,6 +15,12 @@ module Thaum
   #   - Use {#emit} to push results back to the run loop as events.
   #   - Calling a promoted method outside a running Thaum app (no pool) raises
   #     {Thaum::Error}.
+  #   - A method made private or protected after it is defined
+  #     (`private def helper`, `private :helper`) raises NoMethodError when
+  #     called on the class, as an ordinary private method would.
+  #   - A method whose name `Class` already has as a public method (`name`,
+  #     `to_s`, `hash`, ...) is not promoted: Thaum warns, and the class keeps
+  #     its own.
   module Action
     class << self
       attr_accessor :queue, :pool
@@ -28,23 +34,54 @@ module Thaum
       Thaum::Action.queue&.push(event)
     end
 
+    # Helpers for the promoted class methods. They live here, not on the
+    # Action class, where a promoted method of the same name would shadow them.
+    module Promotion
+      # The class's own name (or #<Class:...> when anonymous), read through
+      # Module#to_s so the Action's methods can't intercept it.
+      def self.label(klass)
+        Module.instance_method(:to_s).bind_call(klass)
+      end
+
+      # `private def helper` makes helper private only after method_added has
+      # promoted it, so visibility is checked on each call.
+      def self.check_public(klass, name)
+        return if klass.public_method_defined?(name)
+
+        kind = if klass.private_method_defined?(name) then "private"
+               elsif klass.protected_method_defined?(name) then "protected"
+               else "undefined"
+               end
+        raise NoMethodError.new("#{kind} method '#{name}' called for class #{label(klass)}", name, receiver: klass)
+      end
+
+      def self.pool
+        Thaum::Action.pool or
+          raise Thaum::Error, "Thaum::Action method called outside a running Thaum app (no thread pool available)"
+      end
+
+      def self.warn_not_promoted(klass, name)
+        Thaum.warn_internal("#{label(klass)}##{name} is not run as an Action: Class##{name} already exists",
+                            level: :warn)
+      end
+    end
+    private_constant :Promotion
+
     module ClassMethods
       def method_added(name)
         super
         return if name == :initialize
         return unless public_method_defined?(name)
         return if singleton_class.method_defined?(name, false)
+        return Promotion.warn_not_promoted(self, name) if Class.method_defined?(name)
 
         define_singleton_method(name) do |*args, **kwargs|
-          pool = Thaum::Action.pool
-          unless pool
-            raise Thaum::Error,
-                  "Thaum::Action method called outside a running Thaum app (no thread pool available)"
-          end
-
+          Promotion.check_public(self, name)
+          pool = Promotion.pool
+          label = "#{Promotion.label(self)}##{name}"
           # Guarded inside the task: the pool itself discards exceptions.
           pool.post do
-            Thaum.safe_invoke("#{self}##{name}") { new.public_send(name, *args, **kwargs) }
+            Thaum.safe_invoke(label) { new.public_send(name, *args, **kwargs) }
           end
         end
       end

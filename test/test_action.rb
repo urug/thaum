@@ -39,6 +39,84 @@ class TestAction < Minitest::Test
     refute_respond_to Fetcher, :helper
   end
 
+  class InlinePrivate
+    include Thaum::Action
+
+    # Same as `private def helper`: the method is public when method_added
+    # sees it, and only then made private.
+    def helper(store) = store << :ran
+    private :helper
+
+    def guarded(store) = store << :ran
+    protected :guarded
+  end
+
+  def test_method_made_private_after_definition_raises_no_method_error_and_runs_nothing
+    seen = []
+    error = assert_raises(NoMethodError) { InlinePrivate.helper(seen) }
+
+    assert_match(/private method 'helper' called for class TestAction::InlinePrivate/, error.message)
+    assert_equal :helper, error.name
+    assert_empty seen
+  end
+
+  def test_method_made_protected_after_definition_raises_no_method_error_and_runs_nothing
+    seen = []
+    error = assert_raises(NoMethodError) { InlinePrivate.guarded(seen) }
+
+    assert_match(/protected method 'guarded' called for class TestAction::InlinePrivate/, error.message)
+    assert_empty seen
+  end
+
+  def test_method_named_like_a_class_method_is_not_promoted
+    posted = counting_pool
+    klass = nil
+    err = capture_io do
+      klass = Class.new do
+        include Thaum::Action
+
+        attr_reader :name
+
+        def hash = 1
+      end
+    end.last
+
+    assert_nil klass.name
+    assert_kind_of Integer, klass.hash
+    assert_empty posted
+    assert_match(/#name is not run as an Action: Class#name already exists/, err)
+    assert_match(/#hash is not run as an Action: Class#hash already exists/, err)
+  end
+
+  def test_public_to_s_does_not_flood_the_pool
+    posted = counting_pool
+    klass = nil
+    capture_io do
+      klass = Class.new do
+        include Thaum::Action
+
+        def to_s = "instance"
+      end
+    end
+
+    assert_match(/\A#<Class:/, klass.to_s)
+    assert_empty posted
+  end
+
+  class CustomLabel
+    include Thaum::Action
+
+    def self.to_s = "custom to_s"
+
+    def explode(message) = raise(message)
+  end
+
+  def test_failure_label_uses_the_module_name_not_its_to_s
+    err = capture_io { CustomLabel.explode("kaboom") }.last
+
+    assert_match(/unhandled exception in TestAction::CustomLabel#explode: RuntimeError: kaboom/, err)
+  end
+
   def test_initialize_does_not_become_class_method
     refute_respond_to Fetcher, :new_initialize
     # `initialize` is special — the framework must not generate a class method for it
@@ -124,6 +202,15 @@ class TestAction < Minitest::Test
   end
 
   private
+
+  # Install a pool that runs nothing and records each job posted to it.
+  def counting_pool
+    posted = []
+    pool = Object.new
+    pool.define_singleton_method(:post) { |&job| posted << job }
+    Thaum::Action.pool = pool
+    posted
+  end
 
   # Run the block against a real thread pool, as Thaum.run does, and wait for
   # the Actions it started.
