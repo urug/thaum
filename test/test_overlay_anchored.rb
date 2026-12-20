@@ -303,6 +303,46 @@ class TestOverlayAnchored < Minitest::Test
     end
   end
 
+  def test_an_overlay_whose_partition_raises_when_its_anchor_moves_stays_put_and_is_tried_once
+    app = AnchorApp.new
+    harness(app) do
+      overlay = Placed.new(app.log) { |c| below(app.anchor, width: 8, height: 3, &c) }
+      app.summon(overlay)
+      tries = 0
+      overlay.define_singleton_method(:partition) do
+        tries += 1
+        raise "no room"
+      end
+      app.ay = 5
+      app.repartition
+
+      assert_equal 1, tries
+      assert_equal rect(2, 4, 8, 3), overlay.content.rect
+      assert_equal [overlay], app.thaum_overlays
+    end
+  end
+
+  def test_an_overlay_whose_partition_raised_follows_its_anchor_again_once_it_lays_out
+    app = AnchorApp.new
+    harness(app) do
+      overlay = Placed.new(app.log) { |c| below(app.anchor, width: 8, height: 3, &c) }
+      app.summon(overlay)
+      broken = true
+      overlay.define_singleton_method(:partition) do
+        raise "no room" if broken
+
+        super()
+      end
+      app.ay = 5
+      app.repartition
+      broken = false
+      app.ay = 6
+      app.repartition
+
+      assert_equal rect(2, 7, 8, 3), overlay.content.rect
+    end
+  end
+
   def test_an_overlay_anchored_in_one_that_moves_moves_too
     app = AnchorApp.new
     harness(app) do

@@ -91,7 +91,9 @@ module Thaum
 
     # Framework-internal: the backdrops and anchors are recorded afresh by
     # each partition, and a partition that raises keeps the previous ones,
-    # as it keeps the previous layout.
+    # as it keeps the previous layout. It does take its anchors' current
+    # rects, so a move it failed to follow is not tried again until the
+    # anchor moves again.
     def thaum_run_partition(rect:, collector: nil)
       @thaum_backdrops_next = []
       @thaum_anchors_next = []
@@ -99,6 +101,9 @@ module Thaum
       @thaum_backdrops = @thaum_backdrops_next
       @thaum_anchors = @thaum_anchors_next
       result
+    rescue StandardError
+      @thaum_anchors = @thaum_anchors&.map { |node, _| [node, node.rect] }
+      raise
     ensure
       @thaum_backdrops_next = nil
       @thaum_anchors_next = nil
