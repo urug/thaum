@@ -258,6 +258,18 @@ class TestOverlayAnchored < Minitest::Test
     end
   end
 
+  # --- an anchor off the screen ---
+
+  def test_an_anchor_below_the_screen_puts_the_content_at_its_bottom_edge
+    app = AnchorApp.new
+    harness(app) do
+      anchor = rect(2, 12, 1, 1)
+      placed = place(app) { |c| below(anchor, width: 3, height: 2, &c) }
+
+      assert_equal rect(2, 8, 3, 2), placed
+    end
+  end
+
   # --- following the anchor ---
 
   def test_a_repartition_that_moves_the_anchor_places_the_overlay_again

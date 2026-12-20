@@ -201,8 +201,11 @@ module Thaum
     # Where the block starts off the anchor's edge, and its cut size: after
     # the anchor (from finish) or before it (ending at start), between low
     # and high. The preferred side unless it lacks room the other has more
-    # of.
+    # of. An anchor that starts past the far edge counts as at it, so the
+    # block goes before it, on screen; one before the near edge is pulled
+    # on screen by the layout.
     def thaum_anchored_side(start, finish, low, high, size, after:)
+      start = [start, high].min
       room_after  = high - finish
       room_before = start - low
       own, other = after ? [room_after, room_before] : [room_before, room_after]
