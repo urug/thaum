@@ -386,4 +386,41 @@ class TestMultiSelectWidget < Minitest::Test
     assert_equal [], m.checked
     assert_equal events, emitted, "unhandled mouse events bubble"
   end
+
+  # --- Scroll position ---
+
+  def rows_shown = (0...4).map { buffer.row_text(y: _1).strip[4..] }
+
+  def test_a_click_does_not_move_the_view
+    s = Thaum::MultiSelect.new(items: (0..9).map(&:to_s), cursor: 9) # rows 6..9 visible
+    s.render(canvas: canvas, theme: theme)
+    s.on_mouse(mouse(x: 0, y: 0))
+    s.render(canvas: canvas, theme: theme)
+    assert_equal 6, s.cursor
+    assert_equal %w[6 7 8 9], rows_shown
+  end
+
+  def test_moving_up_inside_the_view_does_not_scroll
+    s = Thaum::MultiSelect.new(items: (0..9).map(&:to_s), cursor: 9)
+    s.render(canvas: canvas, theme: theme)
+    2.times { s.on_key(key(:up)) }
+    s.render(canvas: canvas, theme: theme)
+    assert_equal %w[6 7 8 9], rows_shown
+  end
+
+  def test_moving_above_the_view_scrolls_it_up_to_the_cursor
+    s = Thaum::MultiSelect.new(items: (0..9).map(&:to_s), cursor: 9)
+    s.render(canvas: canvas, theme: theme)
+    4.times { s.on_key(key(:up)) }
+    s.render(canvas: canvas, theme: theme)
+    assert_equal %w[5 6 7 8], rows_shown
+  end
+
+  def test_a_shrunk_list_pulls_the_view_back_to_fill_the_rect
+    s = Thaum::MultiSelect.new(items: (0..9).map(&:to_s), cursor: 9)
+    s.render(canvas: canvas, theme: theme)
+    s.items = (0..4).map(&:to_s)
+    s.render(canvas: canvas, theme: theme)
+    assert_equal %w[1 2 3 4], rows_shown
+  end
 end

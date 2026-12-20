@@ -95,10 +95,17 @@ module Thaum
       settle_marks
     end
 
+    # The first item to draw: where it was last time, moved only as far as
+    # it takes to show the cursor, so a click never scrolls the row it hit
+    # out from under the pointer. Never past the point where the last item
+    # sits on the bottom row, so a shrunk list fills the rect again.
     def scroll_offset(height)
-      return 0 if cursor < height
+      return 0 if height <= 0
 
-      cursor - height + 1
+      top = scroll_top
+      top = cursor if cursor < top
+      top = cursor - height + 1 if cursor >= top + height
+      top.clamp(0, [items.length - height, 0].max)
     end
 
     def draw_row(row:, index:, theme:)
