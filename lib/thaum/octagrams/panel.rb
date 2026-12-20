@@ -113,17 +113,22 @@ module Thaum
       draw_title(canvas: canvas, theme: theme, lit: lit)
     end
 
-    # The other Panels in this Panel's App whose rect touches its +side+
+    # The other Panels in this Panel's tree (the App's, or an overlay's;
+    # never across them) whose rect touches its +side+
     # and shares some of its length, joined or not. Read from the live
     # tree, so a Panel that repartition removed never counts; [] before
     # this Panel has an App and a rect.
     def abutting(side)
       return [] if @thaum_app.nil? || @rect.nil?
 
-      @thaum_app.thaum_collect_octagrams.select do |other|
+      tree_panels.select do |other|
         other.is_a?(Panel) && !other.equal?(self) && !other.rect.nil? && abuts?(other.rect, side)
       end
     end
+
+    # Every Octagram in this Panel's tree: its root's, the App's when it has
+    # none of its own.
+    def tree_panels = (thaum_root || @thaum_app).thaum_collect_octagrams
 
     # The abutting Panels that join back across +side+: the ones whose
     # lines this Panel's seam on that side meets.

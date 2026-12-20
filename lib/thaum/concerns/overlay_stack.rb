@@ -59,6 +59,8 @@ module Thaum
         overlay.thaum_app            = self
         overlay.thaum_handler_parent = opener
         overlay.thaum_run_partition(rect: thaum_screen_rect)
+        # An invalid focus_order raises here, before anything has changed.
+        overlay.thaum_validate_focus_order_tree
         # A press held below is over: the rest of its gesture goes nowhere.
         Runtime::Dispatch.cancel_capture(app: self, swallow: true)
         takes_focus = Thaum.safe_invoke("#{overlay.class}#focusable?") { overlay.focusable? }
@@ -66,6 +68,7 @@ module Thaum
         (@thaum_overlays ||= []) << overlay
         thaum_focus_layers << overlay if takes_focus
         overlay.thaum_wire_handler_parents(handler_parent: overlay, app: self, root: overlay)
+        Panel::JoinCheck.validate(overlay)
 
         nodes = [overlay]
         Tree.walk(overlay) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }

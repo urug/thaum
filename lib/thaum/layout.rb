@@ -109,17 +109,18 @@ module Thaum
       # outside this subtree as removed.
       old_leaves    = @subtree_leaves || []
       old_octagrams = thaum_collect_octagrams
+      # The App serializes every repartition and delivers context; the root
+      # (the App, or the overlay this subtree is in) owns the leaf index,
+      # decides what is still in the tree, and is what focus repair and the
+      # checks below run over.
+      root = thaum_root || app
       # Focus repair needs the pre-change order to find a removed Sigil's neighbor.
-      order_before  = app ? app.thaum_effective_focus_order : []
+      order_before  = app ? root.thaum_effective_focus_order : []
 
       new_leaves    = thaum_partition_or_restore(rect)
       return false unless new_leaves
 
       new_octagrams = thaum_collect_octagrams
-      # The App serializes every repartition and delivers context; the root
-      # (the App, or the overlay this subtree is in) owns the leaf index
-      # and decides what is still in the tree.
-      root = thaum_root || app
       # Splice the new subtree into the root's leaf list (focus, hit-testing
       # and ancestors' focus_order validation read it).
       root.thaum_reindex_leaves if root && !root.equal?(self)
@@ -150,12 +151,14 @@ module Thaum
         added.each { |node| Lifecycle.mount(node) }
       end
 
-      Thaum.safe_invoke("App#thaum_refocus") { app&.thaum_refocus(lost:, removed: removed_leaves, order_before:) }
+      Thaum.safe_invoke("App#thaum_refocus") do
+        app&.thaum_refocus(lost:, removed: removed_leaves, order_before:, root:)
+      end
 
-      # Re-validate focus_order after structural change, from the App when
+      # Re-validate focus_order after structural change, from the root when
       # known: an ancestor's focus_order covers this subtree too.
-      (app || self).thaum_validate_focus_order_tree
-      Panel::JoinCheck.validate(app || self)
+      (root || self).thaum_validate_focus_order_tree
+      Panel::JoinCheck.validate(root || self)
       true
     end
 
