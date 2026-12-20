@@ -98,6 +98,20 @@ class TestOverlayRootChecks < Minitest::Test
     assert_raises(Thaum::FocusOrderError) { harness(app) { nil } }
   end
 
+  def test_an_invalid_focus_order_raises_out_of_startup_after_an_overlay_that_opened
+    x = Field.new(:x)
+    bad = HostOverlay.new(&rows_of(x, Field.new(:y)))
+    bad.order = -> { [x] }
+    good = HostOverlay.new(&rows_of(Field.new(:g)))
+    app = Host.new(&rows_of(Field.new(:a)))
+    app.define_singleton_method(:on_mount) do
+      summon(good)
+      summon(bad)
+    end
+
+    assert_raises(Thaum::FocusOrderError) { harness(app) { nil } }
+  end
+
   def test_summoning_an_overlay_whose_focus_order_is_invalid_raises_and_opens_nothing
     app = Host.new(&rows_of(a = Field.new(:a)))
     harness(app) do |h|

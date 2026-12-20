@@ -314,8 +314,9 @@ class TestOverlayAnchored < Minitest::Test
         raise "no room"
       end
       app.ay = 5
-      app.repartition
+      err = capture_io { app.repartition }.last
 
+      assert_match(/no room/, err)
       assert_equal 1, tries
       assert_equal rect(2, 4, 8, 3), overlay.content.rect
       assert_equal [overlay], app.thaum_overlays
@@ -334,7 +335,7 @@ class TestOverlayAnchored < Minitest::Test
         super()
       end
       app.ay = 5
-      app.repartition
+      capture_io { app.repartition }
       broken = false
       app.ay = 6
       app.repartition

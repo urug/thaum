@@ -90,7 +90,12 @@ module Thaum
       # Framework-internal: run the stack changes that waited for the first
       # mount. One that raises raises out of startup, as an invalid
       # focus_order in the App's own tree does.
-      def thaum_after_first_mount = thaum_run_stack_queue(raise_errors: true)
+      def thaum_after_first_mount
+        @thaum_stack_queue_raises = true
+        thaum_run_stack_queue
+      ensure
+        @thaum_stack_queue_raises = false
+      end
 
       # Framework-internal: end `overlay` as :conclude (with `value`) or
       # :dismiss, now or, while the App is busy, once it has settled.
@@ -164,11 +169,12 @@ module Thaum
 
       # A queued change's error is its own: logged, not raised out of the
       # unrelated call that happens to drain the queue, and the changes
-      # after it still run.
-      def thaum_run_stack_queue(raise_errors: false)
+      # after it still run. During the startup drain (and the drains nested
+      # in it) an error raises instead.
+      def thaum_run_stack_queue
         until thaum_stack_busy? || @thaum_stack_queue.nil? || @thaum_stack_queue.empty?
           label, change = @thaum_stack_queue.shift
-          next change.call if raise_errors
+          next change.call if @thaum_stack_queue_raises
 
           Thaum.safe_invoke("#{label} (queued)", &change)
         end
@@ -196,13 +202,46 @@ module Thaum
         @thaum_stack_depth -= 1
       end
 
+      # An opener that left its tree before a queued summon ran (one
+      # summoning from its own on_unmount) opens nothing. A failed open
+      # leaves nothing behind.
       def thaum_open_summoned(overlay, opener, outcomes)
         return if thaum_overlay_open?(overlay)
 
+        unless thaum_opener_attached?(opener)
+          Thaum.warn_internal("#{overlay.class} was not opened: its opener #{opener.class} left the tree",
+                              level: :warn)
+          return
+        end
+
         thaum_overlay_outcomes[overlay] = outcomes
         thaum_overlay_openers[overlay] = opener
-        thaum_changing_stack { thaum_open_overlay(overlay, opener: opener) }
+        begin
+          thaum_changing_stack { thaum_open_overlay(overlay, opener: opener) }
+        rescue StandardError
+          thaum_forget_failed_open(overlay)
+          raise
+        end
         thaum_run_stack_queue
+      end
+
+      # The App, or a node whose root is the App, an open overlay or a top
+      # root. An overlay is its own root, so a closed one is checked by
+      # whether it is still open.
+      def thaum_opener_attached?(opener)
+        return true if opener.equal?(self)
+
+        root = opener.thaum_root
+        return false unless root
+
+        root.equal?(self) || thaum_overlay_open?(root) || thaum_top_roots.any? { |r| r.equal?(root) }
+      end
+
+      def thaum_forget_failed_open(overlay)
+        thaum_overlay_outcomes.delete(overlay)
+        thaum_overlay_openers.delete(overlay)
+        overlay.thaum_app = nil
+        overlay.thaum_handler_parent = nil
       end
 
       # The overlay leaves the stack and unmounts (after the cascade), then

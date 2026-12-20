@@ -206,6 +206,59 @@ class TestOverlayQueue < Minitest::Test
     end
   end
 
+  # --- an opener that left before its summon ran ---
+
+  def test_a_summon_from_the_on_unmount_of_a_sigil_leaving_the_tree_opens_nothing
+    app = QueueApp.new
+    harness(app) do |h|
+      app.show_late = true
+      app.repartition
+      app.late.hooks[:on_unmount] = -> { app.late.summon(ListOverlay.new(field(app, :x))) }
+      app.show_late = false
+      err = capture_io { app.repartition }.last
+
+      assert_empty app.thaum_overlays
+      assert_same app.a, h.focused
+      assert_match(/ListOverlay was not opened: its opener .*Field left the tree/, err)
+    end
+  end
+
+  def test_a_summon_from_the_on_unmount_of_an_ending_overlay_opens_nothing
+    app = QueueApp.new
+    harness(app) do |h|
+      overlay = ListOverlay.new(field(app, :x))
+      overlay.define_singleton_method(:on_unmount) { summon(ListOverlay.new(Field.new(:y, app.log))) }
+      app.summon(overlay)
+      capture_io { overlay.dismiss }
+
+      assert_empty app.thaum_overlays
+      assert_same app.a, h.focused
+    end
+  end
+
+  def test_a_sigil_in_a_top_root_can_summon
+    app = QueueApp.new
+    harness(app) do
+      app.thaum_open_top_root(ListOverlay.new(x = field(app, :x)))
+      overlay = x.summon(ListOverlay.new(field(app, :y)))
+
+      assert_equal [overlay], app.thaum_overlays
+    end
+  end
+
+  def test_an_overlay_that_failed_to_open_is_left_out_of_the_app
+    app = QueueApp.new
+    harness(app) do
+      broken = BrokenOverlay.new
+      assert_raises(RuntimeError) { app.summon(broken) { |on| on.dismiss { nil } } }
+
+      assert_nil broken.thaum_app
+      assert_nil broken.thaum_handler_parent
+      assert_empty app.instance_variable_get(:@thaum_overlay_openers)
+      assert_empty app.instance_variable_get(:@thaum_overlay_outcomes)
+    end
+  end
+
   # --- focus while an overlay ends ---
 
   def test_a_focus_into_an_ending_overlay_is_ignored_and_the_keyboard_comes_back
