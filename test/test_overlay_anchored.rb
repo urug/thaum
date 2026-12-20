@@ -26,7 +26,7 @@ class TestOverlayAnchored < Minitest::Test
     include Thaum::App
 
     attr_reader :log, :anchor
-    attr_accessor :ax, :ay, :aw
+    attr_accessor :ax, :ay, :aw, :hidden
 
     def initialize(ax: 2, ay: 3, aw: 6)
       @log = []
@@ -45,7 +45,7 @@ class TestOverlayAnchored < Minitest::Test
         region(height: 1) do
           horizontal do
             region(width: ax) { nil }
-            region(width: aw) { anchor }
+            region(width: aw) { anchor unless hidden }
             region(width: :fill) { nil }
           end
         end
@@ -255,6 +255,103 @@ class TestOverlayAnchored < Minitest::Test
       error = assert_raises(Thaum::LayoutError) { app.summon(overlay) }
 
       assert_match(/beside\(:nowhere\)/, error.message)
+    end
+  end
+
+  # --- following the anchor ---
+
+  def test_a_repartition_that_moves_the_anchor_places_the_overlay_again
+    app = AnchorApp.new
+    harness(app) do
+      overlay = Placed.new(app.log) { |c| below(app.anchor, width: 8, height: 3, &c) }
+      app.summon(overlay)
+      app.ay = 5
+      app.ax = 4
+      app.repartition
+
+      assert_equal rect(4, 6, 8, 3), overlay.content.rect
+    end
+  end
+
+  def test_a_repartition_that_removes_the_anchor_dismisses_the_overlay
+    app = AnchorApp.new
+    harness(app) do
+      dismissed = []
+      overlay = Placed.new(app.log) { |c| below(app.anchor, width: 8, height: 3, &c) }
+      app.summon(overlay) { |on| on.dismiss { dismissed << :dismissed } }
+      app.hidden = true
+      app.repartition
+
+      assert_equal [:dismissed], dismissed
+      assert_empty app.thaum_overlays
+    end
+  end
+
+  def test_an_overlay_stays_put_when_a_repartition_leaves_its_anchor_where_it_was
+    app = AnchorApp.new
+    harness(app) do
+      overlay = Placed.new(app.log) { |c| below(app.anchor, width: 8, height: 3, &c) }
+      app.summon(overlay)
+      laid_out = 0
+      overlay.define_singleton_method(:partition) do
+        laid_out += 1
+        super()
+      end
+      app.repartition
+
+      assert_equal 0, laid_out
+    end
+  end
+
+  def test_an_overlay_anchored_in_one_that_moves_moves_too
+    app = AnchorApp.new
+    harness(app) do
+      menu = Placed.new(app.log) { |c| below(app.anchor, width: 8, height: 3, &c) }
+      app.summon(menu)
+      submenu = Placed.new(app.log) { |c| beside(menu.content, width: 4, height: 2, &c) }
+      app.summon(submenu)
+      app.ay = 5
+      app.repartition
+
+      assert_equal rect(2, 6, 8, 3), menu.content.rect
+      assert_equal rect(10, 6, 4, 2), submenu.content.rect
+    end
+  end
+
+  def test_an_overlay_anchored_in_one_that_ends_is_dismissed_even_when_the_app_summoned_it
+    app = AnchorApp.new
+    harness(app) do
+      menu = Placed.new(app.log) { |c| below(app.anchor, width: 8, height: 3, &c) }
+      app.summon(menu)
+      submenu = Placed.new(app.log) { |c| beside(menu.content, width: 4, height: 2, &c) }
+      dismissed = []
+      app.summon(submenu) { |on| on.dismiss { dismissed << :submenu } }
+      menu.dismiss
+
+      assert_equal [:submenu], dismissed
+      assert_empty app.thaum_overlays
+    end
+  end
+
+  def test_an_overlay_being_dismissed_is_not_laid_out_again_when_its_anchor_moves_meanwhile
+    app = AnchorApp.new
+    harness(app) do
+      menu = Placed.new(app.log) { |c| below(app.anchor, width: 8, height: 3, &c) }
+      app.summon(menu)
+      mover = Pad.new(:mover, app.log)
+      mover.define_singleton_method(:on_unmount) do
+        app.ay = 5
+        app.repartition
+      end
+      menu.summon(TestSupport::PlacedOverlay.new(mover, width: 3, y: 8))
+      laid_out = 0
+      menu.define_singleton_method(:partition) do
+        laid_out += 1
+        super()
+      end
+      menu.dismiss
+
+      assert_equal 0, laid_out
     end
   end
 end

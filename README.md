@@ -515,7 +515,9 @@ end
   menu wants. Each goes to the other side when its own has less room than
   `height` (or `width`, for `beside`) and the other has more, is shifted
   along the anchor's edge to stay on screen, and is cut to the room there
-  is. Sizes are Integers.
+  is. Sizes are Integers. When a repartition moves the anchor, or a resize
+  changes the screen, the overlay is placed again; when the anchor leaves
+  the tree, or the overlay it sits in ends, the overlay is dismissed.
 
   ```ruby
   def partition

@@ -186,7 +186,7 @@ module Thaum
       def thaum_remove_overlay(overlay)
         thaum_ending_overlays[overlay] = true
         thaum_overlays.reverse.each do |other|
-          thaum_end_overlay_now(other, :dismiss, nil) if thaum_overlay_openers[other]&.thaum_root.equal?(overlay)
+          thaum_end_overlay_now(other, :dismiss, nil) if thaum_opened_or_anchored_in?(other, overlay)
         end
         thaum_overlay_openers.delete(overlay)
         held = thaum_keyboard_root.equal?(overlay)
@@ -201,17 +201,38 @@ module Thaum
         thaum_ending_overlays.delete(overlay)
       end
 
-      # Dismiss, newest first, every overlay whose opener a repartition
-      # removed from the tree (a detached node has no root). Runs once a
-      # repartition and everything queued during it have finished, so
-      # handlers see a settled tree. An opener inside an overlay that ends
-      # is handled by that overlay's cascade instead.
+      # Dismiss, newest first, every overlay whose opener or anchor a
+      # repartition removed from the tree (a detached node has no root),
+      # then lay out again, bottom first, every overlay whose anchor moved.
+      # Runs once a repartition and everything queued during it have
+      # finished, so handlers see a settled tree; laying an overlay out
+      # again is a repartition, so an overlay anchored in it follows in
+      # turn. An opener or anchor inside an overlay that ends is handled by
+      # that overlay's cascade instead.
       def thaum_repartitions_settled
         thaum_overlays.reverse.each do |overlay|
-          opener = thaum_overlay_openers[overlay]
-          thaum_end_overlay(overlay, :dismiss) if opener && opener.thaum_root.nil?
+          thaum_end_overlay(overlay, :dismiss) if thaum_left_behind?(overlay)
+        end
+        thaum_overlays.dup.each do |overlay|
+          next unless thaum_overlay_open?(overlay) && overlay.thaum_anchor_moved?
+
+          overlay.repartition(rect: thaum_screen_rect)
         end
         thaum_run_stack_queue
+      end
+
+      # Whether the node `overlay` was summoned from, or an anchor it was
+      # placed next to, has left its tree.
+      def thaum_left_behind?(overlay)
+        opener = thaum_overlay_openers[overlay]
+        (opener && opener.thaum_root.nil?) || overlay.thaum_anchor_gone?
+      end
+
+      # Whether `other` was summoned from `overlay`'s tree, or placed next to
+      # a node in it.
+      def thaum_opened_or_anchored_in?(other, overlay)
+        thaum_overlay_openers[other]&.thaum_root.equal?(overlay) ||
+          other.thaum_anchor_nodes.any? { |node| node.thaum_root.equal?(overlay) }
       end
 
       # The node each open overlay was summoned from, by overlay.

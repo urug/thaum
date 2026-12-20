@@ -83,17 +83,31 @@ module Thaum
       found&.last
     end
 
-    # Framework-internal: the backdrops are recorded afresh by each
-    # partition, and a partition that raises keeps the previous ones, as
-    # it keeps the previous layout.
+    # Framework-internal: the backdrops and anchors are recorded afresh by
+    # each partition, and a partition that raises keeps the previous ones,
+    # as it keeps the previous layout.
     def thaum_run_partition(rect:, collector: nil)
       @thaum_backdrops_next = []
+      @thaum_anchors_next = []
       result = super
       @thaum_backdrops = @thaum_backdrops_next
+      @thaum_anchors = @thaum_anchors_next
       result
     ensure
       @thaum_backdrops_next = nil
+      @thaum_anchors_next = nil
     end
+
+    # Framework-internal: the nodes the last partition placed content next
+    # to (below, above, beside), not counting Rect anchors.
+    def thaum_anchor_nodes = (@thaum_anchors || []).map(&:first)
+
+    # Framework-internal: whether an anchor node has left its tree.
+    def thaum_anchor_gone? = thaum_anchor_nodes.any? { |node| node.thaum_root.nil? }
+
+    # Framework-internal: whether an anchor node has moved or changed size
+    # since the last partition placed content next to it.
+    def thaum_anchor_moved? = (@thaum_anchors || []).any? { |node, rect| node.rect != rect }
 
     private
 
@@ -147,6 +161,7 @@ module Thaum
     # on the other axis.
     def thaum_anchor_place(helper, anchor, width, height, press, across:, after:, &content)
       a = thaum_anchor_rect(helper, anchor, width:, height:)
+      @thaum_anchors_next&.<< [anchor, a] unless anchor.is_a?(Rect)
       left, width = thaum_anchor_span(a.x, a.width, @rect.x, @rect.width, width, off: across == :x, after:)
       top, height = thaum_anchor_span(a.y, a.height, @rect.y, @rect.height, height, off: across == :y, after:)
       thaum_place(left, top, width, height, press, &content)
