@@ -64,9 +64,15 @@ module Thaum
         # A press held below is over: the rest of its gesture goes nowhere.
         Runtime::Dispatch.cancel_capture(app: self, swallow: true)
         takes_focus = Thaum.safe_invoke("#{overlay.class}#focusable?") { overlay.focusable? }
-        thaum_cover_keyboard_layer if takes_focus
+        if takes_focus
+          # The overlay holds the keyboard before the covered Sigil's
+          # on_blur runs, so a focus from there is remembered for the
+          # covered layer rather than taken at once.
+          covered = thaum_keyboard_root
+          thaum_focus_layers << overlay
+          thaum_cover_keyboard_layer(covered)
+        end
         (@thaum_overlays ||= []) << overlay
-        thaum_focus_layers << overlay if takes_focus
         overlay.thaum_wire_handler_parents(handler_parent: overlay, app: self, root: overlay)
         Panel::JoinCheck.validate(overlay)
 
@@ -211,11 +217,11 @@ module Thaum
       # With nothing focused (the keyboard is between layers, as when a
       # conclude handler summons the next overlay) the layer keeps what it
       # already remembers.
-      def thaum_cover_keyboard_layer
+      def thaum_cover_keyboard_layer(layer)
         covered = @focused_sigil
         return unless covered
 
-        thaum_layer_focus[thaum_keyboard_root] = covered
+        thaum_layer_focus[layer] = covered
         @focused_sigil = nil
         Thaum.safe_invoke("#{covered.class}#on_blur") { blur(covered) }
       end
