@@ -455,6 +455,9 @@ class ConfirmOverlay
     @text = Thaum::Text.new(content: question)
   end
 
+  # It holds nothing focusable, so it says it takes the keyboard.
+  def focusable? = true
+
   def partition
     centered(width: 30, height: 3, press: :dismiss, style: :dim) { @text }
   end

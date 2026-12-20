@@ -84,9 +84,12 @@ module Thaum
         end
       end
 
-      # Focus the App's initial_focus unless App#on_mount already chose one.
+      # Focus the App's initial_focus unless App#on_mount already chose one,
+      # or an overlay summoned at startup holds the keyboard: the App's
+      # layer gets it when that overlay ends.
       def seed_focus
         return if @app.focused_sigil
+        return unless @app.thaum_keyboard_root.equal?(@app)
 
         first = Thaum.safe_invoke("App#initial_focus") { @app.initial_focus }
         return unless first
