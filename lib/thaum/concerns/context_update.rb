@@ -26,7 +26,8 @@ module Thaum
         @in_on_update = true
         begin
           deliver_update(cloned)
-          # Modal Sigil receives on_update last, after the layout tree.
+          # Modal Sigil receives on_update last, after the layout tree and
+          # the overlays.
           hand_update(@modal_sigil, cloned) if @modal_sigil
         ensure
           @in_on_update = false
@@ -101,8 +102,21 @@ module Thaum
       # An on_update that repartitions must not reach the nodes it removed,
       # and a node still awaiting its mount (an update pushed from another
       # node's on_mount) waits for thaum_mount_node to deliver the context.
+      #
+      # Then each open overlay, bottom first, the overlay before its nodes.
+      # A stack change made from an on_update waits for the delivery to end,
+      # so the list cannot change under it. The App counts repartitions
+      # inside an overlay, so the walk takes the App's generation.
       def deliver_update(context)
-        Tree.walk_mounted(self) do |node|
+        deliver_update_under(self, context)
+        thaum_overlays.each do |overlay|
+          hand_update(overlay, context)
+          deliver_update_under(overlay, context)
+        end
+      end
+
+      def deliver_update_under(root, context)
+        Tree.walk_mounted(root, generation_of: self) do |node|
           next unless node.is_a?(Sigil) || node.is_a?(Octagram)
 
           hand_update(node, context) unless @awaiting_mount&.include?(node)
