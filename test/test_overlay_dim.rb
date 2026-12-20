@@ -176,6 +176,45 @@ class TestOverlayDim < Minitest::Test
     end
   end
 
+  class WideApp
+    include Thaum::App
+
+    def partition = vertical { region(height: :fill) { Wide.new } }
+  end
+
+  # Draws a wide glyph across columns 1 and 2 of row 0.
+  class Wide
+    include Thaum::Sigil
+
+    def focusable? = false
+    def render(canvas:, theme:) = canvas.text(content: ".世.", fg: theme.fg)
+  end
+
+  # Columns 0 and 1 are a dim backdrop; the rest is left empty.
+  class LeftDim
+    include Thaum::Overlay
+
+    def focusable? = false
+
+    def partition
+      horizontal do
+        backdrop(width: 2, style: :dim)
+        region(width: :fill) { nil }
+      end
+    end
+  end
+
+  # A terminal draws a wide glyph in its left cell's style, so half of one
+  # cannot be dimmed: a glyph across the backdrop's edge is dimmed whole.
+  def test_a_wide_glyph_across_a_dim_backdrops_edge_is_dimmed_whole
+    harness(WideApp.new) do |h|
+      show(h, LeftDim.new)
+
+      assert_equal ".世.", h.text.lines.first.chomp.strip
+      assert_equal %w[ddd. dd.. dd.. dd..], dim_map(h)
+    end
+  end
+
   def test_an_unknown_style_raises
     harness do |h|
       error = assert_raises(Thaum::LayoutError) do
