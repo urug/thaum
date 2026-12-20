@@ -7,6 +7,12 @@ module Thaum
   # (one row per element) and ScrollView handles vertical + horizontal
   # scrolling. Long rows are sliced by display columns, so wide chars
   # (CJK, emoji) scroll cleanly.
+  #
+  # scrollbar: draws a proportional Scrollbar inside the view: true or
+  # :vertical in its last column, :horizontal in its last row, :both in
+  # both. The content gets one column (row) less, and a vertical bar
+  # replaces the ▲/▼ indicators. Clicking the track pages toward the click;
+  # dragging the thumb scrolls. The default, false, draws no bar.
   class ScrollView
     include Sigil
 
@@ -14,10 +20,11 @@ module Thaum
 
     attr_reader :offset_y, :offset_x, :rows
 
-    def initialize(rows: [])
+    def initialize(rows: [], scrollbar: false)
       @rows     = rows
       @offset_y = 0
       @offset_x = 0
+      @bars     = Scrollbar.bars_for(scrollbar, owner: "ScrollView")
     end
 
     def rows=(new_rows)
@@ -42,6 +49,8 @@ module Thaum
     end
 
     def on_mouse(event)
+      return if @bars.any? { |axis, bar| bar.on_mouse(event, extent: extent(axis)) { |at| scroll_to(axis, at) } }
+
       case event.button
       when :wheel_up   then @offset_y = [@offset_y - WHEEL_STEP, 0].max
       when :wheel_down then @offset_y = [@offset_y + WHEEL_STEP, max_offset_y_estimate].min
@@ -49,8 +58,22 @@ module Thaum
       end
     end
 
+    def reset_pointer_state = @bars.each_value(&:reset)
+
     def render(canvas:, theme:)
       canvas.fill(bg: theme.bg)
+      return render_rows(canvas: canvas, theme: theme) if @bars.empty?
+
+      area, bar_rects = Scrollbar.layout(width: canvas.width, height: canvas.height, axes: @bars.keys)
+      render_rows(canvas: canvas.sub(rect: area), theme: theme)
+      @bars.each { |axis, bar| bar.render(canvas: canvas, rect: bar_rects[axis], theme: theme, extent: extent(axis)) }
+    end
+
+    private
+
+    def render_rows(canvas:, theme:)
+      @view_width  = canvas.width
+      @view_height = canvas.height
 
       # Per-canvas vertical clamp: don't scroll past the last page.
       max_offset = [rows.length - canvas.height, 0].max
@@ -65,21 +88,29 @@ module Thaum
         canvas.row(row_idx).text(content: sliced, fg: theme.fg)
       end
 
-      draw_indicators(canvas: canvas, theme: theme)
+      draw_indicators(canvas: canvas, theme: theme) unless @bars.key?(:vertical)
     end
 
-    private
+    def widest = rows.map { |s| Thaum.display_width(s) }.max || 0
+
+    # Where the view is on +axis+, by the size it was last drawn at.
+    def extent(axis)
+      if axis == :vertical
+        Scrollbar::Extent.new(offset: @offset_y, content: rows.length, viewport: @view_height || 0)
+      else
+        Scrollbar::Extent.new(offset: @offset_x, content: widest, viewport: @view_width || 0)
+      end
+    end
+
+    def scroll_to(axis, offset)
+      axis == :vertical ? @offset_y = offset : @offset_x = offset
+    end
 
     def max_offset_y_estimate
       [rows.length - 1, 0].max
     end
 
-    def max_x
-      return 0 if rows.empty?
-
-      widest = rows.map { |s| Thaum.display_width(s) }.max
-      [widest - 1, 0].max
-    end
+    def max_x = [widest - 1, 0].max
 
     def draw_indicators(canvas:, theme:)
       return if canvas.width.zero? || canvas.height.zero?

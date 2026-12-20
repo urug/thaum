@@ -76,6 +76,34 @@ class TestScrollbar < Minitest::Test
     assert_raises(ArgumentError) { Thaum::Scrollbar.new(axis: :diagonal) }
   end
 
+  # --- Options and layout ---
+
+  def test_bars_for_maps_the_scrollbar_option_to_axes
+    assert_empty Thaum::Scrollbar.bars_for(false, owner: "X")
+    assert_equal [:vertical], Thaum::Scrollbar.bars_for(true, owner: "X").keys
+    assert_equal %i[vertical horizontal], Thaum::Scrollbar.bars_for(:both, owner: "X").keys
+  end
+
+  def test_bars_for_rejects_an_axis_the_sigil_does_not_scroll_on
+    error = assert_raises(ArgumentError) do
+      Thaum::Scrollbar.bars_for(:horizontal, owner: "LogView", allowed: [:vertical])
+    end
+    assert_equal "LogView scrollbar: must be one of false, true, :vertical, got :horizontal", error.message
+  end
+
+  def test_layout_with_both_bars_leaves_the_corner_out
+    content, bars = Thaum::Scrollbar.layout(width: 5, height: 4, axes: %i[vertical horizontal])
+    assert_equal Thaum::Rect.new(x: 0, y: 0, width: 4, height: 3), content
+    assert_equal Thaum::Rect.new(x: 4, y: 0, width: 1, height: 3), bars[:vertical]
+    assert_equal Thaum::Rect.new(x: 0, y: 3, width: 4, height: 1), bars[:horizontal]
+  end
+
+  def test_layout_draws_no_bar_on_an_empty_area
+    content, bars = Thaum::Scrollbar.layout(width: 0, height: 4, axes: [:vertical])
+    assert_equal 0, content.width
+    assert_empty bars
+  end
+
   # --- Clicking the track ---
 
   def test_a_press_below_the_thumb_pages_down

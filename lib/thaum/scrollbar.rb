@@ -44,6 +44,10 @@ module Thaum
     AXES = %i[vertical horizontal].freeze
     TRACK = { vertical: "│", horizontal: "─" }.freeze
     THUMB = "█"
+    OPTIONS = {
+      false => [], nil => [], true => [:vertical], vertical: [:vertical], horizontal: [:horizontal], both: AXES
+    }.freeze
+    private_constant :OPTIONS
 
     # The thumb on a track +track+ cells long, for a view of +viewport+ rows
     # (or columns) at +offset+ into +content+ of them. nil when everything
@@ -68,6 +72,35 @@ module Thaum
       return 0 unless free.positive?
 
       (start.clamp(0, free) * max_offset.to_f / free).round
+    end
+
+    # One Scrollbar per axis a Sigil's scrollbar: option asks for, as
+    # axis => Scrollbar: false or nil for none, true or :vertical,
+    # :horizontal, or :both. +allowed+ is the axes that Sigil scrolls on;
+    # +owner+ names it in the ArgumentError for anything else.
+    def self.bars_for(option, owner:, allowed: AXES)
+      axes = OPTIONS[option]
+      unless axes && (axes - allowed).empty?
+        choices = [false, true, *allowed, (:both if allowed == AXES)].compact
+        raise ArgumentError, "#{owner} scrollbar: must be one of #{choices.map(&:inspect).join(', ')}, " \
+                             "got #{option.inspect}"
+      end
+
+      axes.to_h { |axis| [axis, new(axis: axis)] }
+    end
+
+    # Splits a +width+ x +height+ area for bars on +axes+: a vertical bar
+    # takes the last column and a horizontal bar the last row, each
+    # stopping short of the corner they would share, which is left blank.
+    # Returns [content Rect, { axis => bar Rect }], local to the area.
+    def self.layout(width:, height:, axes:)
+      cols = axes.include?(:vertical) && width.positive? ? 1 : 0
+      rows = axes.include?(:horizontal) && height.positive? ? 1 : 0
+      w = width - cols
+      h = height - rows
+      bars = { vertical: Rect.new(x: w, y: 0, width: cols, height: h),
+               horizontal: Rect.new(x: 0, y: h, width: w, height: rows) }
+      [Rect.new(x: 0, y: 0, width: w, height: h), bars.reject { |_, rect| rect.width.zero? || rect.height.zero? }]
     end
 
     def self.thumb_start(offset, max_offset, free)
