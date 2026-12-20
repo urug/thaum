@@ -181,6 +181,28 @@ class TestDirectoryTreeExample < Minitest::Test
     end
   end
 
+  def test_the_status_line_keeps_a_message_about_the_row_just_reached
+    run_app do |h|
+      FileUtils.rm_rf(path("docs"))
+      h.key(:down).key(:right) # docs, with no tick between moving and the message
+      h.tick
+
+      assert_includes h.text, "#{path('docs')}   gone since it was listed"
+    end
+  end
+
+  def test_a_note_row_shows_its_directory_in_the_status_line
+    5.times { |i| File.write(path("docs/page#{i}.md"), "") }
+
+    run_app(limit: 2) do |h|
+      select_row(h, "docs/")
+      h.key(:right)
+      select_row(h, "more not shown")
+
+      assert_match(/^ #{Regexp.escape(path('docs'))} *$/, h.text)
+    end
+  end
+
   def test_a_large_directory_shows_how_many_entries_it_left_out
     5.times { |i| File.write(path("docs/page#{i}.md"), "") }
 

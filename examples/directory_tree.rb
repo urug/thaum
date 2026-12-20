@@ -342,7 +342,7 @@ class DirectoryTreeApp
     @real[node] = @real.fetch(@parent[node], []) + [listing.real] if listing.real
     node.label = @labels.entry(node.value) # drop a "(gone)" or "(timed out)"
     kids = children(node, listing)
-    @status.message = nil if req.reload
+    say(nil) if req.reload
     req.reload ? replace_children(node, kids) : apply_load(node, kids)
     show_selection
   end
@@ -351,7 +351,7 @@ class DirectoryTreeApp
     return unless current?(node, req)
 
     @tree.load_failed(node) unless req.reload
-    @status.message = message
+    say(message)
   end
 
   def give_up(node, req)
@@ -361,7 +361,7 @@ class DirectoryTreeApp
       mark(node, "timed out")
       @tree.load_failed(node) # the next open tries again
     end
-    @status.message = "timed out after #{@timeout}s"
+    say("timed out after #{@timeout}s")
   end
 
   # Deleted, or replaced by a file, since it was listed.
@@ -375,7 +375,7 @@ class DirectoryTreeApp
       node.children = nil
       @tree.invalidate_rows
     end
-    @status.message = "gone since it was listed"
+    say("gone since it was listed")
   end
 
   def apply_load(node, kids)
@@ -403,10 +403,10 @@ class DirectoryTreeApp
   # The Nodes for a listing: one per entry, then a note row for whatever the
   # listing couldn't show.
   def children(node, listing)
-    return [note_node(@labels.problem(listing.error.message.downcase))] if listing.error
+    return [note_node(@labels.problem(listing.error.message.downcase), node)] if listing.error
 
     kids = listing.entries.map { |entry| entry_node(entry, node) }
-    kids << note_node(@labels.omitted(listing.omitted)) if listing.omitted.positive?
+    kids << note_node(@labels.omitted(listing.omitted), node) if listing.omitted.positive?
     kids
   end
 
@@ -418,7 +418,7 @@ class DirectoryTreeApp
     return all if @show_hidden
 
     shown = all.reject { |kid| kid.value&.hidden? }
-    shown.empty? && all.any? ? [note_node(@labels.hidden(all.length))] : shown
+    shown.empty? && all.any? ? [note_node(@labels.hidden(all.length), node)] : shown
   end
 
   def toggle_hidden
@@ -437,9 +437,9 @@ class DirectoryTreeApp
     node = @tree.current or return
     node = @parent[node] unless @all.key?(node)
     return unless node
-    return @status.message = "still loading" if @tree.loading?(node)
+    return say("still loading") if @tree.loading?(node)
 
-    @status.message = "reading again"
+    say("reading again")
     request(node, reload: true)
   end
 
@@ -458,8 +458,12 @@ class DirectoryTreeApp
     node
   end
 
-  # A row that isn't an entry: a problem, or entries left out.
-  def note_node(label) = Thaum::TreeView::Node.new(label: label, children: [], value: nil)
+  # A row that isn't an entry: a problem, or entries left out or hidden.
+  def note_node(label, parent)
+    node = Thaum::TreeView::Node.new(label: label, children: [], value: nil)
+    @parent[node] = parent
+    node
+  end
 
   def mark(node, note) = node.label = @labels.entry(node.value.with(note: note))
 
@@ -472,13 +476,20 @@ class DirectoryTreeApp
 
   # --- Status --------------------------------------------------------------
 
-  # The selected path; a message about another path is cleared once the
-  # selection moves.
+  # The selected path (a note row's directory), and the latest message
+  # until the selection moves.
   def show_selection
     node = @tree.current
-    path = node&.value ? DirectoryReader.display(node.value.path) : node&.label.to_s
+    path = DirectoryReader.display((node&.value || @parent[node]&.value)&.path.to_s)
     @status.message = nil unless path == @status.path
     @status.path = path
+  end
+
+  # Catches the path up first, so the next tick doesn't take the message for
+  # one about a selection that has since moved.
+  def say(message)
+    show_selection
+    @status.message = message
   end
 
   def hints
