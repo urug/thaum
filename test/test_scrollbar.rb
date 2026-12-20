@@ -92,14 +92,20 @@ class TestScrollbar < Minitest::Test
   end
 
   def test_layout_with_both_bars_leaves_the_corner_out
-    content, bars = Thaum::Scrollbar.layout(width: 5, height: 4, axes: %i[vertical horizontal])
+    content, bars = Thaum::Scrollbar.layout(area: Thaum::Rect.new(x: 0, y: 0, width: 5, height: 4),
+                                            axes: %i[vertical horizontal])
     assert_equal Thaum::Rect.new(x: 0, y: 0, width: 4, height: 3), content
     assert_equal Thaum::Rect.new(x: 4, y: 0, width: 1, height: 3), bars[:vertical]
     assert_equal Thaum::Rect.new(x: 0, y: 3, width: 4, height: 1), bars[:horizontal]
   end
 
+  def test_layout_places_bars_inside_an_offset_area
+    _, bars = Thaum::Scrollbar.layout(area: Thaum::Rect.new(x: 1, y: 2, width: 5, height: 4), axes: [:vertical])
+    assert_equal Thaum::Rect.new(x: 5, y: 2, width: 1, height: 4), bars[:vertical]
+  end
+
   def test_layout_draws_no_bar_on_an_empty_area
-    content, bars = Thaum::Scrollbar.layout(width: 0, height: 4, axes: [:vertical])
+    content, bars = Thaum::Scrollbar.layout(area: Thaum::Rect.new(x: 0, y: 0, width: 0, height: 4), axes: [:vertical])
     assert_equal 0, content.width
     assert_empty bars
   end

@@ -89,39 +89,52 @@ module Thaum
       axes.to_h { |axis| [axis, new(axis: axis)] }
     end
 
-    # Splits a +width+ x +height+ area for bars on +axes+: a vertical bar
-    # takes the last column and a horizontal bar the last row, each
-    # stopping short of the corner they would share, which is left blank.
-    # Returns [content Rect, { axis => bar Rect }], local to the area.
-    def self.layout(width:, height:, axes:)
-      cols = axes.include?(:vertical) && width.positive? ? 1 : 0
-      rows = axes.include?(:horizontal) && height.positive? ? 1 : 0
-      w = width - cols
-      h = height - rows
-      bars = { vertical: Rect.new(x: w, y: 0, width: cols, height: h),
-               horizontal: Rect.new(x: 0, y: h, width: w, height: rows) }
-      [Rect.new(x: 0, y: 0, width: w, height: h), bars.reject { |_, rect| rect.width.zero? || rect.height.zero? }]
+    # Splits +area+, a Rect, for bars on +axes+: a vertical bar takes its
+    # last column and a horizontal bar its last row, each stopping short of
+    # the corner they would share, which is left blank. Returns
+    # [content Rect, { axis => bar Rect }], in +area+'s coordinates.
+    def self.layout(area:, axes:)
+      fitting = axes.select { |axis| (axis == :vertical ? area.width : area.height).positive? }
+      content = fitting.reduce(area) { |rect, axis| shrink(rect, axis) }
+      bars    = fitting.to_h { |axis| [axis, strip_beside(content, axis)] }
+      [content, bars.reject { |_, rect| rect.width.zero? || rect.height.zero? }]
     end
+
+    def self.shrink(rect, axis)
+      axis == :vertical ? rect.with(width: rect.width - 1) : rect.with(height: rect.height - 1)
+    end
+
+    # The one-cell strip just past +content+'s right edge (vertical) or bottom edge.
+    def self.strip_beside(content, axis)
+      if axis == :vertical
+        content.with(x: content.x + content.width, width: 1)
+      else
+        content.with(y: content.y + content.height, height: 1)
+      end
+    end
+    private_class_method :shrink, :strip_beside
 
     # The part of +canvas+ left for content once +bars+ (from bars_for)
     # take their strips: +canvas+ itself when there are none.
     def self.content_canvas(canvas, bars)
       return canvas if bars.empty?
 
-      canvas.sub(rect: layout(width: canvas.width, height: canvas.height, axes: bars.keys).first)
+      canvas.sub(rect: layout(area: whole(canvas), axes: bars.keys).first)
     end
 
     # Draws each of +bars+ in its strip of +canvas+, with the Extent the
     # block returns for its axis. Call it after drawing the content, so the
-    # extent has the offset that drawing settled on.
-    def self.render_bars(bars, canvas:, theme:)
-      return if bars.empty?
-
-      rects = layout(width: canvas.width, height: canvas.height, axes: bars.keys).last
+    # extent has the offset that drawing settled on. +area+, a Rect local to
+    # +canvas+, puts the bars beside part of it (Table's data rows) instead.
+    def self.render_bars(bars, canvas:, theme:, area: whole(canvas))
+      rects = layout(area: area, axes: bars.keys).last
       bars.each do |axis, bar|
         rects[axis] && bar.render(canvas: canvas, rect: rects[axis], theme: theme, extent: yield(axis))
       end
     end
+
+    def self.whole(canvas) = Rect.new(x: 0, y: 0, width: canvas.width, height: canvas.height)
+    private_class_method :whole
 
     def self.thumb_start(offset, max_offset, free)
       return 0 if offset.zero?
