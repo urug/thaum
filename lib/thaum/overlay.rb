@@ -97,6 +97,27 @@ module Thaum
 
     private
 
+    # In a partition: lay the block out in a width x height region in the
+    # middle of the screen, with a backdrop on every side carrying press:.
+    # The block is a region's block: it returns a Sigil or Octagram, or
+    # lays out with vertical/horizontal. Sizes are a region's (Integer,
+    # "N%", :fill); one larger than the screen is laid out at the screen's
+    # size rather than running off its edge.
+    def centered(width:, height:, press: :block, &content)
+      screen = @rect
+      vertical do
+        backdrop(height: :fill, press:)
+        region(height:, max: screen.height) do
+          horizontal do
+            backdrop(width: :fill, press:)
+            region(width:, max: screen.width, &content)
+            backdrop(width: :fill, press:)
+          end
+        end
+        backdrop(height: :fill, press:)
+      end
+    end
+
     # In a partition, beside region: space that holds nothing, where the
     # layer below shows through and the mouse is eaten. Takes a region's
     # sizes (height: in a vertical, width: in a horizontal, min:, max:).
