@@ -97,16 +97,16 @@ module Thaum
 
     # The pointer has moved off this Sigil: the next mouse event hit
     # something else, or nothing. Called by dispatch, never by the terminal.
-    # A modal hears it when the pointer leaves the modal rect; a modal that
-    # routes mouse events to inner Sigils itself must forward it to them.
+    # A Sigil that routes mouse events to inner parts itself must forward it
+    # to them.
     # Usually triggered by a :move, so it too must request its own render.
     def on_mouse_leave; end
 
     # True between a :press dispatched to this Sigil and its :release:
     # until then its :drag and :release events come here wherever the
     # pointer is, with x/y relative to this rect (possibly negative or past
-    # its edges). False once the capture is cancelled: a modal opened or
-    # closed, this Sigil left the tree, or the release went missing.
+    # its edges). False once the capture is cancelled: an overlay opened or
+    # ended, this Sigil left the tree, or the release went missing.
     def mouse_captured? = @thaum_app&.thaum_mouse_capture.equal?(self) || false
 
     # Framework-internal: called on unmount, right after on_unmount and

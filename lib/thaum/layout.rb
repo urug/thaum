@@ -135,7 +135,7 @@ module Thaum
       # Fire on_unmount for removed Sigils and Octagrams (a removed
       # Octagram's descendants included), cancel their timers and reset
       # pointer state even when on_unmount raised, and detach them as
-      # hide_modal does.
+      # ending an overlay does.
       removed.each { |node| Lifecycle.detach(node) }
 
       # Rewire handler parents across the (possibly restructured) subtree so

@@ -200,7 +200,8 @@ module Thaum
     end
 
     def render(canvas:, theme:)
-      # A modal draws over whatever was underneath, so clear its highlight too.
+      # Drawn in an overlay, it lands over whatever was underneath, so clear
+      # its highlight too.
       canvas.fill(fg: theme.fg, bg: theme.bg, highlight: false)
       rows    = visible_rows
       @height = canvas.height

@@ -26,9 +26,6 @@ module Thaum
         @in_on_update = true
         begin
           deliver_update(cloned)
-          # Modal Sigil receives on_update last, after the layout tree and
-          # the overlays.
-          hand_update(@modal_sigil, cloned) if @modal_sigil
         ensure
           @in_on_update = false
           run_after_update
@@ -37,7 +34,7 @@ module Thaum
       end
 
       # Framework-internal, for Codex: run the block once the delivery under
-      # way has finished, after every node (and the modal) has had the
+      # way has finished, after every node (overlays' included) has had the
       # context. Inside a mount batch that is once the batch has finished,
       # so the nodes mounted after this one have had it too. One block per
       # owner; a second call keeps the first.
@@ -47,7 +44,7 @@ module Thaum
 
       # --- Mounting (framework-internal) ---
       #
-      # Called by Runtime#start, Layout#repartition_pass and Concerns::Modal.
+      # Called by Runtime#start, Layout#repartition_pass and Concerns::OverlayStack.
 
       # Mount `nodes` inside the block, each through
       # thaum_mount_node. Until its turn a node is skipped by update_context, so an

@@ -45,8 +45,8 @@ class TestPointerCapture < Minitest::Test
     end
   end
 
-  # A Probe whose on_mouse_leave runs a block, for handlers that open or
-  # close modals while a capture is being cancelled.
+  # A Probe whose on_mouse_leave runs a block, for handlers that summon or
+  # end overlays while a capture is being cancelled.
   class LeaveHook < Probe
     attr_accessor :on_leave
 
@@ -222,11 +222,12 @@ class TestPointerCapture < Minitest::Test
     end
   end
 
-  def test_show_modal_mid_drag_cancels_and_swallows_the_rest
+  def placed(sigil, **) = TestSupport::PlacedOverlay.new(sigil, **)
+
+  def test_summon_mid_drag_cancels_and_swallows_the_rest
     run_app do |h, app|
-      modal = Probe.new(:modal, app.log)
       h.mouse(action: :press, button: :left, x: 2, y: 1)
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 0, y: 0)
+      app.summon(placed(Probe.new(:top, app.log), width: 10, height: 3))
 
       assert_equal %i[a leave], app.log.last
       refute_predicate app.a, :mouse_captured?
@@ -238,25 +239,24 @@ class TestPointerCapture < Minitest::Test
     end
   end
 
-  def test_modal_captures_and_sees_coordinates_outside_its_rect
+  def test_a_sigil_in_an_overlay_captures_and_sees_coordinates_outside_its_rect
     run_app do |h, app|
-      modal = Probe.new(:modal, app.log)
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 10, y: 1)
+      app.summon(placed(Probe.new(:top, app.log), width: 10, height: 3, x: 10, y: 1))
       h.mouse(action: :press, button: :left, x: 12, y: 2)
       h.mouse(action: :drag, button: :left, x: 5, y: 4)
       h.mouse(action: :release, button: :left, x: 5, y: 4)
 
-      assert_equal [[:modal, :press, 2, 1], %i[modal leave], [:modal, :drag, -5, 3], [:modal, :release, -5, 3]],
+      assert_equal [[:top, :press, 2, 1], %i[top leave], [:top, :drag, -5, 3], [:top, :release, -5, 3]],
                    app.log
     end
   end
 
-  def test_hide_modal_mid_drag_swallows_the_rest
+  def test_ending_the_overlay_mid_drag_swallows_the_rest
     run_app do |h, app|
-      modal = Probe.new(:modal, app.log)
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 10, y: 1)
+      overlay = placed(Probe.new(:top, app.log), width: 10, height: 3, x: 10, y: 1)
+      app.summon(overlay)
       h.mouse(action: :press, button: :left, x: 12, y: 2)
-      app.hide_modal
+      overlay.dismiss
       app.log.clear
       h.mouse(action: :drag, button: :left, x: 2, y: 1)
       h.mouse(action: :release, button: :left, x: 2, y: 1)
@@ -265,10 +265,9 @@ class TestPointerCapture < Minitest::Test
     end
   end
 
-  def test_press_outside_a_modal_swallows_its_drag_into_the_modal
+  def test_a_press_beside_an_overlays_sigil_does_not_drag_into_it
     run_app do |h, app|
-      modal = Probe.new(:modal, app.log)
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 10, y: 1)
+      app.summon(placed(Probe.new(:top, app.log), width: 10, height: 3, x: 10, y: 1))
       h.mouse(action: :press, button: :left, x: 2, y: 0)
       h.mouse(action: :drag, button: :left, x: 12, y: 2)
       h.mouse(action: :release, button: :left, x: 12, y: 2)
@@ -277,109 +276,115 @@ class TestPointerCapture < Minitest::Test
     end
   end
 
-  # hide_modal clears its state before any callback; cancelling the
-  # capture must not run a leave handler ahead of that.
-  def test_hide_modal_mid_drag_runs_the_modal_teardown_once
+  # Ending an overlay unmounts its captor, which is forgotten rather than
+  # told it lost the pointer, so a leave handler cannot end it again.
+  def test_ending_the_overlay_mid_drag_runs_its_teardown_once
     run_app do |h, app|
-      modal = LifecycleProbe.new(:modal, app.log)
-      modal.on_leave = -> { app.hide_modal }
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 10, y: 1)
+      top = LifecycleProbe.new(:top, app.log)
+      overlay = placed(top, width: 10, height: 3, x: 10, y: 1)
+      top.on_leave = -> { overlay.dismiss }
+      app.summon(overlay)
       h.mouse(action: :press, button: :left, x: 12, y: 2)
       app.log.clear
-      app.hide_modal
+      overlay.dismiss
 
-      assert_equal 1, app.log.count(%i[modal blur])
-      assert_equal 1, app.log.count(%i[modal unmount])
-      assert_nil app.thaum_modal_sigil
+      assert_equal 1, app.log.count(%i[top blur])
+      assert_equal 1, app.log.count(%i[top unmount])
+      assert_empty app.thaum_overlays
     end
   end
 
-  def test_leave_handler_that_shows_a_modal_during_hide_does_not_orphan_it
+  def test_a_leave_handler_that_summons_while_an_overlay_ends_does_not_orphan_it
     run_app do |h, app|
-      modal = LeaveHook.new(:modal, app.log)
+      top = LeaveHook.new(:top, app.log)
       other = Probe.new(:other, app.log)
-      modal.on_leave = -> { app.show_modal(sigil: other, width: 4, height: 1, x: 0, y: 0) }
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 10, y: 1)
+      second = placed(other, width: 4)
+      top.on_leave = -> { app.summon(second) }
+      overlay = placed(top, width: 10, height: 3, x: 10, y: 1)
+      app.summon(overlay)
       h.mouse(action: :press, button: :left, x: 12, y: 2)
-      app.hide_modal
+      overlay.dismiss
 
-      assert(app.thaum_modal_sigil.nil? || other.thaum_mounted)
-      refute(other.thaum_mounted && !app.thaum_modal_sigil.equal?(other), "a mounted modal the App doesn't know about")
+      assert_equal(other.thaum_mounted == true, app.thaum_overlays.include?(second),
+                   "an overlay is mounted exactly when the App has it open")
     end
   end
 
-  # A leave handler run by the press itself can open a modal. The press
-  # still reaches the Sigil it hit, but the drag that follows belongs to
-  # nobody: the Sigil is under a modal now.
-  def test_press_whose_leave_handler_opens_a_modal_is_not_captured
+  # A leave handler run by the press itself can summon an overlay. The
+  # pointer then belongs to the overlay, so the press and the drag that
+  # follows go to nobody.
+  def test_press_whose_leave_handler_summons_an_overlay_goes_to_nobody
     app = PairApp.new
     hook = LeaveHook.new(:a, app.log)
     app.instance_variable_set(:@a, hook)
     run_app(app) do |h, _|
       h.mouse(action: :move, x: 2, y: 1)
-      hook.on_leave = -> { app.show_modal(sigil: Probe.new(:modal, app.log), width: 4, height: 1, x: 25, y: 4) }
-      h.mouse(action: :press, button: :left, x: 12, y: 1)
+      hook.on_leave = -> { app.summon(placed(Probe.new(:top, app.log), width: 4, x: 25, y: 4)) }
       app.log.clear
+      h.mouse(action: :press, button: :left, x: 12, y: 1)
       h.mouse(action: :drag, button: :left, x: 13, y: 1)
       h.mouse(action: :release, button: :left, x: 13, y: 1)
 
-      assert_empty app.log
+      assert_equal [%i[a leave]], app.log
       refute_predicate app.b, :mouse_captured?
     end
   end
 
-  def test_lost_release_whose_leave_handler_opens_a_modal_routes_to_the_modal
+  def test_lost_release_whose_leave_handler_summons_an_overlay_routes_to_the_overlay
     app = PairApp.new
     hook = LeaveHook.new(:a, app.log)
     app.instance_variable_set(:@a, hook)
     run_app(app) do |h, _|
       h.mouse(action: :press, button: :left, x: 2, y: 1)
-      hook.on_leave = -> { app.show_modal(sigil: Probe.new(:modal, app.log), width: 10, height: 3, x: 10, y: 0) }
+      hook.on_leave = -> { app.summon(placed(Probe.new(:top, app.log), width: 10, height: 3, x: 10, y: 0)) }
       app.log.clear
       h.mouse(action: :press, button: :left, x: 12, y: 1)
 
-      assert_equal [%i[a leave], [:modal, :press, 2, 1]], app.log
+      assert_equal [%i[a leave], [:top, :press, 2, 1]], app.log
     end
   end
 
-  # Copilot on #73: a captured modal that hides itself on leave has no rect
-  # by the time the drag would be delivered.
-  def test_captured_modal_that_hides_itself_on_leave_gets_no_drag
+  # Copilot on #73, for the modal: a captor whose leave handler removes it
+  # has no rect by the time the drag would be delivered.
+  def test_captor_whose_leave_handler_ends_its_overlay_gets_no_drag
     run_app do |h, app|
-      modal = LeaveHook.new(:modal, app.log)
-      modal.on_leave = -> { app.hide_modal }
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 10, y: 1)
+      top = LeaveHook.new(:top, app.log)
+      overlay = placed(top, width: 10, height: 3, x: 10, y: 1)
+      top.on_leave = -> { overlay.dismiss }
+      app.summon(overlay)
       h.mouse(action: :press, button: :left, x: 12, y: 2)
       h.mouse(action: :drag, button: :left, x: 2, y: 2)
       h.mouse(action: :release, button: :left, x: 2, y: 2)
 
-      assert_equal [[:modal, :press, 2, 1], %i[modal leave]], app.log
+      assert_equal [[:top, :press, 2, 1], %i[top leave]], app.log
     end
   end
 
-  def test_captured_release_whose_leave_opens_a_modal_is_not_delivered
+  def test_captured_release_whose_leave_summons_an_overlay_is_not_delivered
     run_app do |h, app|
       hook = LeaveHook.new(:a, app.log)
       app.instance_variable_set(:@a, hook)
       app.repartition
       h.mouse(action: :press, button: :left, x: 2, y: 1)
-      hook.on_leave = -> { app.show_modal(sigil: Probe.new(:modal, app.log), width: 4, height: 1, x: 25, y: 4) }
+      hook.on_leave = -> { app.summon(placed(Probe.new(:top, app.log), width: 4, x: 25, y: 4)) }
       h.mouse(action: :release, button: :left, x: 12, y: 1)
 
       assert_equal [[:a, :press, 2, 1], %i[a leave]], app.log
     end
   end
 
-  # Copilot on #73: pressing inside a modal can run the leave handler of a
-  # Sigil hovered before it opened, and that handler can hide the modal.
-  def test_press_into_a_modal_hidden_by_a_leave_handler_is_swallowed
+  # Copilot on #73, for the modal: pressing inside an overlay can run the
+  # leave handler of a Sigil hovered before it opened, and that handler can
+  # end the overlay.
+  def test_press_into_an_overlay_ended_by_a_leave_handler_is_swallowed
     run_app do |h, app|
       hook = LeaveHook.new(:a, app.log)
       app.instance_variable_set(:@a, hook)
       app.repartition
       h.mouse(action: :move, x: 2, y: 1)
-      app.show_modal(sigil: Probe.new(:modal, app.log), width: 10, height: 3, x: 10, y: 1)
-      hook.on_leave = -> { app.hide_modal }
+      overlay = placed(Probe.new(:top, app.log), width: 10, height: 3, x: 10, y: 1)
+      app.summon(overlay)
+      hook.on_leave = -> { overlay.dismiss }
       h.mouse(action: :press, button: :left, x: 12, y: 2)
       h.mouse(action: :drag, button: :left, x: 13, y: 2)
 

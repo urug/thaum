@@ -18,8 +18,8 @@ module Thaum
     # earlier one, so later nodes draw on top. Yields root itself first
     # when it is an Octagram. Painter draws in this order and HitTest takes
     # the last Sigil that contains the point, so the two agree on which
-    # Sigil is on top. The modal is outside this order: Painter draws it
-    # last and Dispatch hit-tests it before the tree.
+    # Sigil is on top. Each overlay is a root of its own: Painter draws
+    # them after the App's tree, bottom first.
     def draw_walk(root, &block)
       block.call(root) if root.is_a?(Octagram)
       walk(root) { |node| block.call(node) if node.is_a?(Sigil) || node.is_a?(Octagram) }

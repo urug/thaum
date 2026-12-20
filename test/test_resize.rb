@@ -225,15 +225,16 @@ class TestResize < Minitest::Test
     end
   end
 
-  # --- Resize with a modal open ---
+  # --- Resize with an overlay open ---
 
-  def test_resize_under_a_modal_repairs_the_focus_the_modal_restores
+  def test_resize_under_an_overlay_repairs_the_focus_the_app_gets_back
     Thaum::Test::Harness.run(FreshApp.new, cols: 20, rows: 6) do |h|
       old = h.focused
-      h.app.show_modal(sigil: Probe.new, width: 10, height: 3)
+      overlay = TestSupport::PlacedOverlay.new(Probe.new, width: 10, height: 3)
+      h.app.summon(overlay)
 
       h.resize(30, 6)
-      h.app.hide_modal
+      overlay.dismiss
 
       refute_same old, h.focused
       assert_same h.app.thaum_leaf_sigils.first, h.focused

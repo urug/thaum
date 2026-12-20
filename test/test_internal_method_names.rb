@@ -21,7 +21,6 @@ class TestInternalMethodNames < Minitest::Test
     Thaum::Concerns::Scheduling => %i[after every scheduler],
     Thaum::Concerns::Summoner => %i[summon],
     Thaum::Concerns::TabNavigation => [],
-    Thaum::Concerns::Modal => %i[hide_modal modal_active? show_modal],
     Thaum::Concerns::OverlayStack => %i[summon],
     Thaum::Concerns::ContextUpdate => %i[update_context],
     Thaum::Concerns::FocusHandoff => %i[focus focus_next focus_prev focused_sigil initial_focus],

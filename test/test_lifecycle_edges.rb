@@ -3,9 +3,9 @@
 require "test_helper"
 require "thaum/test"
 
-# Mount, focus and modal edge cases: focus chosen during startup, nodes that
-# move between subtrees, nested plain Layouts, resize when partition
-# raises, and a modal's on_unmount that opens another modal.
+# Mount, focus and overlay edge cases: focus chosen during startup, nodes
+# that move between subtrees, nested plain Layouts, resize when partition
+# raises, and an ending overlay's on_unmount that summons another.
 class TestLifecycleEdges < Minitest::Test
   class Probe
     include Thaum::Sigil
@@ -56,7 +56,7 @@ class TestLifecycleEdges < Minitest::Test
     end
   end
 
-  class ModalOnMount
+  class SummonOnMount
     include Thaum::App
 
     attr_reader :log, :first, :dialog
@@ -64,19 +64,19 @@ class TestLifecycleEdges < Minitest::Test
     def initialize
       @log    = []
       @first  = Probe.new(:first, @log)
-      @dialog = Probe.new(:dialog, @log)
+      @dialog = TestSupport::PlacedOverlay.new(Probe.new(:dialog, @log), width: 10, height: 3)
     end
 
     def partition = vertical { region(height: 1) { @first } }
-    def on_mount  = show_modal(sigil: @dialog, width: 10, height: 3)
+    def on_mount  = summon(@dialog)
   end
 
-  def test_modal_opened_in_app_on_mount_keeps_initial_focus_for_hide
-    Thaum::Test::Harness.run(ModalOnMount.new) do |h|
-      assert_nil h.app.focused_sigil, "nothing under the modal is focused"
+  def test_overlay_summoned_in_app_on_mount_keeps_initial_focus_for_its_end
+    Thaum::Test::Harness.run(SummonOnMount.new) do |h|
+      assert_equal :dialog, h.app.focused_sigil&.name, "the overlay holds the keyboard"
       refute_includes h.app.log, %i[focus first]
 
-      h.app.hide_modal
+      h.app.dialog.dismiss
 
       assert_equal :first, h.app.focused_sigil&.name
       assert_equal([%i[focus first]], h.app.log.select { |(hook, name)| hook == :focus && name == :first })
@@ -218,24 +218,34 @@ class TestLifecycleEdges < Minitest::Test
     end
   end
 
-  def test_centered_modal_follows_resize_when_partition_raises
+  class CenteredText
+    include Thaum::Overlay
+
+    attr_reader :text
+
+    def initialize = (@text = Thaum::Text.new(content: "m"))
+    def partition = centered(width: 40, height: 10) { @text }
+  end
+
+  def test_centered_overlay_follows_resize_when_app_partition_raises
     Thaum::Test::Harness.run(FlakyApp.new, cols: 200, rows: 60) do |h|
       app = h.app
-      app.show_modal(sigil: Thaum::Text.new(content: "m"), width: 40, height: 10)
+      overlay = CenteredText.new
+      app.summon(overlay)
       app.fail = true
       capture_io { h.resize(80, 24) }
 
-      assert_equal Thaum::Rect.new(x: 20, y: 7, width: 40, height: 10), app.thaum_modal_rect
+      assert_equal Thaum::Rect.new(x: 20, y: 7, width: 40, height: 10), overlay.text.rect
     end
   end
 
-  # --- a modal's on_unmount opening another modal ---
+  # --- an ending overlay's on_unmount summoning another ---
 
   class Handoff
     include Thaum::Sigil
 
-    def initialize(next_modal) = (@next_modal = next_modal)
-    def on_unmount = thaum_app.show_modal(sigil: @next_modal, width: 5, height: 1)
+    def initialize(next_overlay) = (@next_overlay = next_overlay)
+    def on_unmount = thaum_app.summon(@next_overlay)
   end
 
   class Toast
@@ -244,7 +254,7 @@ class TestLifecycleEdges < Minitest::Test
     def on_mount = every(1.0) { nil }
   end
 
-  class ModalApp
+  class BaseApp
     include Thaum::App
 
     attr_reader :log, :base
@@ -257,23 +267,24 @@ class TestLifecycleEdges < Minitest::Test
     def partition = vertical { region(height: 1) { @base } }
   end
 
-  def test_modal_opened_from_a_closing_modals_on_unmount_stays_shown
-    Thaum::Test::Harness.run(ModalApp.new) do |h|
+  def test_overlay_summoned_from_an_ending_overlays_on_unmount_stays_open
+    Thaum::Test::Harness.run(BaseApp.new) do |h|
       app   = h.app
       toast = Toast.new
-      app.show_modal(sigil: Handoff.new(toast), width: 5, height: 1)
+      second = TestSupport::PlacedOverlay.new(toast, width: 5)
+      first = TestSupport::PlacedOverlay.new(Handoff.new(second), width: 5)
+      app.summon(first)
       app.log.clear
-      app.hide_modal
+      first.dismiss
 
-      assert_same toast, app.thaum_modal_sigil
+      assert_equal [second], app.thaum_overlays
       assert_same app, toast.thaum_app
       assert_equal 1, toast.scheduler.count
-      assert_nil app.focused_sigil, "the new modal holds focus, not the Sigil under it"
       refute_includes app.log, %i[focus base]
 
-      app.hide_modal
+      second.dismiss
 
-      assert_same app.base, app.focused_sigil, "focus from before the first modal comes back"
+      assert_same app.base, app.focused_sigil, "focus from before the first overlay comes back"
     end
   end
 end

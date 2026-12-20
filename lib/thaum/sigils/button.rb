@@ -39,7 +39,7 @@ module Thaum
     # stationary press reports nothing until its release.
     def on_mouse_leave = clear_transient_state
 
-    # A press held through an unmount (a hidden modal, a repartitioned-away
+    # A press held through an unmount (an ended overlay, a repartitioned-away
     # leaf) must not survive to fire after a remount.
     def reset_pointer_state = clear_transient_state
 

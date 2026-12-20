@@ -143,14 +143,4 @@ class TestTick < Minitest::Test
 
     assert_equal 1, fires, "a sigil removed from the tree stops being ticked"
   end
-
-  def test_modal_sigil_timers_advance
-    fired = false
-    modal = TickingSigil.new
-    @app.show_modal(sigil: modal, width: 10, height: 3)
-    modal.after(0.1) { fired = true }
-    dispatch_tick(0.1)
-
-    assert fired
-  end
 end

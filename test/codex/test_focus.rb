@@ -108,13 +108,14 @@ class TestCodexFocus < Minitest::Test
     end
   end
 
-  def test_turn_under_a_modal_restores_into_the_incoming_page_on_hide
+  def test_turn_under_an_overlay_restores_into_the_incoming_page_when_it_ends
     run_forms do |h|
       c = h.app.codex
       h.app.focus(c.current_page.second)
-      h.app.show_modal(sigil: CodexFixtures::Label.new("modal"), width: 8, height: 1)
+      overlay = TestSupport::PlacedOverlay.new(CodexFixtures::Label.new("overlay"), width: 8)
+      h.app.summon(overlay)
       c.turn_to(page: :b)
-      h.app.hide_modal
+      overlay.dismiss
 
       assert_same c.current_page.first, h.focused
     end

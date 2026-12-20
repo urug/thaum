@@ -117,20 +117,6 @@ class TestRootPointer < Minitest::Test
     end
   end
 
-  def test_a_modal_has_the_app_as_its_root_until_it_is_hidden
-    app = TreeApp.new
-    harness(app) do
-      modal = Leaf.new
-      app.show_modal(sigil: modal, width: 4, height: 2)
-
-      assert_same app, modal.thaum_root
-
-      app.hide_modal
-
-      assert_nil modal.thaum_root
-    end
-  end
-
   def test_a_node_repartitioned_out_of_the_tree_loses_its_root
     app = TreeApp.new
     harness(app) do

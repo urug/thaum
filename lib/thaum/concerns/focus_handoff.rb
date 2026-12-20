@@ -7,7 +7,6 @@ module Thaum
       # --- Focus ---
 
       def focus(sigil)
-        return if @modal_sigil || @making_way_for_modal
         return if @focused_sigil.equal?(sigil)
         return if sigil && !focusable_and_mounted?(sigil)
         # A Sigil in a layer that does not hold the keyboard is focused when
@@ -37,8 +36,6 @@ module Thaum
       end
 
       def focus_next
-        return if @modal_sigil
-
         leaves = thaum_keyboard_root.thaum_effective_focus_order
         return if leaves.empty?
 
@@ -47,8 +44,6 @@ module Thaum
       end
 
       def focus_prev
-        return if @modal_sigil
-
         leaves = thaum_keyboard_root.thaum_effective_focus_order
         return if leaves.empty?
 
@@ -85,18 +80,11 @@ module Thaum
       # `partition`), the Sigil in lost's slot; else the first focusable in
       # the new order; else nothing. A node in the tree that answers
       # thaum_claim_focus(lost) with a Sigil (a Codex whose page was turned) wins
-      # over all of these. While a modal is up, the saved focus it will
-      # restore is repaired the same way, without callbacks. `root` is the
-      # tree the repartition ran in (the App, or an overlay): the successor
-      # and any claim come from that tree only.
-      #
-      # A covered layer's remembered focus (see Concerns::OverlayStack) is
-      # repaired the same way, from the layer's own tree.
+      # over all of these. `root` is the tree the repartition ran in (the
+      # App, or an overlay): the successor and any claim come from that tree
+      # only. A covered layer's remembered focus (see Concerns::OverlayStack)
+      # is repaired the same way, without callbacks.
       def thaum_refocus(lost:, removed:, order_before:, root: self)
-        if @previous_focus && removed.include?(@previous_focus)
-          @previous_focus = claimed_focus(@previous_focus) ||
-                            focus_successor(lost: @previous_focus, removed:, order_before:)
-        end
         thaum_repair_layer_focus(root:, removed:, order_before:)
         focus(claimed_focus(lost, root:) || focus_successor(lost:, removed:, order_before:, root:)) if lost
       end

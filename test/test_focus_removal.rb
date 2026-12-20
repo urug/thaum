@@ -134,13 +134,14 @@ class TestFocusRemoval < Minitest::Test
     end
   end
 
-  def test_focus_saved_under_a_modal_is_not_restored_to_a_removed_sigil
+  def test_focus_remembered_under_an_overlay_is_not_restored_to_a_removed_sigil
     app = ListApp.new
 
     Thaum::Test::Harness.run(app, cols: 10, rows: 3) do |h|
-      app.show_modal(sigil: Probe.new(:modal, []), width: 4, height: 1)
+      overlay = TestSupport::PlacedOverlay.new(Probe.new(:modal, []), width: 4)
+      app.summon(overlay)
       app.hide(:a)
-      app.hide_modal
+      overlay.dismiss
 
       assert_same app.b, h.focused
     end
