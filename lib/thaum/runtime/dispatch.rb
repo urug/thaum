@@ -283,6 +283,7 @@ module Thaum
       # driven by the framework rather than by a default on_tick body — so a
       # node that overrides on_tick without calling super keeps its timers.
       def route_tick(app:, modal:, event:)
+        overlays = app.thaum_overlays.dup
         tick_node(app, event, label: "App")
         # A node repartitioned away mid-tick is skipped; one mounted mid-tick
         # waits for the next tick (the delta predates it).
@@ -291,8 +292,26 @@ module Thaum
 
           tick_node(node, event, label: node.class)
         end
+        overlays.each { |overlay| tick_overlay(app, overlay, event) }
         # Modal Sigil ticks last, after the layout tree (per spec).
         tick_node(modal, event, label: modal.class) if modal
+      end
+
+      # Bottom overlay first, the overlay before its nodes. One that ended
+      # earlier in this tick is skipped, and one that ends partway through
+      # its own walk stops it; one summoned this tick waits for the next.
+      # The App counts repartitions inside an overlay, so the App's
+      # generation tells the walk the overlay's tree changed.
+      def tick_overlay(app, overlay, event)
+        return unless app.thaum_overlays.include?(overlay)
+
+        tick_node(overlay, event, label: overlay.class)
+        Tree.walk_mounted(overlay, generation_of: app) do |node|
+          break unless app.thaum_overlays.include?(overlay)
+          next unless node.is_a?(Sigil) || node.is_a?(Octagram)
+
+          tick_node(node, event, label: node.class)
+        end
       end
 
       # thaum_advance_timers needs no safe_invoke — Timer wraps each callback

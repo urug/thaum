@@ -35,9 +35,10 @@ module Thaum
     # Like walk, for walks that run user callbacks (tick, update), any of
     # which may repartition. Visits the tree as it stood when the walk
     # began, skipping any node removed from `root`'s tree since; nodes
-    # mounted mid-walk are not visited.
-    def walk_mounted(root)
-      live = { generation: root.thaum_tree_generation, nodes: nil }
+    # mounted mid-walk are not visited. `generation_of` is whatever counts
+    # repartitions of root's tree: the App, for an overlay's tree.
+    def walk_mounted(root, generation_of: root)
+      live = { clock: generation_of, generation: generation_of.thaum_tree_generation, nodes: nil }
       snapshot(root).each do |node|
         yield node if still_mounted?(root, node, live)
       end
@@ -52,8 +53,8 @@ module Thaum
     # live[:nodes] stays nil until a repartition bumps the generation; the
     # live set is then rebuilt once per change, not once per node.
     def still_mounted?(root, node, live)
-      unless root.thaum_tree_generation == live[:generation]
-        live[:generation] = root.thaum_tree_generation
+      unless live[:clock].thaum_tree_generation == live[:generation]
+        live[:generation] = live[:clock].thaum_tree_generation
         live[:nodes] = Set.new.compare_by_identity
         walk(root) { |n| live[:nodes] << n }
       end
