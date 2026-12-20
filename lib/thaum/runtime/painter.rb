@@ -12,7 +12,11 @@ module Thaum
         theme  = app.theme
         buffer = Rendering::Buffer.new(width: cols, height: rows)
         paint_node(node: app, buffer: buffer, theme: theme)
-        app.thaum_layers.each { |layer| paint_node(node: layer, buffer: buffer, theme: theme) }
+        app.thaum_layers.each do |layer|
+          # A layer dims what is below it before it draws.
+          layer.thaum_dim_rects.each { |rect| buffer.restyle(rect) { |style| style.with(dim: true) } }
+          paint_node(node: layer, buffer: buffer, theme: theme)
+        end
         renderer.render(buffer)
       end
 

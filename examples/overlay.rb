@@ -45,7 +45,7 @@ class ConfirmOverlay
   end
 
   def partition
-    centered(width: 36, height: 7, press: :dismiss) { @box }
+    centered(width: 36, height: 7, press: :dismiss, style: :dim) { @box }
   end
 
   def on_event(event)

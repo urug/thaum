@@ -17,6 +17,17 @@ class TestOverlayExample < Minitest::Test
     end
   end
 
+  def test_the_dialog_dims_what_it_covers_and_not_itself
+    run_example do |h|
+      h.key("d")
+      corner = h.buffer.cell(x: 0, y: 0).style
+      inside = h.buffer.cell(x: 25, y: 7).style
+
+      assert corner.dim
+      refute inside.dim
+    end
+  end
+
   def test_y_concludes_yes
     run_example do |h|
       h.key("d").key("y")

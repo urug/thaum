@@ -217,10 +217,10 @@ class TestOverlayBackdrop < Minitest::Test
     app = PadApp.new
     harness(app) do
       overlay = OptionOverlay.new
-      overlay.options = { style: :dim }
+      overlay.options = { tint: :dim }
       error = assert_raises(Thaum::LayoutError) { app.summon(overlay) }
 
-      assert_match(/backdrop\(style:\)/, error.message)
+      assert_match(/backdrop\(tint:\)/, error.message)
     end
   end
 

@@ -7,6 +7,8 @@ module Thaum
   module OverlayInternals
     # press: values backdrop takes.
     BACKDROP_PRESSES = %i[block dismiss pass dismiss_and_pass].freeze
+    # style: values backdrop takes.
+    BACKDROP_STYLES = [nil, :dim].freeze
     # The sizing options a region takes, which backdrop takes too.
     BACKDROP_SIZES = %i[width height min max].freeze
   end
@@ -80,8 +82,12 @@ module Thaum
     # when there is none there.
     def thaum_backdrop_press_at(x:, y:)
       found = (@thaum_backdrops || []).find { |rect, _| Runtime::HitTest.point_in_rect?(x:, y:, rect:) }
-      found&.last
+      found && found[1]
     end
+
+    # Framework-internal: the rects of the backdrops the last partition
+    # laid out with style: :dim.
+    def thaum_dim_rects = (@thaum_backdrops || []).filter_map { |rect, _, style| rect if style == :dim }
 
     # Framework-internal: the backdrops and anchors are recorded afresh by
     # each partition, and a partition that raises keeps the previous ones,
@@ -117,18 +123,18 @@ module Thaum
     # lays out with vertical/horizontal. Sizes are a region's (Integer,
     # "N%", :fill); one larger than the screen is laid out at the screen's
     # size rather than running off its edge.
-    def centered(width:, height:, press: :block, &content)
+    def centered(width:, height:, press: :block, style: nil, &content)
       screen = @rect
       vertical do
-        backdrop(height: :fill, press:)
+        backdrop(height: :fill, press:, style:)
         region(height:, max: screen.height) do
           horizontal do
-            backdrop(width: :fill, press:)
+            backdrop(width: :fill, press:, style:)
             region(width:, max: screen.width, &content)
-            backdrop(width: :fill, press:)
+            backdrop(width: :fill, press:, style:)
           end
         end
-        backdrop(height: :fill, press:)
+        backdrop(height: :fill, press:, style:)
       end
     end
 
@@ -139,32 +145,32 @@ module Thaum
     # and more above, the block goes above instead. It is shifted left to
     # stay on screen, and cut to the room there is. Sizes are Integers.
     # The placement is worked out again whenever the overlay is laid out.
-    def below(anchor, width:, height:, press: :dismiss_and_pass, &)
-      thaum_anchor_place(:below, anchor, width, height, press, across: :y, after: true, &)
+    def below(anchor, width:, height:, press: :dismiss_and_pass, style: nil, &)
+      thaum_anchor_place(:below, anchor, width, height, { press:, style: }, across: :y, after: true, &)
     end
 
     # As below, but above the anchor, going below when there is less room
     # above and more below.
-    def above(anchor, width:, height:, press: :dismiss_and_pass, &)
-      thaum_anchor_place(:above, anchor, width, height, press, across: :y, after: false, &)
+    def above(anchor, width:, height:, press: :dismiss_and_pass, style: nil, &)
+      thaum_anchor_place(:above, anchor, width, height, { press:, style: }, across: :y, after: false, &)
     end
 
     # As below, but right of the anchor from its top edge, going left when
     # there is less room right and more left, and shifted up to stay on
     # screen.
-    def beside(anchor, width:, height:, press: :dismiss_and_pass, &)
-      thaum_anchor_place(:beside, anchor, width, height, press, across: :x, after: true, &)
+    def beside(anchor, width:, height:, press: :dismiss_and_pass, style: nil, &)
+      thaum_anchor_place(:beside, anchor, width, height, { press:, style: }, across: :x, after: true, &)
     end
 
     # below, above and beside: the block is placed off the anchor's edge
     # on the `across` axis (after it, or before it), and along that edge
     # on the other axis.
-    def thaum_anchor_place(helper, anchor, width, height, press, across:, after:, &content)
+    def thaum_anchor_place(helper, anchor, width, height, around, across:, after:, &content)
       a = thaum_anchor_rect(helper, anchor, width:, height:)
       @thaum_anchors_next&.<< [anchor, a] unless anchor.is_a?(Rect)
       left, width = thaum_anchor_span(a.x, a.width, @rect.x, @rect.width, width, off: across == :x, after:)
       top, height = thaum_anchor_span(a.y, a.height, @rect.y, @rect.height, height, off: across == :y, after:)
-      thaum_place(left, top, width, height, press, &content)
+      thaum_place(left, top, width, height, around, &content)
     end
 
     # One axis of the placement, as [start, size]: off the anchor's edge
@@ -208,18 +214,18 @@ module Thaum
     end
 
     # The block at (left, top), width x height, backdrop everywhere else.
-    def thaum_place(left, top, width, height, press, &content)
+    def thaum_place(left, top, width, height, around, &content)
       screen = @rect
       vertical do
-        backdrop(height: top - screen.y, press:)
+        backdrop(height: top - screen.y, **around)
         region(height:) do
           horizontal do
-            backdrop(width: left - screen.x, press:)
+            backdrop(width: left - screen.x, **around)
             region(width:, &content)
-            backdrop(width: :fill, press:)
+            backdrop(width: :fill, **around)
           end
         end
-        backdrop(height: :fill, press:)
+        backdrop(height: :fill, **around)
       end
     end
 
@@ -233,17 +239,24 @@ module Thaum
     #   :pass                 every mouse event goes to the layer below
     #   :dismiss_and_pass     goes to the layer below, and a press dismisses
     #                         the overlay first
-    def backdrop(press: :block, **size)
+    #
+    # style: says how the layer below shows there: nil (the default)
+    # untouched, :dim with its cells dimmed.
+    def backdrop(press: :block, style: nil, **size)
       unless OverlayInternals::BACKDROP_PRESSES.include?(press)
         raise LayoutError, "backdrop(press: #{press.inspect}) is not supported; " \
                            "use :block, :dismiss, :pass or :dismiss_and_pass"
+      end
+
+      unless OverlayInternals::BACKDROP_STYLES.include?(style)
+        raise LayoutError, "backdrop(style: #{style.inspect}) is not supported; use :dim or nil"
       end
 
       unknown = size.keys - OverlayInternals::BACKDROP_SIZES
       raise LayoutError, "backdrop(#{unknown.first}:) is not supported" unless unknown.empty?
 
       region(**size) do
-        @thaum_backdrops_next << [@rect, press]
+        @thaum_backdrops_next << [@rect, press, style]
         nil
       end
     end

@@ -456,7 +456,7 @@ class ConfirmOverlay
   end
 
   def partition
-    centered(width: 30, height: 3, press: :dismiss) { @text }
+    centered(width: 30, height: 3, press: :dismiss, style: :dim) { @text }
   end
 
   def on_key(event)
@@ -505,10 +505,14 @@ end
   also pressing what's underneath. Menus want `:dismiss_and_pass`, so one
   click elsewhere closes a chain of submenus and lands where it was aimed. A
   drag pressed through a passing backdrop stays with what it pressed.
-  `centered(width:, height:, press:)` lays its block out in the middle of
+  `style: :dim` shows the layer below a backdrop dimmed (the terminal's
+  faint attribute), so a dialog stands out from what it covers; the default,
+  `style: nil`, leaves it untouched. Every layer below is dimmed, other
+  overlays included, but never the overlay's own content.
+  `centered(width:, height:, press:, style:)` lays its block out in the middle of
   the screen with a backdrop on every side; a size larger than the screen is
   laid out at the screen's size.
-- **Next to something.** `below(anchor, width:, height:, press:)`,
+- **Next to something.** `below(anchor, width:, height:, press:, style:)`,
   `above(...)` and `beside(...)` lay the block out next to an anchor (a
   Sigil, an Octagram, or a `Rect` for a row that isn't a Sigil), with a
   backdrop all around that defaults to `:dismiss_and_pass`, as a dropdown or
