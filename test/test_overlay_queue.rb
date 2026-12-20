@@ -205,4 +205,58 @@ class TestOverlayQueue < Minitest::Test
       assert_empty app.thaum_overlays
     end
   end
+
+  # --- the App's first mount ---
+
+  # Summons from App#on_mount, or from a node's on_mount during the first
+  # mount walk.
+  class StartupApp < QueueApp
+    attr_accessor :startup_hook
+
+    def initialize
+      super
+      @b = Field.new(:b, @log)
+    end
+
+    def partition
+      vertical do
+        region(height: 1) { @a }
+        region(height: 1) { @b }
+        region(height: :fill) { nil }
+      end
+    end
+
+    def on_mount = startup_hook&.call(self)
+  end
+
+  def test_a_summon_from_app_on_mount_opens_once_every_node_has_mounted
+    app = StartupApp.new
+    overlay = ListOverlay.new(Field.new(:x, app.log))
+    app.startup_hook = ->(a) { a.summon(overlay) }
+    harness(app) do |h|
+      assert_equal [%i[mount a], %i[mount b], %i[mount x], %i[focus x]], app.log
+      assert_same overlay.items.first, h.focused
+    end
+  end
+
+  def test_a_summon_from_a_sigils_on_mount_at_startup_waits_for_its_later_siblings
+    app = StartupApp.new
+    overlay = ListOverlay.new(Field.new(:x, app.log))
+    app.a.hooks[:on_mount] = -> { app.a.summon(overlay) }
+    harness(app) do
+      assert_equal [%i[mount a], %i[mount b], %i[mount x], %i[focus x]], app.log
+    end
+  end
+
+  def test_the_app_gets_its_initial_focus_when_an_overlay_summoned_at_startup_ends
+    app = StartupApp.new
+    overlay = ListOverlay.new(Field.new(:x, app.log))
+    app.startup_hook = ->(a) { a.summon(overlay) }
+    harness(app) do |h|
+      overlay.dismiss
+
+      assert_same app.a, h.focused
+      assert_equal 1, app.log.count(%i[focus a])
+    end
+  end
 end

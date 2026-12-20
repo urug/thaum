@@ -28,8 +28,8 @@ module Thaum
       # Summoning an overlay that is already open does nothing.
       #
       # Called while the App is busy (inside the on_blur, on_mount, on_focus
-      # or on_unmount of another stack change, during a repartition, or
-      # during a context delivery), the change waits its turn and runs once
+      # or on_unmount of another stack change, during a repartition, during
+      # a context delivery, or during the App's first mount), the change waits its turn and runs once
       # the App has settled, so summon can return before the overlay is
       # open. The block still runs now.
       def summon(overlay, &) = thaum_summon(overlay, opener: self, &)
@@ -42,6 +42,21 @@ module Thaum
         thaum_stack_change { thaum_open_summoned(overlay, opener, outcomes) }
         overlay
       end
+
+      # Framework-internal: the App's first mount (App#on_mount and the
+      # mount walk) runs in the block. Stack changes made during it wait
+      # until every node has mounted, then run before initial focus is
+      # seeded, so the App's initial Sigil is not focused only to be blurred.
+      def thaum_first_mount
+        @thaum_first_mount = true
+        yield
+      ensure
+        @thaum_first_mount = false
+      end
+
+      # Framework-internal: run the stack changes that waited for the first
+      # mount.
+      def thaum_after_first_mount = thaum_run_stack_queue
 
       # Framework-internal: end `overlay` as :conclude (with `value`) or
       # :dismiss, now or, while the App is busy, once it has settled.
@@ -109,7 +124,9 @@ module Thaum
         nil
       end
 
-      def thaum_stack_busy? = @thaum_stack_depth.to_i.positive? || @repartitioning || @in_on_update
+      def thaum_stack_busy?
+        @thaum_stack_depth.to_i.positive? || @repartitioning || @in_on_update || @thaum_first_mount
+      end
 
       def thaum_run_stack_queue
         @thaum_stack_queue.shift.call until thaum_stack_busy? || @thaum_stack_queue.nil? || @thaum_stack_queue.empty?

@@ -26,14 +26,8 @@ module Thaum
         Panel::JoinCheck.validate(@app)
         nodes = []
         Tree.walk(@app) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
-        @app.thaum_awaiting_mount(nodes) do
-          Thaum.safe_invoke("App#on_mount") { @app.on_mount }
-          # An on_mount may repartition: nodes it removes are skipped, and the
-          # ones it adds were mounted by that repartition.
-          Tree.walk_mounted(@app) do |node|
-            @app.thaum_mount_node(node) if node.is_a?(Sigil) || node.is_a?(Octagram)
-          end
-        end
+        @app.thaum_first_mount { mount_app(nodes) }
+        @app.thaum_after_first_mount
         seed_focus
         paint
       end
@@ -72,6 +66,17 @@ module Thaum
           Dispatch.from_queue(app: @app, event:)
           # Ctrl-Z: Dispatch only sets the flag (it has no queue or terminal).
           suspend(group: true) if @app.thaum_suspend_requested?
+        end
+      end
+
+      def mount_app(nodes)
+        @app.thaum_awaiting_mount(nodes) do
+          Thaum.safe_invoke("App#on_mount") { @app.on_mount }
+          # An on_mount may repartition: nodes it removes are skipped, and the
+          # ones it adds were mounted by that repartition.
+          Tree.walk_mounted(@app) do |node|
+            @app.thaum_mount_node(node) if node.is_a?(Sigil) || node.is_a?(Octagram)
+          end
         end
       end
 
