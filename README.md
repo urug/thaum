@@ -114,6 +114,7 @@ bundle exec ruby examples/counter.rb         # minimal app with a custom Sigil
 bundle exec ruby examples/picker.rb          # filter-as-you-type list selector
 bundle exec ruby examples/todo.rb            # TextInput + custom list + button
 bundle exec ruby examples/stopwatch.rb       # on_tick driven
+bundle exec ruby examples/progress_bar.rb    # bars with a label or percent centered over them
 bundle exec ruby examples/scheduler.rb       # after / every timers
 bundle exec ruby examples/mouse.rb           # click and scroll-wheel handling
 bundle exec ruby examples/button_mouse.rb    # Button hover / pressed states
