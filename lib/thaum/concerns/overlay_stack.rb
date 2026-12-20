@@ -11,6 +11,37 @@ module Thaum
       # Framework-internal: the open overlays, bottom first.
       def thaum_overlays = @thaum_overlays || []
 
+      # Framework-internal: the always-on-top roots (the toaster), above
+      # every overlay, in the order they opened.
+      def thaum_top_roots = @thaum_top_roots || []
+
+      # Framework-internal: every layer above the App's tree, bottom first:
+      # the overlays, then the always-on-top roots. An overlay summoned
+      # later goes on the end of thaum_overlays, so it opens below them.
+      def thaum_layers = thaum_overlays + thaum_top_roots
+
+      # Framework-internal: the App's toaster, opened at startup.
+      def thaum_toaster = @thaum_toaster
+
+      # Framework-internal: open the toaster. Called once, at startup.
+      def thaum_open_toaster = (@thaum_toaster = thaum_open_top_root(Toaster.new))
+
+      # Framework-internal: lay out `root` at the screen rect, wire its tree
+      # with itself as root, mount it and put it above every overlay for
+      # good. It is never summoned or ended, never takes the keyboard, and
+      # no cascade reaches it. Events it passes on bubble to the App.
+      def thaum_open_top_root(root)
+        root.thaum_app            = self
+        root.thaum_handler_parent = self
+        root.thaum_run_partition(rect: thaum_screen_rect)
+        (@thaum_top_roots ||= []) << root
+        root.thaum_wire_handler_parents(handler_parent: root, app: self, root: root)
+        nodes = [root]
+        Tree.walk(root) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
+        thaum_awaiting_mount(nodes) { nodes.each { |n| thaum_mount_node(n) } }
+        root
+      end
+
       # Framework-internal: the layer holding the keyboard, the topmost
       # overlay that took focus, or else the App.
       def thaum_keyboard_root = thaum_focus_layers.last || self
@@ -296,7 +327,7 @@ module Thaum
       # settled, so an overlay that pass dismissed (its opener left) is not
       # laid out again.
       def thaum_repartition_overlays
-        thaum_overlays.dup.each { |overlay| overlay.repartition(rect: thaum_screen_rect) }
+        thaum_layers.each { |layer| layer.repartition(rect: thaum_screen_rect) }
       end
 
       def thaum_screen_rect = @screen_rect || @rect || Rect.new(x: 0, y: 0, width: 0, height: 0)

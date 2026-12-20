@@ -106,7 +106,7 @@ module Thaum
       # inside an overlay, so the walk takes the App's generation.
       def deliver_update(context)
         deliver_update_under(self, context)
-        thaum_overlays.each do |overlay|
+        thaum_layers.each do |overlay|
           hand_update(overlay, context)
           deliver_update_under(overlay, context)
         end

@@ -12,7 +12,7 @@ module Thaum
         theme  = app.theme
         buffer = Rendering::Buffer.new(width: cols, height: rows)
         paint_node(node: app, buffer: buffer, theme: theme)
-        app.thaum_overlays.each { |overlay| paint_node(node: overlay, buffer: buffer, theme: theme) }
+        app.thaum_layers.each { |layer| paint_node(node: layer, buffer: buffer, theme: theme) }
         renderer.render(buffer)
       end
 

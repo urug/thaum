@@ -189,7 +189,7 @@ module Thaum
       # Also returns the overlays passed on the way, top first.
       def pointer_layer(app, event)
         passed = []
-        app.thaum_overlays.reverse_each do |overlay|
+        app.thaum_layers.reverse_each do |overlay|
           return [overlay, passed] unless PASSING.include?(backdrop_press(overlay, event))
 
           passed << overlay
@@ -259,7 +259,7 @@ module Thaum
       # notified. Walks only when the target changes, not per event.
       def mounted?(app:, sigil:)
         Tree.walk(app) { |node| return true if node.equal?(sigil) }
-        app.thaum_overlays.each { |overlay| Tree.walk(overlay) { |node| return true if node.equal?(sigil) } }
+        app.thaum_layers.each { |layer| Tree.walk(layer) { |node| return true if node.equal?(sigil) } }
         false
       end
 
@@ -267,7 +267,7 @@ module Thaum
       # driven by the framework rather than by a default on_tick body — so a
       # node that overrides on_tick without calling super keeps its timers.
       def route_tick(app:, event:)
-        overlays = app.thaum_overlays.dup
+        overlays = app.thaum_layers
         tick_node(app, event, label: "App")
         # A node repartitioned away mid-tick is skipped; one mounted mid-tick
         # waits for the next tick (the delta predates it).
@@ -285,11 +285,11 @@ module Thaum
       # The App counts repartitions inside an overlay, so the App's
       # generation tells the walk the overlay's tree changed.
       def tick_overlay(app, overlay, event)
-        return unless app.thaum_overlays.include?(overlay)
+        return unless app.thaum_layers.include?(overlay)
 
         tick_node(overlay, event, label: overlay.class)
         Tree.walk_mounted(overlay, generation_of: app) do |node|
-          break unless app.thaum_overlays.include?(overlay)
+          break unless app.thaum_layers.include?(overlay)
           next unless node.is_a?(Sigil) || node.is_a?(Octagram)
 
           tick_node(node, event, label: node.class)
