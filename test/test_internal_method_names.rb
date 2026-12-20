@@ -19,6 +19,7 @@ class TestInternalMethodNames < Minitest::Test
       quit quit? repartition request_render theme
     ],
     Thaum::Concerns::Scheduling => %i[after every scheduler],
+    Thaum::Concerns::Summoner => %i[summon],
     Thaum::Concerns::TabNavigation => [],
     Thaum::Concerns::Modal => %i[hide_modal modal_active? show_modal],
     Thaum::Concerns::OverlayStack => %i[summon],
@@ -33,8 +34,8 @@ class TestInternalMethodNames < Minitest::Test
       emit on_event on_key on_mount on_mouse on_paste on_tick on_unmount on_update partition_inset render
     ],
     Thaum::Sigil => %i[
-      emit focusable? focused? mouse_captured? on_blur on_focus on_key on_mount on_mouse on_mouse_leave
-      on_paste on_tick on_unmount on_update rect rect= render request_render reset_pointer_state
+      emit focusable? focused? mouse_captured? on_blur on_event on_focus on_key on_mount on_mouse
+      on_mouse_leave on_paste on_tick on_unmount on_update rect rect= render request_render reset_pointer_state
     ],
     Thaum::Overlay => %i[conclude dismiss focusable? initial_focus on_key on_mouse on_paste],
     Thaum::Codex => %i[

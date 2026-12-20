@@ -26,13 +26,17 @@ module Thaum
       #
       # The overlay ends by calling its own conclude(value) or dismiss.
       # Summoning an overlay that is already open does nothing.
-      def summon(overlay)
+      def summon(overlay, &) = thaum_summon(overlay, opener: self, &)
+
+      # Framework-internal: summon with `opener` as the node the overlay's
+      # events bubble to (Concerns::Summoner#summon passes itself).
+      def thaum_summon(overlay, opener:)
         return overlay if thaum_overlay_open?(overlay)
 
         outcomes = OverlayOutcomes.new
         Thaum.safe_invoke("#{overlay.class} summon block") { yield outcomes } if block_given?
         thaum_overlay_outcomes[overlay] = outcomes
-        thaum_open_overlay(overlay)
+        thaum_open_overlay(overlay, opener: opener)
       end
 
       # Framework-internal: end `overlay` as :conclude (with `value`) or
@@ -57,12 +61,12 @@ module Thaum
 
       # Framework-internal: lay out `overlay` at the screen rect, wire its
       # tree with itself as root, mount it and put it on top of the stack.
-      # An overlay that takes focus becomes the keyboard layer: the Sigil
+      # Events it passes on bubble to `opener`. An overlay that takes focus becomes the keyboard layer: the Sigil
       # that had the keyboard is blurred first, and the overlay's
       # initial_focus is focused once its Sigils are mounted.
-      def thaum_open_overlay(overlay)
+      def thaum_open_overlay(overlay, opener: self)
         overlay.thaum_app            = self
-        overlay.thaum_handler_parent = self
+        overlay.thaum_handler_parent = opener
         overlay.thaum_run_partition(rect: thaum_screen_rect)
         takes_focus = Thaum.safe_invoke("#{overlay.class}#focusable?") { overlay.focusable? }
         thaum_cover_keyboard_layer if takes_focus

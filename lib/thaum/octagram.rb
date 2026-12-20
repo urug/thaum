@@ -11,6 +11,7 @@ module Thaum
   module Octagram
     include Layout
     include Concerns::Scheduling
+    include Concerns::Summoner
 
     attr_accessor :thaum_app, :thaum_mounted
 

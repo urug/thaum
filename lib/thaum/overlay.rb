@@ -30,11 +30,12 @@ module Thaum
     def on_mouse(event); end
     def on_paste(event); end
 
-    # Framework-internal: Tab cycles focus here, before on_key, as it does
-    # at the App.
+    # Framework-internal: Tab cycles focus here, before on_key, while this
+    # overlay holds the keyboard, as it does at the App. A Tab passed on by
+    # an overlay this one summoned has already moved focus there.
     def thaum_dispatch_from_child(event)
       app = thaum_app
-      if app && event.is_a?(KeyEvent) && event.key == :tab
+      if app && event.is_a?(KeyEvent) && event.key == :tab && app.thaum_keyboard_root.equal?(self)
         Thaum.safe_invoke("App#thaum_handle_tab_cycle") { app.thaum_handle_tab_cycle(event) }
       end
       super

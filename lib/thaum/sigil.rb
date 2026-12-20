@@ -31,6 +31,7 @@ module Thaum
 
   module Sigil
     include Concerns::Scheduling
+    include Concerns::Summoner
 
     def self.included(base) = base.extend(SigilInternals::ClassMethods)
 
@@ -76,6 +77,15 @@ module Thaum
     def on_key(event)   = emit(event)
     def on_mouse(event) = emit(event)
     def on_paste(event) = emit(event)
+
+    # Events from an overlay this Sigil summoned arrive here; the default
+    # passes them on up the chain.
+    def on_event(event) = emit(event)
+
+    # Framework-internal: an overlay this Sigil summoned passes an event on.
+    def thaum_dispatch_from_child(event)
+      Runtime::Dispatch.invoke_handler(target: self, event: event, label: "#{self.class}#on_event")
+    end
 
     # Lifecycle — override for side effects
     def on_mount; end
