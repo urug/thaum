@@ -131,12 +131,22 @@ module Thaum
       return canvas unless @filter
 
       line = canvas.row(0) or return canvas
+      shown = query_tail(width: line.width - 1)
       line.fill(bg: theme.input_bg)
-      line.text(content: "/#{@filter.query}", fg: theme.fg, bg: theme.input_bg)
-      query_width = Thaum.display_width("/#{@filter.query}")
+      line.text(content: shown, fg: theme.fg, bg: theme.input_bg)
       line.text(content: " type to filter", x: 1, fg: theme.dim, bg: theme.input_bg) unless @filter.active?
-      line.cursor(x: query_width, y: 0) if focused? && query_width < line.width
+      cursor_x = Thaum.display_width(shown)
+      line.cursor(x: cursor_x, y: 0) if focused? && cursor_x < line.width
       canvas.inset(top: 1)
+    end
+
+    # "/" and the query, or as much of the query's end as fits in width
+    # columns, so the end being typed stays in view with room for the
+    # cursor after it.
+    def query_tail(width:)
+      clusters = "/#{@filter.query}".each_grapheme_cluster.to_a
+      clusters.shift while clusters.size > 1 && Thaum.display_width(clusters.join) > width
+      clusters.join
     end
 
     def draw_no_matches(canvas:, theme:)

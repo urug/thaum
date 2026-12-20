@@ -290,6 +290,14 @@ class TestSelectFilter < Minitest::Test
     assert_equal "/ru", rows(s).first
   end
 
+  def test_a_query_wider_than_the_row_shows_its_end_with_the_cursor_after_it
+    s = filtering
+    s.define_singleton_method(:focused?) { true }
+    type(s, "abcdefghijklmnopqrstuvwxy")
+    assert_equal "ghijklmnopqrstuvwxy", rows(s).first
+    assert_equal [19, 0], buffer.cursor
+  end
+
   def test_empty_query_line_shows_a_hint
     s = filtering
     assert_equal "/ type to filter", rows(s).first
