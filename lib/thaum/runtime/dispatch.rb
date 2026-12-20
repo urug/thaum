@@ -218,6 +218,24 @@ module Thaum
       # :pass) is what will let events through to the layer below.
       def pointer_root(app) = app.thaum_overlays.last || app
 
+      # The press: of the backdrop under the event, nil when there is none.
+      # Regions never overlap, so a backdrop never lies under a Sigil.
+      def backdrop_press(root, event)
+        return unless root.is_a?(Overlay)
+
+        root.thaum_backdrop_press_at(x: event.abs_x, y: event.abs_y)
+      end
+
+      # Every mouse event over a backdrop is eaten, and so is the rest of a
+      # gesture pressed there. A press on a press: :dismiss backdrop also
+      # dismisses the overlay.
+      def on_backdrop(app:, overlay:, press:, event:)
+        capture_press(app: app, event: event, captor: SWALLOW)
+        return unless press == :dismiss && event.action == :press
+
+        Thaum.safe_invoke("#{overlay.class}#dismiss") { overlay.dismiss }
+      end
+
       # A :scroll while a press is captured goes to whatever is under the
       # pointer, like any wheel, but leaves the hover bookkeeping to the captor.
       def dispatch_uncaptured(app:, modal:, event:)
@@ -228,7 +246,8 @@ module Thaum
           deliver(app: app, target: modal, event: event) if rect && HitTest.point_in_rect?(x: x, y: y, rect: rect)
         else
           root = pointer_root(app)
-          deliver(app: app, target: HitTest.hit(app: root, abs_x: x, abs_y: y) || root, event: event)
+          hit = HitTest.hit(app: root, abs_x: x, abs_y: y)
+          deliver(app: app, target: hit || root, event: event) unless backdrop_press(root, event)
         end
       end
 
@@ -339,6 +358,9 @@ module Thaum
         root = pointer_root(app)
         hit = HitTest.hit(app: root, abs_x: event.abs_x, abs_y: event.abs_y)
         notify_mouse_leave(app: app, target: hit)
+        backdrop = backdrop_press(root, event)
+        return on_backdrop(app:, overlay: root, press: backdrop, event:) if backdrop
+
         Thaum.safe_invoke("App#focus") { app.focus(hit) } if hit && event.action == :press && hit.focusable?
         # Before on_mouse, so a press handler that opens a modal cancels it.
         # A leave, blur or focus handler above may already have opened one,

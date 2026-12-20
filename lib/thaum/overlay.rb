@@ -1,6 +1,17 @@
 # frozen_string_literal: true
 
 module Thaum
+  # Overlay's constants, kept out of it: a constant inside an included
+  # mixin would hide a user's top-level constant of the same name. See
+  # test/test_mixin_constants.rb.
+  module OverlayInternals
+    # press: values backdrop takes. :pass and :dismiss_and_pass are to come.
+    BACKDROP_PRESSES = %i[block dismiss].freeze
+    # The sizing options a region takes, which backdrop takes too.
+    BACKDROP_SIZES = %i[width height min max].freeze
+  end
+  private_constant :OverlayInternals
+
   # A layer above the App's tree. An overlay is laid out like the App: it is
   # handed the whole screen and its `partition` places Sigils in regions.
   # Wherever it places nothing, the layer below shows through. It is the
@@ -63,6 +74,46 @@ module Thaum
     def dismiss
       thaum_app&.thaum_end_overlay(self, :dismiss)
       nil
+    end
+
+    # Framework-internal: the press: of the backdrop at (x, y), or nil
+    # when there is none there.
+    def thaum_backdrop_press_at(x:, y:)
+      found = (@thaum_backdrops || []).find { |rect, _| Runtime::HitTest.point_in_rect?(x:, y:, rect:) }
+      found&.last
+    end
+
+    # Framework-internal: the backdrops are recorded afresh by each
+    # partition, and a partition that raises keeps the previous ones, as
+    # it keeps the previous layout.
+    def thaum_run_partition(rect:, collector: nil)
+      @thaum_backdrops_next = []
+      result = super
+      @thaum_backdrops = @thaum_backdrops_next
+      result
+    ensure
+      @thaum_backdrops_next = nil
+    end
+
+    private
+
+    # In a partition, beside region: space that holds nothing, where the
+    # layer below shows through and the mouse is eaten. Takes a region's
+    # sizes (height: in a vertical, width: in a horizontal, min:, max:).
+    # press: :block (the default) only eats a press; press: :dismiss also
+    # dismisses the overlay.
+    def backdrop(press: :block, **size)
+      unless OverlayInternals::BACKDROP_PRESSES.include?(press)
+        raise LayoutError, "backdrop(press: #{press.inspect}) is not supported; use :block or :dismiss"
+      end
+
+      unknown = size.keys - OverlayInternals::BACKDROP_SIZES
+      raise LayoutError, "backdrop(#{unknown.first}:) is not supported" unless unknown.empty?
+
+      region(**size) do
+        @thaum_backdrops_next << [@rect, press]
+        nil
+      end
     end
   end
 end
