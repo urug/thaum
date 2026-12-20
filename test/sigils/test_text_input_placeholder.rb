@@ -13,6 +13,7 @@ class TestTextInputPlaceholder < Minitest::Test
   def render(input, focused: false, width: WIDTH)
     buffer = Thaum::Rendering::Buffer.new(width: width, height: 1)
     canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width: width, height: 1))
+    input.singleton_class.remove_method(:focused?) if input.singleton_methods.include?(:focused?)
     input.define_singleton_method(:focused?) { focused }
     input.render(canvas: canvas, theme: theme)
     [buffer, buffer.cursor&.first]

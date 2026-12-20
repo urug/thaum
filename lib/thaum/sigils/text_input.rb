@@ -4,8 +4,26 @@ module Thaum
   class TextInput
     include Sigil
 
-    SubmittedEvent = Thaum::Event.define(:value)
-    ChangedEvent   = Thaum::Event.define(:value)
+    # Body of an event whose value a masked field hides: built with
+    # +masked: true+, it keeps +value+ (and +to_h+) as they are but shows
+    # "[masked]" in inspect, to_s and pp, so App#on_event's "unhandled
+    # event" warning and a stray +p event+ don't print a password.
+    MASKABLE_VALUE = proc do
+      def initialize(value:, masked: false)
+        @masked = masked
+        super(value:)
+      end
+
+      def masked? = @masked
+      def inspect = masked? ? "#<data #{self.class.name} value=[masked]>" : super
+      def to_s = inspect
+      def pretty_print(pp) = masked? ? pp.text(inspect) : super
+      def with(**changes) = self.class.new(**to_h, **changes, masked: masked?)
+    end
+    private_constant :MASKABLE_VALUE
+
+    SubmittedEvent = Thaum::Event.define(:value, &MASKABLE_VALUE)
+    ChangedEvent   = Thaum::Event.define(:value, &MASKABLE_VALUE)
 
     # +cursor+ counts grapheme clusters (what the user sees as characters),
     # not codepoints: "👍🏽" is one step for the arrows and one backspace.
@@ -14,11 +32,31 @@ module Thaum
     # Muted hint drawn while the value is empty; never part of +value+.
     rerenders_on :placeholder
 
-    def initialize(value: "", placeholder: nil)
+    # Password mode: a single-column character drawn once per grapheme
+    # cluster in place of the value, or nil to show the value. +value+
+    # still returns the real text; inspect and the events this field emits
+    # show "[masked]" instead.
+    attr_reader :mask
+
+    def initialize(value: "", placeholder: nil, mask: nil)
       @value = value.dup
       @placeholder = placeholder
+      @mask = check_mask(mask)
       @cursor = clusters.length
     end
+
+    def mask=(mask)
+      @mask = check_mask(mask)
+      request_render
+    end
+
+    def inspect
+      shown = @mask ? "[masked]" : @value.inspect
+      "#<#{self.class.name} value=#{shown} cursor=#{@cursor}#{" mask=#{@mask.inspect}" if @mask}>"
+    end
+
+    def to_s = inspect
+    def pretty_print(pp) = pp.text(inspect)
 
     def clear
       @value  = +""
@@ -35,7 +73,7 @@ module Thaum
       when :right        then @cursor = [@cursor + 1, clusters.length].min
       when :home         then @cursor = 0
       when :end          then @cursor = clusters.length
-      when :enter        then emit SubmittedEvent.new(value: @value)
+      when :enter        then emit SubmittedEvent.new(value: @value, masked: !@mask.nil?)
       else                    emit event
       end
     end
@@ -50,7 +88,7 @@ module Thaum
 
     def render(canvas:, theme:)
       offset   = scroll_offset(canvas.width)
-      visible  = clusters[offset..] || []
+      visible  = shown_clusters[offset..] || []
       cursor_x = Thaum.display_width(visible.take(@cursor - offset).join)
       canvas.fill(bg: theme.input_bg)
       if @value.empty? && @placeholder
@@ -65,6 +103,17 @@ module Thaum
 
     def clusters = @value.grapheme_clusters
 
+    # What the field draws, one entry per cluster of the value: the value's
+    # own clusters, or the mask repeated so the real widths never show.
+    def shown_clusters = @mask ? Array.new(clusters.length, @mask) : clusters
+
+    def check_mask(mask)
+      return mask if mask.nil?
+      return mask if mask.is_a?(String) && mask.grapheme_clusters.length == 1 && Thaum.display_width(mask) == 1
+
+      raise ArgumentError, "mask must be one single-column character or nil, got #{mask.inspect}"
+    end
+
     # Rebuilds the value from the clusters before the cursor, +text+, and
     # the clusters from +cut+ on, leaving the cursor just after +text+.
     # Text can fuse with its neighbors into one cluster (a combining mark
@@ -77,7 +126,7 @@ module Thaum
       old    = @value
       @value = head + parts[cut..].join
       @cursor = cluster_index_at(head.length)
-      emit ChangedEvent.new(value: @value) unless @value == old
+      emit ChangedEvent.new(value: @value, masked: !@mask.nil?) unless @value == old
     end
 
     # Number of clusters that start before codepoint offset +pos+: the
@@ -110,7 +159,7 @@ module Thaum
     # scroll correctly. When the prefix fits, no scroll. Otherwise drop
     # leading clusters until the cursor sits at column width-1.
     def scroll_offset(width)
-      before = clusters.take(@cursor)
+      before = shown_clusters.take(@cursor)
       cols   = Thaum.display_width(before.join)
       return 0 if cols < width
 
