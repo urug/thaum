@@ -74,6 +74,26 @@ class TestLowColorState < Minitest::Test
     assert_empty(invisible(height: 1) { |second| Thaum::ProgressBar.new(value: second ? 1.0 : 0.0) })
   end
 
+  # The label covers the whole bar, so at none only reverse video on its
+  # cells shows how far the bar has filled.
+  def test_progress_under_a_label_is_visible
+    result = invisible(width: 4, height: 1) { |full| Thaum::ProgressBar.new(value: full ? 1.0 : 0.0, label: "abcd") }
+    assert_empty result
+  end
+
+  # Each label glyph, on the fill and off it, is drawn in a color other
+  # than the one behind it, after reverse video swaps them. At 16 colors
+  # that swap shows a glyph on the fill light on dark, like one off it:
+  # readable, but the fill doesn't show behind it.
+  def test_progress_label_is_readable
+    result = CAPABILITIES.product(Thaum::Themes::BY_NAME.to_a).filter_map do |capability, (name, theme)|
+      bar   = Thaum::ProgressBar.new(value: 0.5, label: "abcd")
+      cells = output(bar, theme: theme, capability: capability, width: 8, height: 1).reject { |cell| cell.first == " " }
+      "#{name}@#{capability}" unless cells.size == 4 && cells.all? { |_, attrs| readable?(attrs) }
+    end
+    assert_empty result
+  end
+
   def test_indeterminate_progress_is_visible
     result = invisible(height: 1) do |second|
       bar = Thaum::ProgressBar.new(indeterminate: true)
@@ -135,6 +155,17 @@ class TestLowColorState < Minitest::Test
   end
 
   private
+
+  # Whether a glyph drawn with these SGR attributes shows in a color other
+  # than its background's. With no colors (capability none) it always does.
+  def readable?(attrs)
+    fg = attrs.find { |sgr| sgr.match?(/\A(3[0-7]|9[0-7]|38;)/) }
+    bg = attrs.find { |sgr| sgr.match?(/\A(4[0-7]|10[0-7]|48;)/) }
+    return true if fg.nil? && bg.nil?
+
+    fg, bg = bg, fg if attrs.include?("7")
+    fg.to_s.sub(/\A(3|9|38)/, "") != bg.to_s.sub(/\A(4|10|48)/, "")
+  end
 
   # Two joined Panels plus a Checkbox outside them. The far-side Panel
   # (the right one, or the upper one) holds the other Checkbox; focus

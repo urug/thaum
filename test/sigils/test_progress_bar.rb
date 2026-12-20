@@ -123,6 +123,123 @@ class TestProgressBarWidget < Minitest::Test
     refute rerendered
   end
 
+  # ----- Label ---------------------------------------------------------
+
+  def render_bar(bar, w: 10, h: 1, with: theme)
+    buf = buffer(w: w, h: h)
+    bar.render(canvas: canvas(buf), theme: with)
+    buf
+  end
+
+  def test_label_is_centered_over_the_bar
+    buf = render_bar(Thaum::ProgressBar.new(value: 0.0, label: "ab"))
+    assert_equal "    ab    ", buf.row_text(y: 0)
+  end
+
+  # "abcd" sits on columns 3-6 and the fill covers 0-4, so a and b are on
+  # the fill and c and d are off it.
+  def test_label_cells_on_the_fill_take_the_color_that_contrasts_with_it
+    buf = render_bar(Thaum::ProgressBar.new(value: 0.5, label: "abcd"))
+    on  = [3, 4].map { |x| buf.cell(x: x, y: 0).style }
+    off = [5, 6].map { |x| buf.cell(x: x, y: 0).style }
+
+    assert(on.all? { |st| st.fg == theme.bg && st.bg == theme.accent }, on.inspect)
+    assert(off.all? { |st| st.fg == theme.fg && st.bg == theme.bg }, off.inspect)
+  end
+
+  # A dark accent in a dark theme: fg, not bg, is the one that reads on it.
+  def test_label_on_the_fill_takes_fg_when_fg_contrasts_more
+    dark = theme.with(accent: "#303040")
+    buf  = render_bar(Thaum::ProgressBar.new(value: 1.0, label: "ab"), with: dark)
+
+    assert_equal dark.fg, buf.cell(x: 4, y: 0).style.fg
+  end
+
+  def test_percent_label_shows_the_value
+    buf = render_bar(Thaum::ProgressBar.new(value: 0.42, label: :percent))
+    assert_equal "   42%    ", buf.row_text(y: 0)
+  end
+
+  # Rounding would show 100% on a bar that hasn't finished.
+  def test_percent_label_rounds_down
+    buf = render_bar(Thaum::ProgressBar.new(value: 0.999, label: :percent))
+    assert_equal "99%", buf.row_text(y: 0).strip
+  end
+
+  # 0.29 * 100 is 28.999999999999996 in floating point.
+  def test_percent_label_is_not_pushed_down_by_float_error
+    assert_equal "29%", render_bar(Thaum::ProgressBar.new(value: 0.29, label: :percent)).row_text(y: 0).strip
+  end
+
+  def test_percent_label_follows_the_clamped_value
+    assert_equal "100%", render_bar(Thaum::ProgressBar.new(value: 1.5, label: :percent)).row_text(y: 0).strip
+    assert_equal "0%", render_bar(Thaum::ProgressBar.new(value: -1.0, label: :percent)).row_text(y: 0).strip
+  end
+
+  # Two wide glyphs are four columns, so they start at column 3, not 4.
+  # The fill covers 0-3: 日 starts on it and takes its style in both its
+  # columns; 本 starts off it.
+  def test_label_is_measured_in_display_columns
+    buf = render_bar(Thaum::ProgressBar.new(value: 0.4, label: "日本"))
+
+    assert_equal "日", buf.cell(x: 3, y: 0).char
+    assert_equal "本", buf.cell(x: 5, y: 0).char
+    assert_equal [theme.bg, theme.accent], [buf.cell(x: 4, y: 0).style.fg, buf.cell(x: 4, y: 0).style.bg]
+    assert_equal [theme.fg, theme.bg], [buf.cell(x: 5, y: 0).style.fg, buf.cell(x: 5, y: 0).style.bg]
+  end
+
+  # As Panel clips its title: from the left, dropping a wide glyph that
+  # would straddle the edge.
+  def test_label_wider_than_the_bar_is_clipped
+    assert_equal "abcd", render_bar(Thaum::ProgressBar.new(label: "abcdef"), w: 4).row_text(y: 0)
+  end
+
+  def test_label_drops_a_wide_glyph_that_would_straddle_the_right_edge
+    assert_equal "abc ", render_bar(Thaum::ProgressBar.new(label: "abc日"), w: 4).row_text(y: 0)
+  end
+
+  # A clipped number would be a wrong one: 100% in two columns reads 10.
+  def test_percent_label_wider_than_the_bar_is_left_out
+    assert_equal "   ", render_bar(Thaum::ProgressBar.new(value: 1.0, label: :percent), w: 3).row_text(y: 0)
+  end
+
+  def test_label_sits_on_the_middle_row_of_a_taller_bar
+    buf = render_bar(Thaum::ProgressBar.new(label: "ab"), h: 3)
+    assert_equal(["", "ab", ""], (0..2).map { |y| buf.row_text(y: y).strip })
+  end
+
+  # After 10 ticks the block covers columns 4-9, under "ab" at 4-5.
+  def test_label_over_the_indeterminate_block_contrasts_with_it
+    bar = Thaum::ProgressBar.new(indeterminate: true, label: "ab")
+    10.times { bar.on_tick(tick(0.1)) }
+    buf = render_bar(bar)
+
+    assert_equal "    ab    ", buf.row_text(y: 0)
+    assert_equal [theme.bg, theme.accent], [buf.cell(x: 4, y: 0).style.fg, buf.cell(x: 4, y: 0).style.bg]
+  end
+
+  # An indeterminate bar has no value to show.
+  def test_percent_label_is_left_out_of_an_indeterminate_bar
+    bar = Thaum::ProgressBar.new(indeterminate: true, value: 0.5, label: :percent)
+    assert_equal " " * 10, render_bar(bar).row_text(y: 0)
+  end
+
+  def test_label_assignment_requests_render
+    bar = Thaum::ProgressBar.new
+    rerendered = false
+    bar.define_singleton_method(:request_render) { rerendered = true }
+    bar.label = :percent
+
+    assert rerendered
+    assert_equal :percent, bar.label
+  end
+
+  def test_unknown_label_raises
+    error = assert_raises(ArgumentError) { Thaum::ProgressBar.new(label: :percentage) }
+    assert_match(/ProgressBar label: must be a String, :percent or nil, got :percentage/, error.message)
+    assert_raises(ArgumentError) { Thaum::ProgressBar.new.label = 42 }
+  end
+
   # ----- Snapshots of the unlabelled bar -------------------------------
 
   def snapshot(bar, w: 10, h: 1)
@@ -158,5 +275,16 @@ class TestProgressBarWidget < Minitest::Test
     bar = Thaum::ProgressBar.new(indeterminate: true)
     10.times { bar.on_tick(tick(0.1)) }
     assert_snapshot(actual: snapshot(bar), name: "progress_bar/indeterminate")
+  end
+
+  # ----- Snapshots of the labelled bar ---------------------------------
+
+  def test_snapshot_label_across_the_fill_edge
+    bar = Thaum::ProgressBar.new(value: 0.42, label: :percent)
+    assert_snapshot(actual: snapshot(bar, w: 12), name: "progress_bar/percent")
+    %i[ansi none].each do |capability|
+      assert_snapshot(actual: terminal_snapshot(bar, capability: capability, w: 12),
+                      name: "progress_bar/percent_#{capability}")
+    end
   end
 end
