@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "thaum/minitest"
+require "stringio"
 
 class TestProgressBarWidget < Minitest::Test
   def buffer(w: 10, h: 1) = Thaum::Rendering::Buffer.new(width: w, height: h)
@@ -119,5 +121,42 @@ class TestProgressBarWidget < Minitest::Test
     bar.value = 0.5
 
     refute rerendered
+  end
+
+  # ----- Snapshots of the unlabelled bar -------------------------------
+
+  def snapshot(bar, w: 10, h: 1)
+    buf = buffer(w: w, h: h)
+    bar.render(canvas: canvas(buf), theme: theme)
+    buf.to_ansi_snapshot
+  end
+
+  def test_snapshot_unlabelled_values
+    { "empty" => 0.0, "half" => 0.5, "full" => 1.0 }.each do |name, value|
+      assert_snapshot(actual: snapshot(Thaum::ProgressBar.new(value: value)), name: "progress_bar/#{name}")
+    end
+  end
+
+  # The buffer snapshot leaves out highlight, which the renderer turns into
+  # reverse video at 16 colors and none: these keep it.
+  def terminal_snapshot(bar, capability:, w: 10)
+    buf = buffer(w: w)
+    bar.render(canvas: canvas(buf), theme: theme)
+    out = StringIO.new
+    Thaum::Rendering::Renderer.new(output: out, capability: capability).render(buf)
+    out.string
+  end
+
+  def test_snapshot_unlabelled_low_color
+    %i[ansi none].each do |capability|
+      assert_snapshot(actual: terminal_snapshot(Thaum::ProgressBar.new(value: 0.5), capability: capability),
+                      name: "progress_bar/half_#{capability}")
+    end
+  end
+
+  def test_snapshot_unlabelled_indeterminate
+    bar = Thaum::ProgressBar.new(indeterminate: true)
+    10.times { bar.on_tick(tick(0.1)) }
+    assert_snapshot(actual: snapshot(bar), name: "progress_bar/indeterminate")
   end
 end
