@@ -21,7 +21,7 @@ class TestInternalMethodNames < Minitest::Test
     Thaum::Concerns::Scheduling => %i[after every scheduler],
     Thaum::Concerns::TabNavigation => [],
     Thaum::Concerns::Modal => %i[hide_modal modal_active? show_modal],
-    Thaum::Concerns::OverlayStack => [],
+    Thaum::Concerns::OverlayStack => %i[summon],
     Thaum::Concerns::ContextUpdate => %i[update_context],
     Thaum::Concerns::FocusHandoff => %i[focus focus_next focus_prev focused_sigil initial_focus],
     Thaum::Layout => %i[partition rect repartition],
@@ -36,7 +36,7 @@ class TestInternalMethodNames < Minitest::Test
       emit focusable? focused? mouse_captured? on_blur on_focus on_key on_mount on_mouse on_mouse_leave
       on_paste on_tick on_unmount on_update rect rect= render request_render reset_pointer_state
     ],
-    Thaum::Overlay => %i[focusable? initial_focus],
+    Thaum::Overlay => %i[conclude dismiss focusable? initial_focus],
     Thaum::Codex => %i[
       back current_page current_page_name first_page? history last_page? on_turned partition
       turn_first turn_last turn_next turn_prev turn_to

@@ -15,6 +15,46 @@ module Thaum
       # overlay that took focus, or else the App.
       def thaum_keyboard_root = thaum_focus_layers.last || self
 
+      # Open `overlay` above everything open so far and return it. The block,
+      # if given, receives an OverlayOutcomes to register what runs when the
+      # overlay ends:
+      #
+      #   summon(ConfirmOverlay.new("Delete?")) do |on|
+      #     on.conclude { |yes| delete_file if yes }
+      #     on.dismiss  { status("Cancelled") }
+      #   end
+      #
+      # The overlay ends by calling its own conclude(value) or dismiss.
+      # Summoning an overlay that is already open does nothing.
+      def summon(overlay)
+        return overlay if thaum_overlay_open?(overlay)
+
+        outcomes = OverlayOutcomes.new
+        Thaum.safe_invoke("#{overlay.class} summon block") { yield outcomes } if block_given?
+        thaum_overlay_outcomes[overlay] = outcomes
+        thaum_open_overlay(overlay)
+      end
+
+      # Framework-internal: end `overlay` as :conclude (with `value`) or
+      # :dismiss. It leaves the stack and unmounts, then its handler runs,
+      # then, if it held the keyboard and nothing has taken it since, the
+      # layer below gets it back. Ending an overlay that is not open, or
+      # is already ending, does nothing.
+      def thaum_end_overlay(overlay, kind, value = nil)
+        return unless thaum_overlay_open?(overlay)
+
+        outcomes = thaum_overlay_outcomes.delete(overlay)
+        held = thaum_remove_overlay(overlay)
+        handler = outcomes&.thaum_handler(kind)
+        if handler
+          Thaum.safe_invoke("#{overlay.class} #{kind} handler") do
+            kind == :conclude ? handler.call(value) : handler.call
+          end
+        end
+        thaum_take_keyboard(thaum_keyboard_root) if held && @focused_sigil.nil?
+        nil
+      end
+
       # Framework-internal: lay out `overlay` at the screen rect, wire its
       # tree with itself as root, mount it and put it on top of the stack.
       # An overlay that takes focus becomes the keyboard layer: the Sigil
@@ -44,20 +84,42 @@ module Thaum
       # the Sigil that layer last focused, or else its initial_focus.
       # Closing an overlay that is not open does nothing.
       def thaum_close_overlay(overlay)
-        return unless thaum_overlays.any? { |o| o.equal?(overlay) }
+        return unless thaum_overlay_open?(overlay)
 
+        thaum_take_keyboard(thaum_keyboard_root) if thaum_remove_overlay(overlay)
+        nil
+      end
+
+      private
+
+      # Open, and not already on its way out.
+      def thaum_overlay_open?(overlay)
+        thaum_overlays.any? { |o| o.equal?(overlay) } && !thaum_ending_overlays.key?(overlay)
+      end
+
+      # Take `overlay` off the stack and unmount it. Returns whether it held
+      # the keyboard; the caller decides when the layer below gets it back.
+      # While this runs the overlay counts as closed, so ending it again
+      # from its own on_blur or on_unmount does nothing.
+      def thaum_remove_overlay(overlay)
+        thaum_ending_overlays[overlay] = true
         held = thaum_keyboard_root.equal?(overlay)
         thaum_release_keyboard if held
         @thaum_overlays.delete_if { |o| o.equal?(overlay) }
         thaum_focus_layers.delete_if { |o| o.equal?(overlay) }
         thaum_layer_focus.delete(overlay)
         thaum_detach_overlay(overlay)
-        thaum_take_keyboard(thaum_keyboard_root) if held
         request_render
-        nil
+        held
+      ensure
+        thaum_ending_overlays.delete(overlay)
       end
 
-      private
+      # The OverlayOutcomes registered by summon, by overlay.
+      def thaum_overlay_outcomes = (@thaum_overlay_outcomes ||= {}.compare_by_identity)
+
+      # Overlays being taken off the stack right now.
+      def thaum_ending_overlays = (@thaum_ending_overlays ||= {}.compare_by_identity)
 
       # Overlays that took focus, bottom first. The last holds the keyboard.
       def thaum_focus_layers = (@thaum_focus_layers ||= [])
@@ -67,11 +129,16 @@ module Thaum
       def thaum_layer_focus = (@thaum_layer_focus ||= {}.compare_by_identity)
 
       # Blur the Sigil holding the keyboard and remember it for its layer.
+      # With nothing focused (the keyboard is between layers, as when a
+      # conclude handler summons the next overlay) the layer keeps what it
+      # already remembers.
       def thaum_cover_keyboard_layer
         covered = @focused_sigil
+        return unless covered
+
         thaum_layer_focus[thaum_keyboard_root] = covered
         @focused_sigil = nil
-        Thaum.safe_invoke("#{covered.class}#on_blur") { blur(covered) } if covered
+        Thaum.safe_invoke("#{covered.class}#on_blur") { blur(covered) }
       end
 
       # Blur the keyboard layer's focused Sigil before its layer closes.

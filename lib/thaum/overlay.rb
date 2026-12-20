@@ -24,5 +24,19 @@ module Thaum
     # The Sigil focused when the overlay takes the keyboard. Defaults to
     # the first focusable Sigil, as on the App.
     def initial_focus = (thaum_leaf_sigils || []).find(&:focusable?)
+
+    # End the overlay with `value`: it closes, and the on.conclude handler
+    # given to summon runs with `value`. Does nothing if it is not open.
+    def conclude(value)
+      thaum_app&.thaum_end_overlay(self, :conclude, value)
+      nil
+    end
+
+    # End the overlay without a value: it closes, and the on.dismiss
+    # handler given to summon runs. Does nothing if it is not open.
+    def dismiss
+      thaum_app&.thaum_end_overlay(self, :dismiss)
+      nil
+    end
   end
 end
