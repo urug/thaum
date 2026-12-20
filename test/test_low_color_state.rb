@@ -120,6 +120,17 @@ class TestLowColorState < Minitest::Test
     assert_empty(invisible(height: 1) { |focused| focused_if(Thaum::Checkbox.new(label: "x"), focused) })
   end
 
+  def test_checkbox_switch_state_is_visible
+    assert_empty(invisible(height: 1) { |on| Thaum::Checkbox.new(checked: on, style: :switch) })
+  end
+
+  def test_checkbox_switch_focus_is_visible
+    result = invisible(width: 12, height: 1) do |focused|
+      focused_if(Thaum::Checkbox.new(label: "x", style: :switch), focused)
+    end
+    assert_empty result
+  end
+
   def test_text_area_selection_is_visible
     result = invisible do |selected|
       area = Thaum::TextArea.new(value: "xx")
