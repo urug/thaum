@@ -141,6 +141,22 @@ class TestOverlayBackdrop < Minitest::Test
     end
   end
 
+  # The terminal reports the press with no move before it, so the leave
+  # runs from the press.
+  def test_a_press_whose_leave_handler_summons_is_swallowed_rather_than_dismissing
+    app = PadApp.new
+    harness(app) do |h|
+      dialog = DialogOverlay.new(app.log)
+      app.summon(dialog)
+      child = DialogOverlay.new(app.log)
+      dialog.x.define_singleton_method(:on_mouse_leave) { summon(child) }
+      h.mouse(action: :move, x: 2, y: 1)
+      h.mouse(action: :press, button: :left, x: 2, y: 0)
+
+      assert_equal [dialog, child], app.thaum_overlays
+    end
+  end
+
   def test_moves_and_the_wheel_over_a_dismiss_backdrop_are_eaten_and_do_not_dismiss
     app = PadApp.new
     harness(app) do |h|

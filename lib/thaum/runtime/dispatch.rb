@@ -316,15 +316,19 @@ module Thaum
 
         hit = HitTest.hit(app: root, abs_x: event.abs_x, abs_y: event.abs_y)
         notify_mouse_leave(app: app, target: hit)
+        # A leave handler that summoned or ended an overlay moved the
+        # pointer to another layer: the gesture belongs to nobody.
+        return capture_press(app:, event:, captor: SWALLOW) unless pointer_layer(app, event).first.equal?(root)
+
         backdrop = backdrop_press(root, event)
         return on_backdrop(app:, overlay: root, press: backdrop, event:) if backdrop
 
         Thaum.safe_invoke("App#focus") { app.focus(hit) } if hit && event.action == :press && hit.focusable?
         # Before on_mouse, so a press handler that summons an overlay cancels
         # it. A leave handler that repartitioned the hit Sigil away leaves
-        # nothing to deliver to. A leave, blur or focus handler above that
-        # summoned or ended an overlay moved the pointer to another layer:
-        # the gesture belongs to nobody.
+        # nothing to deliver to. A blur or focus handler above that summoned
+        # or ended an overlay moved the pointer to another layer: the gesture
+        # belongs to nobody.
         gone = (hit && !attached?(app: app, sigil: hit)) || !pointer_layer(app, event).first.equal?(root)
         capture_press(app: app, event: event, captor: gone ? SWALLOW : hit || root)
         deliver(app: app, target: hit || root, event: event) unless gone
