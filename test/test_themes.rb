@@ -84,6 +84,15 @@ class TestThemes < Minitest::Test
     end
   end
 
+  def test_match_fg_contrasts_with_bg
+    Thaum::Themes::BY_NAME.each do |name, theme|
+      ratio = Thaum::Rendering::Color.contrast_ratio(hex_a: theme.match_fg, hex_b: theme.bg)
+      assert_operator ratio, :>=, 2.5, name.to_s
+    end
+    faint = Thaum::Themes::NORD.with(match_fg: Thaum::Themes::NORD.bg)
+    assert_raises(ArgumentError) { Thaum::Themes.send(:validate_theme!, name: :faint, theme: faint) }
+  end
+
   def test_bar_fg_contrasts_with_bar_bg
     Thaum::Themes::BY_NAME.each do |name, theme|
       ratio = Thaum::Rendering::Color.contrast_ratio(hex_a: theme.bar_fg, hex_b: theme.bar_bg)
