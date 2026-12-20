@@ -149,7 +149,7 @@ module Thaum
     def render(canvas:, rect:, theme:, extent:)
       @rect = rect
       strip = canvas.sub(rect: rect)
-      strip.fill(char: TRACK.fetch(@axis), fg: theme.border, bg: theme.bg)
+      strip.fill(char: TRACK.fetch(@axis), fg: theme.border, bg: theme.bg, highlight: false)
       thumb = thumb_for(extent) or return
 
       span = @axis == :vertical ? { y: thumb.start, height: thumb.length } : { x: thumb.start, width: thumb.length }
