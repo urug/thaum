@@ -19,7 +19,14 @@ module Thaum
     # opener or the App, so the App's shortcuts do not fire under a
     # dialog. Override to handle it; call emit to pass it on deliberately.
     # Other events still bubble on (Octagram#on_event).
-    def on_key(event); end
+    #
+    # A plain Escape that gets this far dismisses the overlay. An on_key
+    # override keeps that by calling super for the keys it does not handle,
+    # and keeps the overlay open on Escape by handling Escape itself.
+    def on_key(event)
+      dismiss if event.key == :escape && !event.ctrl? && !event.alt? && !event.shift?
+    end
+
     def on_mouse(event); end
     def on_paste(event); end
 
