@@ -145,33 +145,31 @@ module Thaum
       # the captor's current rect and may fall outside it; on_mouse_leave
       # still fires when the pointer crosses out, so state a Sigil drops on
       # leave (Button's press) stays dropped, but no other Sigil becomes the
-      # mouse target until the release.
+      # mouse target until the release. The captor keeps the gesture
+      # wherever the pointer goes, whichever layer is under it.
       def route_captured(app:, event:)
         captor = app.thaum_mouse_capture
-        # Cleared first, so a release handler that summons an overlay or
-        # presses anything sees no capture to cancel.
+        target = captured_target(app: app, captor: captor, event: event)
+        # Cleared before the release is delivered, so a release handler that
+        # summons an overlay or presses anything sees no capture to cancel.
         app.thaum_mouse_capture = nil if event.action == :release
-        return if captor.equal?(SWALLOW)
-        return deliver(app: app, target: app, event: event) if captor.equal?(app)
+        deliver(app: app, target: target, event: event) if target
+      end
 
-        return swallow_rest(app: app, captor: captor) unless owns_pointer?(app: app, sigil: captor)
+      # The captor, if it can still take this event, else nil. A Sigil
+      # captor that leaves the tree is forgotten (SWALLOW); an overlay
+      # captor that ends is not, so it is checked here.
+      def captured_target(app:, captor:, event:)
+        return if captor.equal?(SWALLOW)
+        return app if captor.equal?(app)
+        return unless attached?(app: app, sigil: captor)
 
         inside = HitTest.point_in_rect?(x: event.abs_x, y: event.abs_y, rect: captor.rect)
         notify_mouse_leave(app: app, target: inside ? captor : nil)
-        # The leave handler may have removed the captor, covered it with an
-        # overlay, or cancelled the capture. A release's capture is already
-        # cleared, so an overlay summoned then cancels nothing: only the
-        # layer check stops the release reaching the covered captor.
-        held = event.action == :release || app.thaum_mouse_capture.equal?(captor)
-        return swallow_rest(app: app, captor: captor) unless held && owns_pointer?(app: app, sigil: captor)
-
-        deliver(app: app, target: captor, event: event)
-      end
-
-      # The captor can't take the rest of its drag any more. forget_captor
-      # and opening an overlay normally got here first; this is the backstop.
-      def swallow_rest(app:, captor:)
-        app.thaum_mouse_capture = SWALLOW if app.thaum_mouse_capture.equal?(captor)
+        # The leave handler may have removed the captor (forgotten), or
+        # cancelled the capture: summoning an overlay does, even on a
+        # release, since the capture is held until here.
+        captor if app.thaum_mouse_capture.equal?(captor)
       end
 
       # Still laid out in this App. A cheap check, not a tree walk: anything
@@ -179,11 +177,6 @@ module Thaum
       # a never-mounted Sigil), and a detached one loses its App too.
       def attached?(app:, sigil:)
         !sigil.rect.nil? && sigil.thaum_mounted != false && sigil.thaum_app.equal?(app)
-      end
-
-      # Attached, and in the layer the pointer belongs to.
-      def owns_pointer?(app:, sigil:)
-        attached?(app: app, sigil: sigil) && sigil.thaum_root.equal?(pointer_root(app))
       end
 
       # The layer the pointer belongs to: the top overlay, or the App. Every
