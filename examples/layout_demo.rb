@@ -9,6 +9,7 @@
 #      horizontal with mixed (w: 12, w: :fill, w: "20%", min: 18) and
 #        gap: 1, a blank column between each pair of regions, and
 #        padding: 1 around the grid
+#      a bottom hint 62 columns wide, centered with horizontal(align: :center)
 #      header row split with (w: "30%", w: :fill, w: 10)
 #    Each region holds a flat-color HeaderItem so you can see what
 #    Layout placed where.
@@ -115,7 +116,7 @@ class LayoutDemoApp
     vertical do
       region(height: 3)     { header }
       region(height: :fill) { middle }
-      region(height: 1)     { @hint }
+      region(height: 1)     { horizontal(align: :center) { region(width: 62) { @hint } } }
     end
   end
 

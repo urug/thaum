@@ -305,4 +305,35 @@ class TestLayout < Minitest::Test
     end
     assert_match(/padding:/, err.message)
   end
+
+  def test_align_centers_a_fixed_box_on_both_axes
+    box = FakeSigil.new(:box)
+    app = Class.new do
+      include Thaum::App
+
+      define_method(:partition) do
+        vertical(align: :center) do
+          region(height: 4) do
+            horizontal(align: :center) { region(width: 20) { box } }
+          end
+        end
+      end
+    end.new
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+
+    assert_equal [30, 10, 20, 4], [box.rect.x, box.rect.y, box.rect.width, box.rect.height]
+  end
+
+  def test_align_word_of_the_other_axis_raises
+    app = Class.new do
+      include Thaum::App
+
+      def partition = vertical(align: :right) { region(height: 1) { FakeSigil.new(:s) } }
+    end.new
+
+    err = assert_raises(Thaum::LayoutError) do
+      app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    end
+    assert_match(/align: :right is not supported in vertical/, err.message)
+  end
 end

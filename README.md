@@ -177,6 +177,22 @@ and the child gets what is left, down to 0.
 region(width: :fill, padding: { left: 2, right: 2 }) { @body }
 ```
 
+`align:` on `vertical` or `horizontal` says where the regions sit when they
+don't use the whole axis: when none is `:fill`, or `max:` holds a fill back.
+A `vertical` takes `:top` (the default), `:center` or `:bottom`, a
+`horizontal` takes `:left` (the default), `:center` or `:right`, and centering
+rounds toward the start. The space left over is drawn by nothing, like a gap.
+Regions that use the whole axis, or overflow it, stay where they are. To center
+a fixed-size box:
+
+```ruby
+vertical(align: :center) do
+  region(height: 5) do
+    horizontal(align: :center) { region(width: 30) { @box } }
+  end
+end
+```
+
 ## Reactive attributes
 
 A Sigil whose state changes off the input path (in a timer, an `Action` or a

@@ -78,4 +78,22 @@ class TestLayoutSpacing < Minitest::Test
       assert_equal Thaum::Rendering::Buffer.new(width: 1, height: 1).cell(x: 0, y: 0), h.buffer.cell(x: 0, y: 0)
     end
   end
+
+  def test_align_leaves_the_unused_space_unpainted
+    ok = label("ok")
+    app = Class.new do
+      include Thaum::App
+
+      define_method(:partition) do
+        vertical(align: :bottom) do
+          region(height: 1) { horizontal(align: :center) { region(width: 2) { ok } } }
+        end
+      end
+    end.new
+
+    Thaum::Test::Harness.run(app, cols: 6, rows: 2) do |h|
+      assert_equal "      \n  ok  ", h.text
+      assert_snapshot(actual: h.buffer.to_ansi_snapshot, name: "layout/align")
+    end
+  end
 end
