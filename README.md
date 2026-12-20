@@ -405,12 +405,12 @@ pin.error  # => "needs at least 4 digits"
   cheap.
 
 `accept:` and `max_length:` only guard typing and pasting. A value the program
-sets (`new(value:)`, `clear`) is kept as given, and `validate:` is what judges
-it.
+sets (`new(value:)`, `value=`, `clear`) is kept as given, and `validate:` is
+what judges it.
 
 Every edit that changes the value emits `TextInput::ChangedEvent` with the
 new `value`: a typed character, Backspace, Delete or a paste. A key that
-changes nothing, `new` and `clear` emit nothing, as `Checkbox` emits only for
+changes nothing, `new`, `value=` and `clear` emit nothing, as `Checkbox` emits only for
 a toggle the user made. Enter still emits `SubmittedEvent`, valid or not. An
 App that doesn't define `on_event` warns about each unhandled event, so give
 it one when it has a `TextInput`:
