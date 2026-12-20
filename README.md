@@ -485,13 +485,15 @@ end
   Octagram that summoned it) leaves the tree is dismissed too.
 - **Keys.** An overlay holding a focusable Sigil takes the keyboard when it
   opens and gives it back when it ends, to the Sigil that had it. It focuses
-  its `initial_focus`, unless its own `on_mount` focused a Sigil. Tab cycles
-  inside the overlay holding the keyboard. Keys its Sigils leave unhandled stop at the
-  overlay's `on_key`, so the App's shortcuts don't fire under a dialog. A plain
-  Escape that reaches it dismisses the overlay. **An `on_key` override must
-  call `super` for the keys it doesn't handle**, or Escape stops dismissing
-  it. Override `focusable?` to return false for an overlay that leaves the
-  keyboard below it, such as an autocomplete list.
+  its `initial_focus`, unless its own `on_mount` focused a Sigil. Override
+  `focusable?` to return true for an overlay that holds no focusable Sigil
+  but answers keys itself, like the dialog above, or false for one that
+  leaves the keyboard below it, such as an autocomplete list. Tab cycles
+  inside the overlay holding the keyboard. Keys its Sigils leave unhandled
+  stop at the overlay's `on_key`, so the App's shortcuts don't fire under a
+  dialog. A plain Escape that reaches it dismisses the overlay. **An
+  `on_key` override must call `super` for the keys it doesn't handle**, or
+  Escape stops dismissing it.
 - **Mouse.** Every mouse event goes to the top overlay, and a press on space
   it leaves empty goes to the overlay's `on_mouse`, where it stops.
   `backdrop(height:, press:)` reserves space the same way `region` does but
@@ -539,7 +541,9 @@ end
   overlay is open. An overlay whose `partition` raises, or whose
   `focus_order` is invalid, doesn't open: `summon` raises the error when it
   opens the overlay at once, and logs it when the summon waited (at
-  startup, it raises).
+  startup, it raises). A summon that waited opens nothing, with a warning,
+  if what summoned it has left the screen by then, as a Sigil summoning
+  from its own `on_unmount` has.
 
 `examples/overlay.rb` is a dialog with buttons that asks again on top of
 itself.

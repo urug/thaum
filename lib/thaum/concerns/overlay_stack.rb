@@ -113,9 +113,16 @@ module Thaum
       def thaum_open_overlay(overlay, opener: self)
         overlay.thaum_app            = self
         overlay.thaum_handler_parent = opener
-        overlay.thaum_run_partition(rect: thaum_screen_rect)
-        # An invalid focus_order raises here, before anything has changed.
-        overlay.thaum_validate_focus_order_tree
+        begin
+          overlay.thaum_run_partition(rect: thaum_screen_rect)
+          # An invalid focus_order raises here, before anything has changed.
+          overlay.thaum_validate_focus_order_tree
+        rescue StandardError
+          # It never opened, so it can't summon or emit as if it had.
+          overlay.thaum_app            = nil
+          overlay.thaum_handler_parent = nil
+          raise
+        end
         # A press held below is over: the rest of its gesture goes nowhere.
         Runtime::Dispatch.cancel_capture(app: self, swallow: true)
         takes_focus = Thaum.safe_invoke("#{overlay.class}#focusable?") { overlay.focusable? }
@@ -219,7 +226,8 @@ module Thaum
         begin
           thaum_changing_stack { thaum_open_overlay(overlay, opener: opener) }
         rescue StandardError
-          thaum_forget_failed_open(overlay)
+          thaum_overlay_outcomes.delete(overlay)
+          thaum_overlay_openers.delete(overlay)
           raise
         end
         thaum_run_stack_queue
@@ -235,13 +243,6 @@ module Thaum
         return false unless root
 
         root.equal?(self) || thaum_overlay_open?(root) || thaum_top_roots.any? { |r| r.equal?(root) }
-      end
-
-      def thaum_forget_failed_open(overlay)
-        thaum_overlay_outcomes.delete(overlay)
-        thaum_overlay_openers.delete(overlay)
-        overlay.thaum_app = nil
-        overlay.thaum_handler_parent = nil
       end
 
       # The overlay leaves the stack and unmounts (after the cascade), then
