@@ -28,6 +28,15 @@ module Thaum
     # :center or :bottom for :rows. The default is the start (:left,
     # :top). Centering rounds toward the start. Regions that use the whole
     # axis, or overflow it, are not moved.
+    #
+    # A :content region is as long as its spec's `content:` measured on
+    # this axis ({ width:, height: }, from Layout). It is sized like a fixed
+    # size, but gets no more than the fixed and percentage regions leave,
+    # :content regions taking that room in order; :fill regions share what
+    # is left after them. Without a measurement it is sized as a :fill.
+    # On the cross axis, `width: :content` (in :rows) or `height: :content`
+    # (in :cols) narrows the region to its measurement, cut to the parent,
+    # and the region's own `align:` (the cross axis's words) places it.
     def rects(parent:, axis:, specs:, gap: 0, align: nil)
       check_gap!(gap)
       key    = axis == :cols ? :width : :height
@@ -37,8 +46,8 @@ module Thaum
       unused = [total - sizes.sum - (gap * gap_count(specs)), 0].max
       offset = (axis == :cols ? parent.x : parent.y) + align_shift(axis: axis, align: align, unused: unused)
 
-      sizes.map do |size|
-        r = slice(parent: parent, axis: axis, offset: offset, size: size)
+      sizes.each_with_index.map do |size, i|
+        r = cross_fit(rect: slice(parent: parent, axis: axis, offset: offset, size: size), axis: axis, spec: specs[i])
         offset += size + gap
         r
       end
@@ -60,14 +69,62 @@ module Thaum
 
     # Each region's length along the axis, out of `total`.
     def region_sizes(specs:, key:, total:)
-      sizes = specs.map { |s| s[:opts][key] }
-      fill_size, leftover = fill_shares(sizes: sizes, total: total)
+      sizes = specs.map { |s| main_want(spec: s, key: key) }
+      content = content_sizes(sizes: sizes, total: total)
+      fill_size, leftover = fill_shares(sizes: sizes, room: total - content.values.sum, total: total)
       last_fill = sizes.rindex(:fill)
 
       specs.each_with_index.map do |spec, i|
         extra = last_fill && i >= last_fill ? leftover : 0
-        size  = fixed_size(val: sizes[i], total: total) || (fill_size + extra)
+        size  = content[i] || fixed_size(val: sizes[i], total: total) || (fill_size + extra)
         apply_min_max(size: size, min: spec[:opts][:min], max: spec[:opts][:max])
+      end
+    end
+
+    # A region's size along the axis, with :content replaced by what it
+    # measured within its min: and max: (as [:content, n]), or by :fill
+    # when nothing was measured.
+    def main_want(spec:, key:)
+      val = spec[:opts][key]
+      return val unless val == :content
+
+      measured = spec.dig(:content, key) or return :fill
+      [:content, apply_min_max(size: measured, min: spec[:opts][:min], max: spec[:opts][:max])]
+    end
+
+    # Index => size for each measured :content region: what it measured,
+    # cut to the room the fixed and percentage regions and the :content
+    # regions before it leave.
+    def content_sizes(sizes:, total:)
+      room = [total - sizes.sum { |val| fixed_size(val: val, total: total) || 0 }, 0].max
+      sizes.each_with_index.with_object({}) do |(val, i), out|
+        next unless val.is_a?(Array)
+
+        out[i] = [val.last, room].min
+        room -= out[i]
+      end
+    end
+
+    # The rect narrowed on the cross axis to a cross :content measurement,
+    # and placed there by the region's align:.
+    def cross_fit(rect:, axis:, spec:)
+      cross_axis = axis == :cols ? :rows : :cols
+      cross_key  = cross_axis == :cols ? :width : :height
+      opts = spec[:opts]
+      unless opts[cross_key] == :content
+        return rect unless opts.key?(:align)
+
+        raise LayoutError, "region(align:) places a region on the cross axis, so it needs #{cross_key}: :content"
+      end
+
+      measured = spec.dig(:content, cross_key) or return rect
+      full  = rect.public_send(cross_key)
+      size  = [measured, full].min
+      shift = align_shift(axis: cross_axis, align: opts[:align], unused: full - size, where: "on a region")
+      if cross_axis == :cols
+        Rect.new(x: rect.x + shift, y: rect.y, width: size, height: rect.height)
+      else
+        Rect.new(x: rect.x, y: rect.y + shift, width: rect.width, height: size)
       end
     end
 
@@ -92,15 +149,15 @@ module Thaum
     end
 
     # How far `align` moves the regions along the axis, out of `unused`.
-    def align_shift(axis:, align:, unused:)
+    def align_shift(axis:, align:, unused:, where: nil)
       words = ALIGN_WORDS.fetch(axis)
       case words.index(align || words.first)
       when 0 then 0
       when 1 then unused / 2
       when 2 then unused
       else
-        direction = axis == :cols ? "horizontal" : "vertical"
-        raise LayoutError, "align: #{align.inspect} is not supported in #{direction}; " \
+        where ||= axis == :cols ? "in horizontal" : "in vertical"
+        raise LayoutError, "align: #{align.inspect} is not supported #{where}; " \
                            "use #{words[0].inspect}, #{words[1].inspect} or #{words[2].inspect}"
       end
     end
@@ -112,13 +169,13 @@ module Thaum
     end
 
     # Each :fill's share and the remainder: what fixed and percentage regions
-    # leave, never below 0, divided evenly among the :fill regions.
-    def fill_shares(sizes:, total:)
+    # leave of `room`, never below 0, divided evenly among the :fill regions.
+    def fill_shares(sizes:, room:, total:)
       fills = sizes.count(:fill)
       return [0, 0] if fills.zero?
 
       fixed = sizes.sum { |val| fixed_size(val: val, total: total) || 0 }
-      [total - fixed, 0].max.divmod(fills)
+      [room - fixed, 0].max.divmod(fills)
     end
 
     # The Rect at `offset` along `axis`, `size` long, spanning `parent` across it.
@@ -145,7 +202,7 @@ module Thaum
       [size, 0].max
     end
 
-    private_class_method :region_sizes, :gap_count, :fitted_gap, :check_gap!, :padding_sides, :align_shift,
-                         :slice, :fill_shares, :fixed_size, :apply_min_max
+    private_class_method :region_sizes, :main_want, :content_sizes, :cross_fit, :gap_count, :fitted_gap,
+                         :check_gap!, :padding_sides, :align_shift, :slice, :fill_shares, :fixed_size, :apply_min_max
   end
 end

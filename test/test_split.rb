@@ -5,7 +5,9 @@ require "test_helper"
 # Pins Thaum::Split's current sizing results, quirks included (see the
 # "unspecified" and "overflow" cases).
 class TestSplit < Minitest::Test
-  def specs(*opts) = opts.map { |o| { opts: o } }
+  # measured: stands for what a :content region's node measured (see
+  # Layout): Split reads it from the spec's :content.
+  def specs(*opts) = opts.map { |o| { opts: o.except(:measured), content: o[:measured] } }
 
   def parent(width: 80, height: 24, x: 0, y: 0) = Thaum::Rect.new(x:, y:, width:, height:)
 
@@ -380,5 +382,110 @@ class TestSplit < Minitest::Test
 
     err = assert_raises(Thaum::LayoutError) { rows({ height: 1 }, align: :right) }
     assert_match(/align: :right.*:top, :center or :bottom/, err.message)
+  end
+
+  # :content: a region as big as its node measured, sized like a fixed
+  # size but never more than the fixed and percentage regions leave.
+
+  def test_content_is_sized_like_a_fixed_size
+    r = cols({ width: :content, measured: { width: 12, height: 1 } }, { width: :fill })
+
+    assert_equal [12, 68], widths(r)
+  end
+
+  def test_content_without_a_measurement_is_sized_as_a_fill
+    assert_equal [40, 40], widths(cols({ width: :content }, { width: :fill }))
+    assert_equal [40, 40], widths(cols({ width: :content, measured: { height: 3 } }, { width: :fill }))
+  end
+
+  def test_content_takes_min_and_max
+    assert_equal [5, 75], widths(cols({ width: :content, max: 5, measured: { width: 12 } }, { width: :fill }))
+    assert_equal [20, 60], widths(cols({ width: :content, min: 20, measured: { width: 12 } }, { width: :fill }))
+  end
+
+  def test_content_gets_no_more_than_fixed_regions_leave
+    r = cols({ width: :content, measured: { width: 20 } }, { width: 70 }, { width: :fill })
+
+    assert_equal [10, 70, 0], widths(r)
+    assert_equal [0, 10, 80], xs(r)
+  end
+
+  def test_content_regions_share_the_room_in_order
+    r = rows({ height: :content, measured: { height: 20 } }, { height: :content, measured: { height: 20 } }, height: 30)
+
+    assert_equal [20, 10], heights(r)
+  end
+
+  def test_content_is_zero_when_fixed_regions_overflow
+    r = cols({ width: 81 }, { width: :content, measured: { width: 4 } })
+
+    assert_equal [81, 0], widths(r)
+  end
+
+  def test_content_comes_after_gaps
+    r = cols({ width: :content, measured: { width: 9 } }, { width: :content, measured: { width: 9 } },
+             gap: 2, width: 10)
+
+    assert_equal [8, 0], widths(r)
+    assert_equal [0, 10], xs(r)
+  end
+
+  def test_content_in_a_zero_size_parent
+    assert_equal [0], heights(rows({ height: :content, measured: { height: 3 } }, height: 0))
+  end
+
+  def test_content_regions_can_be_aligned_as_a_group
+    r = cols({ width: :content, measured: { width: 4 } }, { width: :content, measured: { width: 6 } },
+             align: :center, width: 20)
+
+    assert_equal [5, 9], xs(r)
+  end
+
+  # The cross axis: a region whose cross size is :content is as wide (in a
+  # vertical) or as tall (in a horizontal) as its node measured, placed by
+  # its own align:.
+
+  def test_cross_content_narrows_the_region
+    r = rows({ height: 1, width: :content, measured: { width: 10 } }, { height: :fill })
+
+    assert_equal [10, 80], widths(r)
+    assert_equal [0, 0], xs(r)
+  end
+
+  def test_cross_content_is_placed_by_the_regions_align
+    center = rows({ height: 1, width: :content, align: :center, measured: { width: 10 } }, x: 2, width: 41)
+    right  = cols({ width: 3, height: :content, align: :bottom, measured: { height: 4 } }, y: 1, height: 10)
+
+    assert_equal [17], xs(center)
+    assert_equal [7], ys(right)
+    assert_equal [4], heights(right)
+  end
+
+  def test_cross_content_is_cut_to_the_parent
+    r = rows({ height: 1, width: :content, align: :right, measured: { width: 90 } })
+
+    assert_equal [80], widths(r)
+    assert_equal [0], xs(r)
+  end
+
+  def test_cross_content_without_a_measurement_spans_the_parent
+    assert_equal [80], widths(rows({ height: 1, width: :content, align: :center }))
+  end
+
+  def test_cross_size_other_than_content_still_raises_in_layout_only
+    # Split reads only :content on the cross axis; Layout rejects the rest.
+    assert_equal [80], widths(rows({ height: 1, width: 5 }))
+  end
+
+  def test_region_align_needs_cross_content
+    err = assert_raises(Thaum::LayoutError) { rows({ height: 1, align: :center }) }
+    assert_match(/align:.*width: :content/, err.message)
+  end
+
+  def test_region_align_takes_the_words_of_the_cross_axis
+    err = assert_raises(Thaum::LayoutError) do
+      rows({ height: 1, width: :content, align: :bottom, measured: { width: 3 } })
+    end
+    assert_match(/align: :bottom.*:left, :center or :right/, err.message)
   end
 end
