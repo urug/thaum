@@ -98,9 +98,10 @@ module Thaum
 
       # Framework-internal: lay out `overlay` at the screen rect, wire its
       # tree with itself as root, mount it and put it on top of the stack.
-      # Events it passes on bubble to `opener`. An overlay that takes focus becomes the keyboard layer: the Sigil
-      # that had the keyboard is blurred first, and the overlay's
-      # initial_focus is focused once its Sigils are mounted.
+      # Events it passes on bubble to `opener`. An overlay that takes focus
+      # becomes the keyboard layer: the Sigil that had the keyboard is
+      # blurred first, and once its Sigils are mounted the overlay's
+      # initial_focus is focused, unless its on_mount focused one.
       def thaum_open_overlay(overlay, opener: self)
         overlay.thaum_app            = self
         overlay.thaum_handler_parent = opener
@@ -125,7 +126,8 @@ module Thaum
         nodes = [overlay]
         Tree.walk(overlay) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
         thaum_awaiting_mount(nodes) { nodes.each { |n| thaum_mount_node(n) } }
-        thaum_take_keyboard(overlay) if takes_focus
+        # A focus the overlay's own on_mount chose stands, as the App's does.
+        thaum_take_keyboard(overlay) if takes_focus && @focused_sigil.nil?
         request_render
         overlay
       end

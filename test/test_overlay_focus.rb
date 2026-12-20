@@ -94,6 +94,22 @@ class TestOverlayFocus < Minitest::Test
     end
   end
 
+  # As the App keeps a focus its own on_mount chose.
+  def test_an_overlay_keeps_a_focus_its_on_mount_chose
+    app = FieldsApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      y = Field.new(:y, app.log)
+      overlay = ListOverlay.new(x, y)
+      overlay.define_singleton_method(:on_mount) { thaum_app.focus(y) }
+      app.log.clear
+      app.summon(overlay)
+
+      assert_same y, h.focused
+      assert_equal [%i[blur a], %i[focus y]], app.log
+    end
+  end
+
   def test_tab_cycles_inside_the_overlay_and_wraps_without_reaching_the_app
     app = FieldsApp.new
     harness(app) do |h|
