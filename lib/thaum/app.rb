@@ -134,7 +134,9 @@ module Thaum
       # can therefore reach App#on_event so apps can react to modal events.
       return if @modal_sigil && event.is_a?(KeyEvent) && event.key == :tab
 
-      if event.is_a?(KeyEvent) && event.key == :tab
+      # Tab cycles at the root holding the keyboard: a Tab an overlay
+      # passes on with emit has already moved focus there.
+      if event.is_a?(KeyEvent) && event.key == :tab && thaum_keyboard_root.equal?(self)
         Thaum.safe_invoke("App#thaum_handle_tab_cycle") { thaum_handle_tab_cycle(event) }
       end
 

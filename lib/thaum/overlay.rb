@@ -15,6 +15,24 @@ module Thaum
     # An overlay is the root of its own tree.
     def thaum_root = self
 
+    # Raw input its Sigils leave unhandled ends here: it never reaches the
+    # opener or the App, so the App's shortcuts do not fire under a
+    # dialog. Override to handle it; call emit to pass it on deliberately.
+    # Other events still bubble on (Octagram#on_event).
+    def on_key(event); end
+    def on_mouse(event); end
+    def on_paste(event); end
+
+    # Framework-internal: Tab cycles focus here, before on_key, as it does
+    # at the App.
+    def thaum_dispatch_from_child(event)
+      app = thaum_app
+      if app && event.is_a?(KeyEvent) && event.key == :tab
+        Thaum.safe_invoke("App#thaum_handle_tab_cycle") { app.thaum_handle_tab_cycle(event) }
+      end
+      super
+    end
+
     # Whether the overlay takes the keyboard when it opens. By default it
     # does when it holds a focusable Sigil; override to return false for
     # an overlay that shows focusable Sigils but leaves the keys below it,

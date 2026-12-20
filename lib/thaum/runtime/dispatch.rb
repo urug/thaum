@@ -80,8 +80,10 @@ module Thaum
         if (focused = app.focused_sigil)
           Thaum.safe_invoke("#{focused.class}#on_key") { focused.on_key(event) }
         else
+          # Nothing focused: the layer holding the keyboard gets the key.
+          root = app.thaum_keyboard_root
           Thaum.safe_invoke("App#thaum_handle_tab_cycle") { app.thaum_handle_tab_cycle(event) } if event.key == :tab
-          Thaum.safe_invoke("App#on_key") { app.on_key(event) }
+          Thaum.safe_invoke("#{root_label(app, root)}#on_key") { root.on_key(event) }
         end
         true
       end
@@ -106,12 +108,13 @@ module Thaum
           elsif (focused = app.focused_sigil)
             focused
           else
-            app
+            app.thaum_keyboard_root
           end
-        label = target.equal?(app) ? "App#on_paste" : "#{target.class}#on_paste"
-        Thaum.safe_invoke(label) { target.on_paste(event) }
+        Thaum.safe_invoke("#{root_label(app, target)}#on_paste") { target.on_paste(event) }
         true
       end
+
+      def root_label(app, target) = target.equal?(app) ? "App" : target.class.to_s
 
       # What App#thaum_mouse_capture holds after a capture is cancelled mid-drag (a
       # modal opened or closed, the captor left the tree): the :drag and
