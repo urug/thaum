@@ -9,11 +9,17 @@ module Thaum
     attr_reader :items
 
     # An out-of-range cursor is clamped to the items, as in Tabs.
-    def initialize(items:, cursor: 0)
+    # filter: true lets the user type to narrow the items (see Filter).
+    def initialize(items:, cursor: 0, filter: false)
       @items  = items
+      @filter = Filter.new if filter
       @cursor = cursor
       @cursor = self.cursor
     end
+
+    # What the user typed to filter by ("" before they type), or nil when
+    # the Select was built without filter: true.
+    def query = @filter&.query
 
     # Replace the items, keeping the cursor on the same index or on the last
     # item if the list got shorter.
@@ -25,26 +31,44 @@ module Thaum
     end
 
     # Always within the items (0 when empty), even after the caller changed
-    # the items array in place.
-    def cursor = @cursor.clamp(0, [items.length - 1, 0].max)
+    # the items array in place. While a filter query is typed it is still an
+    # index into items, on one of the matches when there are any.
+    def cursor
+      index = @cursor.clamp(0, [items.length - 1, 0].max)
+      @filter ? @filter.settle(index, items) : index
+    end
 
-    def current = items[cursor]
+    # The item under the cursor; nil when there are no items, or when a
+    # filter query matches none of them.
+    def current = (items[cursor] unless no_matches?)
 
     def on_key(event)
+      return query_changed if @filter&.on_key(event)
+
       case event.key
-      when :down  then @cursor = [cursor + 1, items.length - 1].min if items.any?
-      when :up    then @cursor = [cursor - 1, 0].max
+      when :down  then step(1)
+      when :up    then step(-1)
       when :enter then emit_selected
       else emit(event)
       end
     end
 
+    # With filter: true, pasted text is typed into the query; without it,
+    # a paste bubbles as from any Sigil.
+    def on_paste(event)
+      return super unless @filter
+
+      query_changed if @filter.paste(event.text)
+    end
+
     def render(canvas:, theme:)
       @cursor = cursor # settle an in-place shrink where it is drawn
+      canvas  = draw_query(canvas: canvas, theme: theme)
       offset  = scroll_offset(canvas.height)
       visible_range = offset...(offset + canvas.height)
 
-      visible_range.each_with_index do |item_idx, row_idx|
+      visible_range.each_with_index do |row_no, row_idx|
+        item_idx = item_index(row_no) or next
         item = items[item_idx] or next
         row  = canvas.row(row_idx) or break
 
@@ -54,20 +78,68 @@ module Thaum
         row.fill(fg: fg, bg: bg, highlight: selected)
         row.text(content: item.to_s, fg: fg, bg: bg)
       end
+      draw_no_matches(canvas: canvas, theme: theme)
     end
 
     private
 
+    # Moves the cursor delta rows through the rows shown, stopping at the ends.
+    def step(delta)
+      count = @filter ? @filter.rows(items).size : items.length
+      return if count.zero?
+
+      @cursor = item_index((cursor_row + delta).clamp(0, count - 1))
+    end
+
+    # The cursor's row among the rows shown.
+    def cursor_row
+      return cursor unless @filter
+
+      @filter.rows(items).index { |r| r.index == cursor } || 0
+    end
+
+    # A new query puts the cursor on its best match; clearing the query
+    # leaves it on the item it was on.
+    def query_changed
+      @cursor = @filter.rows(items).first&.index || @cursor if @filter.active?
+    end
+
+    # The index into items of the row_no-th row shown (nil past the end).
+    def item_index(row_no) = @filter ? @filter.rows(items)[row_no]&.index : row_no
+
+    def no_matches? = @filter&.active? && @filter.rows(items).empty?
+
+    # With filter: true, draws the query line on the first row and returns
+    # the canvas below it; otherwise returns the canvas.
+    def draw_query(canvas:, theme:)
+      return canvas unless @filter
+
+      line = canvas.row(0) or return canvas
+      line.fill(bg: theme.input_bg)
+      line.text(content: "/#{@filter.query}", fg: theme.fg, bg: theme.input_bg)
+      query_width = Thaum.display_width("/#{@filter.query}")
+      line.text(content: " type to filter", x: 1, fg: theme.dim, bg: theme.input_bg) unless @filter.active?
+      line.cursor(x: query_width, y: 0) if focused? && query_width < line.width
+      canvas.inset(top: 1)
+    end
+
+    def draw_no_matches(canvas:, theme:)
+      return unless no_matches?
+
+      canvas.text(content: "no matches", fg: theme.dim, bg: theme.bg)
+    end
+
     def emit_selected
-      return if items.empty?
+      return if items.empty? || no_matches?
 
       emit SelectedEvent.new(index: cursor, item: items[cursor])
     end
 
     def scroll_offset(height)
-      return 0 if cursor < height
+      row = cursor_row
+      return 0 if row < height
 
-      cursor - height + 1
+      row - height + 1
     end
   end
 end

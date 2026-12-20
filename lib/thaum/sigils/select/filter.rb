@@ -1,0 +1,71 @@
+# frozen_string_literal: true
+
+module Thaum
+  class Select
+    # The query a Select built with filter: true narrows its items by, and
+    # the rows that query leaves: FuzzyMatcher::Results, best match first.
+    # An empty query leaves every item, in order.
+    class Filter
+      attr_reader :query
+
+      def initialize
+        @query = ""
+      end
+
+      def active? = !@query.empty?
+
+      # Edits the query for a typing key and returns true, or returns false
+      # for a key it leaves alone. A plain character is typed (Ctrl and Alt
+      # chords are shortcuts, as in TextInput); Backspace deletes the last
+      # character and Escape clears the query, but only when there is one.
+      def on_key(event)
+        key = event.key
+        case key
+        when String then return false if event.ctrl? || event.alt?
+        when :backspace, :escape then return false unless active?
+        else return false
+        end
+        @query = edited(key)
+        true
+      end
+
+      # Appends pasted text, flattened to one line like TextInput's paste.
+      # Returns whether the query changed.
+      def paste(text)
+        text = text.gsub(/[\r\n]+/, " ").tr("\t", " ").gsub(/[[:cntrl:]]/, "")
+        return false if text.empty?
+
+        @query += text
+        true
+      end
+
+      # The rows for items, recomputed when the query or the items change.
+      def rows(items)
+        key = [@query, items.hash]
+        return @rows if @rows_key == key
+
+        @rows_key = key
+        @rows = FuzzyMatcher.new(@query).filter(items)
+      end
+
+      # index when it is one of items' rows, else the best match's index
+      # (index itself when nothing matches).
+      def settle(index, items)
+        rows = rows(items)
+        return index if !active? || rows.empty? || rows.any? { |r| r.index == index }
+
+        rows.first.index
+      end
+
+      private
+
+      def edited(key)
+        case key
+        when :backspace then @query.each_grapheme_cluster.to_a[0...-1].join
+        when :escape    then ""
+        else                 @query + key
+        end
+      end
+    end
+  end
+end
