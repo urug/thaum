@@ -47,10 +47,17 @@ module Thaum
         drop_repartitions_queued_since(queued_before) unless completed
         # A deferred pass runs inside the drain below; it must not start a
         # drain of its own, or each pass nests one level deeper.
-        run_deferred_repartitions unless @draining_repartitions
+        return if @draining_repartitions
+
+        run_deferred_repartitions
+        thaum_repartitions_settled
       end
 
       private
+
+      # Called once a top-level pass and every pass queued during it have
+      # run. Concerns::OverlayStack overrides it on the App.
+      def thaum_repartitions_settled; end
 
       # Requests made during a failed pass are not replayed later; ones
       # queued before it (by an earlier pass) still run.

@@ -36,6 +36,7 @@ module Thaum
         outcomes = OverlayOutcomes.new
         Thaum.safe_invoke("#{overlay.class} summon block") { yield outcomes } if block_given?
         thaum_overlay_outcomes[overlay] = outcomes
+        thaum_overlay_openers[overlay] = opener
         thaum_open_overlay(overlay, opener: opener)
       end
 
@@ -55,7 +56,10 @@ module Thaum
             kind == :conclude ? handler.call(value) : handler.call
           end
         end
-        thaum_take_keyboard(thaum_keyboard_root) if held && @focused_sigil.nil?
+        # A layer that is itself ending (this overlay was dismissed by its
+        # opener's cascade) does not get the keyboard only to lose it again.
+        root = thaum_keyboard_root
+        thaum_take_keyboard(root) if held && @focused_sigil.nil? && !thaum_ending_overlays.key?(root)
         nil
       end
 
@@ -101,12 +105,18 @@ module Thaum
         thaum_overlays.any? { |o| o.equal?(overlay) } && !thaum_ending_overlays.key?(overlay)
       end
 
-      # Take `overlay` off the stack and unmount it. Returns whether it held
-      # the keyboard; the caller decides when the layer below gets it back.
+      # Take `overlay` off the stack and unmount it, after dismissing every
+      # overlay it opened, newest first. Returns whether it held the
+      # keyboard; the caller decides when the layer below gets it back.
       # While this runs the overlay counts as closed, so ending it again
-      # from its own on_blur or on_unmount does nothing.
+      # from its own on_blur or on_unmount, or from a handler the cascade
+      # runs, does nothing.
       def thaum_remove_overlay(overlay)
         thaum_ending_overlays[overlay] = true
+        thaum_overlays.reverse.each do |other|
+          thaum_end_overlay(other, :dismiss) if thaum_overlay_openers[other]&.thaum_root.equal?(overlay)
+        end
+        thaum_overlay_openers.delete(overlay)
         held = thaum_keyboard_root.equal?(overlay)
         thaum_release_keyboard if held
         @thaum_overlays.delete_if { |o| o.equal?(overlay) }
@@ -118,6 +128,21 @@ module Thaum
       ensure
         thaum_ending_overlays.delete(overlay)
       end
+
+      # Dismiss, newest first, every overlay whose opener a repartition
+      # removed from the tree (a detached node has no root). Runs once a
+      # repartition and everything queued during it have finished, so
+      # handlers see a settled tree. An opener inside an overlay that ends
+      # is handled by that overlay's cascade instead.
+      def thaum_repartitions_settled
+        thaum_overlays.reverse.each do |overlay|
+          opener = thaum_overlay_openers[overlay]
+          thaum_end_overlay(overlay, :dismiss) if opener && opener.thaum_root.nil?
+        end
+      end
+
+      # The node each open overlay was summoned from, by overlay.
+      def thaum_overlay_openers = (@thaum_overlay_openers ||= {}.compare_by_identity)
 
       # The OverlayOutcomes registered by summon, by overlay.
       def thaum_overlay_outcomes = (@thaum_overlay_outcomes ||= {}.compare_by_identity)
