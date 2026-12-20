@@ -5,8 +5,8 @@ module Thaum
   # mixin would hide a user's top-level constant of the same name. See
   # test/test_mixin_constants.rb.
   module OverlayInternals
-    # press: values backdrop takes. :pass and :dismiss_and_pass are to come.
-    BACKDROP_PRESSES = %i[block dismiss].freeze
+    # press: values backdrop takes.
+    BACKDROP_PRESSES = %i[block dismiss pass dismiss_and_pass].freeze
     # The sizing options a region takes, which backdrop takes too.
     BACKDROP_SIZES = %i[width height min max].freeze
   end
@@ -119,13 +119,19 @@ module Thaum
     end
 
     # In a partition, beside region: space that holds nothing, where the
-    # layer below shows through and the mouse is eaten. Takes a region's
-    # sizes (height: in a vertical, width: in a horizontal, min:, max:).
-    # press: :block (the default) only eats a press; press: :dismiss also
-    # dismisses the overlay.
+    # layer below shows through. Takes a region's sizes (height: in a
+    # vertical, width: in a horizontal, min:, max:). press: says what the
+    # mouse does there:
+    #
+    #   :block (the default)  every mouse event is eaten
+    #   :dismiss              eaten, and a press dismisses the overlay
+    #   :pass                 every mouse event goes to the layer below
+    #   :dismiss_and_pass     goes to the layer below, and a press dismisses
+    #                         the overlay first
     def backdrop(press: :block, **size)
       unless OverlayInternals::BACKDROP_PRESSES.include?(press)
-        raise LayoutError, "backdrop(press: #{press.inspect}) is not supported; use :block or :dismiss"
+        raise LayoutError, "backdrop(press: #{press.inspect}) is not supported; " \
+                           "use :block, :dismiss, :pass or :dismiss_and_pass"
       end
 
       unknown = size.keys - OverlayInternals::BACKDROP_SIZES

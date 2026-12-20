@@ -489,12 +489,25 @@ end
   it. Override `focusable?` to return false for an overlay that leaves the
   keyboard below it, such as an autocomplete list.
 - **Mouse.** Every mouse event goes to the top overlay, and a press on space
-  it leaves empty is eaten. `backdrop(height:, press:)` reserves space the
-  same way `region` does but holds nothing: the layer below shows through,
-  and `press: :dismiss` dismisses the overlay when it is clicked (`:block`,
-  the default, only eats the press). `centered(width:, height:, press:)` lays
-  its block out in the middle of the screen with a backdrop on every side;
-  a size larger than the screen is laid out at the screen's size.
+  it leaves empty goes to the overlay's `on_mouse`, where it stops.
+  `backdrop(height:, press:)` reserves space the same way `region` does but
+  holds nothing, so the layer below shows through. `press:` says what the
+  mouse does there:
+
+  | `press:` | Mouse events there | A press there |
+  |---|---|---|
+  | `:block` (default) | are eaten | is eaten |
+  | `:dismiss` | are eaten | dismisses the overlay, then is eaten |
+  | `:pass` | go to the layer below | goes to the layer below |
+  | `:dismiss_and_pass` | go to the layer below | dismisses the overlay, then goes to whatever is underneath |
+
+  Dialogs want `:dismiss`, so a click beside the dialog closes it without
+  also pressing what's underneath. Menus want `:dismiss_and_pass`, so one
+  click elsewhere closes a chain of submenus and lands where it was aimed. A
+  drag pressed through a passing backdrop stays with what it pressed.
+  `centered(width:, height:, press:)` lays its block out in the middle of
+  the screen with a backdrop on every side; a size larger than the screen is
+  laid out at the screen's size.
 - **Everything else.** Overlays tick, get `on_update` contexts after the App,
   and are laid out again on resize. Events an overlay passes on with `emit`
   bubble to its opener. `summon` called from a lifecycle callback or during a

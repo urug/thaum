@@ -107,6 +107,10 @@ module Thaum
       LOST_RELEASE = %i[press move].freeze
       CAPTURED     = %i[drag release].freeze
 
+      # Backdrop press: values that let mouse events through to the layer
+      # below (:dismiss_and_pass dismisses its overlay on a press first).
+      PASSING = %i[pass dismiss_and_pass].freeze
+
       def route_mouse(app:, event:)
         cancel_capture(app: app, swallow: false) if app.thaum_mouse_capture && LOST_RELEASE.include?(event.action)
 
@@ -179,10 +183,19 @@ module Thaum
         !sigil.rect.nil? && sigil.thaum_mounted != false && sigil.thaum_app.equal?(app)
       end
 
-      # The layer the pointer belongs to: the top overlay, or the App. Every
-      # overlay takes the whole screen's mouse for now; backdrop(press:
-      # :pass) is what will let events through to the layer below.
-      def pointer_root(app) = app.thaum_overlays.last || app
+      # The layer an uncaptured mouse event belongs to: from the top overlay
+      # down, past each overlay whose backdrop at the point passes events
+      # on, to the first that does not; the App if every overlay passes.
+      # Also returns the overlays passed on the way, top first.
+      def pointer_layer(app, event)
+        passed = []
+        app.thaum_overlays.reverse_each do |overlay|
+          return [overlay, passed] unless PASSING.include?(backdrop_press(overlay, event))
+
+          passed << overlay
+        end
+        [app, passed]
+      end
 
       # The press: of the backdrop under the event, nil when there is none.
       # Regions never overlap, so a backdrop never lies under a Sigil.
@@ -205,7 +218,7 @@ module Thaum
       # A :scroll while a press is captured goes to whatever is under the
       # pointer, like any wheel, but leaves the hover bookkeeping to the captor.
       def dispatch_uncaptured(app:, event:)
-        root = pointer_root(app)
+        root, = pointer_layer(app, event)
         hit = HitTest.hit(app: root, abs_x: event.abs_x, abs_y: event.abs_y)
         deliver(app: app, target: hit || root, event: event) unless backdrop_press(root, event)
       end
@@ -297,7 +310,10 @@ module Thaum
       # focus to the hit Sigil if focusable, and capture the pointer for it
       # (or the App) until the release.
       def dispatch_mouse_event(app:, event:)
-        root = pointer_root(app)
+        root, passed = pointer_layer(app, event)
+        closing = event.action == :press && passed.find { |o| backdrop_press(o, event) == :dismiss_and_pass }
+        return dismiss_and_pass(app:, overlay: closing, event:) if closing
+
         hit = HitTest.hit(app: root, abs_x: event.abs_x, abs_y: event.abs_y)
         notify_mouse_leave(app: app, target: hit)
         backdrop = backdrop_press(root, event)
@@ -309,9 +325,21 @@ module Thaum
         # nothing to deliver to. A leave, blur or focus handler above that
         # summoned or ended an overlay moved the pointer to another layer:
         # the gesture belongs to nobody.
-        gone = (hit && !attached?(app: app, sigil: hit)) || !pointer_root(app).equal?(root)
+        gone = (hit && !attached?(app: app, sigil: hit)) || !pointer_layer(app, event).first.equal?(root)
         capture_press(app: app, event: event, captor: gone ? SWALLOW : hit || root)
         deliver(app: app, target: hit || root, event: event) unless gone
+      end
+
+      # A press on a :dismiss_and_pass backdrop dismisses its overlay, then
+      # is routed again as if it had just arrived. Only if the stack shrank:
+      # a dismiss handler that summoned a replacement there would otherwise
+      # take the press round again, so it goes nowhere instead.
+      def dismiss_and_pass(app:, overlay:, event:)
+        before = app.thaum_overlays.size
+        Thaum.safe_invoke("#{overlay.class}#dismiss") { overlay.dismiss }
+        return capture_press(app: app, event: event, captor: SWALLOW) unless app.thaum_overlays.size < before
+
+        dispatch_mouse_event(app: app, event: event)
       end
     end
   end

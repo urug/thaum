@@ -6,8 +6,10 @@ require "thaum/test"
 # backdrop(...) in an overlay's partition reserves see-through space where
 # the mouse is eaten: nothing below gets it and neither does the overlay.
 # A press on a press: :dismiss backdrop dismisses the overlay; the default,
-# press: :block, only eats it. A plain empty region is not backdrop: a
-# press there goes to the overlay's on_mouse.
+# press: :block, only eats it. press: :pass lets every mouse event through
+# to the layer below, and press: :dismiss_and_pass does too after a press
+# has dismissed the overlay. A plain empty region is not backdrop: a press
+# there goes to the overlay's on_mouse.
 class TestOverlayBackdrop < Minitest::Test
   class Pad
     include Thaum::Sigil
@@ -200,14 +202,14 @@ class TestOverlayBackdrop < Minitest::Test
     end
   end
 
-  def test_press_must_be_block_or_dismiss
+  def test_press_must_be_one_of_the_four
     app = PadApp.new
     harness(app) do
       overlay = OptionOverlay.new
-      overlay.options = { press: :pass }
+      overlay.options = { press: :through }
       error = assert_raises(Thaum::LayoutError) { app.summon(overlay) }
 
-      assert_match(/backdrop\(press: :pass\)/, error.message)
+      assert_match(/backdrop\(press: :through\)/, error.message)
     end
   end
 
@@ -219,6 +221,156 @@ class TestOverlayBackdrop < Minitest::Test
       error = assert_raises(Thaum::LayoutError) { app.summon(overlay) }
 
       assert_match(/backdrop\(style:\)/, error.message)
+    end
+  end
+
+  # --- passing presses on ---
+
+  def open_passing(app, press)
+    overlay, dismissed = open_dialog(app)
+    overlay.top_press = press
+    overlay.repartition
+    [overlay, dismissed]
+  end
+
+  def test_a_press_on_a_pass_backdrop_goes_to_the_layer_below_and_the_overlay_stays
+    app = PadApp.new
+    harness(app) do |h|
+      overlay, dismissed = open_passing(app, :pass)
+      press(h, 2, 0)
+
+      assert_equal [%i[a press]], app.log
+      assert_empty dismissed
+      assert_equal [overlay], app.thaum_overlays
+    end
+  end
+
+  def test_a_drag_pressed_through_a_pass_backdrop_stays_with_its_captor_over_the_overlay
+    app = PadApp.new
+    harness(app) do |h|
+      open_passing(app, :pass)
+      press(h, 2, 0)
+      drag(h, 2, 1)
+      release(h, 2, 1)
+
+      assert_equal [%i[a press], %i[a drag], %i[a release]], app.log
+    end
+  end
+
+  def test_moves_and_the_wheel_over_a_pass_backdrop_go_to_the_layer_below
+    app = PadApp.new
+    harness(app) do |h|
+      open_passing(app, :pass)
+      h.mouse(action: :move, x: 2, y: 0)
+      h.mouse(action: :scroll_down, x: 2, y: 0)
+
+      assert_equal [%i[a move], %i[a scroll_down]], app.log
+    end
+  end
+
+  def test_the_pointer_moving_from_a_sigil_onto_a_pass_backdrop_leaves_it_for_the_sigil_below
+    app = PadApp.new
+    harness(app) do |h|
+      open_passing(app, :pass)
+      h.mouse(action: :move, x: 2, y: 1)
+      h.mouse(action: :move, x: 2, y: 0)
+
+      assert_equal [%i[x move], %i[x leave], %i[a move]], app.log
+    end
+  end
+
+  def test_the_wheel_over_a_pass_backdrop_during_a_held_press_goes_to_the_layer_below
+    app = PadApp.new
+    harness(app) do |h|
+      open_passing(app, :pass)
+      press(h, 2, 1)
+      h.mouse(action: :scroll_down, x: 2, y: 0)
+
+      assert_equal [%i[x press], %i[a scroll_down]], app.log
+    end
+  end
+
+  def test_a_press_on_a_dismiss_and_pass_backdrop_dismisses_and_then_reaches_the_layer_below
+    app = PadApp.new
+    harness(app) do |h|
+      overlay, dismissed = open_passing(app, :dismiss_and_pass)
+      press(h, 2, 0)
+      release(h, 2, 0)
+
+      assert_equal [overlay], dismissed
+      assert_empty app.thaum_overlays
+      assert_equal [%i[a press], %i[a release]], app.log
+      assert_same app.a, h.focused
+    end
+  end
+
+  def test_a_move_over_a_dismiss_and_pass_backdrop_goes_through_without_dismissing
+    app = PadApp.new
+    harness(app) do |h|
+      overlay, dismissed = open_passing(app, :dismiss_and_pass)
+      h.mouse(action: :move, x: 2, y: 0)
+
+      assert_empty dismissed
+      assert_equal [overlay], app.thaum_overlays
+      assert_equal [%i[a move]], app.log
+    end
+  end
+
+  def test_one_press_closes_a_chain_of_dismiss_and_pass_overlays
+    app = PadApp.new
+    harness(app) do |h|
+      lower, = open_passing(app, :dismiss_and_pass)
+      upper, = open_passing(app, :dismiss_and_pass)
+      closed = []
+      [lower, upper].each { |o| o.define_singleton_method(:on_unmount) { closed << self } }
+      press(h, 2, 0)
+
+      assert_equal [upper, lower], closed
+      assert_equal [%i[a press]], app.log
+    end
+  end
+
+  # Row 1 of the overlay below is its Sigil; this one passes row 1 on.
+  class PassRowOverlay
+    include Thaum::Overlay
+
+    def partition
+      vertical do
+        backdrop(height: 1)
+        backdrop(height: 1, press: :pass)
+        region(height: :fill) { nil }
+      end
+    end
+  end
+
+  def test_a_pass_backdrop_hands_the_press_to_a_sigil_in_the_overlay_below
+    app = PadApp.new
+    harness(app) do |h|
+      lower, = open_dialog(app)
+      upper = PassRowOverlay.new
+      app.summon(upper)
+      press(h, 2, 1)
+      press(h, 2, 0)
+
+      assert_equal [%i[x press], %i[x leave]], app.log, "row 0 of the overlay on top blocks"
+      assert_equal [lower, upper], app.thaum_overlays
+    end
+  end
+
+  def test_a_dismiss_handler_that_summons_a_replacement_there_takes_the_press_no_further
+    app = PadApp.new
+    harness(app) do |h|
+      replacement = DialogOverlay.new(app.log)
+      replacement.top_press = :dismiss_and_pass
+      overlay = DialogOverlay.new(app.log)
+      overlay.top_press = :dismiss_and_pass
+      app.summon(overlay) { |on| on.dismiss { app.summon(replacement) } }
+      app.log.clear
+      press(h, 2, 0)
+      drag(h, 3, 0)
+
+      assert_equal [replacement], app.thaum_overlays
+      assert_empty app.log
     end
   end
 end
