@@ -28,6 +28,9 @@ module Thaum
       @elapsed       = 0.0
     end
 
+    # One row, of any width. See region(height: :content).
+    def content_size(**) = { width: nil, height: 1 }
+
     def focusable? = false
     def indeterminate? = @indeterminate
 

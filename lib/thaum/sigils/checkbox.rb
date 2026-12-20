@@ -37,6 +37,9 @@ module Thaum
     def checked?       = @checked
     def indeterminate? = @indeterminate
 
+    # One row as wide as its mark and label. See region(width: :content).
+    def content_size(**) = { width: Thaum.display_width(line), height: 1 }
+
     def indeterminate=(value)
       @indeterminate = value
       @checked = false if value
@@ -54,7 +57,7 @@ module Thaum
     def render(canvas:, theme:)
       canvas.fill(bg: theme.bg)
       fg = focused? ? theme.accent : theme.fg
-      canvas.text(content: "#{mark} #{@label}".rstrip, fg: fg, bg: theme.bg, highlight: focused?)
+      canvas.text(content: line, fg: fg, bg: theme.bg, highlight: focused?)
     end
 
     private
@@ -70,6 +73,8 @@ module Thaum
       @checked = !checked?
       emit ChangedEvent.new(checked: checked?)
     end
+
+    def line = "#{mark} #{@label}".rstrip
 
     def mark
       state = if indeterminate? then :indeterminate

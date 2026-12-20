@@ -333,4 +333,8 @@ class TestButtonWidget < Minitest::Test
     refute_equal theme.hover, theme.pressed, "the two states must be visually distinct"
     assert_equal theme.pressed, buffer.cell(x: 4, y: 0).style.bg
   end
+
+  def test_content_size_is_its_label
+    assert_equal({ width: 4, height: 1 }, Thaum::Button.new(label: "Save").content_size(width: 80, height: 24))
+  end
 end

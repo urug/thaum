@@ -118,4 +118,9 @@ class TestSpinnerWidget < Minitest::Test
     refute rerendered
     assert_equal 0, s.frame
   end
+
+  def test_content_size_is_its_widest_frame
+    assert_equal({ width: 1, height: 1 }, Thaum::Spinner.new.content_size(width: 80, height: 24))
+    assert_equal({ width: 3, height: 1 }, Thaum::Spinner.new(frames: %w[. .. ...]).content_size(width: 80, height: 24))
+  end
 end

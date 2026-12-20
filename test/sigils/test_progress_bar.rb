@@ -300,4 +300,8 @@ class TestProgressBarWidget < Minitest::Test
                       name: "progress_bar/percent_#{capability}")
     end
   end
+
+  def test_content_size_is_one_row_of_any_width
+    assert_equal({ width: nil, height: 1 }, Thaum::ProgressBar.new.content_size(width: 80, height: 24))
+  end
 end

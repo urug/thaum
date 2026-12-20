@@ -91,6 +91,9 @@ module Thaum
     def to_s = inspect
     def pretty_print(pp) = pp.text(inspect)
 
+    # One row, of any width. See region(height: :content).
+    def content_size(**) = { width: nil, height: 1 }
+
     def clear
       @value  = +""
       @cursor = 0

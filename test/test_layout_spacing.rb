@@ -96,4 +96,26 @@ class TestLayoutSpacing < Minitest::Test
       assert_snapshot(actual: h.buffer.to_ansi_snapshot, name: "layout/align")
     end
   end
+
+  def test_content_sized_regions
+    title = Thaum::Text.new(content: "two\nlines", wrap: :word, bg: :selection)
+    ok    = Thaum::Button.new(label: "OK")
+    rest  = label("rest")
+    app = Class.new do
+      include Thaum::App
+
+      define_method(:partition) do
+        vertical(gap: 1) do
+          region(height: :content) { title }
+          region(height: :content, width: :content, align: :center) { ok }
+          region(height: :fill) { rest }
+        end
+      end
+    end.new
+
+    Thaum::Test::Harness.run(app, cols: 8, rows: 6) do |h|
+      assert_equal ["two     ", "lines   ", "        ", "   OK   ", "        ", "rest    "], h.text.lines(chomp: true)
+      assert_snapshot(actual: h.buffer.to_ansi_snapshot, name: "layout/content")
+    end
+  end
 end
