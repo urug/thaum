@@ -6,6 +6,9 @@ module Thaum
   # keep the cursor in view, a mark in front of each item, and a left press
   # that acts on the item under the pointer.
   #
+  # Include it after Sigil: its render and on_mouse replace Sigil's defaults,
+  # and included the other way round they would silently do nothing.
+  #
   # The including class sets @items and @cursor, then calls settle, and
   # defines five private hooks:
   #   mark(index)         the glyph in front of the item, e.g. "[X]"
