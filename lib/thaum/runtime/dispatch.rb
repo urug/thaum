@@ -206,11 +206,17 @@ module Thaum
         !sigil.rect.nil? && sigil.thaum_mounted != false && sigil.thaum_app.equal?(app)
       end
 
-      # Attached, and not under a modal it isn't.
+      # Attached, and not under a modal it isn't. No check for a layer above
+      # is needed: opening an overlay ends any held press.
       def owns_pointer?(app:, sigil:)
         modal = app.thaum_modal_sigil
         attached?(app: app, sigil: sigil) && (modal.nil? || modal.equal?(sigil))
       end
+
+      # The layer the pointer belongs to: the top overlay, or the App. Every
+      # overlay takes the whole screen's mouse for now; backdrop(press:
+      # :pass) is what will let events through to the layer below.
+      def pointer_root(app) = app.thaum_overlays.last || app
 
       # A :scroll while a press is captured goes to whatever is under the
       # pointer, like any wheel, but leaves the hover bookkeeping to the captor.
@@ -221,7 +227,8 @@ module Thaum
           rect = app.thaum_modal_rect
           deliver(app: app, target: modal, event: event) if rect && HitTest.point_in_rect?(x: x, y: y, rect: rect)
         else
-          deliver(app: app, target: HitTest.hit(app: app, abs_x: x, abs_y: y) || app, event: event)
+          root = pointer_root(app)
+          deliver(app: app, target: HitTest.hit(app: root, abs_x: x, abs_y: y) || root, event: event)
         end
       end
 
@@ -276,6 +283,7 @@ module Thaum
         return true if sigil.equal?(app.thaum_modal_sigil)
 
         Tree.walk(app) { |node| return true if node.equal?(sigil) }
+        app.thaum_overlays.each { |overlay| Tree.walk(overlay) { |node| return true if node.equal?(sigil) } }
         false
       end
 
@@ -328,17 +336,19 @@ module Thaum
       # focus to the hit Sigil if focusable, and capture the pointer for it
       # (or the App) until the release.
       def dispatch_mouse_event(app:, event:)
-        hit = HitTest.hit(app: app, abs_x: event.abs_x, abs_y: event.abs_y)
+        root = pointer_root(app)
+        hit = HitTest.hit(app: root, abs_x: event.abs_x, abs_y: event.abs_y)
         notify_mouse_leave(app: app, target: hit)
         Thaum.safe_invoke("App#focus") { app.focus(hit) } if hit && event.action == :press && hit.focusable?
         # Before on_mouse, so a press handler that opens a modal cancels it.
         # A leave, blur or focus handler above may already have opened one,
         # covering the hit Sigil: then the gesture belongs to nobody.
         # A leave handler that repartitioned the hit Sigil away leaves nothing
-        # to deliver to.
-        gone = hit && !attached?(app: app, sigil: hit)
-        capture_press(app: app, event: event, captor: app.thaum_modal_sigil || gone ? SWALLOW : hit || app)
-        deliver(app: app, target: hit || app, event: event) unless gone
+        # to deliver to. One that summoned or ended an overlay moved the
+        # pointer to another layer: the event belongs to nobody.
+        gone = (hit && !attached?(app: app, sigil: hit)) || !pointer_root(app).equal?(root)
+        capture_press(app: app, event: event, captor: app.thaum_modal_sigil || gone ? SWALLOW : hit || root)
+        deliver(app: app, target: hit || root, event: event) unless gone
       end
     end
   end

@@ -59,6 +59,8 @@ module Thaum
         overlay.thaum_app            = self
         overlay.thaum_handler_parent = opener
         overlay.thaum_run_partition(rect: thaum_screen_rect)
+        # A press held below is over: the rest of its gesture goes nowhere.
+        Runtime::Dispatch.cancel_capture(app: self, swallow: true)
         takes_focus = Thaum.safe_invoke("#{overlay.class}#focusable?") { overlay.focusable? }
         thaum_cover_keyboard_layer if takes_focus
         (@thaum_overlays ||= []) << overlay
