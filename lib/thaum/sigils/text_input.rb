@@ -38,7 +38,17 @@ module Thaum
     # show "[masked]" instead.
     attr_reader :mask
 
-    def initialize(value: "", placeholder: nil, mask: nil)
+    # Guards on what typing and pasting may add; a value the program sets
+    # (new, clear) is left as it is. +accept+ is a Regexp, or anything that
+    # responds to call, tested against each grapheme cluster: a typed
+    # character it rejects is ignored, and a paste loses the clusters it
+    # rejects. +max_length+ caps the value at that many grapheme clusters;
+    # a paste is cut to fit.
+    attr_reader :accept, :max_length
+
+    def initialize(value: "", placeholder: nil, mask: nil, accept: nil, max_length: nil)
+      @accept = check_accept(accept)
+      @max_length = check_max_length(max_length)
       @value = value.dup
       @placeholder = placeholder
       @mask = check_mask(mask)
@@ -140,7 +150,35 @@ module Thaum
       end
     end
 
-    def insert(text) = splice(text, before: @cursor, cut: @cursor)
+    def insert(text)
+      text = admit(text)
+      splice(text, before: @cursor, cut: @cursor) unless text.empty?
+    end
+
+    # The part of +text+ that accept: and max_length: let in: the clusters
+    # accept: rejects are dropped, and the rest are cut to the room
+    # max_length: leaves. Text that fuses with a neighbor into one cluster
+    # only lowers the count, so the result never overflows.
+    def admit(text)
+      parts = text.grapheme_clusters
+      parts = parts.select { |c| accepts?(c) } if @accept
+      parts = parts.first([@max_length - clusters.length, 0].max) if @max_length
+      parts.join
+    end
+
+    def accepts?(cluster) = @accept.is_a?(Regexp) ? @accept.match?(cluster) : @accept.call(cluster)
+
+    def check_accept(accept)
+      return accept if accept.nil? || accept.is_a?(Regexp) || accept.respond_to?(:call)
+
+      raise ArgumentError, "accept must be a Regexp or respond to call, got #{accept.inspect}"
+    end
+
+    def check_max_length(max_length)
+      return max_length if max_length.nil? || (max_length.is_a?(Integer) && max_length.positive?)
+
+      raise ArgumentError, "max_length must be a positive Integer, got #{max_length.inspect}"
+    end
 
     def backspace
       return if @cursor.zero?
