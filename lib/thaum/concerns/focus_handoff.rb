@@ -89,15 +89,27 @@ module Thaum
       # restore is repaired the same way, without callbacks. `root` is the
       # tree the repartition ran in (the App, or an overlay): the successor
       # and any claim come from that tree only.
+      #
+      # A covered layer's remembered focus (see Concerns::OverlayStack) is
+      # repaired the same way, from the layer's own tree.
       def thaum_refocus(lost:, removed:, order_before:, root: self)
         if @previous_focus && removed.include?(@previous_focus)
           @previous_focus = claimed_focus(@previous_focus) ||
                             focus_successor(lost: @previous_focus, removed:, order_before:)
         end
+        thaum_repair_layer_focus(root:, removed:, order_before:)
         focus(claimed_focus(lost, root:) || focus_successor(lost:, removed:, order_before:, root:)) if lost
       end
 
       private
+
+      def thaum_repair_layer_focus(root:, removed:, order_before:)
+        remembered = thaum_layer_focus[root]
+        return unless remembered && removed.include?(remembered)
+
+        thaum_layer_focus[root] = claimed_focus(remembered, root:) ||
+                                  focus_successor(lost: remembered, removed:, order_before:, root:)
+      end
 
       # A Sigil whose on_focus is still waiting for its mount never got
       # on_focus, so it gets no on_blur either.
