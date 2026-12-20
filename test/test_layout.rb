@@ -209,4 +209,51 @@ class TestLayout < Minitest::Test
     assert_match(/width:/, err.message)
     assert_match(/vertical/, err.message)
   end
+
+  def gap_app(gap)
+    Class.new do
+      include Thaum::App
+
+      define_method(:initialize) do
+        @a = FakeSigil.new(:a)
+        @b = FakeSigil.new(:b)
+        @c = FakeSigil.new(:c)
+        @d = FakeSigil.new(:d)
+      end
+
+      attr_reader :a, :b, :c, :d
+
+      define_method(:partition) do
+        vertical(gap:) do
+          region(height: 2)     { @a }
+          region(height: :fill) do
+            horizontal(gap:) do
+              region(width: :fill) { @b }
+              region(width: :fill) { @c }
+            end
+          end
+          region(height: 1) { @d }
+        end
+      end
+    end.new
+  end
+
+  def test_gap_on_vertical_and_horizontal
+    app = gap_app(1)
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 81, height: 24))
+
+    all = [app.a, app.b, app.c, app.d].map(&:rect)
+
+    assert_equal [0, 3, 3, 23], all.map(&:y)
+    assert_equal [2, 19, 19, 1], all.map(&:height)
+    assert_equal [0, 41], all[1, 2].map(&:x)
+    assert_equal [40, 40], all[1, 2].map(&:width)
+  end
+
+  def test_gap_must_be_a_non_negative_integer
+    err = assert_raises(Thaum::LayoutError) do
+      gap_app(-1).thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    end
+    assert_match(/gap:/, err.message)
+  end
 end

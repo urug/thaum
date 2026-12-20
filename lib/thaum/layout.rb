@@ -162,12 +162,13 @@ module Thaum
       true
     end
 
-    def horizontal(&) = divide_axis(:cols, &)
-    def vertical(&)   = divide_axis(:rows, &)
+    # gap: cells left empty between each pair of regions (see Split.rects).
+    def horizontal(gap: 0, &) = divide_axis(:cols, gap:, &)
+    def vertical(gap: 0, &)   = divide_axis(:rows, gap:, &)
 
     def region(**opts, &child_block) = @divide_frame << { opts: opts, block: child_block }
 
-    def divide_axis(axis, &block)
+    def divide_axis(axis, gap:, &block)
       parent_rect = @rect
       saved_frame = @divide_frame
       @divide_frame = []
@@ -179,7 +180,7 @@ module Thaum
 
       validate_axis_kwargs(axis: axis, specs: specs)
 
-      Split.rects(parent: parent_rect, axis: axis, specs: specs).each_with_index do |child_rect, i|
+      Split.rects(parent: parent_rect, axis: axis, specs: specs, gap: gap).each_with_index do |child_rect, i|
         @rect = child_rect
         place_child(child: specs[i][:block].call, rect: child_rect)
       end

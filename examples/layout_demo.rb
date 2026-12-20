@@ -6,7 +6,8 @@
 #
 # 1. OUTER LAYOUT — the App.partition uses several region settings:
 #      vertical with fixed heights (h: 3, h: 1) + a fill row
-#      horizontal with mixed (w: 12, w: :fill, w: "20%", min: 18)
+#      horizontal with mixed (w: 12, w: :fill, w: "20%", min: 18) and
+#        gap: 1, a blank column between each pair of regions
 #      header row split with (w: "30%", w: :fill, w: 10)
 #    Each region holds a flat-color HeaderItem so you can see what
 #    Layout placed where.
@@ -94,7 +95,8 @@ class LayoutDemoApp
   def initialize
     t = Thaum::Themes::SOLARIZED_LIGHT
     @title    = HeaderItem.new(label: "Layout DSL — region settings demo", color: t.accent)
-    @status   = HeaderItem.new(label: "h:3/h:fill/h:1 outer · w:12/w::fill/w:'20%' min:18 middle", color: t.selection)
+    @status   = HeaderItem.new(label: "h:3/h:fill/h:1 outer · w:12/w::fill/w:'20%' min:18 gap:1 middle",
+                               color: t.selection)
     @clock    = HeaderItem.new(label: "12:34", color: t.border)
     @nav      = HeaderItem.new(label: "w: 12", color: t.pressed)
     @aside    = HeaderItem.new(label: "w: '20%'\nmin: 18", color: t.bar_bg)
@@ -127,7 +129,7 @@ class LayoutDemoApp
   end
 
   def middle
-    horizontal do
+    horizontal(gap: 1) do
       region(width: 12)             { @nav }
       region(width: :fill)          { @grid }
       region(width: "20%", min: 18) { @aside }

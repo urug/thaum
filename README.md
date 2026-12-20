@@ -134,6 +134,36 @@ Per-sigil demos: `text.rb`, `text_input.rb`, `text_area.rb`, `select.rb`, `radio
 
 The `Thaum.log` dev log console (`examples/log_reader.rb` + `examples/log_generator.rb`) is documented in [docs/logging.md](docs/logging.md).
 
+## Layout
+
+`partition` splits a rect with `vertical` (top to bottom) or `horizontal`
+(left to right). Each `region` takes one size along that axis, `height:` in a
+`vertical` and `width:` in a `horizontal`: an Integer, a percentage of the
+parent (`"25%"`, rounded down), or `:fill`, a share of what the others leave.
+`min:` and `max:` bound the result. A region's block returns a Sigil or
+Octagram, or lays out further with its own `vertical` or `horizontal`.
+
+```ruby
+def partition
+  vertical(gap: 1) do
+    region(height: 3)     { @header }
+    region(height: :fill) do
+      horizontal(gap: 2) do
+        region(width: "30%") { @list }
+        region(width: :fill) { @preview }
+      end
+    end
+  end
+end
+```
+
+`gap:` leaves that many cells between each pair of regions. The gaps come out
+of the parent first, so percentages and `:fill` share what is left. Nothing
+draws in a gap: the cells show whatever the enclosing Octagram painted, or
+stay blank. When the fixed sizes leave less room than the gaps want, every
+gap shrinks to the same smaller size, down to 0, and a gap never pushes a
+region further along than it would be without one.
+
 ## Reactive attributes
 
 A Sigil whose state changes off the input path (in a timer, an `Action` or a
