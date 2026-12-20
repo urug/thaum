@@ -240,6 +240,18 @@ class TestOverlayBackdrop < Minitest::Test
     end
   end
 
+  # A backdrop holds nothing to measure.
+  def test_a_content_size_is_refused
+    app = PadApp.new
+    harness(app) do
+      overlay = OptionOverlay.new
+      overlay.options = { width: :content }
+      error = assert_raises(Thaum::LayoutError) { app.summon(overlay) }
+
+      assert_match(/backdrop\(width: :content\)/, error.message)
+    end
+  end
+
   # --- passing presses on ---
 
   def open_passing(app, press)

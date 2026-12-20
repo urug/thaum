@@ -266,6 +266,10 @@ module Thaum
       unknown = size.keys - OverlayInternals::BACKDROP_SIZES
       raise LayoutError, "backdrop(#{unknown.first}:) is not supported" unless unknown.empty?
 
+      # Nothing in a backdrop to measure.
+      content = size.key(:content)
+      raise LayoutError, "backdrop(#{content}: :content) is not supported; give it a size" if content
+
       region(**size) do
         @thaum_backdrops_next << [@rect, press, style]
         nil

@@ -173,6 +173,11 @@ module Thaum
     def region(**opts, &child_block) = @divide_frame << { opts: opts, block: child_block }
 
     def divide_axis(axis, gap:, align:, &block)
+      if @thaum_measuring
+        raise LayoutError, "a region sized :content needs a block that returns a Sigil or Octagram, " \
+                           "not one that lays out with vertical or horizontal"
+      end
+
       parent_rect = @rect
       saved_frame = @divide_frame
       @divide_frame = []
@@ -183,14 +188,47 @@ module Thaum
       @divide_frame = saved_frame
 
       validate_axis_kwargs(axis: axis, specs: specs)
+      specs.each { |spec| thaum_measure_region(spec, parent_rect) if spec[:opts].value?(:content) }
 
       Split.rects(parent: parent_rect, axis: axis, specs: specs, gap: gap, align: align).each_with_index do |slot, i|
         # The block reads @rect when it lays out with vertical/horizontal itself.
         inner = @rect = thaum_padded(slot, specs[i][:opts])
-        place_child(child: specs[i][:block].call, rect: inner)
+        child = specs[i].key?(:node) ? specs[i][:node] : specs[i][:block].call
+        place_child(child: child, rect: inner)
       end
 
       @rect = parent_rect
+    end
+
+    # A :content region's block runs before the split is sized, once, to
+    # get its node. The node's content_size, if it has one, is offered the
+    # parent inside the region's padding and answers { width:, height: };
+    # the padding is added back to what it wants.
+    def thaum_measure_region(spec, parent_rect)
+      spec[:node] = thaum_content_node(spec)
+      return unless spec[:node].respond_to?(:content_size)
+
+      room = thaum_padded(parent_rect, spec[:opts])
+      want = spec[:node].content_size(width: room.width, height: room.height)
+      thaum_check_content_size(spec[:node], want)
+      spec[:content] = {
+        width:  want[:width]  && (want[:width]  + parent_rect.width  - room.width),
+        height: want[:height] && (want[:height] + parent_rect.height - room.height)
+      }
+    end
+
+    def thaum_content_node(spec)
+      @thaum_measuring = true
+      spec[:block].call
+    ensure
+      @thaum_measuring = false
+    end
+
+    def thaum_check_content_size(node, want)
+      return if want.is_a?(Hash) && want.values_at(:width, :height).all? { |v| v.nil? || (v.is_a?(Integer) && v >= 0) }
+
+      raise LayoutError, "#{node.class}#content_size must return { width:, height: } with non-negative " \
+                         "Integers or nil, got #{want.inspect}"
     end
 
     # A region's slot inside its padding: (see Split.pad).
@@ -201,7 +239,8 @@ module Thaum
     def validate_axis_kwargs(axis:, specs:)
       expected, forbidden = axis == :cols ? %i[width height] : %i[height width]
       specs.each do |spec|
-        next unless spec[:opts].key?(forbidden)
+        # The cross axis takes only :content (see Split.rects).
+        next unless spec[:opts].key?(forbidden) && spec[:opts][forbidden] != :content
 
         direction = axis == :cols ? "horizontal" : "vertical"
         raise LayoutError,
