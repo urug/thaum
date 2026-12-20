@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "text_area/history"
 require_relative "text_area/motion"
 require_relative "text_area/selection"
 require_relative "text_area/viewport"
