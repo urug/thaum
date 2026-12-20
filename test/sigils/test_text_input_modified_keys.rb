@@ -18,6 +18,8 @@ class TestTextInputModifiedKeys < Minitest::Test
 
     def on_mount = focus(@input)
     def on_key(event) = @keys << event
+    # ChangedEvents are not under test here.
+    def on_event(_event) = nil
     def partition = vertical { region(height: :fill) { @input } }
   end
 

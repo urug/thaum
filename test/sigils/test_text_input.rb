@@ -269,7 +269,7 @@ class TestTextInputWidget < Minitest::Test
     emitted = []
     input.define_singleton_method(:emit) { |e| emitted << e }
     input.on_paste(paste("hi"))
-    assert_empty emitted
+    assert_empty emitted.grep(Thaum::PasteEvent)
   end
 
   def test_paste_of_only_control_chars_changes_nothing

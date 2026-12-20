@@ -5,6 +5,7 @@ module Thaum
     include Sigil
 
     SubmittedEvent = Thaum::Event.define(:value)
+    ChangedEvent   = Thaum::Event.define(:value)
 
     # +cursor+ counts grapheme clusters (what the user sees as characters),
     # not codepoints: "👍🏽" is one step for the arrows and one backspace.
@@ -69,11 +70,14 @@ module Thaum
     # Text can fuse with its neighbors into one cluster (a combining mark
     # typed before its base, jamo meeting after a backspace); the cursor
     # then moves to the end of that cluster, never before it.
+    # Emits ChangedEvent when the value comes out different.
     def splice(text, before:, cut:)
       parts  = clusters
       head   = parts[0...before].join + text
+      old    = @value
       @value = head + parts[cut..].join
       @cursor = cluster_index_at(head.length)
+      emit ChangedEvent.new(value: @value) unless @value == old
     end
 
     # Number of clusters that start before codepoint offset +pos+: the
