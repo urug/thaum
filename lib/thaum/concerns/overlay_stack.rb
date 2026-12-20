@@ -36,9 +36,7 @@ module Thaum
         root.thaum_run_partition(rect: thaum_screen_rect)
         (@thaum_top_roots ||= []) << root
         root.thaum_wire_handler_parents(handler_parent: root, app: self, root: root)
-        nodes = [root]
-        Tree.walk(root) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
-        thaum_awaiting_mount(nodes) { nodes.each { |n| thaum_mount_node(n) } }
+        thaum_mount_layer(root)
         root
       end
 
@@ -128,9 +126,7 @@ module Thaum
         overlay.thaum_wire_handler_parents(handler_parent: overlay, app: self, root: overlay)
         Panel::JoinCheck.validate(overlay)
 
-        nodes = [overlay]
-        Tree.walk(overlay) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
-        thaum_awaiting_mount(nodes) { nodes.each { |n| thaum_mount_node(n) } }
+        thaum_mount_layer(overlay)
         # A focus the overlay's own on_mount chose stands, as the App's does.
         thaum_take_keyboard(overlay) if takes_focus && @focused_sigil.nil?
         request_render
@@ -175,6 +171,20 @@ module Thaum
           next change.call if raise_errors
 
           Thaum.safe_invoke("#{label} (queued)", &change)
+        end
+      end
+
+      # Mount `root`, then its Sigils and Octagrams. One that an on_mount
+      # earlier in the pass removed is skipped, as the App's first mount
+      # skips it, so it mounts when a later partition adds it back.
+      def thaum_mount_layer(root)
+        nodes = [root]
+        Tree.walk(root) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
+        thaum_awaiting_mount(nodes) do
+          thaum_mount_node(root)
+          Tree.walk_mounted(root, generation_of: self) do |n|
+            thaum_mount_node(n) if n.is_a?(Sigil) || n.is_a?(Octagram)
+          end
         end
       end
 

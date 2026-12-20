@@ -206,6 +206,54 @@ class TestOverlayQueue < Minitest::Test
     end
   end
 
+  # --- a Sigil removed while the overlay mounts ---
+
+  def test_a_sigil_the_overlays_on_mount_removes_is_never_mounted
+    app = QueueApp.new
+    harness(app) do
+      overlay = ListOverlay.new(field(app, :x), field(app, :y))
+      overlay.on_mount_hook = lambda do
+        overlay.items.pop
+        overlay.repartition
+      end
+      app.summon(overlay)
+
+      refute_includes app.log, %i[mount y]
+    end
+  end
+
+  def test_a_sigil_an_earlier_sigils_on_mount_removes_is_never_mounted
+    app = QueueApp.new
+    harness(app) do
+      overlay = ListOverlay.new(x = field(app, :x), field(app, :y))
+      x.hooks[:on_mount] = lambda do
+        overlay.items.pop
+        overlay.repartition
+      end
+      app.summon(overlay)
+
+      refute_includes app.log, %i[mount y]
+    end
+  end
+
+  def test_a_sigil_removed_while_the_overlay_mounted_mounts_when_it_is_added_back
+    app = QueueApp.new
+    harness(app) do
+      overlay = ListOverlay.new(field(app, :x), y = field(app, :y))
+      overlay.on_mount_hook = lambda do
+        overlay.items.pop
+        overlay.repartition
+      end
+      app.summon(overlay)
+      overlay.on_mount_hook = nil
+      overlay.items << y
+      app.log.clear
+      overlay.repartition
+
+      assert_equal [%i[mount y]], app.log
+    end
+  end
+
   # --- a queued change that raises ---
 
   # Its partition raises, so it never opens.
