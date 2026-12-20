@@ -15,7 +15,9 @@ class TestDirectoryReader < Minitest::Test
 
   def teardown
     # Undo any chmod so the temp tree can be removed.
-    Dir.glob("#{@root}/**/*", File::FNM_DOTMATCH).each { |p| File.chmod(0o755, p) if File.directory?(p) && !File.symlink?(p) }
+    Dir.glob("#{@root}/**/*", File::FNM_DOTMATCH).each do |p|
+      File.chmod(0o755, p) if File.directory?(p) && !File.symlink?(p)
+    end
     FileUtils.remove_entry(@root)
   end
 
