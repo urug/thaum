@@ -16,7 +16,7 @@ Compose full-screen TUI apps from a few parts:
 
 - **App** — top-level container that owns layout, focus, and event handling
 - **Layout** — vertical/horizontal split DSL (`region(height: 3)`, `region(width: :fill)`, …)
-- **Sigil** — focusable, renderable leaf component (`Text`, `TextInput`, `TextArea`, `Select`, `RadioGroup`, `MultiSelect`, `Button`, `ScrollView`, `Table`, `Spinner`, `ProgressBar`, `Checkbox`, `Tabs`, `StatusBar`, `Spacer`, `TreeView`, `LogView`)
+- **Sigil** — focusable, renderable leaf component (`Text`, `TextInput`, `TextArea`, `Select`, `RadioGroup`, `MultiSelect`, `Button`, `ScrollView`, `Table`, `Spinner`, `ProgressBar`, `Checkbox`, `Tabs`, `StatusBar`, `Spacer`, `Rule`, `TreeView`, `LogView`)
 - **Octagram** — composite that contains sigils and presents itself as a distributable component (stock: `Panel`, a titled border around one child; adjacent Panels share edges with `join:`, and a seam that ends mid-edge gets its T-junction)
 
 Features:
@@ -130,7 +130,7 @@ bundle exec ruby examples/tree_view_async.rb # TreeView children listed by a bac
 bundle exec ruby examples/scrollbar.rb       # scrollbars on ScrollView, Table, TreeView, LogView
 ```
 
-Per-sigil demos: `text.rb`, `text_input.rb`, `text_area.rb`, `select.rb`, `radio_group.rb`, `multi_select.rb`, `checkbox.rb`, `tabs.rb`, `spinner.rb`, `progress_bar.rb`, `scroll_view.rb`, `table.rb`, `status_bar.rb`, `log_view.rb` (`Button` is covered by `button_mouse.rb`).
+Per-sigil demos: `text.rb`, `text_input.rb`, `text_area.rb`, `select.rb`, `radio_group.rb`, `multi_select.rb`, `checkbox.rb`, `tabs.rb`, `spinner.rb`, `progress_bar.rb`, `scroll_view.rb`, `table.rb`, `status_bar.rb`, `log_view.rb`, `rule.rb` (`Button` is covered by `button_mouse.rb`).
 
 The `Thaum.log` dev log console (`examples/log_reader.rb` + `examples/log_generator.rb`) is documented in [docs/logging.md](docs/logging.md).
 
