@@ -75,6 +75,28 @@ class TestTextInputChanged < Minitest::Test
     assert_equal [Thaum::KeyEvent], emitted.map(&:class)
   end
 
+  def test_assigning_the_value_replaces_it_quietly_with_the_cursor_at_the_end
+    input = Thaum::TextInput.new(value: "abc", max_length: 2, accept: /\d/)
+    emitted = recording(input)
+    renders = 0
+    input.define_singleton_method(:request_render) { renders += 1 }
+    input.value = "xyz"
+
+    assert_equal "xyz", input.value, "like new(value:), the guards don't apply"
+    assert_equal 3, input.cursor
+    assert_empty emitted
+    assert_equal 1, renders
+  end
+
+  def test_assigned_value_is_a_copy
+    text = +"ab"
+    input = Thaum::TextInput.new
+    input.value = text
+    text << "c"
+
+    assert_equal "ab", input.value
+  end
+
   def test_clear_does_not_emit
     input = Thaum::TextInput.new(value: "a")
     emitted = recording(input)

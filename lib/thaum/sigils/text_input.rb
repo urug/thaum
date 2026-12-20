@@ -56,6 +56,15 @@ module Thaum
       @cursor = clusters.length
     end
 
+    # Replaces the value as new(value:) sets it: as given, past accept: and
+    # max_length:, with the cursor at the end. Emits nothing; ChangedEvent
+    # is for the user's edits.
+    def value=(text)
+      @value = text.dup
+      @cursor = clusters.length
+      request_render
+    end
+
     def mask=(mask)
       @mask = check_mask(mask)
       request_render
