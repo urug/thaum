@@ -26,40 +26,27 @@ module Thaum
       #
       # The overlay ends by calling its own conclude(value) or dismiss.
       # Summoning an overlay that is already open does nothing.
+      #
+      # Called while the App is busy (inside the on_blur, on_mount, on_focus
+      # or on_unmount of another stack change, during a repartition, or
+      # during a context delivery), the change waits its turn and runs once
+      # the App has settled, so summon can return before the overlay is
+      # open. The block still runs now.
       def summon(overlay, &) = thaum_summon(overlay, opener: self, &)
 
       # Framework-internal: summon with `opener` as the node the overlay's
       # events bubble to (Concerns::Summoner#summon passes itself).
       def thaum_summon(overlay, opener:)
-        return overlay if thaum_overlay_open?(overlay)
-
         outcomes = OverlayOutcomes.new
         Thaum.safe_invoke("#{overlay.class} summon block") { yield outcomes } if block_given?
-        thaum_overlay_outcomes[overlay] = outcomes
-        thaum_overlay_openers[overlay] = opener
-        thaum_open_overlay(overlay, opener: opener)
+        thaum_stack_change { thaum_open_summoned(overlay, opener, outcomes) }
+        overlay
       end
 
       # Framework-internal: end `overlay` as :conclude (with `value`) or
-      # :dismiss. It leaves the stack and unmounts, then its handler runs,
-      # then, if it held the keyboard and nothing has taken it since, the
-      # layer below gets it back. Ending an overlay that is not open, or
-      # is already ending, does nothing.
+      # :dismiss, now or, while the App is busy, once it has settled.
       def thaum_end_overlay(overlay, kind, value = nil)
-        return unless thaum_overlay_open?(overlay)
-
-        outcomes = thaum_overlay_outcomes.delete(overlay)
-        held = thaum_remove_overlay(overlay)
-        handler = outcomes&.thaum_handler(kind)
-        if handler
-          Thaum.safe_invoke("#{overlay.class} #{kind} handler") do
-            kind == :conclude ? handler.call(value) : handler.call
-          end
-        end
-        # A layer that is itself ending (this overlay was dismissed by its
-        # opener's cascade) does not get the keyboard only to lose it again.
-        root = thaum_keyboard_root
-        thaum_take_keyboard(root) if held && @focused_sigil.nil? && !thaum_ending_overlays.key?(root)
+        thaum_stack_change { thaum_end_overlay_now(overlay, kind, value) }
         nil
       end
 
@@ -100,6 +87,63 @@ module Thaum
 
       private
 
+      # Run `change` now if the App is settled, or else queue it. Queued
+      # changes run in order once the App settles; each checks the stack
+      # again when it runs.
+      def thaum_stack_change(&change)
+        return change.call unless thaum_stack_busy?
+
+        (@thaum_stack_queue ||= []) << change
+        thaum_after_update(:thaum_stack_queue) { thaum_run_stack_queue } if @in_on_update
+        nil
+      end
+
+      def thaum_stack_busy? = @thaum_stack_depth.to_i.positive? || @repartitioning || @in_on_update
+
+      def thaum_run_stack_queue
+        @thaum_stack_queue.shift.call until thaum_stack_busy? || @thaum_stack_queue.nil? || @thaum_stack_queue.empty?
+      end
+
+      # Mark the App busy with a stack change for the block.
+      def thaum_changing_stack
+        @thaum_stack_depth = @thaum_stack_depth.to_i + 1
+        yield
+      ensure
+        @thaum_stack_depth -= 1
+      end
+
+      def thaum_open_summoned(overlay, opener, outcomes)
+        return if thaum_overlay_open?(overlay)
+
+        thaum_overlay_outcomes[overlay] = outcomes
+        thaum_overlay_openers[overlay] = opener
+        thaum_changing_stack { thaum_open_overlay(overlay, opener: opener) }
+        thaum_run_stack_queue
+      end
+
+      # The overlay leaves the stack and unmounts (after the cascade), then
+      # its handler runs, then whatever was queued meanwhile, then, if it
+      # held the keyboard and nothing has taken it since, the layer below
+      # gets it back. Ending an overlay that is not open, or is already
+      # ending, does nothing.
+      def thaum_end_overlay_now(overlay, kind, value)
+        return unless thaum_overlay_open?(overlay)
+
+        outcomes = thaum_overlay_outcomes.delete(overlay)
+        held = thaum_changing_stack { thaum_remove_overlay(overlay) }
+        handler = outcomes&.thaum_handler(kind)
+        if handler
+          Thaum.safe_invoke("#{overlay.class} #{kind} handler") do
+            kind == :conclude ? handler.call(value) : handler.call
+          end
+        end
+        thaum_run_stack_queue
+        # A layer that is itself ending (this overlay was dismissed by its
+        # opener's cascade) does not get the keyboard only to lose it again.
+        root = thaum_keyboard_root
+        thaum_take_keyboard(root) if held && @focused_sigil.nil? && !thaum_ending_overlays.key?(root)
+      end
+
       # Open, and not already on its way out.
       def thaum_overlay_open?(overlay)
         thaum_overlays.any? { |o| o.equal?(overlay) } && !thaum_ending_overlays.key?(overlay)
@@ -114,7 +158,7 @@ module Thaum
       def thaum_remove_overlay(overlay)
         thaum_ending_overlays[overlay] = true
         thaum_overlays.reverse.each do |other|
-          thaum_end_overlay(other, :dismiss) if thaum_overlay_openers[other]&.thaum_root.equal?(overlay)
+          thaum_end_overlay_now(other, :dismiss, nil) if thaum_overlay_openers[other]&.thaum_root.equal?(overlay)
         end
         thaum_overlay_openers.delete(overlay)
         held = thaum_keyboard_root.equal?(overlay)
@@ -139,6 +183,7 @@ module Thaum
           opener = thaum_overlay_openers[overlay]
           thaum_end_overlay(overlay, :dismiss) if opener && opener.thaum_root.nil?
         end
+        thaum_run_stack_queue
       end
 
       # The node each open overlay was summoned from, by overlay.
