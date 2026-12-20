@@ -63,6 +63,10 @@ module Thaum
       # a context delivery, or during the App's first mount), the change waits its turn and runs once
       # the App has settled, so summon can return before the overlay is
       # open. The block still runs now.
+      #
+      # An overlay whose partition raises, or whose focus_order is invalid,
+      # does not open. Summon raises the error when it opens the overlay at
+      # once; a summon that waited logs it, or, at startup, raises it.
       def summon(overlay, &) = thaum_summon(overlay, opener: self, &)
 
       # Framework-internal: summon with `opener` as the node the overlay's
@@ -70,7 +74,7 @@ module Thaum
       def thaum_summon(overlay, opener:)
         outcomes = OverlayOutcomes.new
         Thaum.safe_invoke("#{overlay.class} summon block") { yield outcomes } if block_given?
-        thaum_stack_change { thaum_open_summoned(overlay, opener, outcomes) }
+        thaum_stack_change("#{overlay.class} summon") { thaum_open_summoned(overlay, opener, outcomes) }
         overlay
       end
 
@@ -86,13 +90,14 @@ module Thaum
       end
 
       # Framework-internal: run the stack changes that waited for the first
-      # mount.
-      def thaum_after_first_mount = thaum_run_stack_queue
+      # mount. One that raises raises out of startup, as an invalid
+      # focus_order in the App's own tree does.
+      def thaum_after_first_mount = thaum_run_stack_queue(raise_errors: true)
 
       # Framework-internal: end `overlay` as :conclude (with `value`) or
       # :dismiss, now or, while the App is busy, once it has settled.
       def thaum_end_overlay(overlay, kind, value = nil)
-        thaum_stack_change { thaum_end_overlay_now(overlay, kind, value) }
+        thaum_stack_change("#{overlay.class} #{kind}") { thaum_end_overlay_now(overlay, kind, value) }
         nil
       end
 
@@ -148,11 +153,11 @@ module Thaum
 
       # Run `change` now if the App is settled, or else queue it. Queued
       # changes run in order once the App settles; each checks the stack
-      # again when it runs.
-      def thaum_stack_change(&change)
+      # again when it runs. `label` names it in the log if it raises then.
+      def thaum_stack_change(label, &change)
         return change.call unless thaum_stack_busy?
 
-        (@thaum_stack_queue ||= []) << change
+        (@thaum_stack_queue ||= []) << [label, change]
         thaum_after_update(:thaum_stack_queue) { thaum_run_stack_queue } if @in_on_update
         nil
       end
@@ -161,8 +166,16 @@ module Thaum
         @thaum_stack_depth.to_i.positive? || @repartitioning || @in_on_update || @thaum_first_mount
       end
 
-      def thaum_run_stack_queue
-        @thaum_stack_queue.shift.call until thaum_stack_busy? || @thaum_stack_queue.nil? || @thaum_stack_queue.empty?
+      # A queued change's error is its own: logged, not raised out of the
+      # unrelated call that happens to drain the queue, and the changes
+      # after it still run.
+      def thaum_run_stack_queue(raise_errors: false)
+        until thaum_stack_busy? || @thaum_stack_queue.nil? || @thaum_stack_queue.empty?
+          label, change = @thaum_stack_queue.shift
+          next change.call if raise_errors
+
+          Thaum.safe_invoke("#{label} (queued)", &change)
+        end
       end
 
       # Mark the App busy with a stack change for the block.

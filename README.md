@@ -533,7 +533,10 @@ end
   and are laid out again on resize. Events an overlay passes on with `emit`
   bubble to its opener. `summon` called from a lifecycle callback or during a
   repartition waits until the App has settled, so it can return before the
-  overlay is open.
+  overlay is open. An overlay whose `partition` raises, or whose
+  `focus_order` is invalid, doesn't open: `summon` raises the error when it
+  opens the overlay at once, and logs it when the summon waited (at
+  startup, it raises).
 
 `examples/overlay.rb` is a dialog with buttons that asks again on top of
 itself.

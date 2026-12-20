@@ -206,6 +206,46 @@ class TestOverlayQueue < Minitest::Test
     end
   end
 
+  # --- a queued change that raises ---
+
+  # Its partition raises, so it never opens.
+  class BrokenOverlay
+    include Thaum::Overlay
+
+    def partition = raise("broken")
+  end
+
+  # The dialog's Sigil summons from its on_unmount, so the summons are
+  # queued while the dialog ends and run from its drain.
+  def end_dialog_that_summons(app, *overlays)
+    dialog = ListOverlay.new(x = field(app, :x))
+    app.summon(dialog)
+    x.hooks[:on_unmount] = -> { overlays.each { |o| app.summon(o) } }
+    capture_io { dialog.dismiss }.last
+  end
+
+  def test_a_queued_summon_that_raises_is_logged_and_the_keyboard_still_comes_back
+    app = QueueApp.new
+    harness(app) do |h|
+      err = end_dialog_that_summons(app, BrokenOverlay.new)
+
+      assert_empty app.thaum_overlays
+      assert_same app.a, h.focused
+      assert_match(/unhandled exception in .*BrokenOverlay summon \(queued\): RuntimeError: broken/, err)
+    end
+  end
+
+  def test_changes_queued_after_one_that_raises_still_run
+    app = QueueApp.new
+    harness(app) do |h|
+      later = ListOverlay.new(y = field(app, :y))
+      end_dialog_that_summons(app, BrokenOverlay.new, later)
+
+      assert_equal [later], app.thaum_overlays
+      assert_same y, h.focused
+    end
+  end
+
   # --- the App's first mount ---
 
   # Summons from App#on_mount, or from a node's on_mount during the first
