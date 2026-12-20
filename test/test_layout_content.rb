@@ -163,4 +163,32 @@ class TestLayoutContent < Minitest::Test
       assert_match(/content_size/, err.message)
     end
   end
+
+  # An Octagram's content_size is its whole size, partition_inset included:
+  # the inset comes out of the region it gets, not on top of it.
+  class Framed
+    include Thaum::Octagram
+
+    attr_reader :child
+
+    def initialize = (@child = Plain.new)
+    def partition = vertical { region(height: :fill) { @child } }
+    def partition_inset = { top: 1, bottom: 1, left: 1, right: 1 }
+    def content_size(**) = { width: nil, height: 3 }
+  end
+
+  def test_an_octagram_with_content_size
+    framed = Framed.new
+    rest = Plain.new
+    layout do
+      vertical do
+        region(height: :content, padding: { top: 1 }) { framed }
+        region(height: :fill) { rest }
+      end
+    end
+
+    assert_equal [0, 1, 80, 3], box(framed)
+    assert_equal [1, 2, 78, 1], box(framed.child)
+    assert_equal [0, 4, 80, 20], box(rest)
+  end
 end
