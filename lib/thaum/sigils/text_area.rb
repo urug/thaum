@@ -4,6 +4,7 @@ require_relative "text_area/editing"
 require_relative "text_area/history"
 require_relative "text_area/motion"
 require_relative "text_area/selection"
+require_relative "text_area/undo"
 require_relative "text_area/viewport"
 require_relative "text_area/visual_rows"
 require_relative "text_area/wrapping"
@@ -31,11 +32,16 @@ module Thaum
   # with its text and a cut key (Shift-Delete or Ctrl-X) also deletes it;
   # without one those keys act as before. Ctrl-C can't copy: Thaum
   # reserves it to quit.
+  #
+  # An undo key (Ctrl-_, which most terminals also send for Ctrl-/ and
+  # Ctrl--) undoes and a redo key (Ctrl-Y or Ctrl-Alt-_) redoes; see Undo.
+  # Ctrl-Z can't undo: Thaum reserves it to suspend.
   class TextArea
     include Sigil
     include Editing
     include Motion
     include Selection
+    include Undo
     include Viewport
     include Wrapping
 
@@ -62,7 +68,8 @@ module Thaum
 
     def initialize(value: "", submit_keys: DEFAULT_SUBMIT_KEYS, tab_width: 4, wrap: :none,
                    copy_keys: DEFAULT_COPY_KEYS, cut_keys: DEFAULT_CUT_KEYS,
-                   select_all_keys: DEFAULT_SELECT_ALL_KEYS, clock: DEFAULT_CLOCK)
+                   select_all_keys: DEFAULT_SELECT_ALL_KEYS, undo_keys: DEFAULT_UNDO_KEYS,
+                   redo_keys: DEFAULT_REDO_KEYS, clock: DEFAULT_CLOCK)
       unless tab_width.is_a?(Integer) && tab_width.positive?
         raise ArgumentError, "tab_width must be a positive Integer, got #{tab_width.inspect}"
       end
@@ -72,6 +79,9 @@ module Thaum
       @copy_keys   = key_matchers(copy_keys)
       @cut_keys    = key_matchers(cut_keys)
       @select_all_keys = key_matchers(select_all_keys)
+      @undo_keys = key_matchers(undo_keys)
+      @redo_keys = key_matchers(redo_keys)
+      @history = History.new(clock: clock)
       @clock = clock # seconds, monotonic; times double-clicks
       @last_click = nil # [line, cluster, time] of the last plain press
       @top     = 0   # logical line holding the first visible row
@@ -98,6 +108,7 @@ module Thaum
       @goal = nil
       @anchor = nil
       @follow = true
+      @history.clear
       lines_changed
       request_render
     end
@@ -110,7 +121,7 @@ module Thaum
 
     def on_key(event)
       return emit(SubmittedEvent.new(value: value)) if submit_key?(event)
-      return if copy_or_cut(event)
+      return if copy_or_cut(event) || undo_or_redo(event)
       return select_all if select_all_key?(event)
       return insert_or_bubble(event) if event.key.is_a?(String)
 
@@ -123,7 +134,7 @@ module Thaum
     # that one which cleans to nothing changes nothing.
     def on_paste(event)
       text = drop_controls(event.text)
-      insert(expand_tabs(text)) unless text.empty?
+      insert(expand_tabs(text), :paste) unless text.empty?
     end
 
     def on_mouse(event)
@@ -247,7 +258,7 @@ module Thaum
 
     # Alt-B/Alt-F are the only character shortcuts TextArea keeps (besides
     # the configurable copy, cut and select-all keys); the rest bubble.
-    def insert_or_bubble(event) = plain?(event) ? insert(event.key) : move_by_word(event) || emit(event)
+    def insert_or_bubble(event) = plain?(event) ? insert(event.key, :type) : move_by_word(event) || emit(event)
 
     # Returns nil for keys TextArea does not handle, so they bubble. A
     # handled key brings the view back to the cursor after the wheel.
@@ -255,7 +266,7 @@ module Thaum
       return move(event) if MOVEMENT_KEYS.include?(event.key)
 
       case event.key
-      when :enter     then plain?(event) ? insert("\n") : return
+      when :enter     then plain?(event) ? insert("\n", :newline) : return
       when :backspace then replace_selection || backspace
       when :delete    then replace_selection || delete_forward
       else return

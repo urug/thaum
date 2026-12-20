@@ -56,8 +56,10 @@ module Thaum
       private
 
       # Shift keeps (or starts) the selection. Without it the selection goes,
-      # and Left/Right land on its near/far edge instead of moving.
+      # and Left/Right land on its near/far edge instead of moving. Any move
+      # ends a run of typing for undo.
       def move(event)
+        @history.seal
         if event.shift?
           @anchor ||= cursor
         elsif (range = selection) && %i[left right].include?(event.key) && !word_key?(event)
@@ -75,6 +77,7 @@ module Thaum
 
       # Selects the whole text, the cursor at its end.
       def select_all
+        @history.seal
         place_at_end(@lines.length - 1)
         @anchor = [0, 0]
         @follow = true
@@ -86,6 +89,7 @@ module Thaum
       # as the second press of a double-click, selects the word there; a
       # drag or Shift-press extends the current one to it.
       def mouse_select(row, col, extend:)
+        @history.seal
         return select_word_at(row, col) if !extend && double_click?(row, col)
 
         anchor = extend ? (@anchor || cursor) : nil
@@ -155,7 +159,7 @@ module Thaum
       def replace_selection(text = "")
         range = selection or return
         (r1, c1), (r2, c2) = range.begin, range.end
-        replace_span(r1..r2, clusters(r1)[0...c1].join, text, clusters(r2)[c2..].join)
+        replace_span(r1..r2, clusters(r1)[0...c1].join, text, clusters(r2)[c2..].join, kind: :replace)
         @follow = true
         true
       end
