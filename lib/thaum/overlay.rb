@@ -31,6 +31,9 @@ module Thaum
     # Raw input its Sigils leave unhandled ends here: it never reaches the
     # opener or the App, so the App's shortcuts do not fire under a
     # dialog. Override to handle it; call emit to pass it on deliberately.
+    # A key passed on goes to the opener's own on_key first, then up its
+    # chain: emitting Enter from a dialog a Button opened presses that
+    # Button again, so pass on only the keys the opener should see.
     # Other events still bubble on (Octagram#on_event).
     #
     # A plain Escape that gets this far dismisses the overlay. An on_key
