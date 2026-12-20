@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 module Thaum
+  # scrollbar: true draws a vertical Scrollbar beside the data rows, which
+  # are one column narrower for it. Clicking or dragging it scrolls the rows
+  # without moving the cursor; the next key brings the cursor back into view.
   class Table
     include Sigil
 
@@ -10,12 +13,14 @@ module Thaum
 
     attr_reader :headers, :rows, :widths, :offset
 
-    def initialize(headers:, rows:, widths: nil)
+    def initialize(headers:, rows:, widths: nil, scrollbar: false)
       @headers = headers
       @rows    = rows
       @widths  = widths
       @cursor  = 0
       @offset  = 0
+      @follow  = true # false once the scrollbar scrolls, until the next key
+      @bars    = Scrollbar.bars_for(scrollbar, owner: "Table", allowed: [:vertical])
     end
 
     # Replace the rows, keeping the cursor on the same index or on the last
@@ -33,6 +38,7 @@ module Thaum
     def cursor = @cursor.clamp(0, [rows.length - 1, 0].max)
 
     def on_key(event)
+      @follow = true
       case event.key
       when :up        then @cursor = [cursor - 1, 0].max
       when :down      then @cursor = [cursor + 1, rows.length - 1].min if rows.any?
@@ -45,18 +51,37 @@ module Thaum
       end
     end
 
+    def on_mouse(event)
+      return if @bars.any? { |_, bar| bar.on_mouse(event, extent: extent) { |at| scroll_to(at) } }
+
+      emit event
+    end
+
+    def reset_pointer_state = @bars.each_value(&:reset)
+
     def render(canvas:, theme:)
       canvas.fill(bg: theme.bg)
       @cursor = cursor # settle an in-place shrink where it is drawn
-      widths = effective_widths(canvas.width)
+      body   = Scrollbar.content_canvas(canvas, @bars)
+      widths = effective_widths(body.width)
       visible_offset(canvas)
 
       render_header(canvas: canvas, theme: theme, widths: widths)
       render_separator(canvas: canvas, theme: theme)
-      render_data_rows(canvas: canvas, theme: theme, widths: widths)
+      render_data_rows(canvas: body, theme: theme, widths: widths)
+      Scrollbar.render_bars(@bars, canvas: canvas, theme: theme, area: data_area(canvas)) { extent }
     end
 
     private
+
+    def data_area(canvas) = Rect.new(x: 0, y: 2, width: canvas.width, height: [canvas.height - 2, 0].max)
+
+    def extent = Scrollbar::Extent.new(offset: @offset, content: rows.length, viewport: @data_height || 0)
+
+    def scroll_to(offset)
+      @follow = false
+      @offset = offset
+    end
 
     def emit_selected
       return if rows.empty?
@@ -115,12 +140,12 @@ module Thaum
     end
 
     def visible_offset(canvas)
-      visible_rows = canvas.height - 2
+      visible_rows = @data_height = canvas.height - 2
       return @offset = 0 if visible_rows <= 0
 
-      if cursor < @offset
+      if @follow && cursor < @offset
         @offset = cursor
-      elsif cursor >= @offset + visible_rows
+      elsif @follow && cursor >= @offset + visible_rows
         @offset = cursor - visible_rows + 1
       end
 
