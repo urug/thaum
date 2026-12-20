@@ -6,6 +6,8 @@ module Thaum
   module Split
     module_function
 
+    PADDING_SIDES = %i[top right bottom left].freeze
+
     # One Rect per spec, laid along `axis` (:cols splits width, :rows
     # height). :fill regions share what fixed and percentage regions leave
     # (nothing, if they overflow the parent). A region with no size is sized
@@ -33,6 +35,20 @@ module Thaum
       end
     end
 
+    # The part of `rect` inside `padding`: an Integer for every side, or a
+    # Hash of :top, :right, :bottom and :left (a missing side is 0). When
+    # the rect is too small for it, the padding is cut to fit, top before
+    # bottom and left before right, so the result is never negative and
+    # never leaves the rect.
+    def pad(rect:, padding:)
+      sides = padding_sides(padding)
+      top    = [sides[:top], rect.height].min
+      left   = [sides[:left], rect.width].min
+      height = rect.height - top - [sides[:bottom], rect.height - top].min
+      width  = rect.width - left - [sides[:right], rect.width - left].min
+      Rect.new(x: rect.x + left, y: rect.y + top, width:, height:)
+    end
+
     # Each region's length along the axis, out of `total`.
     def region_sizes(specs:, key:, total:)
       sizes = specs.map { |s| s[:opts][key] }
@@ -53,6 +69,17 @@ module Thaum
       return 0 if count.zero?
 
       [gap, [room, 0].max / count].min
+    end
+
+    def padding_sides(padding)
+      sides = padding.is_a?(Integer) ? PADDING_SIDES.to_h { |side| [side, padding] } : padding
+      unless sides.is_a?(Hash) && (sides.keys - PADDING_SIDES).empty? &&
+             sides.values.all? { |v| v.is_a?(Integer) && v >= 0 }
+        raise LayoutError, "padding: must be a non-negative Integer or a Hash of " \
+                           "top:, right:, bottom: and left:, got #{padding.inspect}"
+      end
+
+      PADDING_SIDES.to_h { |side| [side, sides.fetch(side, 0)] }
     end
 
     def check_gap!(gap)
@@ -95,7 +122,7 @@ module Thaum
       [size, 0].max
     end
 
-    private_class_method :region_sizes, :gap_count, :fitted_gap, :check_gap!,
+    private_class_method :region_sizes, :gap_count, :fitted_gap, :check_gap!, :padding_sides,
                          :slice, :fill_shares, :fixed_size, :apply_min_max
   end
 end

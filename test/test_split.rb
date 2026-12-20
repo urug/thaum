@@ -281,4 +281,49 @@ class TestSplit < Minitest::Test
       assert_match(/gap:/, err.message)
     end
   end
+
+  # padding: the rect a region's child gets inside its slot.
+
+  def pad(padding, **parent_kw) = Thaum::Split.pad(rect: parent(**parent_kw), padding:)
+
+  def box(rect) = [rect.x, rect.y, rect.width, rect.height]
+
+  def test_pad_integer_insets_every_side
+    assert_equal [3, 4, 6, 2], box(pad(1, x: 2, y: 3, width: 8, height: 4))
+  end
+
+  def test_pad_zero_is_the_rect
+    assert_equal [2, 3, 8, 4], box(pad(0, x: 2, y: 3, width: 8, height: 4))
+  end
+
+  def test_pad_per_side_hash
+    r = pad({ top: 1, left: 2, right: 3 }, width: 20, height: 10)
+
+    assert_equal [2, 1, 15, 9], box(r)
+  end
+
+  def test_pad_cut_to_fit_keeps_the_top_and_left_first
+    assert_equal [3, 3, 0, 0], box(pad(3, width: 5, height: 4))
+    assert_equal [0, 1, 10, 0], box(pad({ top: 2, bottom: 2 }, width: 10, height: 1))
+  end
+
+  def test_pad_never_leaves_the_rect
+    [0, 1, 2, 5].each do |size|
+      r = pad({ top: 4, left: 4, bottom: 4, right: 4 }, x: 7, y: 9, width: size, height: size)
+
+      assert_operator r.width, :>=, 0
+      assert_operator r.height, :>=, 0
+      assert_operator r.x, :>=, 7
+      assert_operator r.y, :>=, 9
+      assert_operator r.x + r.width, :<=, 7 + size
+      assert_operator r.y + r.height, :<=, 9 + size
+    end
+  end
+
+  def test_pad_rejects_bad_values
+    [-1, 1.5, "1", nil, { top: -1 }, { top: "1" }, { up: 1 }, [1, 2]].each do |bad|
+      err = assert_raises(Thaum::LayoutError, "padding: #{bad.inspect}") { pad(bad) }
+      assert_match(/padding:/, err.message)
+    end
+  end
 end
