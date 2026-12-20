@@ -30,4 +30,52 @@ class TestLayoutSpacing < Minitest::Test
       assert_snapshot(actual: h.buffer.to_ansi_snapshot, name: "layout/gap")
     end
   end
+
+  # An Octagram that paints its whole rect in one color, around one child.
+  class Backed
+    include Thaum::Octagram
+
+    def initialize(child, padding:)
+      @child = child
+      @padding = padding
+    end
+
+    def partition = vertical { region(height: :fill, padding: @padding) { @child } }
+
+    def render(canvas:, theme:) = canvas.fill(bg: theme.bar_bg)
+  end
+
+  def test_padding_shows_what_the_parent_painted
+    app = Class.new do
+      include Thaum::App
+
+      define_method(:partition) do
+        vertical { region(height: :fill) { Backed.new(Thaum::Text.new(content: "hi", bg: :selection), padding: 1) } }
+      end
+    end.new
+
+    Thaum::Test::Harness.run(app, cols: 6, rows: 3) do |h|
+      assert_equal "      \n hi   \n      ", h.text
+      theme = app.theme
+      assert_equal theme.bar_bg, h.buffer.cell(x: 0, y: 1).style.bg
+      assert_equal theme.selection, h.buffer.cell(x: 1, y: 1).style.bg
+      assert_snapshot(actual: h.buffer.to_ansi_snapshot, name: "layout/padding")
+    end
+  end
+
+  def test_padding_under_the_app_is_left_blank
+    text = Thaum::Text.new(content: "hi", bg: :selection)
+    app = Class.new do
+      include Thaum::App
+
+      define_method(:partition) do
+        vertical { region(height: :fill, padding: { left: 2, top: 1 }) { text } }
+      end
+    end.new
+
+    Thaum::Test::Harness.run(app, cols: 5, rows: 2) do |h|
+      assert_equal "     \n  hi ", h.text
+      assert_equal Thaum::Rendering::Buffer.new(width: 1, height: 1).cell(x: 0, y: 0), h.buffer.cell(x: 0, y: 0)
+    end
+  end
 end

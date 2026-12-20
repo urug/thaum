@@ -256,4 +256,53 @@ class TestLayout < Minitest::Test
     end
     assert_match(/gap:/, err.message)
   end
+
+  def padded_app(padding)
+    Class.new do
+      include Thaum::App
+
+      define_method(:initialize) do
+        @a = FakeSigil.new(:a)
+        @b = FakeSigil.new(:b)
+        @c = FakeSigil.new(:c)
+      end
+
+      attr_reader :a, :b, :c
+
+      define_method(:partition) do
+        vertical do
+          region(height: 4, padding:) { @a }
+          region(height: :fill, padding:) do
+            horizontal do
+              region(width: 10) { @b }
+              region(width: :fill) { @c }
+            end
+          end
+        end
+      end
+    end.new
+  end
+
+  def test_region_padding_insets_its_child
+    app = padded_app(1)
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    r = app.a.rect
+
+    assert_equal [1, 1, 78, 2], [r.x, r.y, r.width, r.height]
+  end
+
+  def test_region_padding_insets_a_layout_laid_out_in_its_block
+    app = padded_app({ left: 2, top: 1 })
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+
+    assert_equal [2, 5, 10, 19], [app.b.rect.x, app.b.rect.y, app.b.rect.width, app.b.rect.height]
+    assert_equal [12, 5, 68, 19], [app.c.rect.x, app.c.rect.y, app.c.rect.width, app.c.rect.height]
+  end
+
+  def test_region_padding_must_be_valid
+    err = assert_raises(Thaum::LayoutError) do
+      padded_app(-1).thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24))
+    end
+    assert_match(/padding:/, err.message)
+  end
 end

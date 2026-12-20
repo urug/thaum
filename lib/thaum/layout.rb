@@ -166,6 +166,8 @@ module Thaum
     def horizontal(gap: 0, &) = divide_axis(:cols, gap:, &)
     def vertical(gap: 0, &)   = divide_axis(:rows, gap:, &)
 
+    # padding: insets the region's child from the edges of its slot; the
+    # cells between are left to whatever painted below (see Split.pad).
     def region(**opts, &child_block) = @divide_frame << { opts: opts, block: child_block }
 
     def divide_axis(axis, gap:, &block)
@@ -180,12 +182,18 @@ module Thaum
 
       validate_axis_kwargs(axis: axis, specs: specs)
 
-      Split.rects(parent: parent_rect, axis: axis, specs: specs, gap: gap).each_with_index do |child_rect, i|
-        @rect = child_rect
-        place_child(child: specs[i][:block].call, rect: child_rect)
+      Split.rects(parent: parent_rect, axis: axis, specs: specs, gap: gap).each_with_index do |slot, i|
+        # The block reads @rect when it lays out with vertical/horizontal itself.
+        inner = @rect = thaum_padded(slot, specs[i][:opts])
+        place_child(child: specs[i][:block].call, rect: inner)
       end
 
       @rect = parent_rect
+    end
+
+    # A region's slot inside its padding: (see Split.pad).
+    def thaum_padded(slot, opts)
+      opts.key?(:padding) ? Split.pad(rect: slot, padding: opts[:padding]) : slot
     end
 
     def validate_axis_kwargs(axis:, specs:)

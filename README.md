@@ -164,6 +164,19 @@ stay blank. When the fixed sizes leave less room than the gaps want, every
 gap shrinks to the same smaller size, down to 0, and a gap never pushes a
 region further along than it would be without one.
 
+`padding:` on a region insets its child from the edges of the region: an
+Integer for every side, or a Hash of `top:`, `right:`, `bottom:` and `left:`
+(a side left out is 0). The region keeps its size in the split; only the
+child's rect shrinks. Nothing draws in the padding, so it shows the enclosing
+Octagram's background (or stays blank directly under the App), and mouse
+events there are handled as on any space no Sigil covers. When the region is
+too small, the padding is cut to fit, top before bottom and left before right,
+and the child gets what is left, down to 0.
+
+```ruby
+region(width: :fill, padding: { left: 2, right: 2 }) { @body }
+```
+
 ## Reactive attributes
 
 A Sigil whose state changes off the input path (in a timer, an `Action` or a

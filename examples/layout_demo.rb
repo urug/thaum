@@ -7,7 +7,8 @@
 # 1. OUTER LAYOUT — the App.partition uses several region settings:
 #      vertical with fixed heights (h: 3, h: 1) + a fill row
 #      horizontal with mixed (w: 12, w: :fill, w: "20%", min: 18) and
-#        gap: 1, a blank column between each pair of regions
+#        gap: 1, a blank column between each pair of regions, and
+#        padding: 1 around the grid
 #      header row split with (w: "30%", w: :fill, w: 10)
 #    Each region holds a flat-color HeaderItem so you can see what
 #    Layout placed where.
@@ -130,9 +131,9 @@ class LayoutDemoApp
 
   def middle
     horizontal(gap: 1) do
-      region(width: 12)             { @nav }
-      region(width: :fill)          { @grid }
-      region(width: "20%", min: 18) { @aside }
+      region(width: 12)                { @nav }
+      region(width: :fill, padding: 1) { @grid }
+      region(width: "20%", min: 18)    { @aside }
     end
   end
 end
