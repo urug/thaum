@@ -61,4 +61,52 @@ class TestTextInputExample < Minitest::Test
       refute h.running?
     end
   end
+
+  def test_name_shows_its_placeholder_until_typed_in
+    Thaum::Test::Harness.run(TextInputApp.new, cols: 60, rows: 5) do |h|
+      assert_includes h.text, "Name: Ada Lovelace"
+
+      h.type("Bo")
+
+      assert_includes h.text, "Name: Bo"
+      refute_includes h.text, "Lovelace"
+    end
+  end
+
+  def test_pin_is_masked_and_takes_only_digits
+    Thaum::Test::Harness.run(TextInputApp.new, cols: 60, rows: 5) do |h|
+      h.key(:tab).type("12a3")
+
+      assert_equal "123", h.app.pin.value
+      assert_includes h.text, "PIN:  ***"
+      refute_includes h.text, "123"
+    end
+  end
+
+  def test_pin_status_follows_each_edit
+    Thaum::Test::Harness.run(TextInputApp.new, cols: 60, rows: 5) do |h|
+      assert_includes h.text, "needs at least 4 digits"
+
+      h.key(:tab).type("1234")
+
+      assert_includes h.text, "PIN looks good"
+
+      h.key(:backspace)
+
+      assert_includes h.text, "needs at least 4 digits"
+    end
+  end
+
+  def test_enter_on_the_pin_reports_whether_it_is_valid
+    Thaum::Test::Harness.run(TextInputApp.new, cols: 60, rows: 5) do |h|
+      h.key(:tab).type("12").key(:enter)
+
+      assert_includes h.text, "PIN needs at least 4 digits"
+      assert_empty h.app.submitted
+
+      h.type("34").key(:enter)
+
+      assert_includes h.text, "PIN accepted"
+    end
+  end
 end
