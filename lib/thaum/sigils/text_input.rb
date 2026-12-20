@@ -46,7 +46,8 @@ module Thaum
     # a paste is cut to fit.
     attr_reader :accept, :max_length
 
-    def initialize(value: "", placeholder: nil, mask: nil, accept: nil, max_length: nil)
+    def initialize(value: "", placeholder: nil, mask: nil, accept: nil, max_length: nil, validate: nil)
+      @validate = check_validate(validate)
       @accept = check_accept(accept)
       @max_length = check_max_length(max_length)
       @value = value.dup
@@ -60,6 +61,19 @@ module Thaum
       request_render
     end
 
+    # Whether the validate: callable accepts the current value (always
+    # true without one). The callable gets the real value, masked or not,
+    # and runs on every call and every render, so it may read other state
+    # (a confirm field comparing against a password field) but should be
+    # cheap. A value it rejects is drawn in theme.error_fg.
+    def valid? = verdict == true
+
+    # Why the value is invalid: the String the validate: callable returned,
+    # or nil when it is valid or the callable returned false.
+    def error = verdict.then { |v| v if v.is_a?(String) }
+
+    # Shows the value unless the field is masked; never the Sigil's
+    # internals, which hold the value too.
     def inspect
       shown = @mask ? "[masked]" : @value.inspect
       "#<#{self.class.name} value=#{shown} cursor=#{@cursor}#{" mask=#{@mask.inspect}" if @mask}>"
@@ -104,7 +118,7 @@ module Thaum
       if @value.empty? && @placeholder
         canvas.text(content: @placeholder, fg: theme.muted_fg, bg: theme.input_bg)
       else
-        canvas.text(content: visible.join, fg: theme.fg, bg: theme.input_bg)
+        canvas.text(content: visible.join, fg: valid? ? theme.fg : theme.error_fg, bg: theme.input_bg)
       end
       canvas.cursor(x: cursor_x, y: 0) if focused?
     end
@@ -167,6 +181,25 @@ module Thaum
     end
 
     def accepts?(cluster) = @accept.is_a?(Regexp) ? @accept.match?(cluster) : @accept.call(cluster)
+
+    # The validate: callable's answer for the current value, normalized:
+    # true when valid, false when invalid with no reason, else the reason.
+    # The message names only the class it got: the value may be a password.
+    def verdict
+      return true unless @validate
+
+      case (result = @validate.call(@value))
+      when nil, true then true
+      when false, String then result
+      else raise TypeError, "validate must return nil, true, false or a String, got #{result.class}"
+      end
+    end
+
+    def check_validate(validate)
+      return validate if validate.nil? || validate.respond_to?(:call)
+
+      raise ArgumentError, "validate must respond to call, got #{validate.inspect}"
+    end
 
     def check_accept(accept)
       return accept if accept.nil? || accept.is_a?(Regexp) || accept.respond_to?(:call)
