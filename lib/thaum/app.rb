@@ -112,9 +112,12 @@ module Thaum
     # even when partition raises and the previous layout (and @rect) stay,
     # so a centered modal still centers on the real screen, and a later
     # plain repartition lays out at that size rather than the stale @rect.
+    # Given a size, every open overlay is then laid out at it too; a plain
+    # repartition leaves overlays alone.
     def repartition(rect: nil)
       @screen_rect = rect if rect
       super(rect: rect || @screen_rect)
+      thaum_repartition_overlays if rect
     end
 
     # Used by the run loop to seed the initially-focused Sigil before

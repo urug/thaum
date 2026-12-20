@@ -243,6 +243,13 @@ module Thaum
         (leaves + octagrams.reverse + [overlay]).each { |node| Lifecycle.detach(node) }
       end
 
+      # After the App, bottom overlay first. Taken once the App's pass has
+      # settled, so an overlay that pass dismissed (its opener left) is not
+      # laid out again.
+      def thaum_repartition_overlays
+        thaum_overlays.dup.each { |overlay| overlay.repartition(rect: thaum_screen_rect) }
+      end
+
       def thaum_screen_rect = @screen_rect || @rect || Rect.new(x: 0, y: 0, width: 0, height: 0)
     end
   end
