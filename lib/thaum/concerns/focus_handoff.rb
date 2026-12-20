@@ -9,6 +9,8 @@ module Thaum
       def focus(sigil)
         return if @focused_sigil.equal?(sigil)
         return if sigil && !focusable_and_mounted?(sigil)
+        # Its layer is closing: it would be detached holding the keyboard.
+        return if sigil && thaum_ending_overlays.key?(sigil.thaum_root)
         # A Sigil in a layer that does not hold the keyboard is focused when
         # its layer gets the keyboard back.
         return thaum_layer_focus[sigil.thaum_root] = sigil if sigil && !sigil.thaum_root.equal?(thaum_keyboard_root)

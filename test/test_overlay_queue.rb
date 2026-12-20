@@ -206,6 +206,21 @@ class TestOverlayQueue < Minitest::Test
     end
   end
 
+  # --- focus while an overlay ends ---
+
+  def test_a_focus_into_an_ending_overlay_is_ignored_and_the_keyboard_comes_back
+    app = QueueApp.new
+    harness(app) do |h|
+      overlay = ListOverlay.new(x = field(app, :x), y = field(app, :y))
+      app.summon(overlay)
+      x.hooks[:on_blur] = -> { app.focus(y) }
+      overlay.dismiss
+
+      assert_same app.a, h.focused
+      refute_includes app.log, %i[focus y]
+    end
+  end
+
   # --- a Sigil removed while the overlay mounts ---
 
   def test_a_sigil_the_overlays_on_mount_removes_is_never_mounted
