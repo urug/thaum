@@ -163,6 +163,19 @@ class TestSummonOpener < Minitest::Test
     end
   end
 
+  # As the README warns: a Button opener would be pressed again.
+  def test_a_key_the_overlay_passes_on_reaches_the_opener_sigils_own_on_key
+    app = OpenerApp.new
+    harness(app) do |h|
+      overlay = ListOverlay.new(Field.new(:x))
+      overlay.define_singleton_method(:on_key) { |event| emit(event) }
+      app.opener.summon(overlay)
+      h.key("q")
+
+      assert_equal [[:opener, "q"]], app.opener.log
+    end
+  end
+
   def test_an_opener_sigil_that_passes_the_event_on_sends_it_up_its_own_chain
     app = OpenerApp.new(opener: Opener.new(:o, keep: false))
     harness(app) do

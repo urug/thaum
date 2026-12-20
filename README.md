@@ -491,7 +491,10 @@ end
   leaves the keyboard below it, such as an autocomplete list. Tab cycles
   inside the overlay holding the keyboard. Keys its Sigils leave unhandled
   stop at the overlay's `on_key`, so the App's shortcuts don't fire under a
-  dialog. A plain Escape that reaches it dismisses the overlay. **An
+  dialog. To pass one on, `emit` it: it goes to the opener's own `on_key`
+  first, then up the opener's chain. Emitting Enter from a dialog a Button
+  opened presses that Button again, so pass on only the keys the opener
+  should see. A plain Escape that reaches the overlay dismisses it. **An
   `on_key` override must call `super` for the keys it doesn't handle**, or
   Escape stops dismissing it.
 - **Mouse.** Every mouse event goes to the top overlay, and a press on space
