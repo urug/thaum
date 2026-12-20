@@ -10,7 +10,8 @@
 #        gap: 1, a blank column between each pair of regions, and
 #        padding: 1 around the grid
 #      a bottom hint 62 columns wide, centered with horizontal(align: :center)
-#      header row split with (w: "30%", w: :fill, w: 10)
+#      header row split with (w: "30%", w: :fill, w: :content): the clock
+#        is as wide as its label, through HeaderItem#content_size
 #    Each region holds a flat-color HeaderItem so you can see what
 #    Layout placed where.
 #
@@ -33,6 +34,12 @@ class HeaderItem
   end
 
   def focusable? = false
+
+  # What region(width: :content) asks for: the label and a column either side.
+  def content_size(**)
+    lines = @label.lines(chomp: true)
+    { width: lines.map { |l| Thaum.display_width(l) }.max.to_i + 2, height: lines.size }
+  end
 
   def render(canvas:, theme:)
     canvas.fill(bg: @color)
@@ -124,9 +131,9 @@ class LayoutDemoApp
 
   def header
     horizontal do
-      region(width: "30%") { @title }
-      region(width: :fill) { @status }
-      region(width: 10)    { @clock }
+      region(width: "30%")    { @title }
+      region(width: :fill)    { @status }
+      region(width: :content) { @clock }
     end
   end
 

@@ -193,6 +193,38 @@ vertical(align: :center) do
 end
 ```
 
+`:content` sizes a region to what its Sigil wants: `region(height: :content)`
+in a `vertical`, `region(width: :content)` in a `horizontal`. The region's
+block runs before the split is sized, so it must return the Sigil or Octagram
+itself, not lay out with `vertical` or `horizontal` (that raises
+`Thaum::LayoutError`). A content-sized region is sized like a fixed size, plus
+its padding, but never gets more than the fixed and percentage regions leave:
+content-sized regions take that room in order, and `:fill` regions share what
+is left after them. `min:` and `max:` bound it as they bound any size.
+
+On the other axis, `width: :content` in a `vertical` (or `height: :content` in
+a `horizontal`) narrows the region to what the Sigil wants, cut to the parent,
+and the region's `align:` places it: `:left`, `:center` or `:right` in a
+`vertical`, `:top`, `:center` or `:bottom` in a `horizontal`. That is the only
+size a region takes on the other axis, and `align:` on a region needs it.
+
+```ruby
+vertical(gap: 1) do
+  region(height: :content) { @intro }   # a wrapped Text, as many rows as it needs
+  region(height: 1, width: :content, align: :center) { @ok }   # a Button, centered
+  region(height: :fill) { @log }
+end
+```
+
+A Sigil (or Octagram) says what it wants by defining `content_size(width:,
+height:)`. It is offered the parent's size inside the region's padding and
+returns `{ width:, height: }`, like `Canvas#measure`, with an Integer for each
+axis it knows and `nil` for one it doesn't. `Text` (its wrapped lines at the
+offered width), `Button`, `Checkbox` and `Spinner` answer both axes;
+`TextInput` and `ProgressBar` answer one row. A node without `content_size`,
+or one that answers `nil` for the axis, is sized as a `:fill` there, and on
+the other axis spans the parent.
+
 ## Reactive attributes
 
 A Sigil whose state changes off the input path (in a timer, an `Action` or a
