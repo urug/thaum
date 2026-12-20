@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "thaum/minitest"
+require "stringio"
 
 class TestCheckboxWidget < Minitest::Test
   def buffer(w: 20, h: 1) = Thaum::Rendering::Buffer.new(width: w, height: h)
@@ -108,5 +110,37 @@ class TestCheckboxWidget < Minitest::Test
     buf = buffer
     cb.render(canvas: canvas(buf), theme: theme)
     assert_includes buf.row_text(y: 0), "[-] Mixed"
+  end
+
+  # ----- Snapshots of the box ------------------------------------------
+
+  def snapshot(box, focused: false, w: 12)
+    box.define_singleton_method(:focused?) { focused }
+    buf = buffer(w: w)
+    box.render(canvas: canvas(buf), theme: theme)
+    buf.to_ansi_snapshot
+  end
+
+  STATES = { "unchecked" => {}, "checked" => { checked: true }, "indeterminate" => { indeterminate: true } }.freeze
+
+  def test_snapshot_box_states
+    STATES.each do |name, opts|
+      assert_snapshot(actual: snapshot(Thaum::Checkbox.new(label: "Agree", **opts)), name: "checkbox/#{name}")
+    end
+    assert_snapshot(actual: snapshot(Thaum::Checkbox.new(label: "Agree"), focused: true), name: "checkbox/focused")
+  end
+
+  # The buffer snapshot leaves out highlight, which the renderer turns into
+  # reverse video at 16 colors and none: this keeps it.
+  def test_snapshot_focused_box_low_color
+    %i[ansi none].each do |capability|
+      box = Thaum::Checkbox.new(checked: true, label: "Agree")
+      box.define_singleton_method(:focused?) { true }
+      buf = buffer(w: 12)
+      box.render(canvas: canvas(buf), theme: theme)
+      out = StringIO.new
+      Thaum::Rendering::Renderer.new(output: out, capability: capability).render(buf)
+      assert_snapshot(actual: out.string, name: "checkbox/focused_#{capability}")
+    end
   end
 end
