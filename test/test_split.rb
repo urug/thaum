@@ -9,12 +9,12 @@ class TestSplit < Minitest::Test
 
   def parent(width: 80, height: 24, x: 0, y: 0) = Thaum::Rect.new(x:, y:, width:, height:)
 
-  def cols(*opts, **parent_kw)
-    Thaum::Split.rects(parent: parent(**parent_kw), axis: :cols, specs: specs(*opts))
+  def cols(*opts, gap: 0, **parent_kw)
+    Thaum::Split.rects(parent: parent(**parent_kw), axis: :cols, specs: specs(*opts), gap:)
   end
 
-  def rows(*opts, **parent_kw)
-    Thaum::Split.rects(parent: parent(**parent_kw), axis: :rows, specs: specs(*opts))
+  def rows(*opts, gap: 0, **parent_kw)
+    Thaum::Split.rects(parent: parent(**parent_kw), axis: :rows, specs: specs(*opts), gap:)
   end
 
   def widths(rects)  = rects.map(&:width)
@@ -187,5 +187,98 @@ class TestSplit < Minitest::Test
     r = cols({ width: "12" }, { width: :fill })
 
     assert_equal [80, 80], widths(r)
+  end
+
+  # gap: space between regions, taken out before fills and percentages
+  # are resolved.
+
+  def test_gap_between_fixed_regions
+    r = cols({ width: 10 }, { width: 10 }, { width: 10 }, gap: 2)
+
+    assert_equal [10, 10, 10], widths(r)
+    assert_equal [0, 12, 24], xs(r)
+  end
+
+  def test_gap_comes_out_before_fills
+    r = cols({ width: :fill }, { width: :fill }, gap: 2)
+
+    assert_equal [39, 39], widths(r)
+    assert_equal [0, 41], xs(r)
+  end
+
+  def test_gap_comes_out_before_percentages
+    r = rows({ height: "50%" }, { height: "50%" }, gap: 2, height: 10)
+
+    assert_equal [4, 4], heights(r)
+    assert_equal [0, 6], ys(r)
+  end
+
+  def test_gap_with_one_region_is_nothing
+    r = cols({ width: :fill }, gap: 5)
+
+    assert_equal [80], widths(r)
+    assert_equal [0], xs(r)
+  end
+
+  def test_gap_on_offset_parent
+    r = rows({ height: 2 }, { height: :fill }, gap: 1, x: 4, y: 6, width: 9, height: 10)
+
+    assert_equal [6, 9], ys(r)
+    assert_equal [2, 7], heights(r)
+  end
+
+  def test_gap_zero_is_the_default
+    assert_equal widths(cols({ width: :fill }, { width: 10 })),
+                 widths(cols({ width: :fill }, { width: 10 }, gap: 0))
+  end
+
+  # Fixed regions keep their size: the gaps shrink, evenly, to what they
+  # leave, and never push a region further than it would be without them.
+  def test_gaps_shrink_evenly_when_fixed_regions_leave_too_little
+    r = cols({ width: 3 }, { width: 3 }, { width: 3 }, gap: 4, width: 13)
+
+    assert_equal [3, 3, 3], widths(r)
+    assert_equal [0, 5, 10], xs(r)
+  end
+
+  def test_gaps_drop_to_zero_when_fixed_regions_fill_the_parent
+    r = cols({ width: 40 }, { width: 40 }, gap: 3)
+
+    assert_equal [0, 40], xs(r)
+  end
+
+  def test_gaps_drop_to_zero_when_fixed_regions_overflow
+    r = cols({ width: 81 }, { width: :fill }, gap: 3)
+
+    assert_equal [81, 0], widths(r)
+    assert_equal [0, 81], xs(r)
+  end
+
+  def test_gaps_shrink_to_fit_a_parent_smaller_than_the_gaps
+    r = cols({ width: :fill }, { width: :fill }, { width: :fill }, gap: 3, width: 5)
+
+    assert_equal [0, 0, 0], widths(r)
+    assert_equal [0, 2, 4], xs(r)
+  end
+
+  def test_gap_in_a_zero_size_parent
+    r = rows({ height: :fill }, { height: 1 }, gap: 2, height: 0)
+
+    assert_equal [0, 1], heights(r)
+    assert_equal [0, 0], ys(r)
+  end
+
+  def test_gap_after_a_max_capped_fill_stays_the_gap
+    r = cols({ width: :fill, max: 10 }, { width: :fill }, gap: 2)
+
+    assert_equal [10, 39], widths(r)
+    assert_equal [0, 12], xs(r)
+  end
+
+  def test_gap_must_be_a_non_negative_integer
+    [-1, 1.5, "2", nil].each do |bad|
+      err = assert_raises(Thaum::LayoutError) { cols({ width: :fill }, gap: bad) }
+      assert_match(/gap:/, err.message)
+    end
   end
 end

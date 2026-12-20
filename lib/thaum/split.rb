@@ -12,22 +12,53 @@ module Thaum
     # like a :fill but not counted as one. The remainder of the division goes
     # to the last :fill region and to every region after it that is sized
     # like a :fill.
-    def rects(parent:, axis:, specs:)
+    #
+    # `gap` cells go between each pair of regions. They are taken out of
+    # the parent before percentages and fills are resolved. When fixed
+    # sizes (and min:) leave less room than the gaps want, every gap
+    # shrinks to the same smaller size, down to 0, so a gap never pushes
+    # a region further along than it would be without one.
+    def rects(parent:, axis:, specs:, gap: 0)
+      check_gap!(gap)
       key    = axis == :cols ? :width : :height
       total  = axis == :cols ? parent.width : parent.height
       offset = axis == :cols ? parent.x : parent.y
-      sizes  = specs.map { |s| s[:opts][key] }
+      sizes  = region_sizes(specs: specs, key: key, total: [total - (gap * gap_count(specs)), 0].max)
+      gap    = fitted_gap(gap: gap, room: total - sizes.sum, count: gap_count(specs))
+
+      sizes.map do |size|
+        r = slice(parent: parent, axis: axis, offset: offset, size: size)
+        offset += size + gap
+        r
+      end
+    end
+
+    # Each region's length along the axis, out of `total`.
+    def region_sizes(specs:, key:, total:)
+      sizes = specs.map { |s| s[:opts][key] }
       fill_size, leftover = fill_shares(sizes: sizes, total: total)
       last_fill = sizes.rindex(:fill)
 
       specs.each_with_index.map do |spec, i|
         extra = last_fill && i >= last_fill ? leftover : 0
         size  = fixed_size(val: sizes[i], total: total) || (fill_size + extra)
-        size  = apply_min_max(size: size, min: spec[:opts][:min], max: spec[:opts][:max])
-        r = slice(parent: parent, axis: axis, offset: offset, size: size)
-        offset += size
-        r
+        apply_min_max(size: size, min: spec[:opts][:min], max: spec[:opts][:max])
       end
+    end
+
+    def gap_count(specs) = [specs.size - 1, 0].max
+
+    # The gap asked for, or as much of it as `room` holds for every gap.
+    def fitted_gap(gap:, room:, count:)
+      return 0 if count.zero?
+
+      [gap, [room, 0].max / count].min
+    end
+
+    def check_gap!(gap)
+      return if gap.is_a?(Integer) && gap >= 0
+
+      raise LayoutError, "gap: must be a non-negative Integer, got #{gap.inspect}"
     end
 
     # Each :fill's share and the remainder: what fixed and percentage regions
@@ -64,6 +95,7 @@ module Thaum
       [size, 0].max
     end
 
-    private_class_method :slice, :fill_shares, :fixed_size, :apply_min_max
+    private_class_method :region_sizes, :gap_count, :fitted_gap, :check_gap!,
+                         :slice, :fill_shares, :fixed_size, :apply_min_max
   end
 end
