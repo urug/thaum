@@ -106,6 +106,20 @@ class TestHarness < Minitest::Test
     assert_nil Thaum::Action.pool
   end
 
+  class StartFails
+    include Thaum::App
+
+    def partition = vertical { region(height: 1) { nil } }
+    def thaum_validate_focus_order_tree = raise(Thaum::FocusOrderError, "bad")
+  end
+
+  def test_a_start_that_raises_restores_action_globals
+    before = [Thaum::Action.queue, Thaum::Action.pool]
+    assert_raises(Thaum::FocusOrderError) { Thaum::Test::Harness.run(StartFails.new) { nil } }
+
+    assert_equal before, [Thaum::Action.queue, Thaum::Action.pool]
+  end
+
   def test_failed_assertion_reports_steps_and_screen
     error = assert_raises(Minitest::Assertion) do
       Thaum::Test::Harness.run(CounterApp.new, cols: 10, rows: 2) do |h|

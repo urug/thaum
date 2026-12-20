@@ -4,7 +4,7 @@ require "test_helper"
 require "thaum/test"
 
 # A node's timers belong to its time in the tree: leaving the tree (by
-# repartition or hide_modal) cancels them, so a remount that schedules again
+# repartition or the end of its overlay) cancels them, so a remount that schedules again
 # in on_mount starts from one timer, not one per past mount.
 class TestUnmountTimers < Minitest::Test
   class Blinker
@@ -106,29 +106,20 @@ class TestUnmountTimers < Minitest::Test
     end
   end
 
-  class ModalApp
+  class BaseApp
     include Thaum::App
 
     def partition = vertical { region(height: 1) { Thaum::Text.new(content: "base") } }
   end
 
-  def test_hide_modal_cancels_the_modal_timers
-    Thaum::Test::Harness.run(ModalApp.new) do |h|
+  def test_ending_an_overlay_cancels_its_sigils_timers
+    Thaum::Test::Harness.run(BaseApp.new) do |h|
       blinker = Blinker.new
-      h.app.show_modal(sigil: blinker, width: 5, height: 1)
-      h.app.hide_modal
+      overlay = TestSupport::PlacedOverlay.new(blinker, width: 5)
+      h.app.summon(overlay)
+      overlay.dismiss
 
       assert_equal 0, blinker.scheduler.count
-    end
-  end
-
-  def test_replacing_a_modal_cancels_the_outgoing_modal_timers
-    Thaum::Test::Harness.run(ModalApp.new) do |h|
-      first = Blinker.new
-      h.app.show_modal(sigil: first, width: 5, height: 1)
-      h.app.show_modal(sigil: Blinker.new, width: 5, height: 1)
-
-      assert_equal 0, first.scheduler.count
     end
   end
 end

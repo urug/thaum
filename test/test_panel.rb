@@ -521,14 +521,14 @@ class TestPanel < Minitest::Test
     assert_equal "┌──┐", buffer.to_text_snapshot.split("\n").first
   end
 
-  # A modal is an overlay, not part of the layout tree, so it never adds a
-  # neighbor. (A Panel can't be shown as a modal: show_modal needs rect=.)
-  def test_an_open_modal_adds_no_neighbors
+  # An overlay is a tree of its own, so nothing in it is ever a neighbor of
+  # a Panel in the App.
+  def test_an_open_overlay_adds_no_neighbors
     left  = Thaum::Panel.new(child: text(""), join: %i[right bottom])
     right = Thaum::Panel.new(child: text(""), join: %i[left bottom])
     lower = Thaum::Panel.new(child: text(""), join: :top)
     run_host(stacked_over(lower, [[4, left], [:fill, right]]), cols: 7, rows: 5) do |h|
-      h.app.show_modal(sigil: text(""), width: 7, height: 2, x: 0, y: 0)
+      h.app.summon(TestSupport::PlacedOverlay.new(text(""), width: 7, height: 2))
       h.tick
       assert_equal [left, right], lower.neighbors(:top)
       assert_equal "├──┴──┤", rows_of(h)[2]

@@ -51,6 +51,29 @@ module Thaum
         row[x + 1] = row[x + 1].with(char: Glyphs::CONTINUATION, style: row[x].style) if wide
       end
 
+      # Replaces the style of each cell in `rect` (buffer coordinates,
+      # clipped to the buffer) with the block's answer for it, keeping its
+      # character. A wide glyph's two cells always share a style, since the
+      # terminal draws the glyph in its left cell's: restyling either half
+      # restyles both, once.
+      def restyle(rect)
+        cols = [rect.x, 0].max...[rect.x + rect.width, @width].min
+        rows = [rect.y, 0].max...[rect.y + rect.height, @height].min
+        rows.each do |y|
+          row = @cells[y]
+          cols.each do |x|
+            next if row[x].char == Glyphs::CONTINUATION && cols.cover?(x - 1)
+
+            # A continuation is never at x = 0: set gives a glyph with no
+            # room for its right half a blank instead.
+            lead = row[x].char == Glyphs::CONTINUATION ? x - 1 : x
+            style = yield row[lead].style
+            row[lead] = row[lead].with(style:)
+            row[lead + 1] = row[lead + 1].with(style:) if continuation?(row, lead + 1)
+          end
+        end
+      end
+
       def cover?(x:, y:)
         x >= 0 && x < @width && y >= 0 && y < @height
       end
@@ -69,6 +92,8 @@ module Thaum
       end
 
       private
+
+      def continuation?(row, x) = x < @width && row[x].char == Glyphs::CONTINUATION
 
       # Cells first..last are about to be overwritten. A continuation at
       # `first` loses its glyph at first - 1; a glyph at `last` loses its

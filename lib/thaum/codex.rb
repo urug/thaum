@@ -148,7 +148,7 @@ module Thaum
     # shown page's: its remembered Sigil if still there, else its first
     # focusable. Otherwise nil, and the App's usual rule applies. Asking at
     # refocus time, not at turn time, keeps it right when a turn's
-    # repartition is deferred or a modal holds the focus.
+    # repartition is deferred or an overlay holds the keyboard.
     # page_holding reads each built page's thaum_subtree_leaves as of its last
     # partition. That is deliberate: a page just turned away is detached
     # but still lists the lost Sigil, which is how the left page is found.

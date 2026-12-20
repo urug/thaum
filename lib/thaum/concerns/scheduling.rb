@@ -12,8 +12,8 @@ module Thaum
     # Timers advance from the tick dispatch path, so they only run while the
     # app is running and ticking, and their resolution is bounded by the tick
     # interval. Unmounting a node — removing it from the layout tree by
-    # `repartition` (which resize and resume also run), or hiding or
-    # replacing it as a modal — cancels all of its timers right after its
+    # `repartition` (which resize and resume also run), or ending the
+    # overlay it is in — cancels all of its timers right after its
     # `on_unmount`, so timers scheduled in `on_mount` don't pile up across
     # remounts. Schedule recurring timers in `on_mount`: one scheduled
     # elsewhere (e.g. `initialize`) is cancelled at the first unmount and

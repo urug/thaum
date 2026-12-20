@@ -69,7 +69,7 @@ module Thaum
       return if target.nil? || (is_a?(Octagram) && @thaum_mounted == false)
 
       app = thaum_repartition_app
-      return if thaum_removed_plain_layout?(app)
+      return if thaum_removed_plain_layout?(thaum_root || app)
 
       # A deferred request keeps only an explicit rect: @rect is read when it runs.
       (app || self).serialize_repartition(self, rect) { repartition_pass(app, target) }
@@ -79,18 +79,21 @@ module Thaum
     # Leaves and Octagrams get _handler_parent set to the innermost
     # enclosing Octagram (or the App when there is none). Plain Layout
     # nodes are transparent — their children inherit the outer parent.
-    def thaum_wire_handler_parents(handler_parent:, app:)
+    # Every node, plain Layouts included, gets `root` as its thaum_root.
+    def thaum_wire_handler_parents(handler_parent:, app:, root:)
       (@subtree_children || []).each do |child|
         case child
         when Sigil
           child.thaum_handler_parent = handler_parent
           child.thaum_app            = app
+          child.thaum_root           = root
         when Octagram
           child.thaum_handler_parent = handler_parent
           child.thaum_app            = app
-          child.thaum_wire_handler_parents(handler_parent: child, app: app)
+          child.thaum_root           = root
+          child.thaum_wire_handler_parents(handler_parent: child, app:, root:)
         else
-          child.thaum_wire_plain_layout(handler_parent:, app:) if child.respond_to?(:thaum_wire_plain_layout)
+          child.thaum_wire_plain_layout(handler_parent:, app:, root:) if child.respond_to?(:thaum_wire_plain_layout)
         end
       end
     end
@@ -106,18 +109,23 @@ module Thaum
       # outside this subtree as removed.
       old_leaves    = @subtree_leaves || []
       old_octagrams = thaum_collect_octagrams
+      # The App serializes every repartition and delivers context; the root
+      # (the App, or the overlay this subtree is in) owns the leaf index,
+      # decides what is still in the tree, and is what focus repair and the
+      # checks below run over.
+      root = thaum_root || app
       # Focus repair needs the pre-change order to find a removed Sigil's neighbor.
-      order_before  = app ? app.thaum_effective_focus_order : []
+      order_before  = app ? root.thaum_effective_focus_order : []
 
       new_leaves    = thaum_partition_or_restore(rect)
       return false unless new_leaves
 
       new_octagrams = thaum_collect_octagrams
-      # Splice the new subtree into the App's leaf list (focus, hit-testing
+      # Splice the new subtree into the root's leaf list (focus, hit-testing
       # and ancestors' focus_order validation read it).
-      app.thaum_reindex_leaves if app && !app.equal?(self)
+      root.thaum_reindex_leaves if root && !root.equal?(self)
 
-      removed_leaves, removed_octagrams = thaum_left_tree(app, old_leaves - new_leaves, old_octagrams - new_octagrams)
+      removed_leaves, removed_octagrams = thaum_left_tree(root, old_leaves - new_leaves, old_octagrams - new_octagrams)
       # Leaves first, then Octagrams inner before outer (reverse pre-order).
       removed = removed_leaves + removed_octagrams.reverse
 
@@ -127,12 +135,12 @@ module Thaum
       # Fire on_unmount for removed Sigils and Octagrams (a removed
       # Octagram's descendants included), cancel their timers and reset
       # pointer state even when on_unmount raised, and detach them as
-      # hide_modal does.
+      # ending an overlay does.
       removed.each { |node| Lifecycle.detach(node) }
 
       # Rewire handler parents across the (possibly restructured) subtree so
       # newly-added Octagrams and Sigils see the right chain BEFORE on_mount.
-      thaum_wire_handler_parents(handler_parent: thaum_child_handler_parent, app: app) if app
+      thaum_wire_handler_parents(handler_parent: thaum_child_handler_parent, app: app, root: thaum_root) if app
 
       # Fire on_mount for newly-added Octagrams, then Sigils; each then
       # receives the App's current context, if any.
@@ -143,12 +151,14 @@ module Thaum
         added.each { |node| Lifecycle.mount(node) }
       end
 
-      Thaum.safe_invoke("App#thaum_refocus") { app&.thaum_refocus(lost:, removed: removed_leaves, order_before:) }
+      Thaum.safe_invoke("App#thaum_refocus") do
+        app&.thaum_refocus(lost:, removed: removed_leaves, order_before:, root:)
+      end
 
-      # Re-validate focus_order after structural change, from the App when
+      # Re-validate focus_order after structural change, from the root when
       # known: an ancestor's focus_order covers this subtree too.
-      (app || self).thaum_validate_focus_order_tree
-      Panel::JoinCheck.validate(app || self)
+      (root || self).thaum_validate_focus_order_tree
+      Panel::JoinCheck.validate(root || self)
       true
     end
 

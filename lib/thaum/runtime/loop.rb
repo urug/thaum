@@ -24,17 +24,15 @@ module Thaum
         @app.thaum_wire_sigils
         @app.thaum_validate_focus_order_tree
         Panel::JoinCheck.validate(@app)
+        @app.thaum_open_toaster
         nodes = []
         Tree.walk(@app) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
-        @app.thaum_awaiting_mount(nodes) do
-          Thaum.safe_invoke("App#on_mount") { @app.on_mount }
-          # An on_mount may repartition: nodes it removes are skipped, and the
-          # ones it adds were mounted by that repartition.
-          Tree.walk_mounted(@app) do |node|
-            @app.thaum_mount_node(node) if node.is_a?(Sigil) || node.is_a?(Octagram)
-          end
-        end
+        @app.thaum_first_mount { mount_app(nodes) }
+        @app.thaum_after_first_mount
         seed_focus
+        # The first paint draws everything, so a render requested during
+        # startup (opening the toaster, an on_mount) is already done.
+        @app.thaum_clear_dirty
         paint
       end
 
@@ -75,14 +73,26 @@ module Thaum
         end
       end
 
-      # Focus the App's initial_focus unless App#on_mount already chose one.
+      def mount_app(nodes)
+        @app.thaum_awaiting_mount(nodes) do
+          Thaum.safe_invoke("App#on_mount") { @app.on_mount }
+          # An on_mount may repartition: nodes it removes are skipped, and the
+          # ones it adds were mounted by that repartition.
+          Tree.walk_mounted(@app) do |node|
+            @app.thaum_mount_node(node) if node.is_a?(Sigil) || node.is_a?(Octagram)
+          end
+        end
+      end
+
+      # Focus the App's initial_focus unless App#on_mount already chose one,
+      # or an overlay summoned at startup holds the keyboard: the App's
+      # layer gets it when that overlay ends.
       def seed_focus
         return if @app.focused_sigil
+        return unless @app.thaum_keyboard_root.equal?(@app)
 
         first = Thaum.safe_invoke("App#initial_focus") { @app.initial_focus }
         return unless first
-        # A modal opened in App#on_mount holds focus; hide_modal restores this.
-        return @app.thaum_seed_focus_under_modal(first) if @app.modal_active?
 
         @app.thaum_set_initial_focus(first)
         Thaum.safe_invoke("#{first.class}#on_focus") { first.on_focus }
@@ -109,7 +119,6 @@ module Thaum
         Thaum.safe_invoke("App#repartition") do
           @app.repartition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
         end
-        Thaum.safe_invoke("App#thaum_recompute_modal_rect") { @app.thaum_recompute_modal_rect }
       end
 
       def paint_if_dirty

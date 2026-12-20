@@ -7,13 +7,19 @@ module Thaum
     # (@subtree_children). Layout#repartition uses them to diff a subtree
     # before and after re-partitioning and to resync the App afterwards.
     module TreeIndex
+      # The root of the tree this Layout is laid out in (today always the
+      # App); nil before it is wired and once it leaves the tree. The App
+      # is its own root.
+      attr_accessor :thaum_root
+
       # Wire a nested plain Layout: remember the App it is in (an Octagram
-      # uses thaum_app) and its enclosing dispatch scope (the innermost
-      # Octagram, or the App), then wire its children to that scope.
-      def thaum_wire_plain_layout(handler_parent:, app:)
+      # uses thaum_app), its root and its enclosing dispatch scope (the
+      # innermost Octagram, or the App), then wire its children to that scope.
+      def thaum_wire_plain_layout(handler_parent:, app:, root:)
         @thaum_layout_app   = app
         @thaum_layout_scope = handler_parent
-        thaum_wire_handler_parents(handler_parent:, app:)
+        @thaum_root         = root
+        thaum_wire_handler_parents(handler_parent:, app:, root:)
       end
 
       # The App this node repartitions under: itself, an Octagram's
@@ -21,11 +27,12 @@ module Thaum
       def thaum_repartition_app = thaum_app_ref || (is_a?(Octagram) ? @thaum_app : @thaum_layout_app)
 
       # A plain Layout removed from the tree (alone or with an enclosing
-      # Octagram) is not detached itself; it is just no longer reachable.
-      def thaum_removed_plain_layout?(app)
-        return false if app.nil? || app.equal?(self) || is_a?(Octagram)
+      # Octagram) is not detached itself; it is just no longer reachable
+      # from its root.
+      def thaum_removed_plain_layout?(root)
+        return false if root.nil? || root.equal?(self) || is_a?(Octagram)
 
-        !Tree.nodes(app).include?(self)
+        !Tree.nodes(root).include?(self)
       end
 
       # A plain Layout is transparent: its children's handler parent is its
@@ -36,20 +43,20 @@ module Thaum
       end
 
       # Of the leaves and Octagrams that left this subtree, the ones that
-      # left the App's tree. One that moved into another subtree (a sibling
+      # left the root's tree. One that moved into another subtree (a sibling
       # Octagram took it) is still in the tree and stays mounted.
-      def thaum_left_tree(app, leaves, octagrams)
-        return [leaves, octagrams] if app.nil? || app.equal?(self) || (leaves.empty? && octagrams.empty?)
+      def thaum_left_tree(root, leaves, octagrams)
+        return [leaves, octagrams] if root.nil? || root.equal?(self) || (leaves.empty? && octagrams.empty?)
 
-        live = Tree.nodes(app)
+        live = Tree.nodes(root)
         [leaves.reject { |n| live.include?(n) }, octagrams.reject { |n| live.include?(n) }]
       end
 
       # Rebuild leaf bookkeeping without re-running partition, recording the
       # same thing thaum_run_partition does: one @leaf_sigils array shared by the
       # whole tree, and each node's @subtree_leaves slice of it. Called on
-      # the App after a nested subtree re-partitions, so the App's leaf list
-      # and every ancestor's thaum_subtree_leaves pick up the new leaves.
+      # the root after a nested subtree re-partitions, so the root's leaf
+      # list and every ancestor's thaum_subtree_leaves pick up the new leaves.
       def thaum_reindex_leaves(collector = [])
         start = collector.size
         @leaf_sigils = collector

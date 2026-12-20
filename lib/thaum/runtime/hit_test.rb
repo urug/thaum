@@ -2,7 +2,7 @@
 
 module Thaum
   module Runtime
-    # Mouse hit testing for the layout tree and modals.
+    # Mouse hit testing for a root's tree (the App's, or an overlay's).
     module HitTest
       module_function
 

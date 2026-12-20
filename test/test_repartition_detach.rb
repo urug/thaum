@@ -5,7 +5,7 @@ require "thaum/test"
 require "timeout"
 
 # A node repartitioned out of the tree is detached: its app and handler
-# chain are cleared (as hide_modal does), walks already in flight skip it,
+# chain are cleared (as ending an overlay does), walks already in flight skip it,
 # and a repartition requested while another is running waits for it.
 class TestRepartitionDetach < Minitest::Test
   Ping = Thaum::Event.define(:tag)
@@ -384,24 +384,6 @@ class TestRepartitionDetach < Minitest::Test
     assert_equal [box.leaf1, box.leaf2], box.thaum_subtree_leaves
   end
 
-  def test_already_mounted_sigil_entering_the_tree_gets_no_extra_on_update
-    app = SwapApp.new
-    harness(app) do
-      app.update_context(n: 1)
-      modal = Probe.new(:c, app.log)
-      app.show_modal(sigil: modal, width: 4, height: 1)
-      app.log.clear
-      app.define_singleton_method(:swap!) do
-        @swapped = true
-        @c = modal
-        repartition
-      end
-      app.swap!
-
-      assert_equal [%i[unmount b]], app.log
-    end
-  end
-
   # --- second review round -------------------------------------------------
 
   # swap! replaces B with C and D; C's on_mount pushes a new context.
@@ -453,12 +435,12 @@ class TestRepartitionDetach < Minitest::Test
     end
   end
 
-  def test_modal_shown_after_update_context_gets_it_after_on_mount
+  def test_overlay_summoned_after_update_context_gets_it_after_on_mount
     app = SwapApp.new
     harness(app) do
       app.update_context(n: 3)
       app.log.clear
-      app.show_modal(sigil: Probe.new(:m, app.log), width: 4, height: 1)
+      app.summon(TestSupport::PlacedOverlay.new(Probe.new(:m, app.log), width: 4))
 
       assert_equal [%i[mount m], [:update, :m, 3]], app.log
     end
@@ -598,17 +580,17 @@ class TestRepartitionDetach < Minitest::Test
     end
   end
 
-  def test_modal_updating_context_from_its_own_on_mount_gets_it_once
+  def test_overlay_sigil_updating_context_from_its_own_on_mount_gets_it_once
     app = SwapApp.new
     harness(app) do
       app.update_context(n: 3)
       app.log.clear
-      modal = Probe.new(:m, app.log)
-      modal.define_singleton_method(:on_mount) do
+      sigil = Probe.new(:m, app.log)
+      sigil.define_singleton_method(:on_mount) do
         super()
         @thaum_app.update_context(n: 4)
       end
-      app.show_modal(sigil: modal, width: 4, height: 1)
+      app.summon(TestSupport::PlacedOverlay.new(sigil, width: 4))
       m_events = app.log.select { |e| e[1] == :m }
 
       assert_equal [%i[mount m], [:update, :m, 4]], m_events

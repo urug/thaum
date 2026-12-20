@@ -3,7 +3,7 @@
 module Thaum
   # Framework-internal mount/unmount for Sigils and Octagrams. Tracks
   # whether each node is mounted so on_mount fires once per stay in the
-  # tree, however many paths reach it (startup walk, repartition, modal),
+  # tree, however many paths reach it (startup walk, repartition, overlay),
   # and on_unmount fires only for a node that was mounted.
   module Lifecycle
     module_function
@@ -33,7 +33,7 @@ module Thaum
     end
 
     # Unmount and cut the node off from the App: a node that has left the
-    # tree (repartitioned away, or a hidden/replaced modal) can no longer
+    # tree (repartitioned away, or in an overlay that ended) can no longer
     # emit into the App or repartition itself back in.
     # thaum_mounted becomes false (never nil), which marks the node as
     # detached rather than never mounted.
@@ -41,6 +41,7 @@ module Thaum
       unmount(node)
       node.thaum_mounted  = false
       node.thaum_app      = nil
+      node.thaum_root     = nil
       node.thaum_handler_parent = nil
     end
   end

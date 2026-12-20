@@ -26,8 +26,6 @@ module Thaum
         @in_on_update = true
         begin
           deliver_update(cloned)
-          # Modal Sigil receives on_update last, after the layout tree.
-          hand_update(@modal_sigil, cloned) if @modal_sigil
         ensure
           @in_on_update = false
           run_after_update
@@ -36,7 +34,7 @@ module Thaum
       end
 
       # Framework-internal, for Codex: run the block once the delivery under
-      # way has finished, after every node (and the modal) has had the
+      # way has finished, after every node (overlays' included) has had the
       # context. Inside a mount batch that is once the batch has finished,
       # so the nodes mounted after this one have had it too. One block per
       # owner; a second call keeps the first.
@@ -46,7 +44,7 @@ module Thaum
 
       # --- Mounting (framework-internal) ---
       #
-      # Called by Runtime#start, Layout#repartition_pass and Concerns::Modal.
+      # Called by Runtime#start, Layout#repartition_pass and Concerns::OverlayStack.
 
       # Mount `nodes` inside the block, each through
       # thaum_mount_node. Until its turn a node is skipped by update_context, so an
@@ -101,8 +99,21 @@ module Thaum
       # An on_update that repartitions must not reach the nodes it removed,
       # and a node still awaiting its mount (an update pushed from another
       # node's on_mount) waits for thaum_mount_node to deliver the context.
+      #
+      # Then each open overlay, bottom first, the overlay before its nodes.
+      # A stack change made from an on_update waits for the delivery to end,
+      # so the list cannot change under it. The App counts repartitions
+      # inside an overlay, so the walk takes the App's generation.
       def deliver_update(context)
-        Tree.walk_mounted(self) do |node|
+        deliver_update_under(self, context)
+        thaum_layers.each do |overlay|
+          hand_update(overlay, context)
+          deliver_update_under(overlay, context)
+        end
+      end
+
+      def deliver_update_under(root, context)
+        Tree.walk_mounted(root, generation_of: self) do |node|
           next unless node.is_a?(Sigil) || node.is_a?(Octagram)
 
           hand_update(node, context) unless @awaiting_mount&.include?(node)

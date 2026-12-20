@@ -122,12 +122,12 @@ class TestTextAreaAutoScroll < Minitest::Test
     end
   end
 
-  def test_a_modal_opening_mid_drag_stops_the_scroll
+  def test_an_overlay_opening_mid_drag_stops_the_scroll
     app = AreaApp.new
     Thaum::Test::Harness.run(app, cols: 20, rows: 10) do |h|
       h.mouse(action: :press, button: :left, x: 0, y: 2)
       h.mouse(action: :drag, button: :left, x: 0, y: 1)
-      app.show_modal(sigil: Thaum::Text.new(content: "hi"), width: 4, height: 1, x: 10, y: 8)
+      app.summon(TestSupport::PlacedOverlay.new(Thaum::Text.new(content: "hi"), width: 4, x: 10, y: 8))
       h.tick
 
       assert_equal 16, row(app.area)

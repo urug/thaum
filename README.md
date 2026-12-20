@@ -117,7 +117,7 @@ bundle exec ruby examples/stopwatch.rb       # on_tick driven
 bundle exec ruby examples/scheduler.rb       # after / every timers
 bundle exec ruby examples/mouse.rb           # click and scroll-wheel handling
 bundle exec ruby examples/button_mouse.rb    # Button hover / pressed states
-bundle exec ruby examples/modal.rb           # modal overlay, Escape-dismissable
+bundle exec ruby examples/overlay.rb         # stacked confirm dialogs that return a result
 bundle exec ruby examples/theme_picker.rb    # cycle the built-in themes
 bundle exec ruby examples/layout_demo.rb     # nested Layout DSL + border junctions
 bundle exec ruby examples/octagram_picker.rb # picker packaged as an Octagram
@@ -193,11 +193,11 @@ treat a drag or release as "on" the Sigil. `on_mouse_leave` still fires when the
 pointer crosses out, and no other Sigil gets hover or leave until the release.
 `:move` and `:scroll` are routed by position as usual.
 
-A capture ends early, with `on_mouse_leave` if the Sigil hadn't had one, when a
-modal opens or a `:move` or second `:press` shows that the release went
+A capture ends early, with `on_mouse_leave` if the Sigil hadn't had one, when an
+overlay opens or a `:move` or second `:press` shows that the release went
 missing (say it happened in another window). A second button pressed during
-the drag counts as that second `:press`. A modal that closes mid-drag, or a
-Sigil that leaves the tree, loses its capture too, but it doesn't get
+the drag counts as that second `:press`. A Sigil whose overlay ends mid-drag,
+or that leaves the tree, loses its capture too, but it doesn't get
 `on_mouse_leave`: unmounting resets it. Either way the rest of the drag goes
 nowhere.
 `mouse_captured?` says whether a Sigil holds the capture now. `TextArea` uses it to
@@ -439,6 +439,114 @@ ones: Thaum keeps its other constants out of the modules you include
 (`Codex`, `Octagram`, `Layout`, `App` and `Sigil`), with one exception: an
 App class sees `CLIPBOARD_WARN_BYTES` (from `Thaum::App`) the same way.
 Including `Thaum::Codex::Navigation` in a page brings no constants with it.
+
+## Overlays: dialogs on top
+
+An overlay is a layer above the App: a confirm dialog, a picker, a menu. It is
+laid out like the App, handed the whole screen, and wherever its `partition`
+places nothing the layer below shows through. `summon` opens one on top of
+whatever is open, and the block says what to do with the result:
+
+```ruby
+class ConfirmOverlay
+  include Thaum::Overlay
+
+  def initialize(question)
+    @text = Thaum::Text.new(content: question)
+  end
+
+  # It holds nothing focusable, so it says it takes the keyboard.
+  def focusable? = true
+
+  def partition
+    centered(width: 30, height: 3, press: :dismiss, style: :dim) { @text }
+  end
+
+  def on_key(event)
+    case event.key
+    when "y" then conclude(true)
+    when "n" then conclude(false)
+    else super # keeps Escape dismissing
+    end
+  end
+end
+
+summon(ConfirmOverlay.new("Delete?")) do |on|
+  on.conclude { |yes| delete_file if yes }
+  on.dismiss  { status("Cancelled") }
+end
+```
+
+- **Ending.** The overlay ends itself with `conclude(value)`, which runs the
+  `on.conclude` block with the value, or `dismiss`, which runs `on.dismiss`.
+  Overlays stack: one summoned from inside another opens above it. Ending an
+  overlay first dismisses the overlays it and its Sigils opened, newest
+  first, and leaves the others. An overlay whose opener (the Sigil or
+  Octagram that summoned it) leaves the tree is dismissed too.
+- **Keys.** An overlay holding a focusable Sigil takes the keyboard when it
+  opens and gives it back when it ends, to the Sigil that had it. It focuses
+  its `initial_focus`, unless its own `on_mount` focused a Sigil. Override
+  `focusable?` to return true for an overlay that holds no focusable Sigil
+  but answers keys itself, like the dialog above, or false for one that
+  leaves the keyboard below it, such as an autocomplete list. Tab cycles
+  inside the overlay holding the keyboard. Keys its Sigils leave unhandled
+  stop at the overlay's `on_key`, so the App's shortcuts don't fire under a
+  dialog. A plain Escape that reaches it dismisses the overlay. **An
+  `on_key` override must call `super` for the keys it doesn't handle**, or
+  Escape stops dismissing it.
+- **Mouse.** Every mouse event goes to the top overlay, and a press on space
+  it leaves empty goes to the overlay's `on_mouse`, where it stops.
+  `backdrop(height:, press:)` reserves space the same way `region` does but
+  holds nothing, so the layer below shows through. `press:` says what the
+  mouse does there:
+
+  | `press:` | Mouse events there | A press there |
+  |---|---|---|
+  | `:block` (default) | are eaten | is eaten |
+  | `:dismiss` | are eaten | dismisses the overlay, then is eaten |
+  | `:pass` | go to the layer below | goes to the layer below |
+  | `:dismiss_and_pass` | go to the layer below | dismisses the overlay, then goes to whatever is underneath |
+
+  Dialogs want `:dismiss`, so a click beside the dialog closes it without
+  also pressing what's underneath. Menus want `:dismiss_and_pass`, so one
+  click elsewhere closes a chain of submenus and lands where it was aimed. A
+  drag pressed through a passing backdrop stays with what it pressed.
+  `style: :dim` shows the layer below a backdrop dimmed (the terminal's
+  faint attribute), so a dialog stands out from what it covers; the default,
+  `style: nil`, leaves it untouched. Every layer below is dimmed, other
+  overlays included, but never the overlay's own content.
+  `centered(width:, height:, press:, style:)` lays its block out in the middle of
+  the screen with a backdrop on every side; a size larger than the screen is
+  laid out at the screen's size.
+- **Next to something.** `below(anchor, width:, height:, press:, style:)`,
+  `above(...)` and `beside(...)` lay the block out next to an anchor (a
+  Sigil, an Octagram, or a `Rect` for a row that isn't a Sigil), with a
+  backdrop all around that defaults to `:dismiss_and_pass`, as a dropdown or
+  menu wants. Each goes to the other side when its own has less room than
+  `height` (or `width`, for `beside`) and the other has more, is shifted
+  along the anchor's edge to stay on screen, and is cut to the room there
+  is. Sizes are Integers. When a repartition moves the anchor, or a resize
+  changes the screen, the overlay is placed again; when the anchor leaves
+  the tree, or the overlay it sits in ends, the overlay is dismissed.
+
+  ```ruby
+  def partition
+    below(@field, width: 20, height: 6) { @choices }
+  end
+  ```
+- **Everything else.** Overlays tick, get `on_update` contexts after the App,
+  and are laid out again on resize. Events an overlay passes on with `emit`
+  bubble to its opener. `summon` called from a lifecycle callback or during a
+  repartition waits until the App has settled, so it can return before the
+  overlay is open. An overlay whose `partition` raises, or whose
+  `focus_order` is invalid, doesn't open: `summon` raises the error when it
+  opens the overlay at once, and logs it when the summon waited (at
+  startup, it raises). A summon that waited opens nothing, with a warning,
+  if what summoned it has left the screen by then, as a Sigil summoning
+  from its own `on_unmount` has.
+
+`examples/overlay.rb` is a dialog with buttons that asks again on top of
+itself.
 
 ## Testing
 

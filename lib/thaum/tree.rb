@@ -18,8 +18,8 @@ module Thaum
     # earlier one, so later nodes draw on top. Yields root itself first
     # when it is an Octagram. Painter draws in this order and HitTest takes
     # the last Sigil that contains the point, so the two agree on which
-    # Sigil is on top. The modal is outside this order: Painter draws it
-    # last and Dispatch hit-tests it before the tree.
+    # Sigil is on top. Each overlay is a root of its own: Painter draws
+    # them after the App's tree, bottom first.
     def draw_walk(root, &block)
       block.call(root) if root.is_a?(Octagram)
       walk(root) { |node| block.call(node) if node.is_a?(Sigil) || node.is_a?(Octagram) }
@@ -35,9 +35,10 @@ module Thaum
     # Like walk, for walks that run user callbacks (tick, update), any of
     # which may repartition. Visits the tree as it stood when the walk
     # began, skipping any node removed from `root`'s tree since; nodes
-    # mounted mid-walk are not visited.
-    def walk_mounted(root)
-      live = { generation: root.thaum_tree_generation, nodes: nil }
+    # mounted mid-walk are not visited. `generation_of` is whatever counts
+    # repartitions of root's tree: the App, for an overlay's tree.
+    def walk_mounted(root, generation_of: root)
+      live = { clock: generation_of, generation: generation_of.thaum_tree_generation, nodes: nil }
       snapshot(root).each do |node|
         yield node if still_mounted?(root, node, live)
       end
@@ -52,8 +53,8 @@ module Thaum
     # live[:nodes] stays nil until a repartition bumps the generation; the
     # live set is then rebuilt once per change, not once per node.
     def still_mounted?(root, node, live)
-      unless root.thaum_tree_generation == live[:generation]
-        live[:generation] = root.thaum_tree_generation
+      unless live[:clock].thaum_tree_generation == live[:generation]
+        live[:generation] = live[:clock].thaum_tree_generation
         live[:nodes] = Set.new.compare_by_identity
         walk(root) { |n| live[:nodes] << n }
       end

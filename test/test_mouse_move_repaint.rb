@@ -69,9 +69,15 @@ class TestMouseMoveRepaint < Minitest::Test
     assert_equal expected, harness.frames - before, "frames painted"
   end
 
-  def show_modal_button(harness)
-    harness.app.show_modal(sigil: Thaum::Button.new(label: "M"), width: 6, height: 1, x: 2, y: 5)
-    # A tick paints the modal, so later frames belong to the pointer.
+  # Leaves the keyboard with the App, so the Button is never drawn focused
+  # (focus shares the hover background).
+  class PointerOnlyOverlay < TestSupport::PlacedOverlay
+    def focusable? = false
+  end
+
+  def summon_button(harness)
+    harness.app.summon(PointerOnlyOverlay.new(Thaum::Button.new(label: "M"), width: 6, x: 2, y: 5))
+    # A tick paints the overlay, so later frames belong to the pointer.
     harness.tick
   end
 
@@ -87,9 +93,9 @@ class TestMouseMoveRepaint < Minitest::Test
     end
   end
 
-  def test_moves_outside_a_modal_paint_nothing
+  def test_moves_outside_an_overlays_sigil_paint_nothing
     harness do |h|
-      show_modal_button(h)
+      summon_button(h)
 
       assert_new_frames(0, h) { 10.times { |x| move(h, x:, y: 8) } }
     end
@@ -101,9 +107,9 @@ class TestMouseMoveRepaint < Minitest::Test
     end
   end
 
-  def test_moves_within_a_modal_button_paint_only_the_hover_change
+  def test_moves_within_an_overlay_button_paint_only_the_hover_change
     harness do |h|
-      show_modal_button(h)
+      summon_button(h)
 
       assert_new_frames(1, h) { (2..7).each { |x| move(h, x:, y: 5) } }
       assert_equal HOVER, bg(h, x: 2, y: 5)
@@ -140,9 +146,9 @@ class TestMouseMoveRepaint < Minitest::Test
     end
   end
 
-  def test_leaving_a_modal_button_repaints_it
+  def test_leaving_an_overlay_button_repaints_it
     harness do |h|
-      show_modal_button(h)
+      summon_button(h)
       move(h, x: 4, y: 5)
 
       assert_equal HOVER, bg(h, x: 2, y: 5)

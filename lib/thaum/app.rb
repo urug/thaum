@@ -18,7 +18,7 @@ module Thaum
     include Layout
     include Concerns::FocusHandoff
     include Concerns::ContextUpdate
-    include Concerns::Modal
+    include Concerns::OverlayStack
     include Concerns::TabNavigation
     include Concerns::Scheduling
 
@@ -34,10 +34,8 @@ module Thaum
     # Readers spelled out rather than attr_reader'd, so the methods carry
     # the thaum_ prefix while the instance variables keep their names.
     def thaum_in_on_update = @in_on_update
-    def thaum_modal_sigil = @modal_sigil
-    def thaum_modal_rect = @modal_rect
 
-    # The Sigil (or modal) the last mouse event was dispatched to, so
+    # The Sigil the last mouse event was dispatched to, so
     # Dispatch can call on_mouse_leave when the pointer moves on.
     def thaum_mouse_target = @mouse_target
 
@@ -46,7 +44,7 @@ module Thaum
     end
 
     # Who gets the :drag and :release events of the press in progress: the
-    # Sigil (or modal) it hit, the App when it hit nothing, or
+    # Sigil it hit, the root (App or overlay) when it hit none, or
     # Runtime::Dispatch::SWALLOW once the capture was cancelled; nil between presses.
     def thaum_mouse_capture = @mouse_capture
 
@@ -99,18 +97,24 @@ module Thaum
 
     def thaum_wire_sigils
       (@leaf_sigils || []).each { |s| s.thaum_app = self }
-      thaum_wire_handler_parents(handler_parent: self, app: self)
+      thaum_wire_handler_parents(handler_parent: self, app: self, root: self)
     end
 
     def thaum_app_ref = self
 
+    # The App is the root of its own tree.
+    def thaum_root = self
+
     # The run loop passes the terminal size on resize and resume. It is kept
     # even when partition raises and the previous layout (and @rect) stay,
-    # so a centered modal still centers on the real screen, and a later
+    # so an overlay is still laid out at the real screen size, and a later
     # plain repartition lays out at that size rather than the stale @rect.
+    # Given a size, every open overlay is then laid out at it too; a plain
+    # repartition leaves overlays alone.
     def repartition(rect: nil)
       @screen_rect = rect if rect
       super(rect: rect || @screen_rect)
+      thaum_repartition_overlays if rect
     end
 
     # Used by the run loop to seed the initially-focused Sigil before
@@ -125,12 +129,9 @@ module Thaum
     # cycling is intercepted before App#on_key so handlers see :tab with
     # focus already updated.
     def thaum_dispatch_from_child(event)
-      # When a modal is active, bubbled Tab/Shift-Tab is eaten. Other
-      # bubbled events still reach App handlers — emit from the modal Sigil
-      # can therefore reach App#on_event so apps can react to modal events.
-      return if @modal_sigil && event.is_a?(KeyEvent) && event.key == :tab
-
-      if event.is_a?(KeyEvent) && event.key == :tab
+      # Tab cycles at the root holding the keyboard: a Tab an overlay
+      # passes on with emit has already moved focus there.
+      if event.is_a?(KeyEvent) && event.key == :tab && thaum_keyboard_root.equal?(self)
         Thaum.safe_invoke("App#thaum_handle_tab_cycle") { thaum_handle_tab_cycle(event) }
       end
 

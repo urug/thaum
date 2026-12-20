@@ -146,13 +146,13 @@ class TestCodexTurnFromUpdate < Minitest::Test
     end
   end
 
-  def test_modal_still_gets_the_update
+  def test_an_overlay_still_gets_the_update
     run_listener_app do |h|
-      modal = Listener.new("modal", h.app.log)
-      h.app.show_modal(sigil: modal, width: 10, height: 3)
+      listener = Listener.new("overlay", h.app.log)
+      h.app.summon(TestSupport::PlacedOverlay.new(listener, width: 10, height: 3))
       h.app.update_context(page: :two)
 
-      assert_equal [{ page: :two }], modal.contexts
+      assert_equal [{ page: :two }], listener.contexts
     end
   end
 

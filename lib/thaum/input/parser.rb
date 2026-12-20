@@ -89,8 +89,8 @@ module Thaum
       end
 
       # ESC at position i. Either paste-start, a stray paste-end (dropped: it
-      # carries no key, and decoding it as :escape would let a paste dismiss a
-      # modal), or a normal escape sequence. Returns the next index.
+      # carries no key, and decoding it as :escape would let a paste dismiss
+      # an overlay), or a normal escape sequence. Returns the next index.
       def parse_at_escape(input:, i:, events:)
         if input.byteslice(i, PASTE_START.bytesize) == PASTE_START
           @paste = PasteBuffer.new
@@ -105,7 +105,7 @@ module Thaum
 
       # Returns [event or nil, bytes_consumed] starting from position i (the ESC
       # byte). nil means "consume silently": a sequence we don't decode must not
-      # turn into :escape, which quits apps and dismisses modals.
+      # turn into :escape, which quits apps and dismisses overlays.
       def parse_escape_at(input:, i:)
         sequence = parse_sequence_at(input: input, i: i)
         return sequence if sequence

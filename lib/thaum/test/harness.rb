@@ -49,8 +49,17 @@ module Thaum
           # Ctrl-Z: resume immediately instead of stopping the test process.
           stop: -> { @suspensions += 1 }
         )
-        @runtime.start
+        start_or_close
       end
+
+      # A start that raises returns no harness, so nobody else can close it.
+      def start_or_close
+        @runtime.start
+      rescue Exception # rubocop:disable Lint/RescueException -- restore on any raise, then re-raise it
+        close
+        raise
+      end
+      private :start_or_close
 
       def close
         Thaum::Action.queue = @prev_action_queue

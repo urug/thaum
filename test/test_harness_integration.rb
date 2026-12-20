@@ -408,9 +408,11 @@ class TestHarnessIntegration < Minitest::Test
     end
   end
 
-  # A modal takes every mouse event, so the Button under it has lost the
+  def placed(sigil, **) = TestSupport::PlacedOverlay.new(sigil, **)
+
+  # An overlay takes every mouse event, so the Button under it has lost the
   # pointer even if the cursor never moved off its rect.
-  def test_opening_a_modal_clears_hover_on_the_button_beneath
+  def test_opening_an_overlay_clears_hover_on_the_button_beneath
     app = ShortButtonApp.new
 
     Thaum::Test::Harness.run(app, cols: 10, rows: 3) do |h|
@@ -418,54 +420,54 @@ class TestHarnessIntegration < Minitest::Test
 
       assert_predicate app.button, :hovered?
 
-      app.show_modal(sigil: Thaum::Text.new(content: "hi"), width: 4, height: 1)
+      app.summon(placed(Thaum::Text.new(content: "hi"), width: 4))
       h.mouse(action: :move, x: 4, y: 0)
 
       refute_predicate app.button, :hovered?
     end
   end
 
-  # Out-of-rect events are eaten while a modal is up, so the modal Button
-  # never sees the :release of a press dragged outside. Dispatch must tell it
-  # the pointer left, or the stale press fires on a later release inside.
-  def test_modal_button_press_dragged_out_and_released_does_not_fire_later
+  # A Button in an overlay keeps the :release of a press dragged outside
+  # it, and a press elsewhere in the overlay is the overlay's, so a stale
+  # press never fires on a later release inside.
+  def test_overlay_button_press_dragged_out_and_released_does_not_fire_later
     app = ShortButtonApp.new
-    modal = Thaum::Button.new(label: "Delete")
+    button = Thaum::Button.new(label: "Delete")
 
     Thaum::Test::Harness.run(app, cols: 40, rows: 20) do |h|
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      app.summon(placed(button, width: 10, height: 3, x: 5, y: 5))
 
       h.mouse(action: :press, button: :left, x: 6, y: 6)
       h.mouse(action: :drag, button: :left, x: 30, y: 15)
       h.mouse(action: :release, button: :left, x: 30, y: 15)
 
-      refute_predicate modal, :pressed?
+      refute_predicate button, :pressed?
 
       h.mouse(action: :press, button: :left, x: 30, y: 15)
       h.mouse(action: :drag, button: :left, x: 6, y: 6)
       h.mouse(action: :release, button: :left, x: 6, y: 6)
 
-      assert_empty app.presses, "a release with no press on the modal Button must not activate"
+      assert_empty app.presses, "a release with no press on the overlay's Button must not activate"
     end
   end
 
-  # Hiding the modal detaches it, so dispatch forgets it instead of sending
-  # on_mouse_leave. A press held through the hide must not survive to fire
-  # when the same Button is shown again.
-  def test_modal_button_hidden_mid_press_does_not_fire_when_reshown
+  # Ending the overlay detaches its Button, so dispatch forgets it instead
+  # of sending on_mouse_leave. A press held through the end must not
+  # survive to fire when the same Button is shown again.
+  def test_overlay_button_ended_mid_press_does_not_fire_when_summoned_again
     app = ShortButtonApp.new
-    modal = Thaum::Button.new(label: "Delete")
+    overlay = placed(Thaum::Button.new(label: "Delete"), width: 10, height: 3, x: 5, y: 5)
 
     Thaum::Test::Harness.run(app, cols: 40, rows: 20) do |h|
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      app.summon(overlay)
       h.mouse(action: :press, button: :left, x: 6, y: 6)
       h.key(:escape)
       h.mouse(action: :release, button: :left, x: 30, y: 15)
 
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      app.summon(overlay)
       h.mouse(action: :release, button: :left, x: 6, y: 6)
 
-      assert_empty app.presses, "a press held through hide_modal must not activate on re-show"
+      assert_empty app.presses, "a press held through the overlay's end must not activate when summoned again"
     end
   end
 
@@ -475,41 +477,42 @@ class TestHarnessIntegration < Minitest::Test
     def on_unmount; end
   end
 
-  def test_button_overriding_on_unmount_hidden_mid_press_does_not_fire_when_reshown
+  def test_button_overriding_on_unmount_ended_mid_press_does_not_fire_when_summoned_again
     app = ShortButtonApp.new
-    modal = NoSuperButton.new(label: "Delete")
+    overlay = placed(NoSuperButton.new(label: "Delete"), width: 10, height: 3, x: 5, y: 5)
 
     Thaum::Test::Harness.run(app, cols: 40, rows: 20) do |h|
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      app.summon(overlay)
       h.mouse(action: :press, button: :left, x: 6, y: 6)
       h.key(:escape)
       h.mouse(action: :release, button: :left, x: 30, y: 15)
 
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      app.summon(overlay)
       h.mouse(action: :release, button: :left, x: 6, y: 6)
 
       assert_empty app.presses
     end
   end
 
-  def test_button_replaced_as_modal_mid_press_does_not_fire_when_reshown
+  def test_button_covered_by_another_overlay_mid_press_does_not_fire_when_uncovered
     app = ShortButtonApp.new
-    modal = NoSuperButton.new(label: "Delete")
+    overlay = placed(NoSuperButton.new(label: "Delete"), width: 10, height: 3, x: 5, y: 5)
 
     Thaum::Test::Harness.run(app, cols: 40, rows: 20) do |h|
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      app.summon(overlay)
       h.mouse(action: :press, button: :left, x: 6, y: 6)
-      app.show_modal(sigil: Thaum::Text.new(content: "other"), width: 10, height: 3, x: 5, y: 5)
+      above = placed(Thaum::Text.new(content: "other"), width: 10, height: 3, x: 5, y: 5)
+      app.summon(above)
       h.mouse(action: :release, button: :left, x: 30, y: 15)
 
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      above.dismiss
       h.mouse(action: :release, button: :left, x: 6, y: 6)
 
       assert_empty app.presses
     end
   end
 
-  # Repartition unmounts a leaf the same way hide_modal unmounts a modal.
+  # Repartition unmounts a leaf the same way ending an overlay unmounts its Sigils.
   class ToggleButtonApp < ButtonApp
     def initialize
       super
@@ -546,20 +549,20 @@ class TestHarnessIntegration < Minitest::Test
     end
   end
 
-  def test_moving_off_a_modal_button_clears_hover
+  def test_moving_off_an_overlay_button_clears_hover
     app = ShortButtonApp.new
-    modal = Thaum::Button.new(label: "Delete")
+    button = Thaum::Button.new(label: "Delete")
 
     Thaum::Test::Harness.run(app, cols: 40, rows: 20) do |h|
-      app.show_modal(sigil: modal, width: 10, height: 3, x: 5, y: 5)
+      app.summon(placed(button, width: 10, height: 3, x: 5, y: 5))
 
       h.mouse(action: :move, x: 6, y: 6)
 
-      assert_predicate modal, :hovered?
+      assert_predicate button, :hovered?
 
       h.mouse(action: :move, x: 30, y: 15)
 
-      refute_predicate modal, :hovered?
+      refute_predicate button, :hovered?
     end
   end
 
