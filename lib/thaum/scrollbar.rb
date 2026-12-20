@@ -103,6 +103,26 @@ module Thaum
       [Rect.new(x: 0, y: 0, width: w, height: h), bars.reject { |_, rect| rect.width.zero? || rect.height.zero? }]
     end
 
+    # The part of +canvas+ left for content once +bars+ (from bars_for)
+    # take their strips: +canvas+ itself when there are none.
+    def self.content_canvas(canvas, bars)
+      return canvas if bars.empty?
+
+      canvas.sub(rect: layout(width: canvas.width, height: canvas.height, axes: bars.keys).first)
+    end
+
+    # Draws each of +bars+ in its strip of +canvas+, with the Extent the
+    # block returns for its axis. Call it after drawing the content, so the
+    # extent has the offset that drawing settled on.
+    def self.render_bars(bars, canvas:, theme:)
+      return if bars.empty?
+
+      rects = layout(width: canvas.width, height: canvas.height, axes: bars.keys).last
+      bars.each do |axis, bar|
+        rects[axis] && bar.render(canvas: canvas, rect: rects[axis], theme: theme, extent: yield(axis))
+      end
+    end
+
     def self.thumb_start(offset, max_offset, free)
       return 0 if offset.zero?
       return free if offset == max_offset
@@ -129,13 +149,11 @@ module Thaum
     def render(canvas:, rect:, theme:, extent:)
       @rect = rect
       strip = canvas.sub(rect: rect)
-      thumb = thumb_for(extent)
-      length_of(rect).times do |i|
-        on_thumb = thumb && i >= thumb.start && i < thumb.start + thumb.length
-        x, y = @axis == :vertical ? [0, i] : [i, 0]
-        strip.text(content: on_thumb ? THUMB : TRACK.fetch(@axis), x: x, y: y,
-                   fg: on_thumb ? theme.dim : theme.border)
-      end
+      strip.fill(char: TRACK.fetch(@axis), fg: theme.border, bg: theme.bg)
+      thumb = thumb_for(extent) or return
+
+      span = @axis == :vertical ? { y: thumb.start, height: thumb.length } : { x: thumb.start, width: thumb.length }
+      strip.fill(char: THUMB, fg: theme.dim, **span)
     end
 
     # Offers a mouse event to the bar, with x/y relative to the owning

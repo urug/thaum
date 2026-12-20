@@ -62,11 +62,8 @@ module Thaum
 
     def render(canvas:, theme:)
       canvas.fill(bg: theme.bg)
-      return render_rows(canvas: canvas, theme: theme) if @bars.empty?
-
-      area, bar_rects = Scrollbar.layout(width: canvas.width, height: canvas.height, axes: @bars.keys)
-      render_rows(canvas: canvas.sub(rect: area), theme: theme)
-      @bars.each { |axis, bar| bar.render(canvas: canvas, rect: bar_rects[axis], theme: theme, extent: extent(axis)) }
+      render_rows(canvas: Scrollbar.content_canvas(canvas, @bars), theme: theme)
+      Scrollbar.render_bars(@bars, canvas: canvas, theme: theme) { |axis| extent(axis) }
     end
 
     private
