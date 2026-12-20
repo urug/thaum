@@ -284,6 +284,15 @@ class TestDirectoryTreeExample < Minitest::Test
     end
   end
 
+  def test_icons_are_letters_unless_the_locale_says_utf8
+    assert DirectoryTreeApp.unicode_terminal?({ "LANG" => "en_US.UTF-8" })
+    assert DirectoryTreeApp.unicode_terminal?({ "LC_ALL" => "C.utf8", "LANG" => "C" })
+    refute DirectoryTreeApp.unicode_terminal?({ "LANG" => "C" })
+    refute DirectoryTreeApp.unicode_terminal?({ "LC_ALL" => "C", "LANG" => "en_US.UTF-8" })
+    refute DirectoryTreeApp.unicode_terminal?({ "LANG" => "en_US.UTF-8", "TERM" => "linux" })
+    refute DirectoryTreeApp.unicode_terminal?({})
+  end
+
   def test_escape_quits
     run_app do |h|
       h.key(:escape)

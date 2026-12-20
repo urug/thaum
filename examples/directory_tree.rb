@@ -470,6 +470,7 @@ class DirectoryTreeApp
   # Drops what is kept for node's subtree, once it has left the tree.
   def forget(node)
     @all.delete(node).to_a.each { |kid| forget(kid) }
+    @parent.delete(node)
     @real.delete(node)
     @requests.delete(node)
   end
