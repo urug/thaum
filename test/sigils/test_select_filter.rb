@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "stringio"
+require "thaum/minitest"
 
 class TestSelectFilter < Minitest::Test
   LANGUAGES = %w[Ruby Python Rust Go Crystal].freeze
@@ -31,6 +33,32 @@ class TestSelectFilter < Minitest::Test
     @canvas = nil
     select.render(canvas: canvas, theme: theme)
     (0...buffer.height).map { |y| buffer.row_text(y: y).rstrip }
+  end
+
+  # Each screen row as the terminal shows it at capability, with every
+  # underlined character wrapped in _ and every reverse-video one in [].
+  # Colors are dropped: this is what is left to tell cells apart.
+  def screen_attributes(select, capability:)
+    rows(select)
+    out = StringIO.new
+    Thaum::Rendering::Renderer.new(output: out, capability: capability).render(buffer)
+    out.string.split(/\e\[\d+;1H/).drop(1).map { |row| decode_attributes(row) }
+  end
+
+  def decode_attributes(row)
+    sgr = []
+    cells = row.scan(/\e\[([\d;?]*)([a-zA-Z])|([^\e])/).filter_map do |params, final, char|
+      next mark(char, sgr) if char
+
+      sgr = params == "0" ? [] : sgr | [params] if final == "m"
+      nil
+    end
+    cells.join.gsub("][", "").sub(/ +(\]?)\z/, '\\1')
+  end
+
+  def mark(char, sgr)
+    char = "_#{char}_" if sgr.include?("4")
+    sgr.include?("7") ? "[#{char}]" : char
   end
 
   # The list rows, below the query line.
@@ -118,6 +146,23 @@ class TestSelectFilter < Minitest::Test
     assert_equal 4, emitted.first.index
     assert_equal "Crystal", emitted.first.item
     assert_same s.items[emitted.first.index], emitted.first.item
+  end
+
+  def test_the_list_scrolls_to_keep_the_cursor_row_in_view
+    s = filtering((1..5).map { |n| "go #{n}" } + (1..6).map { |n| "ruby #{n}" })
+    type(s, "ruby")
+    4.times { s.on_key(key(:down)) }
+    assert_equal "ruby 5", s.current
+    assert_equal ["ruby 2", "ruby 3", "ruby 4", "ruby 5"], list(s), "scrolled by match row, not item index"
+  end
+
+  def test_a_one_row_select_shows_only_the_query_line
+    s = filtering
+    type(s, "ru")
+    buffer = Thaum::Rendering::Buffer.new(width: 20, height: 1)
+    rect   = Thaum::Rect.new(x: 0, y: 0, width: 20, height: 1)
+    s.render(canvas: Thaum::Rendering::Canvas.new(buffer: buffer, rect: rect), theme: theme)
+    assert_equal "/ru", buffer.row_text(y: 0).rstrip
   end
 
   # --- Backspace and Escape ---
@@ -294,5 +339,98 @@ class TestSelectFilter < Minitest::Test
     s.items.replace(%w[Go Python])
     assert_nil s.current
     assert_equal ["no matches"], list(s).map(&:strip)
+  end
+
+  # --- match highlighting ---
+
+  def test_matched_characters_are_drawn_in_match_fg_and_underlined
+    s = filtering(%w[Ruby Rbx])
+    type(s, "rb")
+    assert_equal %w[Rbx Ruby], list(s), "the cursor is on Rbx, so Ruby's row is unselected"
+    assert_equal [theme.match_fg, true], style_at(0, 2)
+    assert_equal [theme.fg, false], style_at(1, 2)
+    assert_equal [theme.match_fg, true], style_at(2, 2)
+    assert_equal [theme.fg, false], style_at(3, 2)
+  end
+
+  def test_matched_characters_on_the_cursor_row_keep_the_selection_colors
+    s = filtering(%w[Ruby])
+    type(s, "rb")
+    rows(s)
+    cell = buffer.cell(x: 2, y: 1)
+    assert_equal [theme.selection_fg, theme.selection, true, true],
+                 [cell.style.fg, cell.style.bg, cell.style.underline, cell.style.highlight]
+    unmatched = buffer.cell(x: 1, y: 1)
+    assert_equal [theme.selection_fg, theme.selection, false, true],
+                 [unmatched.style.fg, unmatched.style.bg, unmatched.style.underline, unmatched.style.highlight]
+  end
+
+  def test_highlight_follows_a_custom_match_fg
+    s = filtering(%w[Ruby Rbx])
+    type(s, "rb")
+    @theme = theme.with(match_fg: "#abcdef")
+    rows(s)
+    assert_equal ["#abcdef", true], style_at(0, 2)
+  end
+
+  def test_highlight_lands_on_the_column_of_a_wide_character
+    s = filtering(%W[\u65E5\u672C\u8A9E])
+    type(s, "\u8A9E")
+    rows(s)
+    assert buffer.cell(x: 4, y: 1).style.underline, "the third wide glyph starts at column 4"
+    refute buffer.cell(x: 2, y: 1).style.underline
+  end
+
+  def test_highlight_lands_on_the_column_after_a_combined_character
+    s = filtering(%W[cafe\u0301s])
+    type(s, "s")
+    rows(s)
+    assert buffer.cell(x: 4, y: 1).style.underline, "e and its accent share column 3"
+    refute buffer.cell(x: 3, y: 1).style.underline
+  end
+
+  def test_unfiltered_rows_have_no_underline
+    s = filtering
+    rows(s)
+    refute(LANGUAGES.first(4).each_index.any? { |i| buffer.cell(x: 0, y: i + 1).style.underline })
+  end
+
+  # --- fallbacks: what is left without color ---
+
+  def test_matches_stay_visible_at_16_colors_and_without_color
+    %i[ansi none].each do |capability|
+      s = filtering(%w[Ruby Rbx Go])
+      type(s, "rb")
+      screen = screen_attributes(s, capability: capability)
+      assert_equal "[_R__b_x]", screen[1], "#{capability}: cursor row is reverse video, matches underlined"
+      assert_equal "_R_u_b_y", screen[2], "#{capability}: other rows underline only the matches"
+    end
+  end
+
+  def test_snapshot_filtered
+    s = filtering(%w[Ruby Rbx Go Crystal])
+    type(s, "rb")
+    rows(s)
+    assert_snapshot(actual: buffer.to_ansi_snapshot, name: "select/filtered")
+  end
+
+  def test_snapshot_filtered_without_color
+    s = filtering(%w[Ruby Rbx Go Crystal])
+    type(s, "rb")
+    assert_snapshot(actual: screen_attributes(s, capability: :none).join("\n"), name: "select/filtered_no_color")
+  end
+
+  def test_snapshot_filtered_at_16_colors
+    s = filtering(%w[Ruby Rbx Go Crystal])
+    type(s, "rb")
+    rows(s)
+    out = StringIO.new
+    Thaum::Rendering::Renderer.new(output: out, capability: :ansi).render(buffer)
+    assert_snapshot(actual: out.string, name: "select/filtered_16_colors")
+  end
+
+  def style_at(x, y)
+    cell = buffer.cell(x: x, y: y)
+    [cell.style.fg, cell.style.underline]
   end
 end

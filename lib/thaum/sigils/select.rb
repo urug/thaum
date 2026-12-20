@@ -76,7 +76,8 @@ module Thaum
         bg = selected ? theme.selection : theme.bg
         fg = selected ? theme.selection_fg : theme.fg
         row.fill(fg: fg, bg: bg, highlight: selected)
-        row.text(content: item.to_s, fg: fg, bg: bg)
+        row.text(content: label(item: item, row_no: row_no, fg: fg, bg: bg, selected: selected, theme: theme),
+                 fg: fg, bg: bg)
       end
       draw_no_matches(canvas: canvas, theme: theme)
     end
@@ -106,6 +107,21 @@ module Thaum
 
     # The index into items of the row_no-th row shown (nil past the end).
     def item_index(row_no) = @filter ? @filter.rows(items)[row_no]&.index : row_no
+
+    # The item's text, or with a filter query, styled runs that underline
+    # the matched characters. Unselected rows draw them in match_fg; the
+    # cursor row keeps selection_fg, as match_fg may not read on selection.
+    # The underline is what still shows a match at 16 colors or none.
+    def label(item:, row_no:, fg:, bg:, selected:, theme:)
+      return item.to_s unless @filter&.active?
+
+      matched = @filter.rows(items)[row_no].positions
+      plain   = Rendering::Style.new(fg: fg, bg: bg, highlight: selected)
+      hit     = plain.with(fg: selected ? fg : theme.match_fg, underline: true)
+      item.to_s.each_grapheme_cluster.with_index
+          .chunk_while { |(_, a), (_, b)| matched.include?(a) == matched.include?(b) }
+          .map { |run| [run.map(&:first).join, matched.include?(run.first.last) ? hit : plain] }
+    end
 
     def no_matches? = @filter&.active? && @filter.rows(items).empty?
 
