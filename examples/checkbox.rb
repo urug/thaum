@@ -2,8 +2,9 @@
 
 # Usage: bundle exec ruby examples/checkbox.rb
 #
-# Demonstrates Thaum::Checkbox. Four checkboxes (one indeterminate),
-# Tab between them, Space or Enter to toggle. A status line shows the
+# Demonstrates Thaum::Checkbox. Four checkboxes (one indeterminate) and
+# two drawn as switches (style: :switch), Tab between them, Space or Enter
+# to toggle. A status line shows the
 # current state. Press esc to quit.
 
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
@@ -55,7 +56,9 @@ class CheckboxApp
     @notify   = Thaum::Checkbox.new(label: "Email me updates")
     @beta     = Thaum::Checkbox.new(label: "Beta features", indeterminate: true)
     @newsletter = Thaum::Checkbox.new(label: "Newsletter (twice a month)")
-    @status   = Status.new([@ssl, @notify, @beta, @newsletter])
+    @wifi     = Thaum::Checkbox.new(label: "Wi-Fi", checked: true, style: :switch)
+    @airplane = Thaum::Checkbox.new(label: "Airplane mode", style: :switch)
+    @status   = Status.new([@ssl, @notify, @beta, @newsletter, @wifi, @airplane])
     @hint     = Hint.new
   end
 
@@ -80,6 +83,8 @@ class CheckboxApp
       region(height: 1) { @notify }
       region(height: 1) { @beta }
       region(height: 1) { @newsletter }
+      region(height: 1) { @wifi }
+      region(height: 1) { @airplane }
       region(height: :fill) { @status }
       region(height: 1) { @hint }
     end

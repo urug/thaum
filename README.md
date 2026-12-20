@@ -118,6 +118,7 @@ bundle exec ruby examples/progress_bar.rb    # bars with a label or percent cent
 bundle exec ruby examples/scheduler.rb       # after / every timers
 bundle exec ruby examples/mouse.rb           # click and scroll-wheel handling
 bundle exec ruby examples/button_mouse.rb    # Button hover / pressed states
+bundle exec ruby examples/checkbox.rb        # checkboxes, and Checkbox drawn as an on/off switch
 bundle exec ruby examples/overlay.rb         # stacked confirm dialogs that return a result
 bundle exec ruby examples/theme_picker.rb    # cycle the built-in themes
 bundle exec ruby examples/layout_demo.rb     # nested Layout DSL + border junctions
