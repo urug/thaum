@@ -508,6 +508,20 @@ end
   `centered(width:, height:, press:)` lays its block out in the middle of
   the screen with a backdrop on every side; a size larger than the screen is
   laid out at the screen's size.
+- **Next to something.** `below(anchor, width:, height:, press:)`,
+  `above(...)` and `beside(...)` lay the block out next to an anchor (a
+  Sigil, an Octagram, or a `Rect` for a row that isn't a Sigil), with a
+  backdrop all around that defaults to `:dismiss_and_pass`, as a dropdown or
+  menu wants. Each goes to the other side when its own has less room than
+  `height` (or `width`, for `beside`) and the other has more, is shifted
+  along the anchor's edge to stay on screen, and is cut to the room there
+  is. Sizes are Integers.
+
+  ```ruby
+  def partition
+    below(@field, width: 20, height: 6) { @choices }
+  end
+  ```
 - **Everything else.** Overlays tick, get `on_update` contexts after the App,
   and are laid out again on resize. Events an overlay passes on with `emit`
   bubble to its opener. `summon` called from a lifecycle callback or during a

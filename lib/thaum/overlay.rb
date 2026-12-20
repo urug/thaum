@@ -118,6 +118,96 @@ module Thaum
       end
     end
 
+    # In a partition: lay the block out in a width x height region just
+    # below `anchor`, from its left edge, with a backdrop all around
+    # carrying press:. The anchor is a Sigil, an Octagram or a Rect (for a
+    # row that is not a Sigil). When there is less room below than height
+    # and more above, the block goes above instead. It is shifted left to
+    # stay on screen, and cut to the room there is. Sizes are Integers.
+    # The placement is worked out again whenever the overlay is laid out.
+    def below(anchor, width:, height:, press: :dismiss_and_pass, &)
+      thaum_anchor_place(:below, anchor, width, height, press, across: :y, after: true, &)
+    end
+
+    # As below, but above the anchor, going below when there is less room
+    # above and more below.
+    def above(anchor, width:, height:, press: :dismiss_and_pass, &)
+      thaum_anchor_place(:above, anchor, width, height, press, across: :y, after: false, &)
+    end
+
+    # As below, but right of the anchor from its top edge, going left when
+    # there is less room right and more left, and shifted up to stay on
+    # screen.
+    def beside(anchor, width:, height:, press: :dismiss_and_pass, &)
+      thaum_anchor_place(:beside, anchor, width, height, press, across: :x, after: true, &)
+    end
+
+    # below, above and beside: the block is placed off the anchor's edge
+    # on the `across` axis (after it, or before it), and along that edge
+    # on the other axis.
+    def thaum_anchor_place(helper, anchor, width, height, press, across:, after:, &content)
+      a = thaum_anchor_rect(helper, anchor, width:, height:)
+      left, width = thaum_anchor_span(a.x, a.width, @rect.x, @rect.width, width, off: across == :x, after:)
+      top, height = thaum_anchor_span(a.y, a.height, @rect.y, @rect.height, height, off: across == :y, after:)
+      thaum_place(left, top, width, height, press, &content)
+    end
+
+    # One axis of the placement, as [start, size]: off the anchor's edge
+    # (off:) or along it.
+    def thaum_anchor_span(start, length, low, extent, size, off:, after:)
+      high = low + extent
+      return thaum_anchored_side(start, start + length, low, high, size, after:) if off
+
+      thaum_anchored_along(start, size, low, high)
+    end
+
+    # The anchor's Rect, after checking it and the sizes.
+    def thaum_anchor_rect(helper, anchor, **sizes)
+      rect = anchor.is_a?(Rect) ? anchor : (anchor.rect if anchor.respond_to?(:rect))
+      raise LayoutError, "#{helper}(#{anchor.inspect}) needs a Sigil, Octagram or Rect" unless rect.is_a?(Rect)
+
+      sizes.each do |key, size|
+        raise LayoutError, "#{helper}(#{key}: #{size.inspect}) takes an Integer" unless size.is_a?(Integer)
+      end
+      rect
+    end
+
+    # Where the block starts off the anchor's edge, and its cut size: after
+    # the anchor (from finish) or before it (ending at start), between low
+    # and high. The preferred side unless it lacks room the other has more
+    # of.
+    def thaum_anchored_side(start, finish, low, high, size, after:)
+      room_after  = high - finish
+      room_before = start - low
+      own, other = after ? [room_after, room_before] : [room_before, room_after]
+      after = !after if own < size && other > own
+      size = [size, after ? room_after : room_before].min
+      [after ? finish : start - size, size]
+    end
+
+    # Where the block starts along the anchor's edge, shifted to stay
+    # between low and high, and its size cut to fit there.
+    def thaum_anchored_along(start, size, low, high)
+      size = [size, high - low].min
+      [start.clamp(low, high - size), size]
+    end
+
+    # The block at (left, top), width x height, backdrop everywhere else.
+    def thaum_place(left, top, width, height, press, &content)
+      screen = @rect
+      vertical do
+        backdrop(height: top - screen.y, press:)
+        region(height:) do
+          horizontal do
+            backdrop(width: left - screen.x, press:)
+            region(width:, &content)
+            backdrop(width: :fill, press:)
+          end
+        end
+        backdrop(height: :fill, press:)
+      end
+    end
+
     # In a partition, beside region: space that holds nothing, where the
     # layer below shows through. Takes a region's sizes (height: in a
     # vertical, width: in a horizontal, min:, max:). press: says what the
