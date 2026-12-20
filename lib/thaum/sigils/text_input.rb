@@ -10,8 +10,12 @@ module Thaum
     # not codepoints: "👍🏽" is one step for the arrows and one backspace.
     attr_reader :value, :cursor
 
-    def initialize(value: "")
-      @value  = value.dup
+    # Muted hint drawn while the value is empty; never part of +value+.
+    rerenders_on :placeholder
+
+    def initialize(value: "", placeholder: nil)
+      @value = value.dup
+      @placeholder = placeholder
       @cursor = clusters.length
     end
 
@@ -48,7 +52,11 @@ module Thaum
       visible  = clusters[offset..] || []
       cursor_x = Thaum.display_width(visible.take(@cursor - offset).join)
       canvas.fill(bg: theme.input_bg)
-      canvas.text(content: visible.join, fg: theme.fg, bg: theme.input_bg)
+      if @value.empty? && @placeholder
+        canvas.text(content: @placeholder, fg: theme.muted_fg, bg: theme.input_bg)
+      else
+        canvas.text(content: visible.join, fg: theme.fg, bg: theme.input_bg)
+      end
       canvas.cursor(x: cursor_x, y: 0) if focused?
     end
 
