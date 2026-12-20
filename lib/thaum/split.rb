@@ -7,6 +7,8 @@ module Thaum
     module_function
 
     PADDING_SIDES = %i[top right bottom left].freeze
+    # align: words for each axis, start first.
+    ALIGN_WORDS = { cols: %i[left center right], rows: %i[top center bottom] }.freeze
 
     # One Rect per spec, laid along `axis` (:cols splits width, :rows
     # height). :fill regions share what fixed and percentage regions leave
@@ -20,13 +22,20 @@ module Thaum
     # sizes (and min:) leave less room than the gaps want, every gap
     # shrinks to the same smaller size, down to 0, so a gap never pushes
     # a region further along than it would be without one.
-    def rects(parent:, axis:, specs:, gap: 0)
+    #
+    # `align` places the regions along the axis when they and their gaps
+    # leave part of it unused: :left, :center or :right for :cols, :top,
+    # :center or :bottom for :rows. The default is the start (:left,
+    # :top). Centering rounds toward the start. Regions that use the whole
+    # axis, or overflow it, are not moved.
+    def rects(parent:, axis:, specs:, gap: 0, align: nil)
       check_gap!(gap)
       key    = axis == :cols ? :width : :height
       total  = axis == :cols ? parent.width : parent.height
-      offset = axis == :cols ? parent.x : parent.y
       sizes  = region_sizes(specs: specs, key: key, total: [total - (gap * gap_count(specs)), 0].max)
       gap    = fitted_gap(gap: gap, room: total - sizes.sum, count: gap_count(specs))
+      unused = [total - sizes.sum - (gap * gap_count(specs)), 0].max
+      offset = (axis == :cols ? parent.x : parent.y) + align_shift(axis: axis, align: align, unused: unused)
 
       sizes.map do |size|
         r = slice(parent: parent, axis: axis, offset: offset, size: size)
@@ -82,6 +91,20 @@ module Thaum
       PADDING_SIDES.to_h { |side| [side, sides.fetch(side, 0)] }
     end
 
+    # How far `align` moves the regions along the axis, out of `unused`.
+    def align_shift(axis:, align:, unused:)
+      words = ALIGN_WORDS.fetch(axis)
+      case words.index(align || words.first)
+      when 0 then 0
+      when 1 then unused / 2
+      when 2 then unused
+      else
+        direction = axis == :cols ? "horizontal" : "vertical"
+        raise LayoutError, "align: #{align.inspect} is not supported in #{direction}; " \
+                           "use #{words[0].inspect}, #{words[1].inspect} or #{words[2].inspect}"
+      end
+    end
+
     def check_gap!(gap)
       return if gap.is_a?(Integer) && gap >= 0
 
@@ -122,7 +145,7 @@ module Thaum
       [size, 0].max
     end
 
-    private_class_method :region_sizes, :gap_count, :fitted_gap, :check_gap!, :padding_sides,
+    private_class_method :region_sizes, :gap_count, :fitted_gap, :check_gap!, :padding_sides, :align_shift,
                          :slice, :fill_shares, :fixed_size, :apply_min_max
   end
 end

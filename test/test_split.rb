@@ -9,12 +9,12 @@ class TestSplit < Minitest::Test
 
   def parent(width: 80, height: 24, x: 0, y: 0) = Thaum::Rect.new(x:, y:, width:, height:)
 
-  def cols(*opts, gap: 0, **parent_kw)
-    Thaum::Split.rects(parent: parent(**parent_kw), axis: :cols, specs: specs(*opts), gap:)
+  def cols(*opts, gap: 0, align: :left, **parent_kw)
+    Thaum::Split.rects(parent: parent(**parent_kw), axis: :cols, specs: specs(*opts), gap:, align:)
   end
 
-  def rows(*opts, gap: 0, **parent_kw)
-    Thaum::Split.rects(parent: parent(**parent_kw), axis: :rows, specs: specs(*opts), gap:)
+  def rows(*opts, gap: 0, align: :top, **parent_kw)
+    Thaum::Split.rects(parent: parent(**parent_kw), axis: :rows, specs: specs(*opts), gap:, align:)
   end
 
   def widths(rects)  = rects.map(&:width)
@@ -325,5 +325,60 @@ class TestSplit < Minitest::Test
       err = assert_raises(Thaum::LayoutError, "padding: #{bad.inspect}") { pad(bad) }
       assert_match(/padding:/, err.message)
     end
+  end
+
+  # align: where the regions sit along the axis when they leave part of it
+  # unused.
+
+  def test_align_center_splits_the_unused_space
+    r = cols({ width: 10 }, { width: 20 }, align: :center, width: 41)
+
+    assert_equal [5, 15], xs(r)
+    assert_equal [10, 20], widths(r)
+  end
+
+  def test_align_right_pushes_regions_to_the_far_edge
+    assert_equal [50, 60], xs(cols({ width: 10 }, { width: 20 }, align: :right))
+  end
+
+  def test_align_on_rows
+    assert_equal [10, 12], ys(rows({ height: 2 }, { height: 3 }, align: :bottom, height: 15))
+    assert_equal [5, 7], ys(rows({ height: 2 }, { height: 3 }, align: :center, height: 15))
+    assert_equal [0, 2], ys(rows({ height: 2 }, { height: 3 }, align: :top, height: 15))
+  end
+
+  def test_align_counts_gaps_as_used
+    r = cols({ width: 10 }, { width: 10 }, gap: 2, align: :center, width: 30)
+
+    assert_equal [4, 16], xs(r)
+  end
+
+  def test_align_moves_the_space_a_max_capped_fill_leaves
+    r = cols({ width: :fill, max: 20 }, { width: :fill, max: 20 }, align: :right)
+
+    assert_equal [40, 60], xs(r)
+  end
+
+  def test_align_does_nothing_when_fills_use_the_whole_axis
+    r = cols({ width: 10 }, { width: :fill }, align: :right)
+
+    assert_equal [0, 10], xs(r)
+  end
+
+  def test_align_does_nothing_when_regions_overflow
+    assert_equal [0, 81], xs(cols({ width: 81 }, { width: 5 }, align: :center))
+    assert_equal [0, 81], xs(cols({ width: 81 }, { width: 5 }, align: :right))
+  end
+
+  def test_align_in_a_zero_size_parent
+    assert_equal [3], xs(cols({ width: 4 }, align: :right, x: 3, width: 0))
+  end
+
+  def test_align_takes_the_words_of_its_axis
+    err = assert_raises(Thaum::LayoutError) { cols({ width: 1 }, align: :top) }
+    assert_match(/align: :top.*:left, :center or :right/, err.message)
+
+    err = assert_raises(Thaum::LayoutError) { rows({ height: 1 }, align: :right) }
+    assert_match(/align: :right.*:top, :center or :bottom/, err.message)
   end
 end
