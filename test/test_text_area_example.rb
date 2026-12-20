@@ -45,6 +45,19 @@ class TestTextAreaExample < Minitest::Test
     end
   end
 
+  # Through the whole dispatch, so the keys reach the TextArea: Ctrl-Z
+  # would suspend instead.
+  def test_ctrl_underscore_undoes_and_ctrl_y_redoes
+    run_app(cols: 80) do |h|
+      h.type("one").key(:enter).type("two").key("_", ctrl: true)
+      assert_equal "one\n", h.focused.value
+
+      h.key("_", ctrl: true).key("y", ctrl: true)
+      assert_equal "one\n", h.focused.value
+      assert_includes h.text, "undo: yes  redo: yes"
+    end
+  end
+
   def test_alt_enter_submits
     run_app do |h|
       h.type("hi").key(:enter, alt: true)
