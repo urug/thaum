@@ -124,6 +124,16 @@ class TestScopedTabOrder < Minitest::Test
     assert_equal [a, b, c, a], tab_walk(app, a, 3, shift: true)
   end
 
+  # With the App's focus_order listing a2 second and a1 last, the Octagram
+  # holding both is one unit placed where its first listed Sigil is
+  # (second), not its last (after c1).
+  def test_an_interleaved_octagram_is_visited_where_its_first_listed_sigil_is
+    a1, a2, b1, c1 = boxes(%i[a1 a2 b1 c1])
+    app = mount(HostApp.new([Group.new([a1, a2]), b1, c1], order: [b1, a2, c1, a1]))
+
+    assert_equal [b1, a2, a1, c1, b1], tab_walk(app, b1, 4)
+  end
+
   # A Sigil outside any Octagram takes the same scoped path as one inside,
   # so Tab from it agrees with Tab from inside: with the App's focus_order
   # interleaving the Octagram's leaves (a1, b1, a2), Tab visits the

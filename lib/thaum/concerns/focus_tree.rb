@@ -57,9 +57,10 @@ module Thaum
       # Octagram's leaves with others can't be kept at unit level: the
       # Octagram goes where its first leaf is.
       def thaum_focus_scope_units(order: thaum_effective_focus_order)
-        units = declared_scope_units
-        units.each_with_index.sort_by do |unit, i|
-          [order.index { |leaf| unit.equal?(leaf) || octagram_covers?(unit, leaf) } || order.size, i]
+        rank = {}.compare_by_identity
+        order.each_with_index { |leaf, i| rank[leaf] ||= i }
+        declared_scope_units.each_with_index.sort_by do |unit, i|
+          [unit_rank(unit, rank) || order.size, i]
         end.map(&:first)
       end
 
@@ -116,8 +117,12 @@ module Thaum
 
       private
 
-      def octagram_covers?(unit, leaf)
-        unit.is_a?(Octagram) && (unit.thaum_subtree_leaves || []).any? { |l| l.equal?(leaf) }
+      # A unit's place in `order`: a Sigil's own rank; an Octagram's, the
+      # lowest rank among its leaves. nil when `order` has none of them.
+      def unit_rank(unit, rank)
+        return rank[unit] unless unit.is_a?(Octagram)
+
+        (unit.thaum_subtree_leaves || []).filter_map { |leaf| rank[leaf] }.min
       end
 
       def validate_focus_order_node
