@@ -83,12 +83,7 @@ module Thaum
       end
 
       def thaum_call_action(action, event)
-        case action
-        when Symbol
-          method(action).arity.zero? ? send(action) : send(action, event)
-        else
-          action.arity.zero? ? instance_exec(&action) : instance_exec(event, &action)
-        end
+        method(action).arity.zero? ? send(action) : send(action, event)
       end
     end
   end

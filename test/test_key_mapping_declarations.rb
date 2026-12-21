@@ -15,26 +15,30 @@ class TestKeyMappingDeclarations < Minitest::Test
     assert_equal({ chord(:delete) => :rm, chord(:backspace) => :rm }, klass.key_mapping)
   end
 
-  def test_lambda_and_symbol_values
-    fn = -> { :x }
+  def test_symbol_values
     klass = sigil
-    klass.key_mapping up: fn, down: :down
-    assert_same fn, klass.key_mapping[chord(:up)]
+    klass.key_mapping up: :up, down: :down
     assert_equal :down, klass.key_mapping[chord(:down)]
   end
 
-  def test_accepts_one_arg_lambda_and_block_proc
-    klass = sigil
-    klass.key_mapping up: ->(event) { event }, down: proc { |event| event }
-    assert_equal 2, klass.key_mapping.size
-  end
-
   def test_rejects_string_value
-    assert_raises(Thaum::KeyMappingError) { sigil.key_mapping up: "x" }
+    err = assert_raises(Thaum::KeyMappingError) { sigil.key_mapping up: "x" }
+    assert_includes err.message, "name a method"
   end
 
-  def test_rejects_proc_with_two_args
-    assert_raises(Thaum::KeyMappingError) { sigil.key_mapping up: ->(a, b) {} }
+  def test_rejects_a_lambda_with_a_hint_to_name_a_method
+    err = assert_raises(Thaum::KeyMappingError) { sigil.key_mapping up: -> { :x } }
+    assert_includes err.message, "a Symbol naming an instance method"
+    assert_includes err.message, "name a method: up: :increment"
+  end
+
+  def test_rejects_a_block_proc
+    assert_raises(Thaum::KeyMappingError) { sigil.key_mapping up: proc { |event| event } }
+  end
+
+  def test_event_mapping_rejects_a_lambda
+    err = assert_raises(Thaum::KeyMappingError) { sigil.event_mapping Data => ->(event) { event } }
+    assert_includes err.message, "name a method"
   end
 
   def test_rejects_non_hash

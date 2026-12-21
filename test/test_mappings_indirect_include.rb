@@ -62,8 +62,9 @@ class TestMappingsIndirectInclude < Minitest::Test
   class DeepLeaf
     include SigilDeep
 
-    key_mapping "d" => -> { @hit = true }
+    key_mapping "d" => :hit
 
+    def hit = @hit = true
     def hit? = @hit
   end
 
@@ -92,7 +93,9 @@ class TestMappingsIndirectInclude < Minitest::Test
   class Dialog
     include OverlayBase
 
-    key_mapping "y" => -> { conclude(:yes) }
+    key_mapping "y" => :answer_yes
+
+    def answer_yes = conclude(:yes)
 
     def partition = vertical { region(height: 1) { DeepLeaf.new } }
   end

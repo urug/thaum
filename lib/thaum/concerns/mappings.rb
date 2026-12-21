@@ -88,15 +88,10 @@ module Thaum
       end
 
       def thaum_check_action!(action)
-        case action
-        when Symbol then nil
-        when Proc
-          return if action.arity.between?(-2, 1)
+        return if action.is_a?(Symbol)
 
-          raise KeyMappingError, "mapped proc must accept 0 or 1 arguments (arity #{action.arity})"
-        else
-          raise KeyMappingError, "action must be a Symbol or Proc, got #{action.inspect}"
-        end
+        raise KeyMappingError, "an action must be a Symbol naming an instance method, got #{action.inspect}; " \
+                               "name a method: up: :increment, then def increment = …"
       end
     end
   end

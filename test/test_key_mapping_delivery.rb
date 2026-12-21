@@ -30,15 +30,10 @@ class TestKeyMappingDelivery < Minitest::Test
     key_mapping(
       up: :c_up,
       down: :down_with_event,
-      left: ->(_event) { @calls << :left_lambda },
-      right: -> { @calls << [:right_lambda, @tag] },
       "x" => :fall_through,
-      "z" => :boom,
-      "w" => -> { raise "lambda boom" }
+      "z" => :boom
     )
-    event_mapping PingEvent => :ping, Data => ->(e) { @calls << [:base, e.class] }
-
-    attr_writer :tag
+    event_mapping PingEvent => :ping, Data => :base
 
     private
 
@@ -47,6 +42,7 @@ class TestKeyMappingDelivery < Minitest::Test
     def fall_through(event) = on_key(event)
     def boom = raise("method boom")
     def ping = @calls << :ping
+    def base(event) = @calls << [:base, event.class]
   end
 
   def key(key, **mods) = Thaum::KeyEvent.new(key:, **mods)
@@ -71,21 +67,6 @@ class TestKeyMappingDelivery < Minitest::Test
     s.thaum_deliver_key(key(:down))
 
     assert_equal [%i[down down]], s.calls
-  end
-
-  def test_lambda_with_event_param
-    s = Child.new
-    s.thaum_deliver_key(key(:left))
-
-    assert_equal [:left_lambda], s.calls
-  end
-
-  def test_lambda_with_zero_params_runs_on_instance
-    s = Child.new
-    s.tag = :mine
-    s.thaum_deliver_key(key(:right))
-
-    assert_equal [%i[right_lambda mine]], s.calls
   end
 
   def test_a_handler_calling_on_key_falls_through
@@ -139,15 +120,17 @@ class TestKeyMappingDelivery < Minitest::Test
     s = Child.new
     _out, err = capture_io do
       Thaum.safe_invoke("Child#key") { s.thaum_deliver_key(key("z")) }
-      Thaum.safe_invoke("Child#key") { s.thaum_deliver_key(key("w")) }
     end
 
     assert_includes err, "method boom"
-    assert_includes err, "lambda boom"
   end
 
   def test_module_key_matches_via_is_a
-    klass = Class.new(Parent) { event_mapping Thaum::Event => -> { @calls << :module_hit } }
+    klass = Class.new(Parent) do
+      event_mapping Thaum::Event => :module_hit
+
+      def module_hit = @calls << :module_hit
+    end
     s = klass.new
     s.thaum_deliver_event(OtherEvent.new(n: 1))
 

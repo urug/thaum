@@ -89,7 +89,11 @@ class TestKeyMappingDispatch < Minitest::Test
   end
 
   class FallThroughApp < BaseApp
-    key_mapping "r" => -> { @log << :app_r }
+    key_mapping "r" => :app_r
+
+    private
+
+    def app_r = @log << :app_r
   end
 
   class MappedOctagram
@@ -135,15 +139,18 @@ class TestKeyMappingDispatch < Minitest::Test
 
   # Opens PassOnOverlay on "s"; maps "p" itself.
   class OpenerField < MappedField
-    key_mapping "s" => -> { summon(PassOnOverlay.new(Field.new(:in_overlay))) }, "p" => :passed_on
+    key_mapping "s" => :open_overlay, "p" => :passed_on
 
     private
 
+    def open_overlay = summon(PassOnOverlay.new(Field.new(:in_overlay)))
     def passed_on = @log << :opener_mapped
   end
 
   class ConfirmOverlay < PlainOverlay
-    key_mapping "y" => -> { conclude(:yes) }
+    key_mapping "y" => :answer_yes
+
+    def answer_yes = conclude(:yes)
   end
 
   def harness(app, &) = Thaum::Test::Harness.run(app, cols: 20, rows: 4, &)
