@@ -85,6 +85,8 @@ module Thaum
   module Codex
     include Octagram
 
+    # Octagram's `included` ran for this module, not for its includers, so
+    # this one extends them with Mappings too.
     def self.included(base)
       if base.include?(Thaum::App)
         raise CodexInAppError, "#{base} includes Thaum::App and cannot also be a Codex; " \
@@ -92,6 +94,7 @@ module Thaum
       end
 
       base.extend(CodexInternals::ClassMethods)
+      base.extend(Concerns::Mappings) if base.is_a?(Class)
     end
 
     # --- Queries ---
@@ -134,8 +137,8 @@ module Thaum
     end
 
     # Codex request events from a page or the chrome are handled here, ahead
-    # of on_event, so an on_event override cannot break navigation. Every
-    # other event goes on to on_event.
+    # of event_mapping and on_event, so neither can break navigation. Every
+    # other event goes on to event_mapping, then on_event.
     def thaum_dispatch_from_child(event)
       return super unless codex_request?(event)
 

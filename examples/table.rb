@@ -50,6 +50,15 @@ class FileTable
 
   PAGE_STEP = 10
 
+  # Unmapped keys (esc, tab) fall through to the default on_key and bubble up.
+  key_mapping up:        :cursor_up,
+              down:      :cursor_down,
+              home:      :cursor_first,
+              end:       :cursor_last,
+              page_up:   :cursor_page_up,
+              page_down: :cursor_page_down,
+              enter:     :emit_selected
+
   attr_reader :rows, :cursor, :offset
 
   def initialize(headers:, rows:)
@@ -61,19 +70,6 @@ class FileTable
 
   SelectedEvent = Thaum::Event.define(:index, :row)
 
-  def on_key(event)
-    case event.key
-    when :up        then @cursor = [@cursor - 1, 0].max
-    when :down      then @cursor = [@cursor + 1, rows.length - 1].min if rows.any?
-    when :home      then @cursor = 0
-    when :end       then @cursor = rows.length - 1 if rows.any?
-    when :page_up   then @cursor = [@cursor - PAGE_STEP, 0].max
-    when :page_down then @cursor = [@cursor + PAGE_STEP, rows.length - 1].min if rows.any?
-    when :enter     then emit_selected
-    else                 emit event
-    end
-  end
-
   def render(canvas:, theme:)
     canvas.fill(bg: theme.bg)
     visible_offset(canvas)
@@ -84,6 +80,18 @@ class FileTable
   end
 
   private
+
+  def cursor_up = @cursor = [@cursor - 1, 0].max
+  def cursor_down = move_to(@cursor + 1)
+  def cursor_first = @cursor = 0
+  def cursor_last = move_to(rows.length - 1)
+  def cursor_page_up = @cursor = [@cursor - PAGE_STEP, 0].max
+  def cursor_page_down = move_to(@cursor + PAGE_STEP)
+
+  # Clamped to the last row; nothing to move to in an empty table.
+  def move_to(index)
+    @cursor = [index, rows.length - 1].min if rows.any?
+  end
 
   def emit_selected
     return if rows.empty?
@@ -148,6 +156,10 @@ end
 class TableApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
+  event_mapping FileTable::SelectedEvent => :picked
+
   attr_reader :result
 
   def initialize
@@ -161,22 +173,18 @@ class TableApp
     focus(@table)
   end
 
-  def on_key(event)
-    quit if event.key == :escape
-  end
-
-  def on_event(event)
-    return unless event.is_a?(FileTable::SelectedEvent)
-
-    @result = event.row
-    quit
-  end
-
   def partition
     vertical do
       region(height: :fill) { @table }
       region(height: 1)     { @hint }
     end
+  end
+
+  private
+
+  def picked(event)
+    @result = event.row
+    quit
   end
 end
 

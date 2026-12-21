@@ -17,6 +17,10 @@ FRUITS = %w[
 class SelectApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
+  event_mapping Thaum::Select::SelectedEvent => :picked
+
   attr_reader :result
 
   def initialize
@@ -29,22 +33,18 @@ class SelectApp
     focus(@select)
   end
 
-  def on_key(event)
-    quit if event.key == :escape
-  end
-
-  def on_event(event)
-    return unless event.is_a?(Thaum::Select::SelectedEvent)
-
-    @result = event.item
-    quit
-  end
-
   def partition
     vertical do
       region(height: :fill) { @select }
       region(height: 1)     { @hint }
     end
+  end
+
+  private
+
+  def picked(event)
+    @result = event.item
+    quit
   end
 end
 

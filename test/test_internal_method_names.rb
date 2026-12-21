@@ -19,6 +19,7 @@ class TestInternalMethodNames < Minitest::Test
       quit quit? repartition request_render theme
     ],
     Thaum::Concerns::Scheduling => %i[after every scheduler],
+    Thaum::Concerns::Delivery => %i[ignore_event],
     Thaum::Concerns::Summoner => %i[summon],
     Thaum::Concerns::TabNavigation => [],
     Thaum::Concerns::OverlayStack => %i[summon],

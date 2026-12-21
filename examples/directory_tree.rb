@@ -247,6 +247,19 @@ class DirectoryTreeApp
   # a late answer, after a timeout or a newer read, is told apart.
   Request = Data.define(:path, :reload)
 
+  # Exact matching: Ctrl-Q or Alt-R is not "q" or "r".
+  key_mapping [:escape, "q"] => :quit,
+              "."            => :toggle_hidden,
+              "r"            => :reload
+
+  # Action results arrive here, on the main loop, where the tree may change.
+  event_mapping DirectoryLister::Listed => :listed,
+                DirectoryLister::Failed => :failed,
+                # TreeView's SelectedEvent and ToggledEvent: nothing to do;
+                # acknowledging them silences the unhandled-event warning.
+                Thaum::TreeView::SelectedEvent => :ignore_event,
+                Thaum::TreeView::ToggledEvent  => :ignore_event
+
   attr_reader :tree
 
   # A UTF-8 locale, outside the Linux console (whose font has no emoji).
@@ -280,25 +293,6 @@ class DirectoryTreeApp
   # TreeView has no event for a cursor that moved, so the status line catches
   # up on each tick.
   def on_tick(_event) = show_selection
-
-  def on_key(event)
-    return if event.ctrl? || event.alt?
-
-    case event.key
-    when :escape, "q" then quit
-    when "."          then toggle_hidden
-    when "r"          then reload
-    end
-  end
-
-  # Action results arrive here, on the main loop, where the tree may change.
-  def on_event(event)
-    case event
-    when DirectoryLister::Listed then listed(event.node, event.request, event.listing)
-    when DirectoryLister::Failed then failed(event.node, event.request, event.message)
-    end
-    # TreeView's SelectedEvent and ToggledEvent need nothing here.
-  end
 
   def partition
     vertical do
@@ -336,7 +330,10 @@ class DirectoryTreeApp
     true
   end
 
-  def listed(node, req, listing)
+  def listed(event)
+    node = event.node
+    req = event.request
+    listing = event.listing
     return unless current?(node, req)
     return vanished(node) if listing.error&.kind == :gone
 
@@ -348,11 +345,13 @@ class DirectoryTreeApp
     show_selection
   end
 
-  def failed(node, req, message)
+  def failed(event)
+    node = event.node
+    req = event.request
     return unless current?(node, req)
 
     @tree.load_failed(node) unless req.reload
-    say(message)
+    say(event.message)
   end
 
   def give_up(node, req)

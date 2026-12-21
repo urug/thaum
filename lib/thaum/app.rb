@@ -21,6 +21,7 @@ module Thaum
     include Concerns::OverlayStack
     include Concerns::TabNavigation
     include Concerns::Scheduling
+    include Concerns::Delivery
 
     def self.included(base)
       if defined?(Thaum::Codex) && base.include?(Thaum::Codex)
@@ -29,6 +30,7 @@ module Thaum
       end
 
       base.extend(AppInternals::ClassMethods)
+      base.extend(Concerns::Mappings) if base.is_a?(Class)
     end
 
     # Readers spelled out rather than attr_reader'd, so the methods carry
@@ -126,8 +128,8 @@ module Thaum
 
     # A child here is either the focused Sigil (when it emits) or the
     # outermost Octagram (which propagates from its own children). Tab
-    # cycling is intercepted before App#on_key so handlers see :tab with
-    # focus already updated.
+    # cycling is intercepted before the App's key_mapping and on_key so
+    # handlers see :tab with focus already updated.
     def thaum_dispatch_from_child(event)
       # Tab cycles at the root holding the keyboard: a Tab an overlay
       # passes on with emit has already moved focus there.

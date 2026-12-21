@@ -25,18 +25,25 @@ module Thaum
   module Overlay
     include Octagram
 
+    # Octagram's `included` ran for this module, not for its includers, so
+    # this one extends them with Mappings.
+    def self.included(base)
+      base.extend(Concerns::Mappings) if base.is_a?(Class)
+    end
+
     # An overlay is the root of its own tree.
     def thaum_root = self
 
     # Raw input its Sigils leave unhandled ends here: it never reaches the
     # opener or the App, so the App's shortcuts do not fire under a
     # dialog. Override to handle it; call emit to pass it on deliberately.
-    # A key passed on goes to the opener's own on_key first, then up its
-    # chain: emitting Enter from a dialog a Button opened presses that
+    # A key passed on goes to the opener first (its key_mapping, then its
+    # on_key), then up its chain: emitting Enter from a dialog a Button opened presses that
     # Button again, so pass on only the keys the opener should see.
     # Other events still bubble on (Octagram#on_event).
     #
-    # A plain Escape that gets this far dismisses the overlay. An on_key
+    # A plain Escape that gets this far dismisses the overlay; a
+    # key_mapping that does not bind Escape leaves that alone. An on_key
     # override keeps that by calling super for the keys it does not handle,
     # and keeps the overlay open on Escape by handling Escape itself.
     def on_key(event)
@@ -46,9 +53,10 @@ module Thaum
     def on_mouse(event); end
     def on_paste(event); end
 
-    # Framework-internal: Tab cycles focus here, before on_key, while this
-    # overlay holds the keyboard, as it does at the App. A Tab passed on by
-    # an overlay this one summoned has already moved focus there.
+    # Framework-internal: Tab cycles focus here, before key_mapping and
+    # on_key, while this overlay holds the keyboard, as it does at the App.
+    # A Tab passed on by an overlay this one summoned has already moved
+    # focus there.
     def thaum_dispatch_from_child(event)
       app = thaum_app
       if app && event.is_a?(KeyEvent) && event.key == :tab && app.thaum_keyboard_root.equal?(self)

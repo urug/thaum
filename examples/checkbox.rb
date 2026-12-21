@@ -40,6 +40,12 @@ end
 class CheckboxApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
+  # The Status sigil reads each Checkbox at render time: nothing to do;
+  # acknowledging the event silences the unhandled-event warning.
+  event_mapping Thaum::Checkbox::ChangedEvent => :ignore_event
+
   def initialize
     @ssl      = Thaum::Checkbox.new(label: "Enable SSL", checked: true)
     @notify   = Thaum::Checkbox.new(label: "Email me updates")
@@ -52,19 +58,6 @@ class CheckboxApp
   end
 
   def theme = Thaum::Themes::CATPPUCCIN_MOCHA
-
-  def on_key(event)
-    quit if event.key == :escape
-  end
-
-  # Checkbox::ChangedEvent bubbles up on every toggle. The Status sigil reads
-  # each Checkbox's state at render time, so we don't need to do anything
-  # — but acknowledging the event keeps stderr clean.
-  def on_event(event)
-    return if event.is_a?(Thaum::Checkbox::ChangedEvent)
-
-    super
-  end
 
   def partition
     vertical do

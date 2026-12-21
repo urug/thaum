@@ -63,6 +63,12 @@ end
 class TabsApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
+  # The Page sigil reads @tabs.current at render time: nothing to do;
+  # acknowledging the event silences the unhandled-event warning.
+  event_mapping Thaum::Tabs::ActivatedEvent => :ignore_event
+
   def initialize
     @tabs = Thaum::Tabs.new(labels: PAGES.keys)
     @page = Page.new(@tabs)
@@ -73,20 +79,6 @@ class TabsApp
 
   def on_mount
     focus(@tabs)
-  end
-
-  def on_key(event)
-    quit if event.key == :escape
-  end
-
-  # Tabs::ActivatedEvent bubbles up every time the active tab changes. The
-  # Page sigil reads @tabs.current on each render, so we don't need to
-  # do anything with it — but acknowledging it silences the framework's
-  # default "unhandled event" warning to stderr.
-  def on_event(event)
-    return if event.is_a?(Thaum::Tabs::ActivatedEvent)
-
-    super
   end
 
   def partition

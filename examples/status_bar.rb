@@ -28,16 +28,14 @@ end
 class StatusBarApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
   def initialize
     @body = Body.new
     @bar  = Thaum::StatusBar.new(segments: segments)
   end
 
   def theme = Thaum::Themes::CATPPUCCIN_MOCHA
-
-  def on_key(event)
-    quit if event.key == :escape
-  end
 
   def on_tick(_event)
     new_segments = segments

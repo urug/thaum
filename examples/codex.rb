@@ -26,6 +26,8 @@ class OrderPage
   include Thaum::Sigil
   include Thaum::Codex::Navigation
 
+  key_mapping "c" => :choose_customer
+
   attr_reader :customer
 
   def customer=(name)
@@ -33,17 +35,15 @@ class OrderPage
     request_render
   end
 
-  def on_key(event)
-    return emit(event) unless event.key == "c"
-
-    turn_to(page: :customers)
-  end
-
   def render(canvas:, theme:)
     canvas.text(content: "Order", y: 0, fg: theme.accent)
     canvas.text(content: "Customer: #{@customer || '(none)'}", y: 2, fg: theme.fg)
     canvas.text(content: "press c to choose a customer", y: 4, fg: theme.dim)
   end
+
+  private
+
+  def choose_customer = turn_to(page: :customers)
 end
 
 # A reusable picker: it reports the pick and goes back to wherever the user
@@ -52,15 +52,17 @@ class CustomerPicker
   include Thaum::Octagram
   include Thaum::Codex::Navigation
 
+  event_mapping Thaum::Select::SelectedEvent => :picked
+
   attr_reader :list
 
   def initialize = @list = Thaum::Select.new(items: CUSTOMERS)
 
   def partition = vertical { region(height: :fill) { @list } }
 
-  def on_event(event)
-    return emit(event) unless event.is_a?(Thaum::Select::SelectedEvent)
+  private
 
+  def picked(event)
     emit(CustomerPicked.new(name: event.item))
     back
   end
@@ -68,6 +70,9 @@ end
 
 class Shop
   include Thaum::Codex
+
+  # Events from the pages arrive here, the picker's pick among them.
+  event_mapping CustomerPicked => :customer_picked
 
   page(:order) { @order }
   pages customers: CustomerPicker
@@ -94,16 +99,21 @@ class Shop
     @status.content = " from #{from} · history #{history.join(' > ')}"
   end
 
-  # Events from the pages arrive here, the picker's pick among them.
-  def on_event(event)
-    return emit(event) unless event.is_a?(CustomerPicked)
+  private
 
-    @order.customer = event.name
-  end
+  def customer_picked(event) = @order.customer = event.name
 end
 
 class CodexApp
   include Thaum::App
+
+  key_mapping "h"     => :show_help,
+              "o"     => :show_order,
+              escape: :go_back
+
+  # The Shop's on_turned already updated the chrome: nothing to do;
+  # acknowledging it silences the unhandled-event warning.
+  event_mapping Thaum::Codex::TurnedEvent => :ignore_event
 
   attr_reader :shop
 
@@ -111,20 +121,11 @@ class CodexApp
 
   def partition = vertical { region(height: :fill) { @shop } }
 
-  def on_key(event)
-    case event.key
-    when "h"     then @shop.turn_to(page: :help)
-    when "o"     then @shop.turn_to(page: :order)
-    when :escape then @shop.back || quit
-    end
-  end
+  private
 
-  def on_event(event)
-    case event
-    when Thaum::Codex::TurnedEvent then nil # the Shop's on_turned already updated the chrome
-    else super
-    end
-  end
+  def show_help = @shop.turn_to(page: :help)
+  def show_order = @shop.turn_to(page: :order)
+  def go_back = @shop.back || quit
 end
 
 CodexApp.run if __FILE__ == $PROGRAM_NAME

@@ -90,6 +90,13 @@ class Picker
   SelectedEvent  = Thaum::Event.define(:value)
   CancelledEvent = Thaum::Event.define
 
+  # Everything else (typing, modified arrows) goes on up to the App.
+  key_mapping up:     :cursor_up,
+              down:   :cursor_down,
+              escape: :cancel
+
+  event_mapping Thaum::TextInput::SubmittedEvent => :submitted
+
   attr_reader :input, :list
 
   def initialize(items:)
@@ -112,23 +119,19 @@ class Picker
     canvas.border(fg: theme.border, style: :rounded)
   end
 
-  def on_key(event)
-    case event.key
-    when :up     then @list.cursor_up
-    when :down   then @list.cursor_down
-    when :escape then emit CancelledEvent.new
-    else              emit event
-    end
-  end
+  private
 
-  def on_event(event)
-    case event
-    when Thaum::TextInput::SubmittedEvent
-      value = @list.current
-      emit(value ? SelectedEvent.new(value: value) : event)
-    else
-      emit event
-    end
+  def cursor_up = @list.cursor_up
+  def cursor_down = @list.cursor_down
+  def cancel = emit(CancelledEvent.new)
+
+  # With nothing to pick, behave as if Submitted were unmapped: on_event
+  # passes it on up as it came.
+  def submitted(event)
+    value = @list.current
+    return on_event(event) unless value
+
+    emit SelectedEvent.new(value: value)
   end
 end
 
@@ -172,6 +175,12 @@ end
 class OctagramPickerApp
   include Thaum::App
 
+  event_mapping Picker::SelectedEvent  => :picked,
+                Picker::CancelledEvent => :quit,
+                # Enter with no match: nothing to do; acknowledging it
+                # silences the unhandled-event warning.
+                Thaum::TextInput::SubmittedEvent => :ignore_event
+
   attr_reader :result
 
   def initialize
@@ -188,16 +197,6 @@ class OctagramPickerApp
     focus(@picker.input)
   end
 
-  def on_event(event)
-    case event
-    when Picker::SelectedEvent
-      @result = event.value
-      quit
-    when Picker::CancelledEvent
-      quit
-    end
-  end
-
   def partition
     vertical do
       region(height: :fill) do
@@ -209,8 +208,17 @@ class OctagramPickerApp
       region(height: 1) { @hint }
     end
   end
+
+  private
+
+  def picked(event)
+    @result = event.value
+    quit
+  end
 end
 
-app = OctagramPickerApp.new
-Thaum.run(app)
-puts app.result if app.result
+if __FILE__ == $PROGRAM_NAME
+  app = OctagramPickerApp.new
+  Thaum.run(app)
+  puts app.result if app.result
+end

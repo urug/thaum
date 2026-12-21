@@ -13,4 +13,11 @@ module Thaum
   class PageDeclarationError < Error; end
   # Thaum::Codex and Thaum::App were included into the same class.
   class CodexInAppError < Error; end
+  # A key_mapping / event_mapping declaration is invalid.
+  class KeyMappingError < Error; end
+  # A key_mapping / event_mapping names a method the node lacks, or can't
+  # call with no arguments or with the event.
+  # Thaum.safe_invoke lets it through: it is only raised where it must stop
+  # the app (startup, or under the test Harness).
+  class MissingMappedMethodError < KeyMappingError; end
 end

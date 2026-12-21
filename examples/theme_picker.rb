@@ -20,20 +20,15 @@ SLOTS = %i[
 class ThemeList
   include Thaum::Sigil
 
+  key_mapping up:   :move_up,
+              down: :move_down
+
   def initialize
     @themes = Thaum::Themes.names
     @cursor = 0
   end
 
   def current = @themes.fetch(@cursor)
-
-  def on_key(event)
-    case event.key
-    when :up then move(-1)
-    when :down then move(1)
-    else emit(event)
-    end
-  end
 
   def render(canvas:, theme:)
     canvas.fill(bg: theme.bar_bg)
@@ -47,6 +42,9 @@ class ThemeList
       row.text(content: " #{item}", fg: fg, bg: bg)
     end
   end
+
+  def move_up = move(-1)
+  def move_down = move(1)
 
   def move(offset)
     @cursor = (@cursor + offset) % @themes.size
@@ -73,16 +71,14 @@ end
 class ThemePickerApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
   def initialize
     @list    = ThemeList.new
     @preview = PreviewSigil.new
   end
 
   def theme = Thaum::Themes[@list.current]
-
-  def on_key(event)
-    quit if event.key == :escape
-  end
 
   def partition
     horizontal do

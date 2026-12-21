@@ -21,6 +21,7 @@ require_relative "thaum/events"
 require_relative "thaum/input/keys"
 require_relative "thaum/input/ground_keys"
 require_relative "thaum/input/paste_buffer"
+require_relative "thaum/chord"
 require_relative "thaum/input/parser"
 require_relative "thaum/input/reader"
 require_relative "thaum/rendering/renderer"
@@ -33,9 +34,11 @@ require_relative "thaum/log/file_sink"
 require_relative "thaum/log/logger"
 require_relative "thaum/timer"
 require_relative "thaum/scheduler"
+require_relative "thaum/concerns/delivery"
 require_relative "thaum/concerns/scheduling"
 require_relative "thaum/concerns/summoner"
 require_relative "thaum/lifecycle"
+require_relative "thaum/concerns/mappings"
 require_relative "thaum/sigil"
 require_relative "thaum/concerns/tree_index"
 require_relative "thaum/concerns/repartition_guard"
@@ -110,11 +113,23 @@ module Thaum
     warn "[Thaum] #{message}"
   end
 
+  # Whether a node mounted mid-session whose key_mapping / event_mapping names a
+  # missing method raises (true, as under Thaum::Test::Harness) or is logged
+  # (false, in a running app). Startup always raises.
+  def self.strict_mappings? = @strict_mappings || false
+
+  # Framework-internal: the test Harness turns this on for its lifetime and restores it on close.
+  def self.thaum_strict_mappings=(value)
+    @strict_mappings = value
+  end
+
   # Invoke a handler, rescuing any exception so a bug in user code can't
   # leave the terminal in raw mode + alt screen. Routes class, message, and
   # backtrace through warn_internal (log file when active, else stderr).
   def self.safe_invoke(label)
     yield
+  rescue MissingMappedMethodError
+    raise
   rescue StandardError => e
     warn_internal("unhandled exception in #{label}: #{Log.format_exception(e)}", level: :error)
     nil

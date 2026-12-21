@@ -25,6 +25,7 @@ Features:
 - Truecolor with automatic degradation to 256 / 16 / no-color based on `$COLORTERM` and `$TERM`
 - Themes (8 built-in palettes — Solarized, Gruvbox, Catppuccin, …)
 - Event dispatch: keys (including non-ASCII UTF-8 input), bracketed paste, mouse (press/release/drag/move/scroll), ticks, resize, suspend/resume
+- Key and event mappings: `key_mapping` and `event_mapping` bind keys (chords such as `"ctrl+s"` included, matched exactly) and event classes to methods. The keys are checked when the class loads, and the methods when the app starts.
 - Hover support: an `on_mouse_leave` hook on every Sigil, called when the pointer moves onto another Sigil or empty space
 - Pointer capture: the Sigil that gets a mouse press keeps that press's drag and release events wherever the pointer goes, with coordinates relative to its own rect (`mouse_captured?` says whether it holds one)
 - Timers — `after(secs) { … }` / `every(secs) { … }` on any App, Sigil, or Octagram, cancelable and deterministic under test. A node's timers are cancelled when it unmounts, so schedule recurring ones in `on_mount`
@@ -58,14 +59,12 @@ of defining a named class. The block is an ordinary class body:
 require "thaum"
 
 Thaum.app do
+  key_mapping escape: :quit
+
   def partition
     vertical do
       region(height: :fill) { Thaum::Text.new(content: "Hello World!", align: :center) }
     end
-  end
-
-  def on_key(event)
-    quit if event.key == :escape
   end
 end
 ```
@@ -79,9 +78,7 @@ require "thaum"
 class HelloWorldApp
   include Thaum::App
 
-  def on_key(event)
-    quit if event.key == :escape
-  end
+  key_mapping escape: :quit
 
   def initialize
     @greeting = Thaum::Text.new(content: "Hello World!", align: :center)
@@ -134,6 +131,205 @@ bundle exec ruby examples/directory_tree.rb  # filesystem tree: icons, dotfiles,
 Per-sigil demos: `text.rb`, `text_input.rb`, `text_area.rb`, `select.rb`, `radio_group.rb`, `multi_select.rb`, `checkbox.rb`, `tabs.rb`, `spinner.rb`, `progress_bar.rb`, `scroll_view.rb`, `table.rb`, `status_bar.rb`, `log_view.rb`, `rule.rb` (`Button` is covered by `button_mouse.rb`).
 
 The `Thaum.log` dev log console (`examples/log_reader.rb` + `examples/log_generator.rb`) is documented in [docs/logging.md](docs/logging.md).
+
+## Key and event mappings
+
+Say which keys a Sigil, Octagram or App handles by declaring them, instead of
+writing a `case event.key` in `on_key`:
+
+<!-- readme-test: mappings -->
+```ruby
+class CounterSigil
+  include Thaum::Sigil
+
+  key_mapping up:   :increment,
+              down: :decrement
+
+  def initialize
+    @count = 0
+  end
+
+  def increment = @count += 1
+  def decrement = @count -= 1
+
+  def render(canvas:, theme:)
+    canvas.fill(bg: theme.bg)
+    canvas.text(content: "Count: #{@count}", fg: theme.fg, align: :center)
+  end
+end
+
+class CounterApp
+  include Thaum::App
+
+  key_mapping escape: :quit
+
+  def initialize
+    @counter = CounterSigil.new
+  end
+
+  def partition
+    vertical { region(height: :fill) { @counter } }
+  end
+end
+```
+
+Run it with `CounterApp.run`. Up and Down change the count while the Sigil is
+focused; Escape isn't mapped there, so it bubbles to the App, which quits.
+
+### Spelling a key
+
+- A **Symbol** is a named key: `up:`, `escape:`, `page_down:`, `f1:`. A named
+  key is always a Symbol, so `"up" =>` raises.
+- A **one-character String** is a literal key: `"q"`, `"/"`, `" "`. A single
+  character has to be a String, so `q:` raises.
+- A **longer String** is a chord: `"ctrl+s"`, `"alt+enter"`, `"shift+tab"`,
+  `"alt++"` (Alt and the plus key). A chord has to be a String too: Ruby's
+  hash shorthand turns `"ctrl+s": :save` into a Symbol, which raises.
+
+Modifiers match exactly. `up:` fires on a bare Up and not on Ctrl-Up, so a
+Sigil that maps `up:` and `"ctrl+up"` can give each its own mapped method.
+
+Several keys can share a mapped method by using an Array as the key:
+
+```ruby
+key_mapping ["ctrl+s", "alt+enter"] => :submit
+```
+
+A chord the terminal can never deliver raises `Thaum::KeyMappingError` when the
+class is loaded, with the reason, so a mapping that could never fire doesn't
+sit there silently. `ctrl+c` and `ctrl+z` are intercepted by Thaum (`ctrl+z` only where there is job control; see above). `ctrl+i`,
+`ctrl+m`, `ctrl+h`, `ctrl+j` and `ctrl+[` arrive as Tab, Enter, Backspace, Enter
+and Escape. `shift+` a printable key arrives as the shifted character, so map
+`"Q"`, not `"shift+q"`. With a printable key, Ctrl combines only with letters, space and `\ ] ^ _`,
+and Ctrl or Shift on Enter, Backspace and Escape never arrive. A control
+character such as `"\t"` or `"\e"` never arrives as itself either; the error
+names the spelling that does (`tab:`, `escape:`, `"ctrl+a"`, and `"alt+tab"`
+for `"alt+\t"`), or says that even that can never arrive. A `nil` or empty key
+raises, and so does a chord with modifiers but no key (`"ctrl+"`). Mapping the
+same chord twice in one class raises too; a subclass may map a chord its parent
+mapped, and its mapped method wins.
+
+### Mapped methods
+
+A mapping names its mapped method with a Symbol: an instance method, public or
+private. The method gets the event if it takes any positional parameter, and
+nothing otherwise; optional keywords are fine either way. A method that can be
+called neither way (`def act(a, b)`, `def act(event:)`) raises
+`Thaum::MissingMappedMethodError` when the app starts (see "A missing method"
+below). Anything but a Symbol in its place, a lambda included, raises
+`Thaum::KeyMappingError` when the class loads.
+
+```ruby
+key_mapping up:   :move_up,
+            "d" => :delete_item
+
+def move_up = @cursor -= 1                          # no arguments
+def delete_item(_event) = @items.delete_at(@cursor) # or the event
+```
+
+### Events
+
+`event_mapping` is the same for events. The keys are event Classes or Modules,
+matched with `is_a?` in declaration order, with a class's own entries before its
+parent's. The first match wins, so put the specific class above a general one.
+That includes the parent's entries: a subclass's general entry
+(`Thaum::Event => :anything`) shadows a parent's specific one.
+
+```ruby
+event_mapping Thaum::TextInput::SubmittedEvent => :submit,
+              Thaum::Button::PressedEvent      => :pressed
+
+def submit(event) = save(event.value)
+```
+
+Keys, mouse input, pastes, ticks and resizes never reach `event_mapping`, so
+mapping `KeyEvent`, `MouseEvent`, `PasteEvent`, `TickEvent` or `ResizeEvent`
+raises with the hook to use instead (`key_mapping`, `on_mouse`, `on_paste`,
+`on_tick`, `on_resize`). A Codex handles its navigation requests (`TurnTo`,
+`TurnNext`, `Back`, ...) before its `event_mapping` sees them.
+
+The App's default `on_event` logs a warning for an event nothing handles, except
+`TextInput::ChangedEvent`. To acknowledge one on purpose, map it to
+`ignore_event`, a method every Sigil, Octagram and App has that does nothing:
+`Thaum::Tabs::ActivatedEvent => :ignore_event`.
+
+### What isn't mapped, and falling through
+
+Input with no mapping goes to `on_key` or `on_event`, as it always did. A
+Sigil's and an Octagram's defaults pass it up to the parent, so unmapped keys and
+events bubble. An Overlay's default `on_key` still dismisses it on a plain
+Escape and swallows every other key.
+
+A mapped method that wants the unmapped behavior after all takes the event and
+calls `on_key(event)` or `on_event(event)` itself: "do what I'd do if this
+weren't mapped". `emit(event)` is different: it sends the event straight to the
+parent, skipping this class's `on_key`, and it is also how a Sigil originates a
+new event.
+
+```ruby
+class TodoList
+  include Thaum::Sigil
+
+  key_mapping up:    :move_up,
+              down:  :move_down,
+              enter: :open
+
+  # At the top of the list there is nowhere to go: behave as if Up were
+  # unmapped, so on_key bubbles it.
+  def move_up(event) = @cursor.zero? ? on_key(event) : @cursor -= 1
+
+  # At the bottom, hand Down straight to the parent.
+  def move_down(event) = @cursor == @items.size - 1 ? emit(event) : @cursor += 1
+
+  # OpenedEvent is your own event. Tell the parent what happened.
+  def open = emit(OpenedEvent.new(item: @items[@cursor]))
+end
+```
+
+### Where you declare it is its scope
+
+A mapping applies where its class sits in the tree. On a Sigil it fires when the
+Sigil is focused. On an Octagram it fires when a child passes the key up. On the
+App it fires from anywhere, unless something closer claims the key first, and
+not while an Overlay holds the keyboard, unless the overlay passes the key on.
+At the App, Tab cycles focus first, then the App's mapping sees `:tab`. A Sigil
+or Octagram that maps `:tab` takes the key and focus doesn't move, so don't,
+unless that's what you want.
+
+### Mapping or `on_key`
+
+If you can list the keys, map them. If you can only describe them (any
+printable character, any modifier, bindings that differ per instance), write an
+`on_key`. They coexist: the mapping goes first, and `on_key` gets whatever it
+doesn't take.
+
+### A missing method
+
+A mapped method has to be one the class defines, and one delivery can call:
+with no arguments or with just the event. A missing method, or one that needs
+more (`def act(a, b)`, `def act(event:)`), raises
+`Thaum::MissingMappedMethodError` when the App starts and under the test
+Harness. A node (Sigil, Octagram, overlay) first mounted mid-session in a
+running app logs a warning instead, so one typo can't take the app down. An
+event entry a subclass shadows is never called for it, so it isn't checked
+there.
+
+### Including Thaum through your own module
+
+`key_mapping` and `event_mapping` come from `include Thaum::Sigil` (or
+Octagram, App, Overlay, Codex) in the class itself, the way `rerenders_on` and
+`SomeApp.run` do. Ruby runs a module's `included` hook only for the class or
+module that includes it directly, so a class that includes Thaum through a
+module of your own doesn't get them. It still runs, with plain `on_key` and
+`on_event`. To pass the declarations on, forward them from your module:
+
+```ruby
+module MyWidget
+  include Thaum::Sigil
+
+  def self.included(base) = base.extend(Thaum::Concerns::Mappings)
+end
+```
 
 ## Layout
 
@@ -551,14 +747,13 @@ changes nothing, `new`, `value=` and `clear` emit nothing, as `Checkbox` emits o
 a toggle the user made. Enter still emits `SubmittedEvent`, valid or not.
 The default `App#on_event` ignores `TextInput::ChangedEvent`, because it fires
 on every keystroke, so an App only hears about edits when it asks. Other
-unhandled events, `Checkbox::ChangedEvent` included, still warn:
+unhandled events, `Checkbox::ChangedEvent` included, still warn. To hear about
+edits, map the event, as `examples/text_input.rb` does:
 
 ```ruby
-def on_event(event)
-  case event
-  when Thaum::TextInput::ChangedEvent then @status.content = @pin.error.to_s
-  end
-end
+event_mapping Thaum::TextInput::ChangedEvent => :show_pin_status
+
+def show_pin_status = @status.content = @pin.error.to_s
 ```
 
 ## Copying to the clipboard
@@ -569,12 +764,12 @@ terminal's output stream, it works over SSH too. It returns `false`, and sends
 nothing, when the app isn't running yet. Otherwise it returns `true` once the
 sequence is written. OSC 52 has no reply, so `true` doesn't mean the copy
 landed. `TextArea` copy and cut only emit `TextArea::CopiedEvent`, so wiring
-them to the clipboard is one line:
+them to the clipboard is one mapping:
 
 ```ruby
-def on_event(event)
-  copy_to_clipboard(event.text) if event.is_a?(Thaum::TextArea::CopiedEvent)
-end
+event_mapping Thaum::TextArea::CopiedEvent => :copy_text
+
+def copy_text(event) = copy_to_clipboard(event.text)
 ```
 
 The terminal decides whether the copy lands, and Thaum can't tell whether it
@@ -665,7 +860,8 @@ navigate from inside one, optionally `include Thaum::Codex::Navigation`, which
 gives it the same verbs, each emitting a request event (`Thaum::Codex::TurnTo`,
 `TurnNext`, `Back`, ...) that the innermost enclosing Codex handles. A page
 reports anything else, such as a pick, with an ordinary event of its own, which
-goes on to the Codex's `on_event` and up to the App:
+goes on to the Codex's `event_mapping`, then its `on_event`, and up to the
+App:
 
 ```ruby
 CustomerPicked = Thaum::Event.define(:name)
@@ -674,12 +870,14 @@ class CustomerPicker
   include Thaum::Octagram
   include Thaum::Codex::Navigation
 
+  event_mapping Thaum::Select::SelectedEvent => :picked
+
   def initialize = @list = Thaum::Select.new(items: CUSTOMERS)
   def partition  = vertical { region(height: :fill) { @list } }
 
-  def on_event(event)
-    return emit(event) unless event.is_a?(Thaum::Select::SelectedEvent)
+  private
 
+  def picked(event)
     emit(CustomerPicked.new(name: event.item))
     back
   end
@@ -688,8 +886,9 @@ end
 
 After every turn the Codex runs `on_turned(from:, to:)`, then emits
 `Thaum::Codex::TurnedEvent(from:, to:)`. Like `Tabs::ActivatedEvent` it is
-emitted whether or not anyone listens, so handle it in your App's `on_event` (as
-`examples/codex.rb` does) or the App warns about an unhandled event.
+emitted whether or not anyone listens, so map it in your App, for instance to
+`:ignore_event` as `examples/codex.rb` does, or the App warns about an
+unhandled event.
 A turn made from `on_update`, such as `turn_to(page: context[:page])`, is
 announced once the context has reached every node, since nothing may emit
 during an update.
@@ -725,6 +924,11 @@ class ConfirmOverlay
     @text = Thaum::Text.new(content: question)
   end
 
+  # Escape isn't mapped, so it falls through to the default on_key, which
+  # dismisses the dialog.
+  key_mapping "y" => :answer_yes,
+              "n" => :answer_no
+
   # It holds nothing focusable, so it says it takes the keyboard.
   def focusable? = true
 
@@ -732,13 +936,10 @@ class ConfirmOverlay
     centered(width: 30, height: 3, press: :dismiss, style: :dim) { @text }
   end
 
-  def on_key(event)
-    case event.key
-    when "y" then conclude(true)
-    when "n" then conclude(false)
-    else super # keeps Escape dismissing
-    end
-  end
+  private
+
+  def answer_yes = conclude(true)
+  def answer_no = conclude(false)
 end
 
 summon(ConfirmOverlay.new("Delete?")) do |on|
@@ -760,13 +961,14 @@ end
   but answers keys itself, like the dialog above, or false for one that
   leaves the keyboard below it, such as an autocomplete list. Tab cycles
   inside the overlay holding the keyboard. Keys its Sigils leave unhandled
-  stop at the overlay's `on_key`, so the App's shortcuts don't fire under a
-  dialog. To pass one on, `emit` it: it goes to the opener's own `on_key`
-  first, then up the opener's chain. Emitting Enter from a dialog a Button
-  opened presses that Button again, so pass on only the keys the opener
-  should see. A plain Escape that reaches the overlay dismisses it. **An
-  `on_key` override must call `super` for the keys it doesn't handle**, or
-  Escape stops dismissing it.
+  stop at the overlay (its `key_mapping`, then its `on_key`), so the App's
+  shortcuts don't fire under a dialog. To pass one on, `emit` it: it goes to
+  the opener's `key_mapping`, then its `on_key`, then up the opener's chain.
+  Emitting Enter from a dialog a Button opened presses that Button again, so
+  pass on only the keys the opener should see. A plain Escape that reaches the
+  overlay dismisses it, so a `key_mapping` that leaves Escape unmapped keeps
+  that for free. **An `on_key` override must call `super` for the keys it
+  doesn't handle**, or Escape stops dismissing it.
 - **Mouse.** Every mouse event goes to the top overlay, and a press on space
   it leaves empty goes to the overlay's `on_mouse`, where it stops.
   `backdrop(height:, press:)` reserves space the same way `region` does but
@@ -840,6 +1042,9 @@ require "thaum/test"
 class CounterApp
   include Thaum::App
 
+  key_mapping "+" => :increment,
+              escape: :quit
+
   attr_reader :count
 
   def initialize
@@ -851,12 +1056,9 @@ class CounterApp
     vertical { region(height: :fill) { @label } }
   end
 
-  def on_key(event)
-    case event.key
-    when "+"     then @label.content = (@count += 1).to_s
-    when :escape then quit
-    end
-  end
+  private
+
+  def increment = @label.content = (@count += 1).to_s
 end
 
 class CounterAppTest < Minitest::Test

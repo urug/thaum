@@ -7,7 +7,7 @@
 # - ↑/↓ moves between the input and the list items
 # - space toggles [ ] / [X]
 # - delete removes the focused item
-# - Tab switches between the input and the Quit button
+# - Tab / Shift-Tab cycle focus through the input, the list and the Quit button
 
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"
@@ -22,6 +22,13 @@ end
 
 class TodoList
   include Thaum::Sigil
+
+  # Keys that aren't mapped fall through to the default on_key, which
+  # bubbles them to the App.
+  key_mapping up:   :move_up,
+              down: :move_down,
+              " " => :toggle,
+              %i[delete backspace] => :delete_item
 
   attr_reader :cursor, :items
 
@@ -38,16 +45,6 @@ class TodoList
     @cursor = 0
   end
 
-  def on_key(event)
-    case event.key
-    when :up                  then move_up_or_bubble(event)
-    when :down                then @cursor = (@cursor + 1).clamp(0, [@items.size - 1, 0].max)
-    when " "                  then toggle
-    when :delete, :backspace  then delete_item
-    else emit(event)
-    end
-  end
-
   def render(canvas:, theme:)
     canvas.fill(bg: theme.bg)
     inner = canvas.border(fg: theme.border, style: :rounded)
@@ -60,13 +57,13 @@ class TodoList
 
   private
 
-  def move_up_or_bubble(event)
-    if @cursor.positive?
-      @cursor -= 1
-    else
-      emit(event) # bubble :up so the App can move focus back to the input
-    end
+  # At the top, behave as if :up were unmapped: on_key bubbles it so the App
+  # can move focus back to the input.
+  def move_up(event)
+    @cursor.positive? ? @cursor -= 1 : on_key(event)
   end
+
+  def move_down = @cursor = (@cursor + 1).clamp(0, [@items.size - 1, 0].max)
 
   def render_item(row, item, focused:, theme:)
     bg   = focused ? theme.selection : theme.bg
@@ -100,15 +97,10 @@ end
 class ActionButton
   include Thaum::Sigil
 
+  key_mapping [:enter, " "] => :press
+
   def initialize(label:)
     @label = label
-  end
-
-  def on_key(event)
-    case event.key
-    when :enter, " " then emit(Thaum::Button::PressedEvent.new(label: @label))
-    else emit(event)
-    end
   end
 
   def render(canvas:, theme:)
@@ -117,6 +109,10 @@ class ActionButton
     canvas.fill(bg: bg)
     canvas.text(content: @label, fg: fg, bg: bg, align: :center)
   end
+
+  private
+
+  def press = emit(Thaum::Button::PressedEvent.new(label: @label))
 end
 
 class Help
@@ -144,6 +140,15 @@ class TodoApp
   CARD_WIDTH  = 52
   CARD_HEIGHT = 18
 
+  # Tab and Shift-Tab need no mapping here: the App cycles focus before its own mappings run.
+  # (A Sigil that mapped :tab would take the key and focus wouldn't move.)
+  key_mapping escape: :quit,
+              down:   :down_pressed,
+              up:     :up_pressed
+
+  event_mapping Thaum::TextInput::SubmittedEvent => :submit,
+                Thaum::Button::PressedEvent      => :press
+
   def initialize
     @input = Thaum::TextInput.new
     @list  = TodoList.new
@@ -156,22 +161,6 @@ class TodoApp
   end
 
   def theme = Thaum::Themes::GRUVBOX_DARK
-
-  def on_event(event)
-    case event
-    when Thaum::TextInput::SubmittedEvent then submit(event.value)
-    when Thaum::Button::PressedEvent      then press(event.label)
-    end
-  end
-
-  def on_key(event)
-    case event.key
-    when :escape        then quit
-    when :tab, :backtab then toggle_tab_focus
-    when :down          then down_pressed
-    when :up            then up_pressed
-    end
-  end
 
   def partition
     horizontal do
@@ -200,10 +189,6 @@ class TodoApp
     end
   end
 
-  def toggle_tab_focus
-    focus(focused_sigil.equal?(@input) ? @quit : @input)
-  end
-
   def down_pressed
     focus(@list) if focused_sigil.equal?(@input) && @list.items.any?
   end
@@ -212,17 +197,17 @@ class TodoApp
     focus(@input) if focused_sigil.equal?(@list)
   end
 
-  def submit(value)
-    value = value.strip
+  def submit(event)
+    value = event.value.strip
     return if value.empty?
 
     @list.add(value)
     @input.clear
   end
 
-  def press(label)
-    quit if label == "Quit"
+  def press(event)
+    quit if event.label == "Quit"
   end
 end
 
-TodoApp.run
+TodoApp.run if __FILE__ == $PROGRAM_NAME

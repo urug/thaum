@@ -41,4 +41,19 @@ class TestScrollbarExample < Minitest::Test
       assert_predicate h.app.log, :follow?
     end
   end
+
+  # Enter on a Table row, a tree branch and a tree leaf: each emits an event
+  # the App acknowledges, so none prints the unhandled-event warning.
+  def test_selecting_and_toggling_print_no_warning
+    _, err = capture_io do
+      run_app do |h|
+        h.app.focus(h.app.table)
+        h.key(:enter)
+        h.app.focus(h.app.tree)
+        h.key(:enter).key(:enter).key(:down).key(:enter)
+      end
+    end
+
+    assert_empty err
+  end
 end

@@ -42,6 +42,9 @@ end
 class ProgressApp
   include Thaum::App
 
+  key_mapping escape: :quit,
+              "r" => :reset_determinate
+
   def initialize
     @determinate   = Thaum::ProgressBar.new(value: 0.0, label: :percent)
     @indeterminate = Thaum::ProgressBar.new(indeterminate: true, label: "working")
@@ -53,13 +56,6 @@ class ProgressApp
 
   def theme = Thaum::Themes::CATPPUCCIN_MOCHA
 
-  def on_key(event)
-    case event.key
-    when :escape then quit
-    when "r" then @determinate.value = 0.0
-    end
-  end
-
   def partition
     vertical do
       region(height: 1) { @det_label }
@@ -70,6 +66,10 @@ class ProgressApp
       region(height: 0) { @driver } # off-screen ticker (height: 0 → no render)
     end
   end
+
+  private
+
+  def reset_determinate = @determinate.value = 0.0
 end
 
 ProgressApp.run

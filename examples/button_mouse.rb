@@ -40,6 +40,10 @@ end
 class ButtonMouseApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
+  event_mapping Thaum::Button::PressedEvent => :record
+
   attr_reader :log
 
   def initialize
@@ -54,16 +58,6 @@ class ButtonMouseApp
 
   def initial_focus = @save
 
-  def on_key(event)
-    quit if event.key == :escape
-  end
-
-  def on_event(event)
-    return super unless event.is_a?(Thaum::Button::PressedEvent)
-
-    @log.record(event.label)
-  end
-
   def partition
     vertical do
       region(height: 1) { button_row }
@@ -73,6 +67,8 @@ class ButtonMouseApp
   end
 
   private
+
+  def record(event) = @log.record(event.label)
 
   def button_row
     horizontal do

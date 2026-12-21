@@ -37,6 +37,14 @@ end
 class ConfirmOverlay
   include Thaum::Overlay
 
+  # Keys the dialog's Sigils leave stop here. Unmapped keys fall through to
+  # the default on_key, so a plain Escape still dismisses the dialog.
+  key_mapping "y" => :answer_yes,
+              "n" => :answer_no,
+              "d" => :ask_again
+
+  event_mapping Thaum::Button::PressedEvent => :pressed
+
   def initialize(question)
     @prompt = Prompt.new(question)
     @yes    = Thaum::Button.new(label: "Yes")
@@ -48,22 +56,12 @@ class ConfirmOverlay
     centered(width: 36, height: 7, press: :dismiss, style: :dim) { @box }
   end
 
-  def on_event(event)
-    case event
-    when Thaum::Button::PressedEvent then conclude(event.label == "Yes")
-    else super
-    end
-  end
+  def answer_yes = conclude(true)
+  def answer_no = conclude(false)
+  def pressed(event) = conclude(event.label == "Yes")
 
-  # Keys the dialog's Sigils leave stop here. Call super for the rest, so
-  # a plain Escape still dismisses the dialog.
-  def on_key(event)
-    case event.key
-    when "y" then conclude(true)
-    when "n" then conclude(false)
-    when "d" then summon(ConfirmOverlay.new("Really sure?")) { |on| on.conclude { |yes| conclude(yes) } }
-    else super
-    end
+  def ask_again
+    summon(ConfirmOverlay.new("Really sure?")) { |on| on.conclude { |yes| conclude(yes) } }
   end
 
   class Body
@@ -95,6 +93,9 @@ end
 class OverlayApp
   include Thaum::App
 
+  key_mapping "q" => :quit,
+              "d" => :ask
+
   def initialize
     @status     = Thaum::Text.new(content: "Nothing deleted yet.", align: :center)
     @background = Background.new
@@ -104,13 +105,6 @@ class OverlayApp
     vertical do
       region(height: 1) { @status }
       region(height: :fill) { @background }
-    end
-  end
-
-  def on_key(event)
-    case event.key
-    when "q" then quit
-    when "d" then ask
     end
   end
 

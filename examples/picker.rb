@@ -22,6 +22,11 @@ LANGUAGES = %w[
 class PickerApp
   include Thaum::App
 
+  # Select consumes Escape while there is a query to clear, so the App
+  # only sees it once the filter is empty.
+  key_mapping escape: :quit
+  event_mapping Thaum::Select::SelectedEvent => :picked
+
   attr_reader :result
 
   def initialize
@@ -37,25 +42,19 @@ class PickerApp
     focus(@list)
   end
 
-  # Select consumes Escape while there is a query to clear, so the App
-  # only sees it once the filter is empty.
-  def on_key(event)
-    quit if event.key == :escape
-  end
-
-  def on_event(event)
-    return unless event.is_a?(Thaum::Select::SelectedEvent)
-
-    # event.index is LANGUAGES' own index, whatever the filter showed.
-    @result = "#{event.item} (##{event.index + 1} of #{LANGUAGES.length})"
-    quit
-  end
-
   def partition
     vertical do
       region(height: :fill) { @list }
       region(height: 1)     { @hint }
     end
+  end
+
+  private
+
+  def picked(event)
+    # event.index is LANGUAGES' own index, whatever the filter showed.
+    @result = "#{event.item} (##{event.index + 1} of #{LANGUAGES.length})"
+    quit
   end
 end
 

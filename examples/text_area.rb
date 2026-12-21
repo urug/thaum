@@ -28,6 +28,13 @@ require "thaum"
 class TextAreaApp
   include Thaum::App
 
+  # Ctrl-W bubbles out of the TextArea, like most Ctrl+characters.
+  key_mapping escape:   :quit,
+              "ctrl+w" => :cycle_wrap
+
+  event_mapping Thaum::TextArea::SubmittedEvent => :save,
+                Thaum::TextArea::CopiedEvent    => :show_copied
+
   attr_reader :submitted, :copied
 
   def initialize
@@ -47,21 +54,6 @@ class TextAreaApp
 
   WRAP_CYCLE = Thaum::TextArea::WRAP_MODES
 
-  # Ctrl-W bubbles out of the TextArea, like any Ctrl+character.
-  def on_key(event)
-    return quit if event.key == :escape
-    return unless event.key == "w" && event.ctrl?
-
-    @area.wrap = WRAP_CYCLE[(WRAP_CYCLE.index(@area.wrap) + 1) % WRAP_CYCLE.length]
-  end
-
-  def on_event(event)
-    case event
-    when Thaum::TextArea::SubmittedEvent then save(event.value)
-    when Thaum::TextArea::CopiedEvent    then show_copied(event.text)
-    end
-  end
-
   def partition
     vertical do
       region(height: 1)     { @status }
@@ -72,7 +64,12 @@ class TextAreaApp
 
   private
 
-  def save(value)
+  def cycle_wrap
+    @area.wrap = WRAP_CYCLE[(WRAP_CYCLE.index(@area.wrap) + 1) % WRAP_CYCLE.length]
+  end
+
+  def save(event)
+    value = event.value
     @submitted << value
     lines = value.count("\n") + 1
     @message = "Saved note #{@submitted.length} (#{lines} #{lines == 1 ? 'line' : 'lines'})"
@@ -81,7 +78,8 @@ class TextAreaApp
 
   def undo_state = "undo: #{@area.can_undo? ? 'yes' : 'no'}  redo: #{@area.can_redo? ? 'yes' : 'no'}"
 
-  def show_copied(text)
+  def show_copied(event)
+    text = event.text
     copy_to_clipboard(text)
     @copied = text
     @message = "Copied #{text.grapheme_clusters.length} characters"

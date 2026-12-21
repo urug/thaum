@@ -77,6 +77,9 @@ end
 class SchedulerApp
   include Thaum::App
 
+  key_mapping escape: :quit,
+              "c" => :stop_blinking
+
   def initialize
     @countdown = Countdown.new(from: 5)
     @blinker   = Blinker.new
@@ -89,19 +92,12 @@ class SchedulerApp
   def theme = Thaum::Themes::CATPPUCCIN_MOCHA
 
   # App-level timers — same API as on a Sigil. `after` fires once and
-  # retires; `every` keeps running until the app quits.
+  # retires; `every` keeps running until the App quits.
   def on_mount
     after(2.0) { @status.content = " status: armed" }
     every(1.0) do
       @elapsed += 1
       @clock.content = " elapsed #{@elapsed}s"
-    end
-  end
-
-  def on_key(event)
-    case event.key
-    when :escape then quit
-    when "c"     then @blinker.stop
     end
   end
 
@@ -114,6 +110,10 @@ class SchedulerApp
       region(height: :fill) { @hint }
     end
   end
+
+  private
+
+  def stop_blinking = @blinker.stop
 end
 
 SchedulerApp.run if __FILE__ == $PROGRAM_NAME

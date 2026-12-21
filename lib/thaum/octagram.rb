@@ -12,7 +12,14 @@ module Thaum
   module Octagram
     include Layout
     include Concerns::Scheduling
+    include Concerns::Delivery
     include Concerns::Summoner
+
+    # Classes only: Overlay and Codex, which include Octagram, extend their
+    # own includers in their own `included`.
+    def self.included(base)
+      base.extend(Concerns::Mappings) if base.is_a?(Class)
+    end
 
     attr_accessor :thaum_app, :thaum_mounted
 

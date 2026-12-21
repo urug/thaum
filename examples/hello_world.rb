@@ -9,13 +9,11 @@ $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"
 
 Thaum.app do
+  key_mapping escape: :quit
+
   def partition
     vertical do
       region(height: :fill) { Thaum::Text.new(content: "Hello World!", align: :center) }
     end
-  end
-
-  def on_key(event)
-    quit if event.key == :escape
   end
 end

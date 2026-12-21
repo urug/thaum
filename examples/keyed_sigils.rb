@@ -17,6 +17,12 @@ require "thaum"
 class KeyedSigilsApp
   include Thaum::App
 
+  key_mapping escape:   :quit,
+              "ctrl+a" => :toggle_advanced
+
+  event_mapping Thaum::TextInput::SubmittedEvent => :report,
+                Thaum::Button::PressedEvent      => :delete
+
   attr_reader :records
 
   def initialize
@@ -25,22 +31,6 @@ class KeyedSigilsApp
   end
 
   def on_mount = focus(sigil(:name))
-
-  def on_key(event)
-    if event.key == :escape
-      quit
-    elsif event.key == "a" && event.ctrl?
-      @advanced = !@advanced
-      repartition
-    end
-  end
-
-  def on_event(event)
-    case event
-    when Thaum::TextInput::SubmittedEvent then report
-    when Thaum::Button::PressedEvent      then delete(event.label)
-    end
-  end
 
   def partition
     vertical do
@@ -56,15 +46,20 @@ class KeyedSigilsApp
 
   private
 
-  # Handlers read state with the no-block lookup instead of keeping ivars.
+  def toggle_advanced
+    @advanced = !@advanced
+    repartition
+  end
+
+  # Mapped methods read state with the no-block lookup instead of keeping ivars.
   def report
     line = " name=#{sigil(:name).value}"
     line += " advanced=#{sigil(:advanced).value}" if @advanced
     sigil(:status).content = line
   end
 
-  def delete(name)
-    record = @records.find { |r| r[:name] == name } or return
+  def delete(event)
+    record = @records.find { |r| r[:name] == event.label } or return
     @records.delete(record)
     forget([:row, record[:id]])
     repartition

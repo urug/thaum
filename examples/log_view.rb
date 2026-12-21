@@ -26,6 +26,13 @@ end
 class LogViewApp
   include Thaum::App
 
+  key_mapping "a"    => :fetch,
+              "c"    => :clear_log,
+              escape: :quit
+
+  # An Action's result arrives here, on the main loop, where append is safe.
+  event_mapping LogViewFetch::FetchedEvent => :fetched
+
   LEVELS = [
     ["INFO ", :info_fg,    "request served in 12ms"],
     ["DEBUG", :muted_fg,   "cache hit for key user:7"],
@@ -53,21 +60,6 @@ class LogViewApp
     @bar.segments = status_segments
   end
 
-  def on_key(event)
-    return if event.ctrl? || event.alt?
-
-    case event.key
-    when "a"     then LogViewFetch.fetch(@fetches += 1)
-    when "c"     then @log.clear
-    when :escape then quit
-    end
-  end
-
-  # An Action's result arrives here, on the main loop, where append is safe.
-  def on_event(event)
-    @log.append("FETCH #{event.summary}", style: :success_fg) if event.is_a?(LogViewFetch::FetchedEvent)
-  end
-
   def partition
     vertical do
       region(height: :fill) { @log }
@@ -76,6 +68,10 @@ class LogViewApp
   end
 
   private
+
+  def fetch = LogViewFetch.fetch(@fetches += 1)
+  def clear_log = @log.clear
+  def fetched(event) = @log.append("FETCH #{event.summary}", style: :success_fg)
 
   def emit_line
     tag, token, message = LEVELS[@count % LEVELS.size]
