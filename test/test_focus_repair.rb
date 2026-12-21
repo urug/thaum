@@ -294,6 +294,27 @@ class TestFocusRepair < Minitest::Test
     end
   end
 
+  # A Sigil that stays in the tree but is disabled during the repartition
+  # still survives: the tree wasn't rebuilt, so initial_focus (a) decides,
+  # not lost's slot in the same-shaped new order (b).
+  def test_a_disabled_survivor_means_the_tree_was_not_rebuilt
+    s, t, a, b = fields(:s, :t, :a, :b)
+    group = Group.new(s, t)
+    group.define_singleton_method(:partition) do
+      s.focusable = false
+      super()
+    end
+
+    harness(Host.new(group)) do |h|
+      s.focusable = true
+      h.app.focus(t)
+      group.items.replace([s, a, b])
+      group.repartition
+
+      assert_same a, h.focused
+    end
+  end
+
   # --- A covered layer's remembered focus ---
 
   def test_a_covered_layers_remembered_focus_is_repaired_the_same_way
@@ -333,6 +354,59 @@ class TestFocusRepair < Minitest::Test
       h.app.focus(t2)
       t1.focusable = false
       assert_raises(Thaum::FocusOrderError) { tags.remove(t2) }
+    end
+  end
+
+  # The error doesn't leave the keyboard dead: focus still lands, by the
+  # next rule (the flat successor), before the repartition raises.
+  def test_a_bad_initial_focus_still_leaves_focus_on_the_next_rules_choice
+    t1, t2, done = fields(:t1, :t2, :done)
+    tags = with_initial_focus(Group.new(t1, t2)) { t1 }
+
+    harness(Host.new(tags, done)) do |h|
+      h.app.focus(t2)
+      t1.focusable = false
+      assert_raises(Thaum::FocusOrderError) { tags.remove(t2) }
+
+      assert_same done, h.focused
+    end
+  end
+
+  # A covered layer's bad initial_focus raises too, and its remembered
+  # focus falls back the same way.
+  def test_a_bad_initial_focus_in_a_covered_layer_raises_and_falls_back
+    t1, t2, done = fields(:t1, :t2, :done)
+    tags = with_initial_focus(Group.new(t1, t2)) { t1 }
+    app = Host.new(tags, done)
+
+    harness(app) do |h|
+      app.focus(t2)
+      overlay = TestSupport::PlacedOverlay.new(Field.new(:modal), width: 4)
+      app.summon(overlay)
+      t1.focusable = false
+      assert_raises(Thaum::FocusOrderError) { tags.remove(t2) }
+      # Focusable again, t1 is what the App's own initial_focus would pick
+      # if the remembered focus had not been repaired.
+      t1.focusable = true
+      overlay.dismiss
+
+      assert_same done, h.focused
+    end
+  end
+
+  # The checks that follow a repartition still run before the error is
+  # raised: a focus_order the same pass broke is reported too, as the
+  # FocusOrderError raised (validation runs first).
+  def test_a_bad_initial_focus_does_not_skip_focus_order_validation
+    t1, t2, done = fields(:t1, :t2, :done)
+    tags = with_initial_focus(Group.new(t1, t2)) { done }
+    app = Host.new(tags, done)
+    app.order = -> { [t1, t2, done] }
+
+    harness(app) do |h|
+      h.app.focus(t2)
+      err = assert_raises(Thaum::FocusOrderError) { tags.remove(t2) }
+      assert_match(/focus_order is invalid/, err.message)
     end
   end
 end

@@ -33,7 +33,8 @@ module Thaum
     # Where focus goes when a repartition removes the focused Sigil from
     # inside this Octagram (see ADR 0003): return one of its own focusable
     # Sigils, or nil to defer to the enclosing Octagram. Returning a Sigil
-    # outside it, or one that isn't focusable, raises FocusOrderError. A
+    # outside it, or one that isn't focusable, raises FocusOrderError from
+    # the repartition, after focus has gone to the next Sigil in Tab order. A
     # Codex claim comes first. Defaults to the Sigil Tab lands on entering
     # this Octagram (its first unit, by the layer's focus_order); nil when
     # nothing inside is focusable. Tab entry itself doesn't use it.

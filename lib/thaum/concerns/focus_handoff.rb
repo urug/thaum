@@ -104,35 +104,50 @@ module Thaum
       # every candidate comes from that tree only. A covered layer's
       # remembered focus (see Concerns::OverlayStack) is repaired the same
       # way, without callbacks. An initial_focus naming a Sigil outside its
-      # Octagram, or one that isn't focusable, raises FocusOrderError.
+      # Octagram, or one that isn't focusable, is skipped for the flat
+      # successor, so focus still lands; the FocusOrderError is returned
+      # (the first one, if both layers broke the contract) for the caller to
+      # raise once its post-repartition checks have run. nil otherwise.
       def thaum_refocus(lost:, removed:, order_before:, enclosing: {}, root: self)
-        thaum_repair_layer_focus(root:, removed:, order_before:, enclosing:)
-        focus(repair_target(lost, removed:, order_before:, enclosing:, root:)) if lost
+        errors = []
+        thaum_repair_layer_focus(root:, removed:, order_before:, enclosing:, errors:)
+        focus(repair_target(lost, removed:, order_before:, enclosing:, root:, errors:)) if lost
+        errors.first
       end
 
       private
 
-      def thaum_repair_layer_focus(root:, removed:, order_before:, enclosing:)
+      def thaum_repair_layer_focus(root:, removed:, order_before:, enclosing:, errors:)
         remembered = thaum_layer_focus[root]
         return unless remembered && removed.include?(remembered)
 
-        thaum_layer_focus[root] = repair_target(remembered, removed:, order_before:, enclosing:, root:)
+        thaum_layer_focus[root] = repair_target(remembered, removed:, order_before:, enclosing:, root:, errors:)
       end
 
-      def repair_target(lost, removed:, order_before:, enclosing:, root:)
+      # A FocusOrderError from an initial_focus goes into `errors`, and the
+      # flat successor stands in for it.
+      def repair_target(lost, removed:, order_before:, enclosing:, root:, errors:)
         claimed_focus(lost, root:) ||
           rebuilt_slot(lost, removed:, order_before:, root:) ||
-          enclosing_initial_focus(enclosing[lost], root:) ||
+          checked_enclosing_initial_focus(enclosing[lost], root:, errors:) ||
           focus_successor(lost:, removed:, order_before:, root:)
       end
 
-      # When no Sigil of `order_before` survived (every one was rebuilt, as
-      # on a resize of a tree that builds its Sigils in `partition`), the
-      # Sigil in lost's slot of the same-shaped new order. It wins over an
-      # enclosing Octagram's initial_focus, which would send focus back to
-      # the Octagram's first Sigil on every resize.
+      def checked_enclosing_initial_focus(octagrams, root:, errors:)
+        enclosing_initial_focus(octagrams, root:)
+      rescue FocusOrderError => e
+        errors << e
+        nil
+      end
+
+      # When every Sigil of `order_before` left the tree (every one was
+      # rebuilt, as on a resize of a tree that builds its Sigils in
+      # `partition`), the Sigil in lost's slot of the same-shaped new order.
+      # One still in the tree counts as surviving even if it is no longer
+      # focusable. It wins over an enclosing Octagram's initial_focus, which
+      # would send focus back to the Octagram's first Sigil on every resize.
       def rebuilt_slot(lost, removed:, order_before:, root:)
-        return if next_survivor(lost, removed:, order_before:)
+        return unless order_before.all? { |sigil| removed.include?(sigil) }
 
         same_slot(lost:, order_before:, root:)
       end
