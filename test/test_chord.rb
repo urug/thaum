@@ -50,8 +50,8 @@ class TestChord < Minitest::Test
 
   def test_accepts_emittable_combinations_near_the_boundary
     ["ctrl+up", "shift+f1", "ctrl+alt+delete", "ctrl+shift+page_up", "alt+enter", "alt+tab",
-     "alt+backspace", "shift+tab", "alt+shift+tab", "ctrl+_", "ctrl+\\", "ctrl+]", "ctrl+^", "alt+ctrl+s", "ctrl+a",
-     "enter", "escape"].each do |spec|
+     "alt+backspace", "shift+tab", "alt+shift+tab", "ctrl+_", "ctrl+\\", "ctrl+]", "ctrl+^", "alt+ctrl+s",
+     "ctrl+a"].each do |spec|
       assert_instance_of Chord, Chord.parse(spec), spec
     end
     assert Chord.parse("ctrl+ ").ctrl
@@ -159,6 +159,17 @@ class TestChord < Minitest::Test
 
     assert_includes message, "a control character"
     assert_includes message, 'use "alt+enter"'
+  end
+
+  def test_a_named_key_written_as_a_string_says_to_use_the_symbol
+    { "up" => "use up: …", "enter" => "use enter: …", "escape" => "use escape: …",
+      "page_down" => "use page_down: …" }.each do |spec, hint|
+      message = error_for(spec)
+
+      assert_includes message, spec.inspect
+      assert_includes message, "a named key is a Symbol", spec
+      assert_includes message, hint, spec
+    end
   end
 
   def test_an_unknown_modifier_keeps_the_general_message

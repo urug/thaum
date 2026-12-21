@@ -72,15 +72,23 @@ module Thaum
 
     def self.parse_string(spec)
       return build(spec, spec, {}) if spec.length == 1
-      if MODIFIERS_ONLY.match?(spec)
-        raise KeyMappingError, "invalid key spec #{spec.inspect}: #{spec.inspect} names a modifier but no key; " \
-                               "add one, as in \"ctrl+s\""
-      end
 
       tail = SPEC.match(spec)[2] # always matches a non-empty String
+      problem = string_problem(spec, tail)
+      raise KeyMappingError, "invalid key spec #{spec.inspect}: #{problem}" if problem
+
       build(spec, tail.length == 1 ? tail : tail.to_sym, modifiers(spec, spec.delete_suffix(tail)))
     end
-    private_class_method :parse_string
+
+    # "ctrl+" (modifiers, no key) and "up" (a named key spelled as a String).
+    def self.string_problem(spec, tail)
+      if MODIFIERS_ONLY.match?(spec)
+        "#{spec.inspect} names a modifier but no key; add one, as in \"ctrl+s\""
+      elsif tail == spec && NAMED_KEYS.include?(spec.to_sym)
+        "a named key is a Symbol: use #{spec}: …"
+      end
+    end
+    private_class_method :parse_string, :string_problem
 
     def self.empty_problem(spec) = "#{spec.inspect} names no key. Name one, as in up: :move_up or \"q\" => :quit"
 
