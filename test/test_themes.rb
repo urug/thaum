@@ -30,7 +30,7 @@ class TestThemes < Minitest::Test
     refute_nil t.disabled_fg
   end
 
-  def test_theme_new_back_compat_defaults_semantic_tokens
+  def test_theme_new_defaults_semantic_tokens
     t = Thaum::Theme.new(
       bg: "#000000",
       fg: "#ffffff",

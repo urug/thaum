@@ -34,9 +34,8 @@ class TestRuleWidget < Minitest::Test
     end
   end
 
-  # :single and :thick are Canvas's deprecated 0.2 names: a new Sigil
-  # takes only the current ones.
-  def test_unknown_or_deprecated_style_raises
+  # :single and :thick are Canvas's removed 0.2 names.
+  def test_unknown_or_removed_style_raises
     %i[bold single thick].each do |style|
       error = assert_raises(ArgumentError) { Thaum::Rule.new(style: style) }
       assert_equal "Rule style: must be one of :light, :rounded, :double, :heavy, :dashed, :dotted, :ascii, " \

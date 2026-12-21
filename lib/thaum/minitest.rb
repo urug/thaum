@@ -61,9 +61,6 @@ module Thaum
       end
     end
   end
-
-  # The old name, kept because SnapshotMatcher can be included by hand.
-  SnapshotMatcher = Test::SnapshotMatcher
 end
 
 Minitest::Test.include(Thaum::Test::SnapshotMatcher) if defined?(Minitest::Test)
