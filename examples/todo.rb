@@ -134,7 +134,8 @@ class TodoApp
   CARD_WIDTH  = 52
   CARD_HEIGHT = 18
 
-  # Tab and Shift-Tab need no mapping: the App cycles focus before its handlers run.
+  # Tab and Shift-Tab need no mapping here: the App cycles focus before its own mappings run.
+  # (A Sigil that mapped :tab would take the key and focus wouldn't move.)
   key_mapping escape: :quit,
               down:   :down_pressed,
               up:     :up_pressed

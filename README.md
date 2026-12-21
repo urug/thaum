@@ -195,7 +195,7 @@ class is loaded, with the reason, so a binding that could never fire doesn't
 sit there silently. `ctrl+c` and `ctrl+z` are intercepted by Thaum. `ctrl+i`,
 `ctrl+m`, `ctrl+h`, `ctrl+j` and `ctrl+[` arrive as Tab, Enter, Backspace, Enter
 and Escape. `shift+` a printable key arrives as the shifted character, so map
-`"Q"`, not `"shift+q"`. Ctrl combines only with letters, space and `\ ] ^ _`,
+`"Q"`, not `"shift+q"`. With a printable key, Ctrl combines only with letters, space and `\ ] ^ _`,
 and Ctrl or Shift on Enter, Backspace and Escape never arrive. Mapping the same
 chord twice in one class raises too; a subclass may map a chord its parent
 mapped, and its action wins.
@@ -233,7 +233,7 @@ does nothing: `Thaum::Tabs::ActivatedEvent => -> {}`.
 Input with no mapping goes to `on_key` or `on_event`, as it always did. A
 Sigil's and an Octagram's defaults pass it up to the parent, so unmapped keys and
 events bubble. An Overlay's default `on_key` still dismisses it on a plain
-Escape and keeps the rest.
+Escape and swallows every other key.
 
 Inside a mapped handler, `relay` means "carry on as if I hadn't mapped this": the
 event goes to the same class's own `on_key` or `on_event`. It never goes to a
@@ -251,7 +251,7 @@ class TodoList
   # At the top of the list there is nowhere to go, so let the key bubble.
   def move_up = @cursor.zero? ? relay : @cursor -= 1
 
-  # Tell the parent what happened; this was never the key it sent.
+  # OpenedEvent is your own event. Tell the parent what happened.
   def open = emit(OpenedEvent.new(item: @items[@cursor]))
 end
 ```
@@ -261,8 +261,10 @@ end
 A mapping applies where its class sits in the tree. On a Sigil it fires when the
 Sigil is focused. On an Octagram it fires when a child passes the key up. On the
 App it fires from anywhere, unless something closer claims the key first, and
-never while an Overlay holds the keyboard. Tab and Shift-Tab cycle focus before
-any mapping sees them, so there is no need to map `:tab`.
+not while an Overlay holds the keyboard, unless the overlay passes the key on.
+At the App, Tab cycles focus first, then the App's mapping sees `:tab`. A Sigil
+or Octagram that maps `:tab` takes the key and focus doesn't move, so don't,
+unless that's what you want.
 
 ### Mapping or `on_key`
 
