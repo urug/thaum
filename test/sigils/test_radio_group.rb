@@ -212,6 +212,12 @@ class TestRadioGroupWidget < Minitest::Test
     assert_nil r.chosen
   end
 
+  def test_items_writer_follows_a_chosen_nil_item
+    r = Thaum::RadioGroup.new(items: [nil, "x"], chosen: 0)
+    r.items = ["x", nil]
+    assert_equal 1, r.chosen
+  end
+
   def test_items_writer_requests_render
     r = Thaum::RadioGroup.new(items: %w[a b c])
     renders = 0

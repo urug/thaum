@@ -64,8 +64,7 @@ module Thaum
     # The choice follows its item to its index in new_items, or is cleared
     # if they have no equal (==) one.
     def carry_marks(new_items)
-      item    = value
-      @chosen = item.nil? ? nil : new_items.index(item)
+      @chosen = chosen && new_items.index(items[chosen])
     end
 
     def activate(index)
