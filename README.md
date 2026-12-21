@@ -412,8 +412,9 @@ Every edit that changes the value emits `TextInput::ChangedEvent` with the
 new `value`: a typed character, Backspace, Delete or a paste. A key that
 changes nothing, `new`, `value=` and `clear` emit nothing, as `Checkbox` emits only for
 a toggle the user made. Enter still emits `SubmittedEvent`, valid or not.
-The default `App#on_event` ignores `ChangedEvent`, so an App only hears about
-edits when it asks:
+The default `App#on_event` ignores `TextInput::ChangedEvent`, because it fires
+on every keystroke, so an App only hears about edits when it asks. Other
+unhandled events, `Checkbox::ChangedEvent` included, still warn:
 
 ```ruby
 def on_event(event)

@@ -156,4 +156,21 @@ class TestTextInputChanged < Minitest::Test
     assert_equal 1, err.scan("unhandled event").length
     assert_match(/SubmittedEvent/, err)
   end
+
+  class CheckboxApp
+    include Thaum::App
+
+    def initialize = @box = Thaum::Checkbox.new(label: "ok")
+    def on_mount = focus(@box)
+    def partition = vertical { region(height: :fill) { @box } }
+  end
+
+  # The exemption is TextInput's alone: a Checkbox toggle still warns.
+  def test_an_app_without_on_event_still_warns_about_a_checkbox_change
+    _, err = capture_io do
+      Thaum::Test::Harness.run(CheckboxApp.new, cols: 20, rows: 3) { |h| h.key(:enter) }
+    end
+
+    assert_match(/unhandled event: Thaum::Checkbox::ChangedEvent/, err)
+  end
 end
