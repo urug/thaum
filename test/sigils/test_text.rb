@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "minitest/mock"
 
 class TestTextWidget < Minitest::Test
   def buffer = @buffer ||= Thaum::Rendering::Buffer.new(width: 20, height: 5)
@@ -174,5 +175,14 @@ class TestTextWidget < Minitest::Test
 
     assert_equal({ width: 13, height: 1 }, text.content_size(width: 80, height: 24))
     assert_equal({ width: 7, height: 2 }, text.content_size(width: 8, height: 24))
+  end
+
+  def test_content_size_measures_without_a_canvas
+    text = Thaum::Text.new(content: "one two three", wrap: :word)
+    no_canvas = ->(**) { flunk "content_size built a Canvas; layout runs before there is a buffer" }
+
+    Thaum::Rendering::Canvas.stub(:new, no_canvas) do
+      assert_equal({ width: 7, height: 2 }, text.content_size(width: 8, height: 24))
+    end
   end
 end

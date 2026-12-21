@@ -26,8 +26,7 @@ module Thaum
     # wrap:) to the width offered. See region(height: :content).
     def content_size(width:, **)
       resolved = content.respond_to?(:call) ? content.call : content
-      scratch  = Rendering::Canvas.new(buffer: nil, rect: Rect.new(x: 0, y: 0, width: width, height: 1))
-      scratch.measure(content: resolved.to_s, wrap: @wrap, width: width)
+      Rendering::TextLayout.measure(content: resolved.to_s, wrap: @wrap, width: width)
     end
 
     def render(canvas:, theme:)

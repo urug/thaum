@@ -82,8 +82,7 @@ module Thaum
       end
 
       def measure(content:, wrap: :none, width: @rect.width)
-        lines = layout_lines(content: content.to_s, wrap: wrap, width: width)
-        { width: lines.map { |line| Glyphs.string_width(line) }.max || 0, height: lines.size }
+        TextLayout.measure(content: content, wrap: wrap, width: width)
       end
 
       def row(n)
@@ -171,17 +170,8 @@ module Thaum
         end
       end
 
-      # wrap: :none keeps the content on one line, so a newline in it is
-      # sanitized to a placeholder. Any other wrap mode breaks on newlines
-      # and whitespace first, then sanitizes what is left.
-      def layout_lines(content:, wrap:, width:)
-        return [Glyphs.sanitize(content)] if wrap == :none
-
-        wrap_lines(text: content, width: width)
-      end
-
       def draw_string_text(content:, x:, y:, align:, wrap:, style:)
-        lines = layout_lines(content: content, wrap: wrap, width: @rect.width - x)
+        lines = TextLayout.lines(content: content, wrap: wrap, width: @rect.width - x)
 
         lines.each_with_index do |line, dy|
           row_y = y + dy
@@ -248,29 +238,6 @@ module Thaum
         when :right  then @rect.x + x + [available_width - Glyphs.string_width(line), 0].max
         else              @rect.x + x # :left
         end
-      end
-
-      def wrap_lines(text:, width:)
-        text = Glyphs.utf8(text)
-        return [text] if width <= 0
-
-        lines = []
-        text.each_line(chomp: true) do |para|
-          words = para.split.map { |word| Glyphs.sanitize(word) }
-          line  = +""
-          words.each do |word|
-            if line.empty?
-              line << word
-            elsif Glyphs.string_width(line) + 1 + Glyphs.string_width(word) <= width
-              line << " " << word
-            else
-              lines << line
-              line = +word
-            end
-          end
-          lines << line
-        end
-        lines.empty? ? [""] : lines
       end
     end
   end
