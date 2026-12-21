@@ -3,36 +3,12 @@
 module Thaum
   module Concerns
     # Class-level `key_mapping` / `event_mapping` declarations. Extended onto
-    # Sigil, Octagram and App classes (never included, so it adds no instance
-    # methods). It only records and returns tables; delivery lives elsewhere.
+    # each class that includes Sigil, Octagram, App, Overlay or Codex directly,
+    # by that mixin's `included` (never included, so it adds no instance
+    # methods). A user module that includes a Thaum mixin passes it on itself:
+    # `def self.included(base) = base.extend(Thaum::Concerns::Mappings)`.
+    # It only records and returns tables; delivery lives elsewhere.
     module Mappings
-      # Framework-internal, called from each Thaum mixin's `included`: extend
-      # `base` with Mappings and `class_methods` when it is a Class. When it
-      # is a Module (a user's module that includes Sigil, say), Ruby will not
-      # run the mixin's `included` for the classes that include *that*
-      # module, so give it a hook that installs on whatever includes it,
-      # transitively. The module itself gets none of the class methods.
-      # `check`, if given, runs first on every class or module reached.
-      def self.thaum_install(base, *class_methods, &check)
-        check&.call(base)
-        return [self, *class_methods].each { |mod| base.extend(mod) } if base.is_a?(Class)
-
-        # Prepended, so it runs even when the module defines its own
-        # `included` without calling super.
-        base.singleton_class.prepend(thaum_install_hook(class_methods, check))
-      end
-
-      def self.thaum_install_hook(class_methods, check)
-        Module.new do
-          define_method(:included) do |includer|
-            super(includer)
-            Mappings.thaum_install(includer, *class_methods, &check)
-          end
-          private :included
-        end
-      end
-      private_class_method :thaum_install_hook
-
       # With a hash, records `spec(s) => action` entries. Always returns the
       # merged table: the parent's entries under this class's own.
       def key_mapping(hash = nil)

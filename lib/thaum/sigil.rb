@@ -35,8 +35,8 @@ module Thaum
     include Concerns::Summoner
 
     def self.included(base)
-      super
-      Concerns::Mappings.thaum_install(base, SigilInternals::ClassMethods)
+      base.extend(SigilInternals::ClassMethods)
+      base.extend(Concerns::Mappings) if base.is_a?(Class)
     end
 
     attr_accessor :rect, :thaum_app, :thaum_mounted

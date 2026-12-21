@@ -85,14 +85,16 @@ module Thaum
   module Codex
     include Octagram
 
+    # Octagram's `included` ran for this module, not for its includers, so
+    # this one extends them with Mappings too.
     def self.included(base)
-      super
-      Concerns::Mappings.thaum_install(base, CodexInternals::ClassMethods) do |includer|
-        if includer.include?(Thaum::App)
-          raise CodexInAppError, "#{includer} includes Thaum::App and cannot also be a Codex; " \
-                                 "place the Codex as the App's only region instead"
-        end
+      if base.include?(Thaum::App)
+        raise CodexInAppError, "#{base} includes Thaum::App and cannot also be a Codex; " \
+                               "place the Codex as the App's only region instead"
       end
+
+      base.extend(CodexInternals::ClassMethods)
+      base.extend(Concerns::Mappings) if base.is_a?(Class)
     end
 
     # --- Queries ---

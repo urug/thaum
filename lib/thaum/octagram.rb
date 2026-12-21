@@ -14,11 +14,10 @@ module Thaum
     include Concerns::Delivery
     include Concerns::Summoner
 
-    # Also reaches classes that include Octagram through a module (Overlay,
-    # Codex, or a user's own): see Concerns::Mappings.thaum_install.
+    # Classes only: Overlay and Codex, which include Octagram, extend their
+    # own includers in their own `included`.
     def self.included(base)
-      super
-      Concerns::Mappings.thaum_install(base)
+      base.extend(Concerns::Mappings) if base.is_a?(Class)
     end
 
     attr_accessor :thaum_app, :thaum_mounted

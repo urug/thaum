@@ -24,13 +24,13 @@ module Thaum
     include Concerns::Delivery
 
     def self.included(base)
-      super
-      Concerns::Mappings.thaum_install(base, AppInternals::ClassMethods) do |includer|
-        if defined?(Thaum::Codex) && includer.include?(Thaum::Codex)
-          raise CodexInAppError, "#{includer} includes Thaum::Codex and cannot also be an App; " \
-                                 "place the Codex as the App's only region instead"
-        end
+      if defined?(Thaum::Codex) && base.include?(Thaum::Codex)
+        raise CodexInAppError, "#{base} includes Thaum::Codex and cannot also be an App; " \
+                               "place the Codex as the App's only region instead"
       end
+
+      base.extend(AppInternals::ClassMethods)
+      base.extend(Concerns::Mappings) if base.is_a?(Class)
     end
 
     # Readers spelled out rather than attr_reader'd, so the methods carry
