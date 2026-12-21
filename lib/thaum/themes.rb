@@ -166,7 +166,7 @@ module Thaum
       material:         MATERIAL
     }.freeze
 
-    REQUIRED_KEYS = Theme.members.freeze
+    REQUIRED_KEYS = Theme.tokens.freeze
 
     CONTRAST_RULES = [
       [:fg, :bg, 4.0],

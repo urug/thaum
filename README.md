@@ -546,7 +546,7 @@ many fit.
 ## Colors and theme tokens
 
 A Sigil option that takes a color, such as `Spacer.new(bg:)`, accepts a theme
-token or a raw color. A token is a Symbol naming a `Theme` member, such as
+token or a raw color. A token names one of a `Theme`'s colors, such as
 `:bar_bg` or `:error_fg`. Tokens are looked up in the current theme on every
 render, so switching themes recolors them. A raw color is a `"#rrggbb"` String
 or a `["#rrggbb", :ansi_name]` pair, where the ANSI name is used at 16 colors.
@@ -576,10 +576,10 @@ end
 
 ### Custom themes
 
-`Thaum::Theme.new` takes ten colors. The other members are optional, and each
-one you leave out is copied from another member when the theme is built:
+`Thaum::Theme.new` takes ten colors. The other tokens are optional, and each
+one you leave out is copied from another token when the theme is built:
 
-| Member | Copied from |
+| Token | Copied from |
 | --- | --- |
 | `hover` | `selection` |
 | `success_fg`, `warning_fg`, `error_fg`, `info_fg` | `accent` |
@@ -587,9 +587,11 @@ one you leave out is copied from another member when the theme is built:
 | `bar_fg` | `fg` |
 | `match_fg` | `accent` |
 
-The copy happens once. A `Theme` holds every member as a color, and `with`
-changes only the members you name, so `theme.with(fg: "#ffffff")` keeps the
-old `bar_fg`. When you change a member, also pass the ones that should follow it:
+`Thaum::Theme.tokens` lists every token, in declaration order.
+
+The copy happens once. A `Theme` holds a color for every token, and `with`
+changes only the tokens you name, so `theme.with(fg: "#ffffff")` keeps the
+old `bar_fg`. When you change a token, also pass the ones that should follow it:
 
 ```ruby
 theme = Thaum::Themes::NORD

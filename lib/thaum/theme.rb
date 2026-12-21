@@ -18,7 +18,7 @@ module Thaum
     # (Select's filter: true), defaults to accent.
     #
     # A Theme is a resolved palette: the defaults are copied in here, once,
-    # and every member holds a color. #with changes only the members it
+    # and every token holds a color. #with changes only the tokens it
     # names, so theme.with(fg: x) keeps the old bar_fg; pass bar_fg: too if
     # it should follow. This keeps to_h, ==, inspect and pattern matching
     # showing the colors a theme draws with.
@@ -35,15 +35,19 @@ module Thaum
       super
     end
 
+    # The token names, in declaration order: the same list as Data's
+    # members, under the name the rest of Thaum uses for them.
+    def self.tokens = members
+
     # Colors a Sigil takes as an option (Spacer bg:, LogView style:) are
-    # either a token, a Symbol naming a member (:error_fg, :bar_bg), or a
+    # either a token, a Symbol naming one of the theme's colors (:error_fg, :bar_bg), or a
     # raw color: a "#rrggbb" String or a ["#rrggbb", ansi_name] pair. A
     # Symbol there is always a token. Canvas, Style and Color have no theme,
     # so a Symbol there is still an ANSI color name (:red).
     #
     # Check the option when the Sigil is built, so a typo raises once, and
     # resolve it in render, so a theme switched at runtime takes effect.
-    def self.token?(value) = value.is_a?(Symbol) && members.include?(value)
+    def self.token?(value) = value.is_a?(Symbol) && tokens.include?(value)
 
     # Returns value, or raises ArgumentError naming the option (name:,
     # e.g. "Spacer bg:") when it is neither a token, a raw color nor nil.
@@ -51,7 +55,7 @@ module Thaum
       return value if value.nil? || token?(value) || raw_color?(value)
 
       raise ArgumentError,
-            "#{name} must be a Theme token (#{members.join(', ')}) or a color " \
+            "#{name} must be a Theme token (#{tokens.join(', ')}) or a color " \
             "(\"#rrggbb\" or [\"#rrggbb\", ansi_name]), got #{value.inspect}"
     end
 

@@ -7,7 +7,7 @@ class TestThemeTokens < Minitest::Test
 
   def theme = Thaum::Themes::DEFAULT
 
-  def test_token_is_a_symbol_naming_a_theme_member
+  def test_token_is_a_symbol_naming_a_theme_color
     assert Theme.token?(:error_fg)
     assert Theme.token?(:bar_bg)
     assert Theme.token?(:bar_fg)
@@ -15,6 +15,12 @@ class TestThemeTokens < Minitest::Test
     refute Theme.token?(:red), "an ANSI name is not a theme token"
     refute Theme.token?("error_fg")
     refute Theme.token?(nil)
+  end
+
+  def test_tokens_lists_every_token_in_declaration_order
+    assert_equal Theme.members, Theme.tokens
+    assert_equal :bg, Theme.tokens.first
+    assert(Theme.tokens.all? { |name| Theme.token?(name) })
   end
 
   def test_resolve_looks_up_a_token_in_this_theme

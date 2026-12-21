@@ -162,7 +162,7 @@ module Thaum
       return if style.nil? || style.is_a?(Rendering::Style) || Theme.token?(style)
 
       raise ArgumentError,
-            "LogView style: must be a Rendering::Style or a Theme token (#{Theme.members.join(', ')}), " \
+            "LogView style: must be a Rendering::Style or a Theme token (#{Theme.tokens.join(', ')}), " \
             "got #{style.inspect}"
     end
 
@@ -222,7 +222,7 @@ module Thaum
       if run?(bad) && !run_style?(bad[1])
         raise ArgumentError,
               "LogView run style: must be nil, a Rendering::Style or a Theme token " \
-              "(#{Theme.members.join(', ')}), got #{bad[1].inspect}"
+              "(#{Theme.tokens.join(', ')}), got #{bad[1].inspect}"
       end
 
       raise ArgumentError, "LogView append: a line of runs must hold only [String, style] runs, got #{array.inspect}"
