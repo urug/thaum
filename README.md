@@ -302,7 +302,7 @@ doesn't take.
 
 A Symbol action has to name a method the class defines, and one delivery can
 call: no arguments or the event. A missing method, or one that needs more
-(`def act(a, b)`, `def act(event:)`, `def act(**opts)`), raises
+(`def act(a, b)`, `def act(event:)`), raises
 `Thaum::MissingMappedMethodError` when the App starts and under the test
 Harness. A Sigil first mounted mid-session in a running app logs a warning
 instead, so one typo can't take the app down. An event entry a subclass

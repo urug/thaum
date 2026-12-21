@@ -85,17 +85,14 @@ module Thaum
       end
 
       # How delivery calls a method with these Method#parameters: :event (the
-      # event as its one positional argument), :none (no argument), or nil
-      # when it can do neither: more than one required positional, a required
-      # keyword, or keywords (**) with no room for a positional.
+      # event as its one positional argument) when it takes a positional,
+      # :none (no argument) when it takes none, or nil when it can be called
+      # neither way: more than one required positional, or a required keyword.
       def thaum_action_arguments(params)
         types = params.map(&:first)
         return if types.count(:req) > 1 || types.include?(:keyreq)
 
-        positional = types.intersect?(%i[req opt rest])
-        return if types.include?(:keyrest) && !positional
-
-        positional ? :event : :none
+        types.intersect?(%i[req opt rest]) ? :event : :none
       end
 
       def thaum_signature(params)
