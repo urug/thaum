@@ -92,7 +92,7 @@ class SchedulerApp
   def theme = Thaum::Themes::CATPPUCCIN_MOCHA
 
   # App-level timers — same API as on a Sigil. `after` fires once and
-  # retires; `every` keeps running until the app quits.
+  # retires; `every` keeps running until the App quits.
   def on_mount
     after(2.0) { @status.content = " status: armed" }
     every(1.0) do

@@ -42,8 +42,8 @@ class RadioGroupApp
 
   key_mapping escape: :quit
 
-  # The status line reads each group's value when it draws, so a change
-  # only needs acknowledging.
+  # The status line reads each group's value when it draws: nothing to do;
+  # acknowledging a change silences the unhandled-event warning.
   event_mapping Thaum::RadioGroup::ChangedEvent => :ignore_event
 
   def initialize

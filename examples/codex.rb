@@ -111,7 +111,8 @@ class CodexApp
               "o"     => :show_order,
               escape: :go_back
 
-  # The Shop's on_turned already updated the chrome; nothing more to do.
+  # The Shop's on_turned already updated the chrome: nothing to do;
+  # acknowledging it silences the unhandled-event warning.
   event_mapping Thaum::Codex::TurnedEvent => :ignore_event
 
   attr_reader :shop

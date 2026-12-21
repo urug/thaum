@@ -53,7 +53,8 @@ class CheckboxApp
 
   key_mapping escape: :quit
 
-  # The Status sigil reads each Checkbox at render time; acknowledging the event silences the default warning.
+  # The Status sigil reads each Checkbox at render time: nothing to do;
+  # acknowledging the event silences the unhandled-event warning.
   event_mapping Thaum::Checkbox::ChangedEvent => :ignore_event
 
   def initialize

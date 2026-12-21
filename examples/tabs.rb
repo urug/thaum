@@ -76,7 +76,8 @@ class TabsApp
 
   key_mapping escape: :quit
 
-  # The Page sigil reads @tabs.current at render time; acknowledging the event silences the default warning.
+  # The Page sigil reads @tabs.current at render time: nothing to do;
+  # acknowledging the event silences the unhandled-event warning.
   event_mapping Thaum::Tabs::ActivatedEvent => :ignore_event
 
   def initialize

@@ -46,7 +46,9 @@ class TreeViewApp
   key_mapping escape: :quit
 
   event_mapping Thaum::TreeView::SelectedEvent => :pick,
-                Thaum::TreeView::ToggledEvent  => :ignore_event # expanding or collapsing needs no reply
+                # Expanding or collapsing: nothing to do; acknowledging it
+                # silences the unhandled-event warning.
+                Thaum::TreeView::ToggledEvent  => :ignore_event
 
   attr_reader :picked
 

@@ -9,7 +9,7 @@ class CounterSigil
   include Thaum::Sigil
 
   # Unmapped keys (escape) fall through to the default on_key, which
-  # passes them up to the app.
+  # passes them up to the App.
   key_mapping up:   :increment,
               down: :decrement
 

@@ -37,7 +37,8 @@ class PanelApp
   key_mapping escape: :quit
 
   event_mapping Thaum::Select::SelectedEvent => :show_detail,
-                # The checkboxes are read at render time; nothing to do on a change.
+                # The checkboxes are read at render time: nothing to do;
+                # acknowledging a change silences the unhandled-event warning.
                 Thaum::Checkbox::ChangedEvent => :ignore_event
 
   attr_reader :languages, :wrap, :detail

@@ -255,7 +255,8 @@ class DirectoryTreeApp
   # Action results arrive here, on the main loop, where the tree may change.
   event_mapping DirectoryLister::Listed => :listed,
                 DirectoryLister::Failed => :failed,
-                # TreeView's SelectedEvent and ToggledEvent need nothing here.
+                # TreeView's SelectedEvent and ToggledEvent: nothing to do;
+                # acknowledging them silences the unhandled-event warning.
                 Thaum::TreeView::SelectedEvent => :ignore_event,
                 Thaum::TreeView::ToggledEvent  => :ignore_event
 

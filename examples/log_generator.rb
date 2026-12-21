@@ -23,7 +23,7 @@ class GeneratorPanel
   include Thaum::Sigil
 
   # Unmapped keys (esc) fall through to the default on_key and bubble to the
-  # app, which quits. "x" raises; safe_invoke routes it to the log at ERROR.
+  # App, which quits. "x" raises; safe_invoke routes it to the log at ERROR.
   key_mapping "d" => :log_debug,
               "i" => :log_info,
               "w" => :log_warn,

@@ -24,7 +24,7 @@ class LogTail
   include Thaum::Sigil
 
   # Unmapped keys (f, /, esc) fall through to the default on_key, which
-  # bubbles them to the app.
+  # bubbles them to the App.
   key_mapping up:        :scroll_up,
               down:      :scroll_down,
               page_up:   :page_up,

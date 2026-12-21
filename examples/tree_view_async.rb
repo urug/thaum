@@ -76,7 +76,9 @@ class AsyncTreeViewApp
   event_mapping RemoteLister::Listed           => :listed,
                 RemoteLister::Failed           => :failed,
                 Thaum::TreeView::SelectedEvent => :picked,
-                Thaum::TreeView::ToggledEvent  => :ignore_event # expanding or collapsing needs no reply
+                # Expanding or collapsing: nothing to do; acknowledging it
+                # silences the unhandled-event warning.
+                Thaum::TreeView::ToggledEvent  => :ignore_event
 
   attr_reader :tree, :hint
 
