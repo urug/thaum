@@ -51,7 +51,7 @@ class KeyedSigilsApp
     repartition
   end
 
-  # Handlers read state with the no-block lookup instead of keeping ivars.
+  # Mapped methods read state with the no-block lookup instead of keeping ivars.
   def report
     line = " name=#{sigil(:name).value}"
     line += " advanced=#{sigil(:advanced).value}" if @advanced

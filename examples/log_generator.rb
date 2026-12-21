@@ -10,7 +10,7 @@
 # "thaum.log" in the working dir, so they pair up with no arguments.
 #
 # Keys:  d/i/w/e  emit a debug/info/warn/error line
-#        x        raise inside a handler (shows framework-warning routing → ERROR)
+#        x        raise inside a mapped method (shows framework-warning routing → ERROR)
 #        space    emit on every tick (toggle)   esc  quit
 
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
@@ -68,7 +68,7 @@ class GeneratorPanel
     request_render
   end
 
-  def boom = raise("kaboom from a key handler")
+  def boom = raise("kaboom from a mapped method")
 end
 
 class LogGeneratorApp
