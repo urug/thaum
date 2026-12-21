@@ -443,6 +443,14 @@ class TestSelectFilter < Minitest::Test
     refute buffer.cell(x: 3, y: 1).style.underline
   end
 
+  def test_binary_items_filter_and_highlight_like_drawn_text
+    s = filtering(["caf\xC3\xA9s".b, "Go"])
+    type(s, "s")
+    assert_equal ["cafés"], list(s)
+    assert buffer.cell(x: 4, y: 1).style.underline, "é is one column, as Canvas draws it"
+    refute buffer.cell(x: 3, y: 1).style.underline
+  end
+
   def test_unfiltered_rows_have_no_underline
     s = filtering
     rows(s)

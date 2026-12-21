@@ -46,7 +46,7 @@ module Thaum
     attr_reader :query
 
     def initialize(query)
-      @query = query.to_s.dup.freeze
+      @query = Rendering::Glyphs.utf8(query.to_s).dup.freeze
       @chars, @folded = clusters(@query)
     end
 
@@ -75,10 +75,12 @@ module Thaum
 
     private
 
-    # text's grapheme clusters, and the same folded for comparison. ASCII
+    # text's grapheme clusters, and the same folded for comparison. Text in
+    # another encoding is read as Canvas draws it (BINARY bytes as UTF-8). ASCII
     # without CR, the common case, is one cluster per byte and folds by
     # downcase (CRLF is a single cluster, so it takes the general path).
     def clusters(text)
+      text = Rendering::Glyphs.utf8(text)
       return [text.chars, text.downcase.chars] if text.ascii_only? && !text.include?("\r")
 
       chars = text.each_grapheme_cluster.to_a

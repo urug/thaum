@@ -134,7 +134,8 @@ module Thaum
       matched = rows[row_no].positions
       plain   = Rendering::Style.new(fg: fg, bg: bg, highlight: selected)
       hit     = plain.with(fg: selected ? fg : theme.match_fg, underline: true)
-      item.to_s.each_grapheme_cluster.with_index
+      text    = Rendering::Glyphs.utf8(item.to_s)
+      text.each_grapheme_cluster.with_index
           .chunk_while { |(_, a), (_, b)| matched.include?(a) == matched.include?(b) }
           .map { |run| [run.map(&:first).join, matched.include?(run.first.last) ? hit : plain] }
     end

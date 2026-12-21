@@ -94,6 +94,14 @@ class TestFuzzyMatcher < Minitest::Test
     assert_equal [3], positions("é", "cafe\u0301")
   end
 
+  # IO.binread and IO#read(n) give BINARY strings; Canvas draws their bytes
+  # as UTF-8, so the matcher reads them the same way instead of raising.
+  def test_binary_text_and_queries_are_read_as_utf8
+    assert_equal [3], positions("é", "caf\xC3\xA9".b)
+    assert_equal [3], positions("\xC3\xA9".b, "café")
+    assert_nil Thaum::FuzzyMatcher.new("z").match("a\xFFb".b)
+  end
+
   def test_emoji_sequences_are_one_position
     family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}"
     assert_equal [2], positions("z", "#{family}az")
