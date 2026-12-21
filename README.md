@@ -111,7 +111,7 @@ The `examples/` directory has a runnable demo for every shipped sigil plus a few
 ```bash
 bundle exec ruby examples/hello_world.rb     # Thaum.app quick start
 bundle exec ruby examples/counter.rb         # minimal app with a custom Sigil
-bundle exec ruby examples/picker.rb          # filter-as-you-type list selector
+bundle exec ruby examples/picker.rb          # Select with type-to-filter and fuzzy matching
 bundle exec ruby examples/todo.rb            # TextInput + custom list + button
 bundle exec ruby examples/stopwatch.rb       # on_tick driven
 bundle exec ruby examples/progress_bar.rb    # bars with a label or percent centered over them
@@ -384,6 +384,7 @@ one you leave out is copied from another member when the theme is built:
 | `success_fg`, `warning_fg`, `error_fg`, `info_fg` | `accent` |
 | `muted_fg`, `disabled_fg` | `dim` |
 | `bar_fg` | `fg` |
+| `match_fg` | `accent` |
 
 The copy happens once. A `Theme` holds every member as a color, and `with`
 changes only the members you name, so `theme.with(fg: "#ffffff")` keeps the
@@ -393,6 +394,40 @@ old `bar_fg`. When you change a member, also pass the ones that should follow it
 theme = Thaum::Themes::NORD
 lighter = theme.with(fg: "#ffffff", bar_fg: "#ffffff")
 ```
+
+## Filtering a Select
+
+`Select.new(items:, filter: true)` lets the user type to narrow the list.
+Typing keeps the items that fuzzily match the query (its characters appear in
+order, ignoring case), best match first, and underlines the matched
+characters in the theme's `match_fg`. The top row shows the query after a
+`/`, so the list gets one row less. A new query moves the cursor to the best
+match. Backspace deletes the last character and Escape clears the query,
+leaving the cursor where it was; with nothing typed, both bubble as they do
+from a plain Select.
+
+```ruby
+@list = Thaum::Select.new(items: LANGUAGES, filter: true)
+
+def on_event(event)
+  return unless event.is_a?(Thaum::Select::SelectedEvent)
+
+  LANGUAGES[event.index] # the item picked, whatever the filter showed
+end
+```
+
+`SelectedEvent#index` and `Select#cursor` are always indexes into the items
+you passed, never into the filtered rows. While a Select with `filter: true`
+has focus, plain characters go into the query, so an App shortcut on a bare
+letter won't fire; Ctrl and Alt chords still bubble. When nothing matches, the
+list shows "no matches", `current` is `nil` and Enter emits nothing.
+`Select#query` returns what was typed.
+
+The matcher is `Thaum::FuzzyMatcher`, usable on its own:
+`Thaum::FuzzyMatcher.new("rb").filter(names)` returns a `Result` (`index`,
+`item`, `score`, `positions`) for each match, best first, and
+`#match(text)` scores one text. Positions count grapheme clusters, so
+they line up with the columns a Canvas draws.
 
 ## Keeping a Sigil across partitions
 

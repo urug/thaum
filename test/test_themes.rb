@@ -51,6 +51,22 @@ class TestThemes < Minitest::Test
     assert_equal t.dim, t.muted_fg
     assert_equal t.dim, t.disabled_fg
     assert_equal t.fg, t.bar_fg
+    assert_equal t.accent, t.match_fg
+  end
+
+  def test_match_fg_can_be_set_apart_from_accent
+    t = Thaum::Themes::NORD.with(match_fg: "#abcdef")
+
+    assert_equal "#abcdef", t.match_fg
+    assert_equal Thaum::Themes::NORD.accent, t.accent
+  end
+
+  # Built-ins leave match_fg to its default, so a filter match is drawn in
+  # the theme's accent.
+  def test_built_in_themes_draw_matches_in_accent
+    Thaum::Themes::BY_NAME.each do |name, theme|
+      assert_equal theme.accent, theme.match_fg, name.to_s
+    end
   end
 
   def test_bar_fg_can_be_set_apart_from_fg
@@ -66,6 +82,15 @@ class TestThemes < Minitest::Test
     Thaum::Themes::BY_NAME.except(:solarized_light).each do |name, theme|
       assert_equal theme.fg, theme.bar_fg, name.to_s
     end
+  end
+
+  def test_match_fg_contrasts_with_bg
+    Thaum::Themes::BY_NAME.each do |name, theme|
+      ratio = Thaum::Rendering::Color.contrast_ratio(hex_a: theme.match_fg, hex_b: theme.bg)
+      assert_operator ratio, :>=, 2.5, name.to_s
+    end
+    faint = Thaum::Themes::NORD.with(match_fg: Thaum::Themes::NORD.bg)
+    assert_raises(ArgumentError) { Thaum::Themes.send(:validate_theme!, name: :faint, theme: faint) }
   end
 
   def test_bar_fg_contrasts_with_bar_bg
@@ -116,7 +141,9 @@ class TestThemes < Minitest::Test
 
     assert_equal "#ffffff", changed.bar_fg
     assert_equal "#111111", changed.hover
-    %i[success_fg warning_fg error_fg info_fg].each { |key| assert_equal "#00aaff", changed.public_send(key), key }
+    %i[success_fg warning_fg error_fg info_fg match_fg].each do |key|
+      assert_equal "#00aaff", changed.public_send(key), key
+    end
     %i[muted_fg disabled_fg].each { |key| assert_equal "#777777", changed.public_send(key), key }
   end
 

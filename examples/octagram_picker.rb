@@ -13,9 +13,11 @@
 #     :escape   → emit Picker::CancelledEvent
 #     SubmittedEvent → translate to Picker::SelectedEvent(value:)
 #
-# Compare with examples/picker.rb (same UX, but the App had to know
-# about the filter list and route :up/:down itself). With Octagram, the
-# App only knows about Picker::SelectedEvent and Picker::CancelledEvent.
+# The App only knows about Picker::SelectedEvent and
+# Picker::CancelledEvent. For the picker itself, Select's filter: true
+# does this out of the box (see examples/picker.rb); this example builds
+# it from a TextInput and a list to show how an Octagram packages several
+# Sigils and translates their events.
 
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"

@@ -11,6 +11,7 @@ class TestThemeTokens < Minitest::Test
     assert Theme.token?(:error_fg)
     assert Theme.token?(:bar_bg)
     assert Theme.token?(:bar_fg)
+    assert Theme.token?(:match_fg)
     refute Theme.token?(:red), "an ANSI name is not a theme token"
     refute Theme.token?("error_fg")
     refute Theme.token?(nil)
