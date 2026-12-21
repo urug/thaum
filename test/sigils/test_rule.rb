@@ -78,6 +78,11 @@ class TestRuleWidget < Minitest::Test
     assert_equal "─ Hello─", render(Thaum::Rule.new(title: "Hello there"), w: 8).row_text(y: 0)
   end
 
+  # A :fill region that ran out of room still renders, with no rows.
+  def test_titled_rule_with_no_rows_draws_nothing
+    assert_equal 0, render(Thaum::Rule.new(title: "x"), h: 0).height
+  end
+
   def test_vertical_draws_down_the_middle_column
     buf = render(Thaum::Rule.new(vertical: true, style: :heavy), w: 3, h: 2)
     assert_equal [" ┃ ", " ┃ "], rows(buf)

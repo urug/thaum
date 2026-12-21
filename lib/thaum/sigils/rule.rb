@@ -73,7 +73,8 @@ module Thaum
     def draw_horizontal(canvas:, theme:)
       y = (canvas.height - 1) / 2
       canvas.text(content: glyphs[:h] * canvas.width, y: y, fg: theme.resolve(@fg))
-      draw_title(canvas: canvas.row(y), theme: theme) unless @title.nil? || @title.to_s.empty?
+      row = canvas.row(y) # nil when an exhausted :fill region leaves no rows
+      draw_title(canvas: row, theme: theme) unless row.nil? || @title.nil? || @title.to_s.empty?
     end
 
     def draw_vertical(canvas:, theme:)
