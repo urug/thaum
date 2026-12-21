@@ -4,8 +4,9 @@ module Thaum
   module Concerns
     # Included by App, Sigil and Octagram.
     # Instance side of `key_mapping` / `event_mapping`: looks the event up in
-    # the class's tables and runs the bound action, falling back to `on_key` /
-    # `on_event` when nothing is bound or the handler calls {#relay}.
+    # the class's tables and runs the bound action, or `on_key` / `on_event`
+    # when nothing is bound. A handler that wants the unmapped behavior calls
+    # `on_key(event)` / `on_event(event)` itself.
     #
     # The tables are rebuilt from the class chain on every delivery rather than
     # cached: a class or ancestor can declare more mappings at any time, and the
@@ -16,28 +17,17 @@ module Thaum
       # also keeps the App's "unhandled event" warning quiet for it.
       def ignore_event(*) = nil
 
-      # Inside a mapped handler (method or lambda) of this object
-      # (the innermost one running on this thread): abandon it and deliver the
-      # event to `on_key` / `on_event` as if it were unmapped. Never consults a
-      # parent class's binding for the same chord. Does not return.
-      def relay
-        owner, tag = Thread.current[:thaum_relay_frames]&.last
-        raise Error, "relay called outside a mapped handler" unless owner.equal?(self)
-
-        throw tag
-      end
-
       # Framework-internal: run the key's mapped action, or `on_key`.
       def thaum_deliver_key(event)
         action = thaum_key_table[Chord.from_event(event)]
-        on_key(event) unless action && thaum_run_action(action, event)
+        action ? thaum_call_action(action, event) : on_key(event)
       end
 
       # Framework-internal: run the first mapped action whose class matches
       # the event, or `on_event`.
       def thaum_deliver_event(event)
         _klass, action = thaum_event_table.find { |klass, _| event.is_a?(klass) }
-        on_event(event) unless action && thaum_run_action(action, event)
+        action ? thaum_call_action(action, event) : on_event(event)
       end
 
       # Framework-internal: every Symbol action in this class's key_mapping and
@@ -90,23 +80,6 @@ module Thaum
         "#{prefix} ##{name} needs #{required} arguments; a mapped method must accept 0 or 1 arguments (the event)"
       rescue NameError
         nil # respond_to_missing? without a real method: no arity to check
-      end
-
-      # Returns true when the action handled the event, false when it relayed.
-      def thaum_run_action(action, event)
-        tag = Object.new
-        handled = false
-        frames = (Thread.current[:thaum_relay_frames] ||= [])
-        frames.push([self, tag])
-        begin
-          catch(tag) do
-            thaum_call_action(action, event)
-            handled = true
-          end
-        ensure
-          frames.pop
-        end
-        handled
       end
 
       def thaum_call_action(action, event)

@@ -15,7 +15,7 @@ module Thaum
     #
     # Keys and events go through the target's key_mapping / event_mapping
     # (thaum_deliver_key / thaum_deliver_event) and reach on_key / on_event
-    # only when nothing is mapped or the mapped handler relays.
+    # only when nothing is mapped.
     module Dispatch
       module_function
 

@@ -2,7 +2,8 @@
 
 require "test_helper"
 
-# Instance-side delivery of key_mapping / event_mapping, and `relay`.
+# Instance-side delivery of key_mapping / event_mapping, and a mapped
+# handler falling through by calling on_key / on_event itself.
 class TestKeyMappingDelivery < Minitest::Test
   PingEvent = Thaum::Event.define(:n)
   class LoudPingEvent < PingEvent
@@ -31,8 +32,7 @@ class TestKeyMappingDelivery < Minitest::Test
       down: :down_with_event,
       left: ->(_event) { @calls << :left_lambda },
       right: -> { @calls << [:right_lambda, @tag] },
-      "x" => :relay_method,
-      "y" => -> { relay },
+      "x" => :fall_through,
       "z" => :boom,
       "w" => -> { raise "lambda boom" }
     )
@@ -42,9 +42,9 @@ class TestKeyMappingDelivery < Minitest::Test
 
     private
 
-    def c_up = relay
+    def c_up(event) = on_key(event)
     def down_with_event(event) = @calls << [:down, event.key]
-    def relay_method = relay
+    def fall_through(event) = on_key(event)
     def boom = raise("method boom")
     def ping = @calls << :ping
   end
@@ -88,21 +88,14 @@ class TestKeyMappingDelivery < Minitest::Test
     assert_equal [%i[right_lambda mine]], s.calls
   end
 
-  def test_relay_from_method_reaches_on_key
+  def test_a_handler_calling_on_key_falls_through
     s = Child.new
     s.thaum_deliver_key(key("x"))
 
     assert_equal [[:on_key, "x"]], s.calls
   end
 
-  def test_relay_from_lambda_reaches_on_key
-    s = Child.new
-    s.thaum_deliver_key(key("y"))
-
-    assert_equal [[:on_key, "y"]], s.calls
-  end
-
-  def test_relay_does_not_try_parent_binding
+  def test_falling_through_does_not_try_the_parent_binding
     s = Child.new
     s.thaum_deliver_key(key(:up))
 
@@ -130,9 +123,11 @@ class TestKeyMappingDelivery < Minitest::Test
     assert_equal [[:on_event, PingEvent]], s.calls
   end
 
-  def test_relay_from_event_handler_reaches_on_event
+  def test_an_event_handler_calling_on_event_falls_through
     klass = Class.new(Parent) do
-      event_mapping PingEvent => -> { relay }
+      event_mapping PingEvent => :pass_on
+
+      def pass_on(event) = on_event(event)
     end
     s = klass.new
     s.thaum_deliver_event(PingEvent.new(n: 1))
@@ -140,18 +135,7 @@ class TestKeyMappingDelivery < Minitest::Test
     assert_equal [[:on_event, PingEvent]], s.calls
   end
 
-  def test_relay_outside_handler_raises
-    err = assert_raises(Thaum::Error) { Parent.new.relay }
-
-    assert_equal "relay called outside a mapped handler", err.message
-  end
-
-  def test_relay_outside_handler_raises_in_on_key
-    klass = Class.new(Parent) { def on_key(_event) = relay }
-    assert_raises(Thaum::Error) { klass.new.thaum_deliver_key(key("q")) }
-  end
-
-  def test_raising_handler_still_logged_relay_not
+  def test_raising_handler_is_logged
     s = Child.new
     _out, err = capture_io do
       Thaum.safe_invoke("Child#key") { s.thaum_deliver_key(key("z")) }
@@ -160,86 +144,6 @@ class TestKeyMappingDelivery < Minitest::Test
 
     assert_includes err, "method boom"
     assert_includes err, "lambda boom"
-
-    _out, err = capture_io do
-      Thaum.safe_invoke("Child#key") { s.thaum_deliver_key(key("x")) }
-      Thaum.safe_invoke("Child#key") { s.thaum_deliver_key(key("y")) }
-    end
-
-    assert_equal "", err
-  end
-
-  class Inner
-    include Thaum::Sigil
-
-    attr_reader :calls
-
-    key_mapping "r" => -> { relay }, "n" => -> { relay }, "o" => -> { @other.relay }
-    attr_writer :other
-
-    def initialize = (@calls = [])
-
-    def on_key(event)
-      (@calls << [:on_key, event.key]
-       (relay if event.key == "n"))
-    end
-  end
-
-  class Outer
-    include Thaum::Sigil
-
-    attr_reader :calls, :inner_error
-
-    key_mapping "r" => :run_inner, "n" => :run_nested_bad_relay, "o" => :relay_on_other
-
-    def initialize
-      (@calls = []
-       @inner = Inner.new)
-    end
-
-    def on_key(event) = @calls << [:on_key, event.key]
-
-    private
-
-    def run_inner
-      @inner.thaum_deliver_key(Thaum::KeyEvent.new(key: "r"))
-      @calls << :outer_continued
-    end
-
-    def run_nested_bad_relay
-      @inner.thaum_deliver_key(Thaum::KeyEvent.new(key: "n"))
-      @calls << :outer_continued
-    rescue Thaum::Error => e
-      @calls << [:raised, e.message]
-    end
-
-    def relay_on_other
-      @inner.other = Inner.new
-      @inner.thaum_deliver_key(Thaum::KeyEvent.new(key: "o"))
-    rescue Thaum::Error => e
-      @calls << [:raised, e.message]
-    end
-  end
-
-  def test_nested_delivery_inner_relay_leaves_outer_running
-    o = Outer.new
-    o.thaum_deliver_key(key("r"))
-
-    assert_equal [:outer_continued], o.calls
-  end
-
-  def test_relay_in_on_key_after_relay_raises_and_does_not_abort_outer
-    o = Outer.new
-    o.thaum_deliver_key(key("n"))
-
-    assert_equal [[:raised, "relay called outside a mapped handler"]], o.calls
-  end
-
-  def test_relay_on_another_object_from_handler_raises
-    o = Outer.new
-    o.thaum_deliver_key(key("o"))
-
-    assert_equal [[:raised, "relay called outside a mapped handler"]], o.calls
   end
 
   def test_module_key_matches_via_is_a

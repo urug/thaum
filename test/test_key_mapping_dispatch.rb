@@ -18,11 +18,11 @@ class TestKeyMappingDispatch < Minitest::Test
     def render(canvas:, theme:); end
   end
 
-  # Maps "m"; relays "r" to on_key, which logs and emits by default.
+  # Maps "m"; "r" falls through to on_key, which logs and emits by default.
   class MappedField < Field
     attr_reader :log
 
-    key_mapping "m" => :mapped, "r" => -> { relay }
+    key_mapping "m" => :mapped, "r" => :fall_through
 
     def initialize(name, log)
       super(name)
@@ -37,6 +37,7 @@ class TestKeyMappingDispatch < Minitest::Test
     private
 
     def mapped = @log << :field_mapped
+    def fall_through(event) = on_key(event)
   end
 
   class Fetch
@@ -87,7 +88,7 @@ class TestKeyMappingDispatch < Minitest::Test
     end
   end
 
-  class RelayApp < BaseApp
+  class FallThroughApp < BaseApp
     key_mapping "r" => -> { @log << :app_r }
   end
 
@@ -260,10 +261,10 @@ class TestKeyMappingDispatch < Minitest::Test
     assert_equal [[:app_result, 42]], app.log
   end
 
-  def test_a_relay_from_a_focused_sigils_mapping_reaches_its_on_key_then_the_app_mapping
+  def test_a_focused_sigils_handler_falling_through_reaches_its_on_key_then_the_app_mapping
     log = []
     field = MappedField.new(:a, log)
-    app = RelayApp.new(field)
+    app = FallThroughApp.new(field)
     harness(app) { |h| h.key("r") }
 
     assert_equal [[:field_on_key, "r"]], log
