@@ -165,6 +165,13 @@ class TestLowColorState < Minitest::Test
     end
   end
 
+  # The helper the label checks lean on: reverse video swaps the colors
+  # but can't make two equal ones differ.
+  def test_readable_sees_equal_colors_under_reverse_video
+    refute readable?(%w[7 30 40])
+    assert readable?(%w[7 30 47])
+  end
+
   private
 
   # Whether a glyph drawn with these SGR attributes shows in a color other
@@ -174,7 +181,7 @@ class TestLowColorState < Minitest::Test
     bg = attrs.find { |sgr| sgr.match?(/\A(4[0-7]|10[0-7]|48;)/) }
     return true if fg.nil? && bg.nil?
 
-    fg, bg = bg, fg if attrs.include?("7")
+    # Reverse video (7) swaps the two, which can't make equal colors differ.
     fg.to_s.sub(/\A(3|9|38)/, "") != bg.to_s.sub(/\A(4|10|48)/, "")
   end
 
