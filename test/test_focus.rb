@@ -20,9 +20,9 @@ class TestFocus < Minitest::Test
 
   def rect = Thaum::Rect.new(x: 0, y: 0, width: 80, height: 24)
 
-  # A nested Layout class — lets us cover Layout subclass behavior
+  # A nested Octagram grouping Sigils
   class Pane
-    include Thaum::Layout
+    include Thaum::Octagram
 
     def initialize(sigils)
       @sigils = sigils

@@ -15,9 +15,9 @@
 Compose full-screen TUI apps from a few parts:
 
 - **App** — top-level container that owns layout, focus, and event handling
-- **Layout** — vertical/horizontal split DSL (`region(height: 3)`, `region(width: :fill)`, …)
+- **Layout** — the ability to partition a rect into regions with a vertical/horizontal split DSL (`region(height: 3)`, `region(width: :fill)`, …); App, Overlay and Octagram have one
 - **Sigil** — focusable, renderable leaf component (`Text`, `TextInput`, `TextArea`, `Select`, `RadioGroup`, `MultiSelect`, `Button`, `ScrollView`, `Table`, `Spinner`, `ProgressBar`, `Checkbox`, `Tabs`, `StatusBar`, `Spacer`, `Rule`, `TreeView`, `LogView`)
-- **Octagram** — composite that contains sigils and presents itself as a distributable component (stock: `Panel`, a titled border around one child; adjacent Panels share edges with `join:`, and a seam that ends mid-edge gets its T-junction)
+- **Octagram** — packages Sigils and other Octagrams into one object, so they can go where one is expected (a Panel's child, a Codex page) or be reused; behavior and chrome are optional (stock: `Panel`, a titled border around one child; adjacent Panels share edges with `join:`, and a seam that ends mid-edge gets its T-junction)
 
 Features:
 
@@ -143,6 +143,11 @@ The `Thaum.log` dev log console (`examples/log_reader.rb` + `examples/log_genera
 parent (`"25%"`, rounded down), or `:fill`, a share of what the others leave.
 `min:` and `max:` bound the result. A region's block returns a Sigil or
 Octagram, or lays out further with its own `vertical` or `horizontal`.
+To put several Sigils where one is expected, package them in an Octagram;
+grouping alone is enough, with no handlers or `render`. Placing anything
+else in a region raises `Thaum::LayoutError`: an Overlay (open it with
+`summon`), an App, or a class that includes `Thaum::Layout` without
+`Thaum::Octagram`.
 
 ```ruby
 def partition
@@ -435,7 +440,7 @@ they line up with the columns a Canvas draws.
 matches the old tree to the new one by object identity. A Sigil built inline
 (`region { Thaum::TextInput.new }`) is a new object each pass, so the old one
 is unmounted: typed text, the cursor, focus and timers are lost. Wrap it in
-`sigil(key)`, available in any App, Octagram or Layout:
+`sigil(key)`, available in any App, Overlay or Octagram:
 
 ```ruby
 def partition

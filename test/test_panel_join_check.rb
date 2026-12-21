@@ -205,9 +205,9 @@ class TestPanelJoinCheck < Minitest::Test
 
   # Outside an App a Panel has no neighbors to ask about (Panel#abutting
   # is []), so a joined side must not read as "nothing joins back".
-  def test_a_layout_partitioned_without_an_app_logs_nothing
+  def test_an_octagram_partitioned_without_an_app_logs_nothing
     root = Class.new do
-      include Thaum::Layout
+      include Thaum::Octagram
 
       def initialize(left, right)
         @left  = left

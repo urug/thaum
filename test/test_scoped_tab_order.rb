@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "thaum/test"
 
 # Scoped Tab (Tab while focus is inside an Octagram) follows focus_order,
 # so Tab and focus_next agree, and survives a scope with nothing focusable.
@@ -96,7 +97,6 @@ class TestScopedTabOrder < Minitest::Test
   def test_tab_into_an_octagram_enters_at_the_ends_of_its_focus_order
     x = Box.new(:x)
     a, b, c = boxes(%i[a b c])
-    # x sits in its own Octagram so Tab from it takes the scoped path.
     app = mount(HostApp.new([Group.new([x]), ReversedGroup.new([a, b, c])]))
 
     assert_equal [x, c], tab_walk(app, x, 1)
@@ -122,6 +122,24 @@ class TestScopedTabOrder < Minitest::Test
 
     assert_equal [a, c, b, a], tab_walk(app, a, 3)
     assert_equal [a, b, c, a], tab_walk(app, a, 3, shift: true)
+  end
+
+  # A Sigil outside any Octagram takes the same scoped path as one inside,
+  # so Tab from it agrees with Tab from inside: with the App's focus_order
+  # interleaving the Octagram's leaves (a1, b1, a2), Tab visits the
+  # Octagram where a1 is listed, its Sigils together, and never strands a1.
+  def test_tab_from_outside_an_octagram_agrees_with_tab_from_inside
+    a1, a2, b1 = boxes(%i[a1 a2 b1])
+    app = HostApp.new([Group.new([a1, a2]), b1], order: [a1, b1, a2])
+
+    Thaum::Test::Harness.run(app) do |h|
+      h.app.focus(a1)
+      seen = [h.focused] + Array.new(6) { h.key(:tab).then { h.focused } }
+      assert_equal [a1, a2, b1, a1, a2, b1, a1], seen
+
+      seen = [h.focused] + Array.new(6) { h.key(:tab, shift: true).then { h.focused } }
+      assert_equal [a1, b1, a2, a1, b1, a2, a1], seen
+    end
   end
 
   # ---- Bug B: nothing focusable left in the scope -----------------------

@@ -2,7 +2,7 @@
 
 module Thaum
   # A stock Octagram that draws a border, with an optional title in its top
-  # edge, around one child (a Sigil or a Layout). While any Sigil inside the
+  # edge, around one child (a Sigil or an Octagram). While any Sigil inside the
   # Panel has focus, the border and title are drawn in theme.accent with
   # highlight, so the focused Panel stays visible at 16 colors and none.
   #
