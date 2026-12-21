@@ -25,7 +25,7 @@ Features:
 - Truecolor with automatic degradation to 256 / 16 / no-color based on `$COLORTERM` and `$TERM`
 - Themes (8 built-in palettes — Solarized, Gruvbox, Catppuccin, …)
 - Event dispatch: keys (including non-ASCII UTF-8 input), bracketed paste, mouse (press/release/drag/move/scroll), ticks, resize, suspend/resume
-- Declarative handlers: `key_mapping` and `event_mapping` bind keys (chords such as `"ctrl+s"` included, matched exactly) and event classes to methods or lambdas, and are checked when the class loads
+- Declarative handlers: `key_mapping` and `event_mapping` bind keys (chords such as `"ctrl+s"` included, matched exactly) and event classes to methods, and are checked when the class loads
 - Hover support: an `on_mouse_leave` hook on every Sigil, called when the pointer moves onto another Sigil or empty space
 - Pointer capture: the Sigil that gets a mouse press keeps that press's drag and release events wherever the pointer goes, with coordinates relative to its own rect (`mouse_captured?` says whether it holds one)
 - Timers — `after(secs) { … }` / `every(secs) { … }` on any App, Sigil, or Octagram, cancelable and deterministic under test. A node's timers are cancelled when it unmounts, so schedule recurring ones in `on_mount`
@@ -182,7 +182,8 @@ focused; Escape isn't mapped there, so it bubbles to the App, which quits.
 - A **one-character String** is a literal key: `"q"`, `"/"`, `" "`. A single
   letter has to be a String, so `q:` raises.
 - A **longer String** is a chord: `"ctrl+s"`, `"alt+enter"`, `"shift+tab"`,
-  `"alt++"` (Alt and the plus key).
+  `"alt++"` (Alt and the plus key). A chord has to be a String too: Ruby's
+  hash shorthand turns `"ctrl+s": :save` into a Symbol, which raises.
 
 Modifiers match exactly. `up:` fires on a bare Up and not on Ctrl-Up, so a
 Sigil that maps `up:` and `"ctrl+up"` can give each its own action.
@@ -199,60 +200,80 @@ sit there silently. `ctrl+c` and `ctrl+z` are intercepted by Thaum. `ctrl+i`,
 `ctrl+m`, `ctrl+h`, `ctrl+j` and `ctrl+[` arrive as Tab, Enter, Backspace, Enter
 and Escape. `shift+` a printable key arrives as the shifted character, so map
 `"Q"`, not `"shift+q"`. With a printable key, Ctrl combines only with letters, space and `\ ] ^ _`,
-and Ctrl or Shift on Enter, Backspace and Escape never arrive. Mapping the same
-chord twice in one class raises too; a subclass may map a chord its parent
-mapped, and its action wins.
+and Ctrl or Shift on Enter, Backspace and Escape never arrive. A control
+character such as `"\t"` or `"\e"` never arrives as itself either; the error
+names the spelling that does (`:tab`, `:escape`, `"ctrl+a"`). A `nil` or empty
+key raises. Mapping the same chord twice in one class raises too; a subclass
+may map a chord its parent mapped, and its action wins.
 
-### Actions: a method name or a lambda
+### Actions are methods
 
-An action is a method name (a Symbol) or a lambda. A lambda runs on the
-instance, so `@count` in the example is the Sigil's. A method or lambda takes no
-arguments or takes the event. The convention: a lambda for one expression, a
-method for anything longer, and for anything you'd want to name later.
+An action is a Symbol naming an instance method, public or private. The method
+takes no arguments, or takes the event as its one positional argument; it may
+have optional keywords alongside. Anything else, a lambda included, raises
+`Thaum::KeyMappingError` when the class loads.
 
 ```ruby
 key_mapping up:   :move_up,
-            down: -> { @cursor += 1 },
-            "d" => ->(event) { delete(event) }
+            "d" => :delete_item
+
+def move_up = @cursor -= 1
+def delete_item(event) = …
 ```
 
 ### Events
 
 `event_mapping` is the same for events. The keys are event Classes or Modules,
-matched with `is_a?` in declaration order, with a subclass's entries before its
+matched with `is_a?` in declaration order, with a class's own entries before its
 parent's. The first match wins, so put the specific class above a general one.
+That includes the parent's entries: a subclass's general entry
+(`Thaum::Event => :anything`) shadows a parent's specific one.
 
 ```ruby
-event_mapping Thaum::TextInput::SubmittedEvent => ->(event) { submit(event.value) },
+event_mapping Thaum::TextInput::SubmittedEvent => :submit,
               Thaum::Button::PressedEvent      => :pressed
+
+def submit(event) = save(event.value)
 ```
 
-The App's default `on_event` logs a warning for an event nothing handles, except
-`TextInput::ChangedEvent`. To acknowledge one on purpose, map it to a lambda that
-does nothing: `Thaum::Tabs::ActivatedEvent => -> {}`.
+Keys, mouse input, pastes, ticks and resizes never reach `event_mapping`, so
+mapping `KeyEvent`, `MouseEvent`, `PasteEvent`, `TickEvent` or `ResizeEvent`
+raises with the hook to use instead (`key_mapping`, `on_mouse`, `on_paste`,
+`on_tick`, `on_resize`). A Codex handles its navigation requests (`TurnTo`,
+`TurnNext`, `Back`, ...) before its `event_mapping` sees them.
 
-### What isn't mapped, and `relay`
+The App's default `on_event` logs a warning for an event nothing handles, except
+`TextInput::ChangedEvent`. To acknowledge one on purpose, map it to
+`ignore_event`, a method every Sigil, Octagram and App has that does nothing:
+`Thaum::Tabs::ActivatedEvent => :ignore_event`.
+
+### What isn't mapped, and falling through
 
 Input with no mapping goes to `on_key` or `on_event`, as it always did. A
 Sigil's and an Octagram's defaults pass it up to the parent, so unmapped keys and
 events bubble. An Overlay's default `on_key` still dismisses it on a plain
 Escape and swallows every other key.
 
-Inside a mapped handler, `relay` means "carry on as if I hadn't mapped this": the
-event goes to the same class's own `on_key` or `on_event`. It never goes to a
-parent class's binding for the same key. `relay` outside a mapped handler
-raises. `emit(event)` is different: it sends the event straight to the parent,
-skipping `on_key`, and it is also how a Sigil originates a new event.
+A mapped handler that wants the unmapped behavior after all takes the event and
+calls `on_key(event)` or `on_event(event)` itself: "do what I'd do if this
+weren't mapped". `emit(event)` is different: it sends the event straight to the
+parent, skipping this class's `on_key`, and it is also how a Sigil originates a
+new event.
 
 ```ruby
 class TodoList
   include Thaum::Sigil
 
   key_mapping up:    :move_up,
+              down:  :move_down,
               enter: :open
 
-  # At the top of the list there is nowhere to go, so let the key bubble.
-  def move_up = @cursor.zero? ? relay : @cursor -= 1
+  # At the top of the list there is nowhere to go: behave as if Up were
+  # unmapped, so on_key bubbles it.
+  def move_up(event) = @cursor.zero? ? on_key(event) : @cursor -= 1
+
+  # At the bottom, hand Down straight to the parent.
+  def move_down(event) = @cursor == @items.size - 1 ? emit(event) : @cursor += 1
 
   # OpenedEvent is your own event. Tell the parent what happened.
   def open = emit(OpenedEvent.new(item: @items[@cursor]))
@@ -278,10 +299,30 @@ doesn't take.
 
 ### A missing method
 
-A Symbol action has to name a method the class defines. A missing one raises
+A Symbol action has to name a method the class defines, and one delivery can
+call: no arguments or the event. A missing method, or one that needs more
+(`def act(a, b)`, `def act(event:)`, `def act(**opts)`), raises
 `Thaum::MissingMappedMethodError` when the App starts and under the test
 Harness. A Sigil first mounted mid-session in a running app logs a warning
-instead, so one typo can't take the app down.
+instead, so one typo can't take the app down. An event entry a subclass
+shadows is never called for it, so it isn't checked there.
+
+### Including Thaum through your own module
+
+`key_mapping` and `event_mapping` come from `include Thaum::Sigil` (or
+Octagram, App, Overlay, Codex) in the class itself, the way `rerenders_on` and
+`SomeApp.run` do. Ruby runs a module's `included` hook only for the class or
+module that includes it directly, so a class that includes Thaum through a
+module of your own doesn't get them. It still runs, with plain `on_key` and
+`on_event`. To pass the declarations on, forward them from your module:
+
+```ruby
+module MyWidget
+  include Thaum::Sigil
+
+  def self.included(base) = base.extend(Thaum::Concerns::Mappings)
+end
+```
 
 ## Layout
 
