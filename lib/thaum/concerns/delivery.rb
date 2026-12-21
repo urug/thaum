@@ -11,6 +11,11 @@ module Thaum
     # cached: a class or ancestor can declare more mappings at any time, and the
     # merge of a handful of entries is cheap next to a keypress.
     module Delivery
+      # Map an event to this to acknowledge it on purpose and do nothing:
+      # `event_mapping Thaum::Tabs::ActivatedEvent => :ignore_event`. That
+      # also keeps the App's "unhandled event" warning quiet for it.
+      def ignore_event(*) = nil
+
       # Inside a mapped handler (method or lambda) of this object
       # (the innermost one running on this thread): abandon it and deliver the
       # event to `on_key` / `on_event` as if it were unmapped. Never consults a

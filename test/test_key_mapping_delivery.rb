@@ -250,6 +250,22 @@ class TestKeyMappingDelivery < Minitest::Test
     assert_equal [:module_hit], s.calls
   end
 
+  def test_ignore_event_acknowledges_an_event_without_reaching_on_event
+    klass = Class.new(Parent) { event_mapping PingEvent => :ignore_event }
+    s = klass.new
+    s.thaum_deliver_event(PingEvent.new(n: 1))
+
+    assert_empty s.calls
+  end
+
+  def test_ignore_event_is_public_on_sigil_octagram_and_app
+    [Thaum::Sigil, Thaum::Octagram, Thaum::App].each do |mixin|
+      instance = Class.new { include mixin }.allocate
+      assert_nil instance.ignore_event, mixin.name
+      assert_nil instance.ignore_event(PingEvent.new(n: 1)), mixin.name
+    end
+  end
+
   def test_symbol_action_naming_missing_method_raises
     klass = Class.new(Parent) { key_mapping "m" => :no_such_method }
     assert_raises(NameError) { klass.new.thaum_deliver_key(key("m")) }
