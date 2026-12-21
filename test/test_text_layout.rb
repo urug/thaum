@@ -44,4 +44,11 @@ class TestTextLayout < Minitest::Test
       end
     end
   end
+
+  def test_width_is_the_drawn_width_of_a_string_a_scalar_or_styled_runs
+    assert_equal 3, LAYOUT.width("日a")
+    assert_equal 2, LAYOUT.width(42)
+    assert_equal 3, LAYOUT.width("a\eb")
+    assert_equal 5, LAYOUT.width([["ab", nil], ["日c", nil]])
+  end
 end

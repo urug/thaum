@@ -24,6 +24,13 @@ module Thaum
         { width: laid_out.map { |line| Glyphs.string_width(line) }.max || 0, height: laid_out.size }
       end
 
+      # The columns Canvas#text draws for content on one line: a String or
+      # any other value (drawn with to_s), or an Array of [text, style] runs.
+      def width(content)
+        runs = content.is_a?(Array) ? content.map(&:first) : [content]
+        runs.sum { |text| Glyphs.string_width(Glyphs.sanitize(text.to_s)) }
+      end
+
       # Word wrap: a word wider than width keeps a line of its own, and a
       # width of 0 or less does not wrap at all.
       def wrap_lines(text:, width:)

@@ -26,7 +26,7 @@ module Thaum
     def pressed?   = @pressed
 
     # One row as wide as its label. See region(width: :content).
-    def content_size(**) = { width: Thaum.display_width(@label), height: 1 }
+    def content_size(**) = { width: Rendering::TextLayout.width(@label), height: 1 }
 
     def on_key(event)
       return emit(event) if event.ctrl? || event.alt? # Ctrl/Alt-Space are not activation

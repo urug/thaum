@@ -22,7 +22,7 @@ module Thaum
     def focusable? = false
 
     # One row as wide as its widest frame. See region(width: :content).
-    def content_size(**) = { width: @frames.map { |f| Thaum.display_width(f) }.max || 0, height: 1 }
+    def content_size(**) = { width: @frames.map { |f| Rendering::TextLayout.width(f) }.max || 0, height: 1 }
 
     # Scheduled on mount so the timer's life matches the Sigil's place in
     # the tree. Fires at most once per tick, so a stalled Spinner resumes

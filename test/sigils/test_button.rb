@@ -337,4 +337,11 @@ class TestButtonWidget < Minitest::Test
   def test_content_size_is_its_label
     assert_equal({ width: 4, height: 1 }, Thaum::Button.new(label: "Save").content_size(width: 80, height: 24))
   end
+
+  def test_content_size_measures_a_label_as_it_is_drawn
+    assert_equal({ width: 2, height: 1 }, Thaum::Button.new(label: 42).content_size(width: 80, height: 24))
+    runs = [["Sa", Thaum::Rendering::Style.new(fg: :red)], ["ve", nil]]
+
+    assert_equal({ width: 4, height: 1 }, Thaum::Button.new(label: runs).content_size(width: 80, height: 24))
+  end
 end

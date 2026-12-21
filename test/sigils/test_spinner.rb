@@ -123,4 +123,10 @@ class TestSpinnerWidget < Minitest::Test
     assert_equal({ width: 1, height: 1 }, Thaum::Spinner.new.content_size(width: 80, height: 24))
     assert_equal({ width: 3, height: 1 }, Thaum::Spinner.new(frames: %w[. .. ...]).content_size(width: 80, height: 24))
   end
+
+  def test_content_size_measures_frames_as_they_are_drawn
+    assert_equal({ width: 2, height: 1 }, Thaum::Spinner.new(frames: [1, 22]).content_size(width: 80, height: 24))
+    assert_equal({ width: 3, height: 1 },
+                 Thaum::Spinner.new(frames: [[["ab", nil], ["c", nil]], "d"]).content_size(width: 80, height: 24))
+  end
 end
