@@ -92,6 +92,13 @@ class TestTextInputMask < Minitest::Test
     assert_raises(ArgumentError) { Thaum::TextInput.new(mask: "*").mask = "ab" }
   end
 
+  # One copy per cluster only works if copies stay apart: a heart with a
+  # trailing zero-width joiner is one column alone, but two of them fuse.
+  def test_mask_whose_copies_fuse_into_one_cluster_is_refused
+    error = assert_raises(ArgumentError) { Thaum::TextInput.new(mask: "\u2764\u200d") }
+    assert_match(/mask must be one single-column character or nil/, error.message)
+  end
+
   def test_inspect_does_not_show_the_value
     input = Thaum::TextInput.new(value: SECRET, mask: "*")
 

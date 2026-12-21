@@ -140,9 +140,11 @@ module Thaum
     # own clusters, or the mask repeated so the real widths never show.
     def shown_clusters = @mask ? Array.new(clusters.length, @mask) : clusters
 
+    # The mask is drawn once per cluster, so two copies side by side must
+    # stay two clusters: a trailing joiner would fuse them into one.
     def check_mask(mask)
       return mask if mask.nil?
-      return mask if mask.is_a?(String) && mask.grapheme_clusters.length == 1 && Thaum.display_width(mask) == 1
+      return mask if mask.is_a?(String) && (mask * 2).grapheme_clusters.length == 2 && Thaum.display_width(mask) == 1
 
       raise ArgumentError, "mask must be one single-column character or nil, got #{mask.inspect}"
     end
