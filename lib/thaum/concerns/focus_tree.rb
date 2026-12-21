@@ -53,9 +53,10 @@ module Thaum
       # subtree's thaum_effective_focus_order; App Tab passes the App's, so an
       # ancestor's focus_order counts too). Each unit takes the place of the
       # first leaf in `order` that it covers; units `order` doesn't cover
-      # follow in declaration order. A focus_order that interleaves one
-      # Octagram's leaves with others can't be kept at unit level: the
-      # Octagram goes where its first leaf is.
+      # follow in declaration order. Validation keeps each Octagram's leaves
+      # in one run of every focus_order (ADR 0002), so ranking an Octagram
+      # where its first leaf is places its whole run exactly; it is no
+      # longer a fallback for an order that interleaves Octagrams.
       def thaum_focus_scope_units(order: thaum_effective_focus_order)
         rank = {}.compare_by_identity
         order.each_with_index { |leaf, i| rank[leaf] ||= i }
@@ -139,13 +140,38 @@ module Thaum
         extras     = order - focusable
         duplicates = order.tally.select { |_, c| c > 1 }.keys
 
-        return if missing.empty? && extras.empty? && duplicates.empty?
+        if missing.empty? && extras.empty? && duplicates.empty?
+          validate_focus_order_runs(order)
+          return
+        end
 
         msg = "#{self.class}#focus_order is invalid:"
         msg += " missing #{missing.map(&:class).join(', ')};" unless missing.empty?
         msg += " unknown entries #{extras.map(&:class).join(', ')};" unless extras.empty?
         msg += " duplicates #{duplicates.map(&:class).join(', ')};" unless duplicates.empty?
         raise FocusOrderError, msg
+      end
+
+      # Tab moves one Octagram at a time (see Concerns::TabNavigation), so a
+      # focus_order must list each nested Octagram's focusable Sigils, at any
+      # depth, as one unbroken run, or Tab and focus_next would visit
+      # different sequences (ADR 0002).
+      def validate_focus_order_runs(order)
+        position = {}.compare_by_identity
+        order.each_with_index { |leaf, i| position[leaf] = i }
+        nested_octagrams.each do |octagram|
+          spots = (octagram.thaum_subtree_leaves || []).filter_map { |leaf| position[leaf] }
+          next if spots.empty? || spots.max - spots.min + 1 == spots.size
+
+          raise FocusOrderError,
+                "#{self.class}#focus_order is invalid: it splits the Sigils of #{octagram.class}, " \
+                "an Octagram inside it, into more than one run; list them together"
+        end
+      end
+
+      # Every Octagram strictly inside this subtree, at any depth.
+      def nested_octagrams
+        Tree.nodes(self).select { |node| node.is_a?(Octagram) && !node.equal?(self) }
       end
     end
   end

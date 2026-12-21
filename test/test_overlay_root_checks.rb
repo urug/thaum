@@ -67,6 +67,15 @@ class TestOverlayRootChecks < Minitest::Test
   def text(content = "") = Thaum::Text.new(content: content)
   def panel(title, join) = Thaum::Panel.new(child: text, title: title, join: join)
 
+  # An Octagram holding two Sigils, one above the other.
+  def pair(top, bottom)
+    Class.new do
+      include Thaum::Octagram
+
+      define_method(:partition) { vertical { [top, bottom].each { |s| region(height: 1) { s } } } }
+    end.new
+  end
+
   def side_by_side(left, right)
     proc do
       horizontal do
@@ -122,6 +131,22 @@ class TestOverlayRootChecks < Minitest::Test
       assert_raises(Thaum::FocusOrderError) { app.summon(overlay) }
       assert_empty app.thaum_overlays
       assert_same a, h.focused
+    end
+  end
+
+  # ADR 0002: an Overlay's focus_order keeps each nested Octagram's Sigils
+  # in one run, as the App's does.
+  def test_summoning_an_overlay_whose_focus_order_splits_an_octagram_raises
+    app = Host.new(&rows_of(Field.new(:a)))
+    harness(app) do
+      a1 = Field.new(:a1)
+      a2 = Field.new(:a2)
+      b1 = Field.new(:b1)
+      overlay = HostOverlay.new(&rows_of(pair(a1, a2), b1))
+      overlay.order = -> { [a1, b1, a2] }
+
+      assert_raises(Thaum::FocusOrderError) { app.summon(overlay) }
+      assert_empty app.thaum_overlays
     end
   end
 

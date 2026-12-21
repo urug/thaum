@@ -72,7 +72,8 @@ module Thaum
       # Drill into a unit to get the focusable Sigil to focus. Plain Sigil →
       # itself. Octagram → its first (or last) unit in `order`, drilled into
       # the same way, so entering an Octagram agrees with stepping through
-      # its units even when `order` interleaves nested Octagrams' leaves.
+      # its units, and with focus_next, since every focus_order keeps a
+      # nested Octagram's leaves in one run (ADR 0002).
       def resolve_unit(unit:, direction:, order:)
         return unit if unit.is_a?(Sigil)
         return nil  unless unit.respond_to?(:thaum_focus_scope_units)
