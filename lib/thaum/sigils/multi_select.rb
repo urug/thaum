@@ -64,14 +64,16 @@ module Thaum
     def marked?(index) = @checked.include?(index)
     def settle_marks   = @checked.keep_if { _1 < items.length }
 
-    # Each checked item checks the first unchecked equal item in new_items.
+    # Each checked item checks the first unchecked equal (==) item in
+    # new_items. Matched with ==, not a Hash, so 1 carries to 1.0.
     def carry_marks(new_items)
-      wanted   = value.tally
+      wanted   = value
       @checked = Set.new
       new_items.each_with_index do |item, i|
-        next unless wanted.fetch(item, 0).positive?
+        at = wanted.index(item)
+        next unless at
 
-        wanted[item] -= 1
+        wanted.delete_at(at)
         @checked << i
       end
     end

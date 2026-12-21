@@ -213,6 +213,14 @@ class TestMultiSelectWidget < Minitest::Test
     assert_equal [1], m.checked
   end
 
+  # == is the documented match, not eql?/hash: 1 == 1.0, and an item with
+  # only a value-based == still carries its check.
+  def test_items_writer_matches_checked_items_by_double_equals
+    m = Thaum::MultiSelect.new(items: [1, 2, 3], checked: [0, 2])
+    m.items = [3.0, 1.0, 2]
+    assert_equal [0, 1], m.checked
+  end
+
   def test_items_writer_requests_render
     m = Thaum::MultiSelect.new(items: %w[a b c])
     renders = 0
