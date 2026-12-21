@@ -128,8 +128,8 @@ module Thaum
 
     # A child here is either the focused Sigil (when it emits) or the
     # outermost Octagram (which propagates from its own children). Tab
-    # cycling is intercepted before App#on_key so handlers see :tab with
-    # focus already updated.
+    # cycling is intercepted before the App's key_mapping and on_key so
+    # handlers see :tab with focus already updated.
     def thaum_dispatch_from_child(event)
       # Tab cycles at the root holding the keyboard: a Tab an overlay
       # passes on with emit has already moved focus there.

@@ -12,6 +12,10 @@ module Thaum
     #   {.invoke_handler} — events bubbled from a Sigil's emit, called by the
     #                       handler parent (App#thaum_dispatch_from_child or an
     #                       Octagram) with itself as the target.
+    #
+    # Keys and events go through the target's key_mapping / event_mapping
+    # (thaum_deliver_key / thaum_deliver_event) and reach on_key / on_event
+    # only when nothing is mapped or the mapped handler relays.
     module Dispatch
       module_function
 
@@ -40,7 +44,7 @@ module Thaum
             route_tick(app: app, event: event)
             false
           when Event
-            Thaum.safe_invoke("App#on_event") { app.on_event(event) }
+            Thaum.safe_invoke("App#on_event") { app.thaum_deliver_event(event) }
             true
           else
             false
@@ -54,11 +58,11 @@ module Thaum
       def invoke_handler(target:, event:, label:)
         Thaum.safe_invoke(label) do
           case event
-          when KeyEvent   then target.on_key(event)
+          when KeyEvent   then target.thaum_deliver_key(event)
           when MouseEvent then target.on_mouse(event)
           when PasteEvent then target.on_paste(event)
           else
-            target.on_event(event) if event.is_a?(Event)
+            target.thaum_deliver_event(event) if event.is_a?(Event)
           end
         end
       end
@@ -76,12 +80,12 @@ module Thaum
 
       def route_key(app:, event:)
         if (focused = app.focused_sigil)
-          Thaum.safe_invoke("#{focused.class}#on_key") { focused.on_key(event) }
+          Thaum.safe_invoke("#{focused.class}#on_key") { focused.thaum_deliver_key(event) }
         else
           # Nothing focused: the layer holding the keyboard gets the key.
           root = app.thaum_keyboard_root
           Thaum.safe_invoke("App#thaum_handle_tab_cycle") { app.thaum_handle_tab_cycle(event) } if event.key == :tab
-          Thaum.safe_invoke("#{root_label(app, root)}#on_key") { root.on_key(event) }
+          Thaum.safe_invoke("#{root_label(app, root)}#on_key") { root.thaum_deliver_key(event) }
         end
         true
       end

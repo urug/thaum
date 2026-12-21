@@ -4,9 +4,9 @@ module Thaum
   module Concerns
     # Included by App.
     module TabNavigation
-      # Called by the framework before App#on_key sees a bubbled :tab.
-      # Shift-Tab moves focus backward; plain Tab moves forward. The App's
-      # on_key then runs with focus already updated (see spec — Tab pipeline).
+      # Called by the framework before the App's key_mapping or on_key sees a
+      # bubbled :tab. Shift-Tab moves focus backward; plain Tab moves forward.
+      # The App's handler then runs with focus already updated (see spec — Tab pipeline).
       #
       # When the focused Sigil is inside an Octagram, cycling is SCOPED to
       # that Octagram's focusable units first. Reaching the boundary bubbles
