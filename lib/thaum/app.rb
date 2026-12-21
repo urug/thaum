@@ -152,7 +152,11 @@ module Thaum
     def on_mount; end
     def on_unmount; end
 
+    # A TextInput emits ChangedEvent on every keystroke, so an App that
+    # doesn't ask for it isn't told about each one. Everything else warns.
     def on_event(event)
+      return if event.is_a?(TextInput::ChangedEvent)
+
       warn "[Thaum] unhandled event: #{event.class} #{event.inspect}"
     end
 

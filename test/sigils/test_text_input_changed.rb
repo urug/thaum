@@ -127,4 +127,33 @@ class TestTextInputChanged < Minitest::Test
       assert_equal %w[h hi h hey], h.app.changes
     end
   end
+
+  class PlainApp
+    include Thaum::App
+
+    def initialize = @input = Thaum::TextInput.new
+    def on_mount = focus(@input)
+    def partition = vertical { region(height: :fill) { @input } }
+  end
+
+  def test_an_app_without_on_event_ignores_changes_quietly
+    _, err = capture_io do
+      Thaum::Test::Harness.run(PlainApp.new, cols: 20, rows: 3) do |h|
+        h.type("hi").key(:backspace).paste("ey")
+      end
+    end
+
+    assert_empty err
+  end
+
+  def test_an_app_without_on_event_still_warns_about_other_events
+    _, err = capture_io do
+      Thaum::Test::Harness.run(PlainApp.new, cols: 20, rows: 3) do |h|
+        h.type("hi").key(:enter)
+      end
+    end
+
+    assert_equal 1, err.scan("unhandled event").length
+    assert_match(/SubmittedEvent/, err)
+  end
 end
