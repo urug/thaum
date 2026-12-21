@@ -16,7 +16,7 @@ Compose full-screen TUI apps from a few parts:
 
 - **App** — top-level container that owns layout, focus, and event handling
 - **Layout** — vertical/horizontal split DSL (`region(height: 3)`, `region(width: :fill)`, …)
-- **Sigil** — focusable, renderable leaf component (`Text`, `TextInput`, `TextArea`, `Select`, `RadioGroup`, `MultiSelect`, `Button`, `ScrollView`, `Table`, `Spinner`, `ProgressBar`, `Checkbox`, `Tabs`, `StatusBar`, `Spacer`, `TreeView`, `LogView`)
+- **Sigil** — focusable, renderable leaf component (`Text`, `TextInput`, `TextArea`, `Select`, `RadioGroup`, `MultiSelect`, `Button`, `ScrollView`, `Table`, `Spinner`, `ProgressBar`, `Checkbox`, `Tabs`, `StatusBar`, `Spacer`, `Rule`, `TreeView`, `LogView`)
 - **Octagram** — composite that contains sigils and presents itself as a distributable component (stock: `Panel`, a titled border around one child; adjacent Panels share edges with `join:`, and a seam that ends mid-edge gets its T-junction)
 
 Features:
@@ -114,9 +114,11 @@ bundle exec ruby examples/counter.rb         # minimal app with a custom Sigil
 bundle exec ruby examples/picker.rb          # filter-as-you-type list selector
 bundle exec ruby examples/todo.rb            # TextInput + custom list + button
 bundle exec ruby examples/stopwatch.rb       # on_tick driven
+bundle exec ruby examples/progress_bar.rb    # bars with a label or percent centered over them
 bundle exec ruby examples/scheduler.rb       # after / every timers
 bundle exec ruby examples/mouse.rb           # click and scroll-wheel handling
 bundle exec ruby examples/button_mouse.rb    # Button hover / pressed states
+bundle exec ruby examples/checkbox.rb        # checkboxes, and Checkbox drawn as an on/off switch
 bundle exec ruby examples/overlay.rb         # stacked confirm dialogs that return a result
 bundle exec ruby examples/theme_picker.rb    # cycle the built-in themes
 bundle exec ruby examples/layout_demo.rb     # nested Layout DSL + border junctions
@@ -128,7 +130,7 @@ bundle exec ruby examples/tree_view_async.rb # TreeView children listed by a bac
 bundle exec ruby examples/scrollbar.rb       # scrollbars on ScrollView, Table, TreeView, LogView
 ```
 
-Per-sigil demos: `text.rb`, `text_input.rb`, `text_area.rb`, `select.rb`, `radio_group.rb`, `multi_select.rb`, `checkbox.rb`, `tabs.rb`, `spinner.rb`, `progress_bar.rb`, `scroll_view.rb`, `table.rb`, `status_bar.rb`, `log_view.rb` (`Button` is covered by `button_mouse.rb`).
+Per-sigil demos: `text.rb`, `text_input.rb`, `text_area.rb`, `select.rb`, `radio_group.rb`, `multi_select.rb`, `checkbox.rb`, `tabs.rb`, `spinner.rb`, `progress_bar.rb`, `scroll_view.rb`, `table.rb`, `status_bar.rb`, `log_view.rb`, `rule.rb` (`Button` is covered by `button_mouse.rb`).
 
 The `Thaum.log` dev log console (`examples/log_reader.rb` + `examples/log_generator.rb`) is documented in [docs/logging.md](docs/logging.md).
 

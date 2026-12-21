@@ -3,8 +3,10 @@
 # Usage: bundle exec ruby examples/progress_bar.rb
 #
 # Demonstrates Thaum::ProgressBar in both modes:
-# - Top bar: determinate, auto-fills from 0 to 1.0 over ~5s; resets at 100%
-# - Bottom bar: indeterminate, a fixed-width block walks across forever
+# - Top bar: determinate, auto-fills from 0 to 1.0 over ~5s; resets at 100%.
+#   Its percent is centered over it (label: :percent).
+# - Bottom bar: indeterminate, a fixed-width block walks across forever,
+#   under a String label.
 #
 # Press esc to quit, r to reset the determinate bar.
 
@@ -58,8 +60,8 @@ class ProgressApp
   include Thaum::App
 
   def initialize
-    @determinate   = Thaum::ProgressBar.new(value: 0.0)
-    @indeterminate = Thaum::ProgressBar.new(indeterminate: true)
+    @determinate   = Thaum::ProgressBar.new(value: 0.0, label: :percent)
+    @indeterminate = Thaum::ProgressBar.new(indeterminate: true, label: "working")
     @driver        = Driver.new(bar: @determinate)
     @det_label     = Label.new(text: " determinate (auto-fills, resets at 100%)", semantic_fg: :info_fg)
     @indet_label   = Label.new(text: " indeterminate (always animating)", semantic_fg: :muted_fg)

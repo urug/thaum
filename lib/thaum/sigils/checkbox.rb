@@ -5,18 +5,33 @@ module Thaum
   # toggles between unchecked and checked; indeterminate is set
   # programmatically and any user toggle clears it. Emits Checkbox::ChangedEvent
   # with the new :checked value.
+  #
+  # style: :switch draws an on/off switch in place of the box, with the
+  # knob on the left when unchecked and on the right when checked; keys
+  # and events are the same.
+  #
+  #   Thaum::Checkbox.new(label: "Wi-Fi", style: :switch)   # (●  ) Wi-Fi
   class Checkbox
     include Sigil
 
     ChangedEvent = Thaum::Event.define(:checked)
 
-    attr_reader :checked, :indeterminate
+    # The mark drawn before the label, by style and state. Each style's
+    # marks are one width, so the label doesn't move when the state does.
+    MARKS = {
+      box:    { unchecked: "[ ]", checked: "[X]", indeterminate: "[-]" },
+      switch: { unchecked: "(●  )", checked: "(  ●)", indeterminate: "( - )" }
+    }.freeze
+    private_constant :MARKS
+
+    attr_reader :checked, :indeterminate, :style
     attr_accessor :label
 
-    def initialize(checked: false, indeterminate: false, label: nil)
+    def initialize(checked: false, indeterminate: false, label: nil, style: :box)
       @checked       = checked
       @indeterminate = indeterminate
       @label         = label
+      @style         = check_style!(style)
     end
 
     def checked?       = @checked
@@ -44,6 +59,12 @@ module Thaum
 
     private
 
+    def check_style!(style)
+      return style if MARKS.key?(style)
+
+      raise ArgumentError, "Checkbox style: must be #{MARKS.keys.map(&:inspect).join(' or ')}, got #{style.inspect}"
+    end
+
     def toggle
       @indeterminate = false
       @checked = !checked?
@@ -51,9 +72,11 @@ module Thaum
     end
 
     def mark
-      return "[-]" if indeterminate?
-
-      checked? ? "[X]" : "[ ]"
+      state = if indeterminate? then :indeterminate
+              elsif checked? then :checked
+              else :unchecked
+              end
+      MARKS.fetch(@style).fetch(state)
     end
   end
 end
