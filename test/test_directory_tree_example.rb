@@ -35,10 +35,7 @@ class TestDirectoryTreeExample < Minitest::Test
   end
 
   def teardown
-    Dir.glob("#{@root}/**/*", File::FNM_DOTMATCH).each do |p|
-      File.chmod(0o755, p) if File.directory?(p) && !File.symlink?(p)
-    end
-    FileUtils.remove_entry(@root)
+    TestSupport.remove_tree(@root)
   end
 
   def path(name) = File.join(@root, name)

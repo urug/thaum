@@ -22,7 +22,7 @@
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"
 
-LANGUAGES = %w[
+OCTAGRAM_PICKER_LANGUAGES = %w[
   Ruby Python Elixir Erlang Haskell OCaml Rust Go Crystal Zig
   JavaScript TypeScript CoffeeScript Lua Perl Raku Tcl
   C C++ Java Kotlin Scala Clojure Groovy
@@ -132,17 +132,6 @@ class Picker
   end
 end
 
-class Hint
-  include Thaum::Sigil
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " type to filter   ↑/↓ navigate   enter picks   esc cancels", fg: theme.dim)
-  end
-end
-
 # Sits next to the Picker. Belongs to the App, not the Octagram —
 # visible proof that the App composes the Picker alongside other
 # sigils it owns. Updates when the user navigates inside the Picker,
@@ -180,15 +169,16 @@ class Notes
   end
 end
 
-class PickerApp
+class OctagramPickerApp
   include Thaum::App
 
   attr_reader :result
 
   def initialize
-    @picker = Picker.new(items: LANGUAGES)
+    @picker = Picker.new(items: OCTAGRAM_PICKER_LANGUAGES)
     @notes  = Notes.new(picker: @picker)
-    @hint   = Hint.new
+    @hint   = Thaum::Text.new(content: " type to filter   ↑/↓ navigate   enter picks   esc cancels",
+                              bg: :bar_bg, fg: :dim)
     @result = nil
   end
 
@@ -221,6 +211,6 @@ class PickerApp
   end
 end
 
-app = PickerApp.new
+app = OctagramPickerApp.new
 Thaum.run(app)
 puts app.result if app.result

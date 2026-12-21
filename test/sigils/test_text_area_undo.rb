@@ -36,7 +36,9 @@ class TestTextAreaUndo < Minitest::Test
   def render(area, width: 10, height: 3)
     buffer = Thaum::Rendering::Buffer.new(width: width, height: height)
     canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width:, height:))
-    area.define_singleton_method(:focused?) { true }
+    # Defined once: round_trip renders one area many times, and redefining
+    # it each call warns under -w.
+    area.define_singleton_method(:focused?) { true } unless area.singleton_class.method_defined?(:focused?, false)
     area.render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
     buffer
   end

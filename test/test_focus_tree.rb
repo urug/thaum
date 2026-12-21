@@ -17,7 +17,7 @@ class TestFocusTree < Minitest::Test
   end
 
   class Pane
-    include Thaum::Layout
+    include Thaum::Octagram
 
     def initialize(children) = (@children = children)
 
@@ -84,8 +84,9 @@ class TestFocusTree < Minitest::Test
     assert_equal [y, x, @c], app.thaum_effective_focus_order
   end
 
-  def test_focus_scope_units_flatten_plain_layouts_and_drop_empty_octagrams
-    assert_equal [@a, @panel, @c], @app.thaum_focus_scope_units
+  def test_focus_scope_units_keep_octagrams_whole_and_drop_empty_ones
+    assert_equal [@pane, @panel, @c], @app.thaum_focus_scope_units
+    assert_equal [@a], @pane.thaum_focus_scope_units
     assert_equal [@b], @panel.thaum_focus_scope_units
   end
 
@@ -147,7 +148,8 @@ class TestFocusTree < Minitest::Test
     public_queries = %i[focus_order thaum_effective_focus_order thaum_validate_focus_order_tree
                         thaum_layout_subtree_in_order thaum_focus_scope_units thaum_first_focusable_leaf
                         thaum_last_focusable_leaf thaum_focusable_descendant?]
-    [Pane, Panel, HostApp].each do |klass|
+    layout_only = Class.new { include Thaum::Layout }
+    [layout_only, Panel, HostApp].each do |klass|
       public_queries.each { |m| assert klass.public_method_defined?(m), "#{klass}##{m} should be public" }
       assert klass.private_method_defined?(:validate_focus_order_node)
     end

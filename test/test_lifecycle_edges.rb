@@ -4,7 +4,7 @@ require "test_helper"
 require "thaum/test"
 
 # Mount, focus and overlay edge cases: focus chosen during startup, nodes
-# that move between subtrees, nested plain Layouts, resize when partition
+# that move between subtrees, nested Octagrams, resize when partition
 # raises, and an ending overlay's on_unmount that summons another.
 class TestLifecycleEdges < Minitest::Test
   class Probe
@@ -133,10 +133,10 @@ class TestLifecycleEdges < Minitest::Test
     end
   end
 
-  # --- a plain Layout inside a removed Octagram ---
+  # --- an Octagram inside a removed Octagram ---
 
   class Inner
-    include Thaum::Layout
+    include Thaum::Octagram
 
     def initialize(log)
       @log = log
@@ -178,7 +178,7 @@ class TestLifecycleEdges < Minitest::Test
     end
   end
 
-  def test_plain_layout_inside_a_removed_octagram_does_not_repartition
+  def test_an_octagram_inside_a_removed_octagram_does_not_repartition
     Thaum::Test::Harness.run(ShellApp.new) do |h|
       app = h.app
       app.show_shell = false
@@ -187,11 +187,11 @@ class TestLifecycleEdges < Minitest::Test
 
       app.shell.inner.repartition
 
-      assert_empty app.log, "a detached Layout must not mount Sigils outside the tree"
+      assert_empty app.log, "a detached Octagram must not mount Sigils outside the tree"
     end
   end
 
-  def test_plain_layout_repartition_inside_an_octagram_reindexes_the_app
+  def test_a_nested_octagram_repartition_reindexes_the_app
     Thaum::Test::Harness.run(ShellApp.new) do |h|
       app = h.app
       app.shell.inner.repartition
@@ -200,7 +200,7 @@ class TestLifecycleEdges < Minitest::Test
 
       assert_equal %i[top inner2], names
       assert_same app, app.thaum_leaf_sigils.last.thaum_app
-      assert_same app.shell, app.thaum_leaf_sigils.last.thaum_handler_parent, "emits go to the enclosing Octagram"
+      assert_same app.shell.inner, app.thaum_leaf_sigils.last.thaum_handler_parent, "emits go to the enclosing Octagram"
     end
   end
 

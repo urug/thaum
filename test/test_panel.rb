@@ -128,11 +128,11 @@ class TestPanel < Minitest::Test
     end
   end
 
-  def test_wraps_a_layout_child
+  def test_wraps_an_octagram_child
     a = text("a")
     b = text("b")
     inner = Class.new do
-      include Thaum::Layout
+      include Thaum::Octagram
 
       define_method(:partition) do
         horizontal do

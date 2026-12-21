@@ -14,17 +14,6 @@ FRUITS = %w[
   quince raspberry strawberry tangerine ugni vanilla watermelon
 ].freeze
 
-class Hint
-  include Thaum::Sigil
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " ↑/↓ navigate   enter picks   esc quits", fg: theme.info_fg)
-  end
-end
-
 class SelectApp
   include Thaum::App
 
@@ -32,7 +21,7 @@ class SelectApp
 
   def initialize
     @select = Thaum::Select.new(items: FRUITS)
-    @hint   = Hint.new
+    @hint   = Thaum::Text.new(content: " ↑/↓ navigate   enter picks   esc quits", bg: :bar_bg, fg: :info_fg)
     @result = nil
   end
 

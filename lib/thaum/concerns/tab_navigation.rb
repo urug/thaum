@@ -8,36 +8,24 @@ module Thaum
       # Shift-Tab moves focus backward; plain Tab moves forward. The App's
       # on_key then runs with focus already updated (see spec — Tab pipeline).
       #
-      # When the focused Sigil is inside an Octagram, cycling is SCOPED to
-      # that Octagram's focusable units first. Reaching the boundary bubbles
-      # to the parent scope (next outer Octagram, or the App), which treats
-      # the inner Octagram as a single unit. The App falls back to the flat
-      # focus_next/focus_prev path only when no Octagram boundaries are
-      # involved — preserving existing behavior for Octagram-free apps.
+      # Cycling is SCOPED: it steps through the focusable units of the
+      # focused Sigil's innermost Octagram (or of the keyboard root, for a
+      # Sigil in no Octagram). Reaching the boundary bubbles to the parent
+      # scope, which treats the inner Octagram as a single unit. Every Sigil
+      # takes this one path, so Tab from outside an Octagram agrees with Tab
+      # from inside it; with no Octagram in the tree it visits the same
+      # Sigils focus_next does. With nothing focused, Tab focuses the first
+      # Sigil in focus_next order (Shift-Tab, the last).
       def thaum_handle_tab_cycle(event)
         direction = event.shift? ? :prev : :next
         sigil = @focused_sigil
+        return direction == :next ? focus_next : focus_prev unless sigil
 
-        if sigil && inside_octagram?(sigil)
-          target = scoped_tab_target(sigil: sigil, direction: direction)
-          focus(target) if target
-        else
-          direction == :next ? focus_next : focus_prev
-        end
+        target = scoped_tab_target(sigil:, direction:)
+        focus(target) if target
       end
 
       private
-
-      # True when the Sigil's handler chain crosses at least one Octagram.
-      def inside_octagram?(sigil)
-        parent = sigil.thaum_handler_parent
-        while parent
-          return true if parent.is_a?(Octagram)
-
-          parent = parent.respond_to?(:thaum_handler_parent) ? parent.thaum_handler_parent : nil
-        end
-        false
-      end
 
       # Walk scopes from innermost outward. At each scope, find the unit
       # representing where we currently are (the sigil itself, or the inner
@@ -50,7 +38,7 @@ module Thaum
       def scoped_tab_target(sigil:, direction:)
         root         = thaum_keyboard_root
         order        = root.thaum_effective_focus_order
-        scope        = innermost_octagram_for(sigil)
+        scope        = innermost_octagram_for(sigil) || root
         current_unit = sigil
 
         loop do
@@ -61,7 +49,7 @@ module Thaum
 
           # Bubble to parent scope; the Octagram itself becomes the unit.
           current_unit = scope
-          scope        = innermost_octagram_for(scope) || self
+          scope        = innermost_octagram_for(scope) || root
         end
       end
 

@@ -50,6 +50,45 @@ class TestCodexFocus < Minitest::Test
 
   def run_forms(&) = run_book(Forms.new, &)
 
+  # A page that includes Layout without Octagram is not a Member, so it
+  # can't be placed: the turn to it fails and the Codex stays where it was.
+  class LayoutOnlyPair
+    include Thaum::Layout
+
+    def partition = vertical { region(height: 1) { Thaum::Checkbox.new(label: "one") } }
+  end
+
+  class LayoutOnlyPages
+    include Thaum::Codex
+
+    page(:b) { Form.new("b") }
+    page(:a) { Form.new("a") }
+    page(:pair) { LayoutOnlyPair.new }
+  end
+
+  def test_a_turn_to_a_layout_only_page_fails_and_keeps_the_current_page
+    run_book(LayoutOnlyPages.new) do |h|
+      c = h.app.codex
+      page = c.current_page
+      h.app.focus(page.second)
+
+      _, err = capture_io { c.turn_to(page: :pair) }
+
+      assert_match(/LayoutOnlyPair includes Thaum::Layout without Thaum::Octagram/, err)
+      refute_match(/NoMethodError/, err)
+      assert_equal :b, c.current_page_name
+      assert_same page.second, h.focused
+
+      # The failed page stays built; a later turn must not trip over it.
+      _, err = capture_io do
+        c.turn_to(page: :a)
+        c.back
+      end
+      refute_match(/NoMethodError/, err)
+      assert_same page.second, h.focused
+    end
+  end
+
   def test_focus_moves_into_the_incoming_page_and_is_restored_on_return
     run_forms do |h|
       c = h.app.codex

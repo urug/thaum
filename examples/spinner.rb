@@ -10,21 +10,6 @@
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"
 
-class Label
-  include Thaum::Sigil
-
-  def initialize(text)
-    @text = text
-  end
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bg)
-    canvas.text(content: @text, fg: theme.dim)
-  end
-end
-
 class SpinnerApp
   include Thaum::App
 
@@ -33,10 +18,10 @@ class SpinnerApp
     @dots    = Thaum::Spinner.new(frames: %w[. .. ...], interval: 0.3)
     @arrow   = Thaum::Spinner.new(frames: %w[← ↖ ↑ ↗ → ↘ ↓ ↙], interval: 0.12)
 
-    @label_a = Label.new(" default braille")
-    @label_b = Label.new(" three dots")
-    @label_c = Label.new(" arrow rotation")
-    @hint    = Label.new(" esc to quit")
+    @label_a = Thaum::Text.new(content: " default braille", fg: :dim)
+    @label_b = Thaum::Text.new(content: " three dots", fg: :dim)
+    @label_c = Thaum::Text.new(content: " arrow rotation", fg: :dim)
+    @hint    = Thaum::Text.new(content: " esc to quit", fg: :dim)
   end
 
   def theme = Thaum::Themes::CATPPUCCIN_MOCHA

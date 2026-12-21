@@ -28,32 +28,16 @@ class TestRootPointer < Minitest::Test
     end
   end
 
-  # A plain Layout (no handlers) holding the given children.
-  class Plain
-    include Thaum::Layout
-
-    attr_accessor :children
-
-    def initialize(children) = @children = children
-
-    def partition
-      kids = children
-      vertical { kids.each { |c| region(height: 1) { c } } }
-    end
-  end
-
   class TreeApp
     include Thaum::App
 
-    attr_reader :top, :left, :right, :plain, :in_left, :in_plain
+    attr_reader :top, :left, :right, :in_left
 
     def initialize
       @top      = Leaf.new
       @in_left  = Leaf.new
-      @in_plain = Leaf.new
       @left     = Stack.new([@in_left])
       @right    = Stack.new([])
-      @plain    = Plain.new([@in_plain])
     end
 
     def partition
@@ -61,7 +45,6 @@ class TestRootPointer < Minitest::Test
         region(height: 1) { @top }
         region(height: 3) { @left }
         region(height: 3) { @right }
-        region(height: 3) { @plain }
       end
     end
   end
@@ -76,7 +59,7 @@ class TestRootPointer < Minitest::Test
   def test_every_node_laid_out_at_startup_has_the_app_as_its_root
     app = TreeApp.new
     harness(app) do
-      [app.top, app.left, app.right, app.plain, app.in_left, app.in_plain].each do |node|
+      [app.top, app.left, app.right, app.in_left].each do |node|
         assert_same app, node.thaum_root, "#{node.class} has the wrong root"
       end
     end
@@ -88,17 +71,6 @@ class TestRootPointer < Minitest::Test
       added = Leaf.new
       app.right.children = [added]
       app.right.repartition
-
-      assert_same app, added.thaum_root
-    end
-  end
-
-  def test_a_sigil_added_inside_a_plain_layout_gets_the_app_as_its_root
-    app = TreeApp.new
-    harness(app) do
-      added = Leaf.new
-      app.plain.children = [app.in_plain, added]
-      app.plain.repartition
 
       assert_same app, added.thaum_root
     end

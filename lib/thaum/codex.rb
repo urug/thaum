@@ -204,7 +204,11 @@ module Thaum
     end
 
     # The built page that is mounted now (a page out of sight is unmounted).
-    def shown_page_name = codex_built_pages.find { |_, page| page.thaum_mounted }&.first
+    # A page with no mount state (a Layout-only class, whose turn failed
+    # since it can't be placed) stays built but is never shown.
+    def shown_page_name
+      codex_built_pages.find { |_, page| page.respond_to?(:thaum_mounted) && page.thaum_mounted }&.first
+    end
 
     def focus_target(name)
       remembered = codex_page_focus[name]

@@ -129,6 +129,38 @@ class TestOverlayFocus < Minitest::Test
     end
   end
 
+  # An Octagram grouping the given Sigils, top to bottom.
+  class Group
+    include Thaum::Octagram
+
+    def initialize(*items) = @items = items
+
+    def partition
+      list = @items
+      vertical { list.each { |item| region(height: 1) { item } } }
+    end
+  end
+
+  # Tab leaving an Octagram inside an overlay bubbles to the overlay and
+  # wraps there, even when the overlay's focus_order interleaves the
+  # Octagram's Sigils: the Octagram is visited where its first one is listed.
+  def test_tab_out_of_an_octagram_in_an_overlay_wraps_within_the_overlay
+    app = FieldsApp.new
+    harness(app) do |h|
+      x, y, z = %i[x y z].map { |n| Field.new(n, app.log) }
+      overlay = ListOverlay.new(Group.new(x, y), z)
+      overlay.define_singleton_method(:focus_order) { [x, z, y] }
+      app.thaum_open_overlay(overlay)
+      app.focus(x)
+
+      seen = [h.focused] + Array.new(4) { h.key(:tab).then { h.focused } }
+      assert_equal [x, y, z, x, y], seen
+
+      seen = [h.focused] + Array.new(4) { h.key(:tab, shift: true).then { h.focused } }
+      assert_equal [y, x, z, y, x], seen
+    end
+  end
+
   def test_focus_next_and_prev_cycle_inside_the_overlay
     app = FieldsApp.new
     harness(app) do |h|

@@ -50,23 +50,6 @@ class RemoteLister
   end
 end
 
-class AsyncTreeHint
-  include Thaum::Sigil
-
-  rerenders_on :message
-
-  def initialize
-    @message = " →/← open/close   enter picks   esc quits"
-  end
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: message, fg: theme.info_fg, bg: theme.bar_bg)
-  end
-end
-
 class AsyncTreeViewApp
   include Thaum::App
 
@@ -81,7 +64,7 @@ class AsyncTreeViewApp
       RemoteLister.list(node, latency)
       Thaum::TreeView::PENDING
     })
-    @hint = AsyncTreeHint.new
+    @hint = Thaum::Text.new(content: " →/← open/close   enter picks   esc quits", bg: :bar_bg, fg: :info_fg)
   end
 
   def on_mount
@@ -99,9 +82,9 @@ class AsyncTreeViewApp
       @tree.loaded(event.node, event.kids)
     when RemoteLister::Failed
       @tree.load_failed(event.node)
-      @hint.message = " #{event.error}"
+      @hint.content = " #{event.error}"
     when Thaum::TreeView::SelectedEvent
-      @hint.message = " picked #{event.node.value.join('/')}"
+      @hint.content = " picked #{event.node.value.join('/')}"
     end
   end
 

@@ -25,19 +25,6 @@
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"
 
-class NoteHint
-  include Thaum::Sigil
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " ctrl-s submit  ctrl-_ undo  ctrl-y redo  ctrl-a all  alt-c copy  ctrl-x cut  " \
-                         "ctrl-w wrap  esc quits",
-                fg: theme.info_fg)
-  end
-end
-
 class TextAreaApp
   include Thaum::App
 
@@ -47,7 +34,10 @@ class TextAreaApp
     @area      = Thaum::TextArea.new
     @message   = "(nothing submitted yet)"
     @status    = Thaum::Text.new(content: -> { " wrap: #{@area.wrap}   #{@message}   #{undo_state}" })
-    @hint      = NoteHint.new
+    @hint      = Thaum::Text.new(
+      content: " ctrl-s submit  ctrl-_ undo  ctrl-y redo  ctrl-a all  alt-c copy  ctrl-x cut  ctrl-w wrap  esc quits",
+      bg: :bar_bg, fg: :info_fg
+    )
     @submitted = []
   end
 

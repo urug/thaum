@@ -26,17 +26,6 @@ class OrderStatus
   end
 end
 
-class Hint
-  include Thaum::Sigil
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " tab next   ↑/↓ move   space/enter/click choose   esc quits", fg: theme.dim)
-  end
-end
-
 class RadioGroupApp
   include Thaum::App
 
@@ -46,7 +35,8 @@ class RadioGroupApp
     @panels = [Thaum::Panel.new(child: @size, title: "Size", join: %i[right]),
                Thaum::Panel.new(child: @crust, title: "Crust", join: %i[left])]
     @status = OrderStatus.new(size: @size, crust: @crust)
-    @hint   = Hint.new
+    @hint   = Thaum::Text.new(content: " tab next   ↑/↓ move   space/enter/click choose   esc quits",
+                              bg: :bar_bg, fg: :dim)
   end
 
   def on_key(event)
