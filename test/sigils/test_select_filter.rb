@@ -384,19 +384,38 @@ class TestSelectFilter < Minitest::Test
     assert_nil s.current, "read before the next render, after one"
   end
 
-  # A render checks the items for an in-place change once, not per row.
-  def test_a_render_hashes_the_items_once
+  # Matching reads to_s, so a change to an item's text counts as a change
+  # to the items even when the item's hash (its identity, by default) stays.
+  def test_an_item_whose_text_changes_is_refiltered
+    named = Struct.new(:name) do
+      def to_s = name
+      def hash = object_id
+      def eql?(other) = equal?(other)
+    end
+    ruby = named.new("Ruby")
+    s = filtering([ruby, named.new("Go")])
+    type(s, "r")
+    assert_equal %w[Ruby], list(s)
+    ruby.name = "Java"
+    assert_nil s.current
+    assert_equal ["no matches"], list(s).map(&:strip)
+  end
+
+  # A render checks the items for an in-place change once, not per row:
+  # an item off screen has its text read once, by that check.
+  def test_a_render_checks_the_items_once
     items = Array.new(30) { |i| "item #{i}" }
-    hashed = []
-    items.define_singleton_method(:hash) do
-      hashed << self
+    reads = 0
+    items.last.define_singleton_method(:to_s) do
+      reads += 1
       super()
     end
     s = filtering(items)
     type(s, "i")
-    hashed.clear
     rows(s)
-    assert_equal 1, hashed.size
+    reads = 0
+    rows(s)
+    assert_equal 1, reads
   end
 
   # Each cursor read scans the matches, so a render or a move resolves the

@@ -39,13 +39,14 @@ module Thaum
         true
       end
 
-      # The rows for items, recomputed when the query or the items change.
-      # Finding an in-place change means hashing every item, so inside
-      # holding that check is made once and then trusted.
+      # The rows for items, recomputed when the query or an item's text
+      # changes. The check reads every item's to_s, since that is what is
+      # matched and an item's own hash may be its identity, which a new label
+      # leaves alone. Inside holding the check is made once and then trusted.
       def rows(items)
         return @rows if @held.equal?(items) && @rows_key&.first == @query
 
-        key = [@query, items.hash]
+        key = [@query, items.map(&:to_s).hash]
         @rows = FuzzyMatcher.new(@query).filter(items) unless @rows_key == key
         @rows_key = key
         @held = items if @holding
