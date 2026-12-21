@@ -60,22 +60,30 @@ module Thaum
         !!app&.thaum_starting?
       end
 
-      # Only entries delivery can reach: an event class a subclass maps
-      # again shadows the parent's entry for it (a key chord's is already
-      # replaced in the merged table).
+      # Only entries delivery can reach: an event entry is skipped when an
+      # earlier one (a subclass's own, or the same class's) maps that class
+      # or a more general one, since that entry always matches first. A key
+      # chord's is already replaced in the merged table.
       def thaum_missing_mapped_methods
         bound = thaum_key_table.map { |chord, action| [chord.spelling, action] } +
-                thaum_event_table.uniq(&:first).map { |klass, action| [klass.to_s, action] }
+                thaum_reachable_event_entries.map { |klass, action| [klass.to_s, action] }
         bound.filter_map do |what, action|
           thaum_mapped_method_problem(action, "#{self.class} maps #{what} to :#{action}, but") if action.is_a?(Symbol)
         end
       end
 
+      def thaum_reachable_event_entries
+        table = thaum_event_table
+        table.each_with_index.filter_map do |(klass, action), i|
+          [klass, action] unless table.first(i).any? { |earlier, _| klass <= earlier }
+        end
+      end
+
       # nil when thaum_call_action can call the method.
       def thaum_mapped_method_problem(name, prefix)
-        return "#{prefix} defines no ##{name} method" unless respond_to?(name, true)
+        return "#{prefix} defines no ##{name} method" unless thaum_defines_method?(name)
 
-        params = method(name).parameters
+        params = thaum_method(name).parameters
         return if thaum_action_arguments(params)
 
         "#{prefix} ##{name}(#{thaum_signature(params)}) can't be called that way: " \
@@ -122,10 +130,24 @@ module Thaum
         end.join(", ")
       end
 
+      # Kernel's and Object's own privates (open, select, exit, …) answer
+      # respond_to?(name, true) but aren't the node's methods: a mapping
+      # naming one is a typo, not a choice.
+      def thaum_defines_method?(name)
+        return false unless respond_to?(name, true)
+
+        ![Kernel, Object, BasicObject].include?(thaum_method(name).owner)
+      end
+
+      # Object#method and #__send__, so a node that defines its own #method
+      # or #send (a chat input's `send`, a request form's `method`) can still
+      # map keys, those two included.
+      def thaum_method(name) = Kernel.instance_method(:method).bind_call(self, name)
+
       def thaum_call_action(action, event)
-        case thaum_action_arguments(method(action).parameters)
-        when :none then send(action)
-        else send(action, event)
+        case thaum_action_arguments(thaum_method(action).parameters)
+        when :none then __send__(action)
+        else __send__(action, event)
         end
       end
     end

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "minitest/mock"
 
 class TestChord < Minitest::Test
   Chord = Thaum::Chord
@@ -32,7 +33,7 @@ class TestChord < Minitest::Test
   end
 
   def test_rejects
-    [:backtab, :nope, "cmd+k", "ctrl+c", "ctrl+z", "shift+a", "ctrl+i", "ctrl+m",
+    [:backtab, :nope, "cmd+k", "ctrl+c", "shift+a", "ctrl+i", "ctrl+m",
      "ctrl+h", "ctrl+j", "ctrl+[", "ctrl+nope", "", 42].each do |spec|
       error = assert_raises(Thaum::KeyMappingError, "expected #{spec.inspect} to be rejected") { Chord.parse(spec) }
       assert_includes error.message, spec.inspect
@@ -127,12 +128,28 @@ class TestChord < Minitest::Test
 
   def test_a_modified_control_character_that_cannot_arrive_says_so
     # ^Z is suspend, intercepted before any mapping sees it.
-    %W[alt+\e ctrl+\t \x1a].each do |spec|
-      message = error_for(spec)
+    Signal.stub(:list, Signal.list.merge("TSTP" => 18)) do
+      %W[alt+\e ctrl+\t \x1a].each do |spec|
+        message = error_for(spec)
 
-      assert_includes message, "a control character", spec.inspect
-      assert_includes message, "can never arrive", spec.inspect
-      refute_includes message, "use ", spec.inspect
+        assert_includes message, "a control character", spec.inspect
+        assert_includes message, "can never arrive", spec.inspect
+        refute_includes message, "use ", spec.inspect
+      end
+    end
+  end
+
+  # Without job control (no SIGTSTP, e.g. Windows) Ctrl-Z is an ordinary key.
+  def test_ctrl_z_is_mappable_without_job_control
+    Signal.stub(:list, Signal.list.except("TSTP")) do
+      assert_equal "ctrl+z", Chord.parse("ctrl+z").to_s
+      assert_includes error_for("\x1a"), 'use "ctrl+z" => …'
+    end
+  end
+
+  def test_ctrl_z_is_rejected_with_job_control
+    Signal.stub(:list, Signal.list.merge("TSTP" => 18)) do
+      assert_includes error_for("ctrl+z"), "suspend"
     end
   end
 

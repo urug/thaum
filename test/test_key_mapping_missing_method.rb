@@ -39,6 +39,16 @@ class TestKeyMappingMissingMethod < Minitest::Test
     def present; end
   end
 
+  # A child's general entry catches every Ping before the parent's.
+  class GenerallyShadowingChild < ShadowedParent
+    event_mapping Thaum::Event => :ignore_event
+  end
+
+  # Kernel's private #open would answer respond_to?(:open, true).
+  class KernelNameLeaf < Leaf
+    key_mapping enter: :open
+  end
+
   class PrivateOk < Leaf
     key_mapping up: :hidden
 
@@ -248,6 +258,15 @@ class TestKeyMappingMissingMethod < Minitest::Test
         assert h.running?
       end
     end
+  end
+
+  def test_a_parent_entry_a_childs_more_general_entry_covers_is_not_checked
+    Thaum::Test::Harness.run(Host.new(GenerallyShadowingChild.new)) { |h| assert h.running? }
+  end
+
+  def test_a_name_only_kernel_defines_counts_as_missing
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(KernelNameLeaf.new)) }
+    assert_includes error.message, "defines no #open method"
   end
 
   def test_private_method_satisfies_the_mapping

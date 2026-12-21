@@ -93,6 +93,20 @@ class TestKeyMappingDelivery < Minitest::Test
     assert_equal [[:keyword, {}]], s.calls
   end
 
+  def test_a_class_defining_its_own_send_and_method_still_gets_its_mapped_methods
+    klass = Class.new(Parent) do
+      key_mapping enter: :send, "m" => :method
+
+      def send(event) = @calls << [:send, event.key]
+      def method(_event) = @calls << :method
+    end
+    s = klass.new
+    s.thaum_deliver_key(key(:enter))
+    s.thaum_deliver_key(key("m"))
+
+    assert_equal [%i[send enter], :method], s.calls
+  end
+
   def test_a_method_with_the_event_and_an_optional_keyword_gets_the_event
     klass = Class.new(Parent) do
       key_mapping "k" => :keyword

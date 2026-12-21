@@ -197,7 +197,7 @@ key_mapping ["ctrl+s", "alt+enter"] => :submit
 
 A chord the terminal can never deliver raises `Thaum::KeyMappingError` when the
 class is loaded, with the reason, so a mapping that could never fire doesn't
-sit there silently. `ctrl+c` and `ctrl+z` are intercepted by Thaum. `ctrl+i`,
+sit there silently. `ctrl+c` and `ctrl+z` are intercepted by Thaum (`ctrl+z` only where there is job control; see above). `ctrl+i`,
 `ctrl+m`, `ctrl+h`, `ctrl+j` and `ctrl+[` arrive as Tab, Enter, Backspace, Enter
 and Escape. `shift+` a printable key arrives as the shifted character, so map
 `"Q"`, not `"shift+q"`. With a printable key, Ctrl combines only with letters, space and `\ ] ^ _`,

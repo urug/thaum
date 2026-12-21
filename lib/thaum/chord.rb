@@ -22,7 +22,7 @@ module Thaum
       *Input::GroundKeys::NAMED.values, :escape
     ].uniq.freeze
     # Ctrl combinations the terminal or framework consumes, or that arrive as
-    # another key: ^C and ^Z are signals, ^I is Tab, ^M and ^J are Enter, ^H is
+    # another key: ^C and ^Z are signals (^Z only with job control), ^I is Tab, ^M and ^J are Enter, ^H is
     # Backspace, ^[ is Escape.
     CTRL_UNREACHABLE = {
       "c" => "the terminal/framework intercepts it (interrupt)",
@@ -206,10 +206,20 @@ module Thaum
         "can never arrive, shift+#{key} arrives as the shifted character itself " \
           "(shift+a arrives as \"A\"); map that character instead. Shift is only valid with named keys"
       elsif mods[:ctrl]
-        CTRL_UNREACHABLE[key] ? "can never arrive, #{CTRL_UNREACHABLE[key]}" : unlisted_ctrl_problem(key)
+        reason = ctrl_unreachable(key)
+        reason ? "can never arrive, #{reason}" : unlisted_ctrl_problem(key)
       end
     end
     private_class_method :literal_problem
+
+    # ^Z is suspend only with job control; without SIGTSTP (e.g. Windows) the
+    # runtime delivers it as an ordinary ctrl+z.
+    def self.ctrl_unreachable(key)
+      return if key == "z" && !Signal.list.key?("TSTP")
+
+      CTRL_UNREACHABLE[key]
+    end
+    private_class_method :ctrl_unreachable
 
     def self.unlisted_ctrl_problem(key)
       return if CTRL_LITERALS.include?(key)
