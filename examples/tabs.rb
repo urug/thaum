@@ -76,10 +76,7 @@ class TabsApp
 
   key_mapping escape: :quit
 
-  # Tabs::ActivatedEvent bubbles up every time the active tab changes. The
-  # Page sigil reads @tabs.current on each render, so we don't need to
-  # do anything with it — but mapping it to nothing silences the framework's
-  # default "unhandled event" warning to stderr.
+  # The Page sigil reads @tabs.current at render time; acknowledging the event silences the default warning.
   event_mapping Thaum::Tabs::ActivatedEvent => -> {}
 
   def initialize

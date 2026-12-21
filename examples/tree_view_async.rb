@@ -76,7 +76,7 @@ class AsyncTreeViewApp
   event_mapping RemoteLister::Listed           => ->(event) { @tree.loaded(event.node, event.kids) },
                 RemoteLister::Failed           => :failed,
                 Thaum::TreeView::SelectedEvent => :picked,
-                Thaum::TreeView::ToggledEvent  => -> {}
+                Thaum::TreeView::ToggledEvent  => -> {} # expanding or collapsing needs no reply
 
   attr_reader :tree, :hint
 
@@ -96,7 +96,6 @@ class AsyncTreeViewApp
     focus(@tree)
   end
 
-  # Action results arrive here, on the main loop, where the tree may change.
   def partition
     vertical do
       region(height: :fill) { @tree }

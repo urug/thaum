@@ -25,6 +25,7 @@ Features:
 - Truecolor with automatic degradation to 256 / 16 / no-color based on `$COLORTERM` and `$TERM`
 - Themes (8 built-in palettes — Solarized, Gruvbox, Catppuccin, …)
 - Event dispatch: keys (including non-ASCII UTF-8 input), bracketed paste, mouse (press/release/drag/move/scroll), ticks, resize, suspend/resume
+- Declarative handlers: `key_mapping` and `event_mapping` bind keys (chords such as `"ctrl+s"` included, matched exactly) and event classes to methods or lambdas, and are checked when the class loads
 - Hover support: an `on_mouse_leave` hook on every Sigil, called when the pointer moves onto another Sigil or empty space
 - Pointer capture: the Sigil that gets a mouse press keeps that press's drag and release events wherever the pointer goes, with coordinates relative to its own rect (`mouse_captured?` says whether it holds one)
 - Timers — `after(secs) { … }` / `every(secs) { … }` on any App, Sigil, or Octagram, cancelable and deterministic under test. A node's timers are cancelled when it unmounts, so schedule recurring ones in `on_mount`
@@ -58,14 +59,12 @@ of defining a named class. The block is an ordinary class body:
 require "thaum"
 
 Thaum.app do
+  key_mapping escape: :quit
+
   def partition
     vertical do
       region(height: :fill) { Thaum::Text.new(content: "Hello World!", align: :center) }
     end
-  end
-
-  def on_key(event)
-    quit if event.key == :escape
   end
 end
 ```
@@ -79,9 +78,7 @@ require "thaum"
 class HelloWorldApp
   include Thaum::App
 
-  def on_key(event)
-    quit if event.key == :escape
-  end
+  key_mapping escape: :quit
 
   def initialize
     @greeting = Thaum::Text.new(content: "Hello World!", align: :center)
@@ -134,6 +131,152 @@ bundle exec ruby examples/directory_tree.rb  # filesystem tree: icons, dotfiles,
 Per-sigil demos: `text.rb`, `text_input.rb`, `text_area.rb`, `select.rb`, `radio_group.rb`, `multi_select.rb`, `checkbox.rb`, `tabs.rb`, `spinner.rb`, `progress_bar.rb`, `scroll_view.rb`, `table.rb`, `status_bar.rb`, `log_view.rb`, `rule.rb` (`Button` is covered by `button_mouse.rb`).
 
 The `Thaum.log` dev log console (`examples/log_reader.rb` + `examples/log_generator.rb`) is documented in [docs/logging.md](docs/logging.md).
+
+## Key and event mappings
+
+Say which keys a Sigil, Octagram or App handles by declaring them, instead of
+writing a `case event.key` in `on_key`:
+
+<!-- readme-test: mappings -->
+```ruby
+class CounterSigil
+  include Thaum::Sigil
+
+  key_mapping up:   -> { @count += 1 },
+              down: -> { @count -= 1 }
+
+  def initialize
+    @count = 0
+  end
+
+  def render(canvas:, theme:)
+    canvas.fill(bg: theme.bg)
+    canvas.text(content: "Count: #{@count}", fg: theme.fg, align: :center)
+  end
+end
+
+class CounterApp
+  include Thaum::App
+
+  key_mapping escape: :quit
+
+  def initialize
+    @counter = CounterSigil.new
+  end
+
+  def partition
+    vertical { region(height: :fill) { @counter } }
+  end
+end
+```
+
+Run it with `CounterApp.run`. Up and Down change the count while the Sigil is
+focused; Escape isn't mapped there, so it bubbles to the App, which quits.
+
+### Spelling a key
+
+- A **Symbol** is a named key: `up:`, `escape:`, `page_down:`, `f1:`.
+- A **one-character String** is a literal key: `"q"`, `"/"`, `" "`. A single
+  letter has to be a String, so `q:` raises.
+- A **longer String** is a chord: `"ctrl+s"`, `"alt+enter"`, `"shift+tab"`,
+  `"alt++"` (Alt and the plus key).
+
+Modifiers match exactly. `up:` fires on a bare Up and not on Ctrl-Up, so a
+Sigil that maps `up:` and `"ctrl+up"` can give each its own action.
+
+Several keys can share an action by using an Array as the key:
+
+```ruby
+key_mapping ["ctrl+s", "alt+enter"] => :submit
+```
+
+A chord the terminal can never deliver raises `Thaum::KeyMappingError` when the
+class is loaded, with the reason, so a binding that could never fire doesn't
+sit there silently. `ctrl+c` and `ctrl+z` are intercepted by Thaum. `ctrl+i`,
+`ctrl+m`, `ctrl+h`, `ctrl+j` and `ctrl+[` arrive as Tab, Enter, Backspace, Enter
+and Escape. `shift+` a printable key arrives as the shifted character, so map
+`"Q"`, not `"shift+q"`. Ctrl combines only with letters, space and `\ ] ^ _`,
+and Ctrl or Shift on Enter, Backspace and Escape never arrive. Mapping the same
+chord twice in one class raises too; a subclass may map a chord its parent
+mapped, and its action wins.
+
+### Actions: a method name or a lambda
+
+An action is a method name (a Symbol) or a lambda. A lambda runs on the
+instance, so `@count` in the example is the Sigil's. A method or lambda takes no
+arguments or takes the event. The convention: a lambda for one expression, a
+method for anything longer, and for anything you'd want to name later.
+
+```ruby
+key_mapping up:   :move_up,
+            down: -> { @cursor += 1 },
+            "d" => ->(event) { delete(event) }
+```
+
+### Events
+
+`event_mapping` is the same for events. The keys are event Classes or Modules,
+matched with `is_a?` in declaration order, with a subclass's entries before its
+parent's. The first match wins, so put the specific class above a general one.
+
+```ruby
+event_mapping Thaum::TextInput::SubmittedEvent => ->(event) { submit(event.value) },
+              Thaum::Button::PressedEvent      => :pressed
+```
+
+The App's default `on_event` logs a warning for an event nothing handles, except
+`TextInput::ChangedEvent`. To acknowledge one on purpose, map it to a lambda that
+does nothing: `Thaum::Tabs::ActivatedEvent => -> {}`.
+
+### What isn't mapped, and `relay`
+
+Input with no mapping goes to `on_key` or `on_event`, as it always did. A
+Sigil's and an Octagram's defaults pass it up to the parent, so unmapped keys and
+events bubble. An Overlay's default `on_key` still dismisses it on a plain
+Escape and keeps the rest.
+
+Inside a mapped handler, `relay` means "carry on as if I hadn't mapped this": the
+event goes to the same class's own `on_key` or `on_event`. It never goes to a
+parent class's binding for the same key. `relay` outside a mapped handler
+raises. `emit(event)` is different: it sends the event straight to the parent,
+skipping `on_key`, and it is also how a Sigil originates a new event.
+
+```ruby
+class TodoList
+  include Thaum::Sigil
+
+  key_mapping up:    :move_up,
+              enter: :open
+
+  # At the top of the list there is nowhere to go, so let the key bubble.
+  def move_up = @cursor.zero? ? relay : @cursor -= 1
+
+  # Tell the parent what happened; this was never the key it sent.
+  def open = emit(OpenedEvent.new(item: @items[@cursor]))
+end
+```
+
+### Where you declare it is its scope
+
+A mapping applies where its class sits in the tree. On a Sigil it fires when the
+Sigil is focused. On an Octagram it fires when a child passes the key up. On the
+App it fires from anywhere, unless something closer claims the key first, and
+never while an Overlay holds the keyboard. Tab and Shift-Tab cycle focus before
+any mapping sees them, so there is no need to map `:tab`.
+
+### Mapping or `on_key`
+
+If you can list the keys, map them. If you can only describe them (any
+printable character, any modifier, bindings that differ per instance), write an
+`on_key`. They coexist: the mapping goes first, and `on_key` gets whatever it
+doesn't take.
+
+### A missing method
+
+A Symbol action has to name a method the class defines. A missing one raises
+`Thaum::MissingMappedMethodError` when the App starts and under the test
+Harness. A Sigil first mounted mid-session in a running app logs a warning
+instead, so one typo can't take the app down.
 
 ## Layout
 

@@ -53,9 +53,7 @@ class CheckboxApp
 
   key_mapping escape: :quit
 
-  # Checkbox::ChangedEvent bubbles up on every toggle. The Status sigil reads
-  # each Checkbox's state at render time, so we don't need to do anything
-  # — but mapping the event to nothing keeps stderr clean.
+  # The Status sigil reads each Checkbox at render time; acknowledging the event silences the default warning.
   event_mapping Thaum::Checkbox::ChangedEvent => -> {}
 
   def initialize
