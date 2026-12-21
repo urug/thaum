@@ -88,7 +88,7 @@ class Picker
   SelectedEvent  = Thaum::Event.define(:value)
   CancelledEvent = Thaum::Event.define
 
-  # Everything else (typing, a bare Escape from elsewhere) goes on up to the App.
+  # Everything else (typing, modified arrows) goes on up to the App.
   key_mapping up:     :cursor_up,
               down:   :cursor_down,
               escape: :cancel
@@ -185,7 +185,10 @@ class PickerApp
   include Thaum::App
 
   event_mapping Picker::SelectedEvent  => :picked,
-                Picker::CancelledEvent => :quit
+                Picker::CancelledEvent => :quit,
+                # Enter with no match: nothing to do; acknowledging it
+                # silences the unhandled-event warning.
+                Thaum::TextInput::SubmittedEvent => :ignore_event
 
   attr_reader :result
 

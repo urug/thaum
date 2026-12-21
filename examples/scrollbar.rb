@@ -19,6 +19,12 @@ class ScrollbarApp
 
   key_mapping escape: :quit
 
+  # The panes only demonstrate scrolling: nothing to do; acknowledging these
+  # silences the unhandled-event warning.
+  event_mapping Thaum::Table::SelectedEvent    => :ignore_event,
+                Thaum::TreeView::SelectedEvent => :ignore_event,
+                Thaum::TreeView::ToggledEvent  => :ignore_event
+
   TEXT = (1..200).map { |n| "#{n.to_s.rjust(3)}  #{'the quick brown fox jumps over the lazy dog ' * 2}" }.freeze
   TREE = { "src" => (1..30).map { |n| "file_#{n}.rb" }, "test" => (1..30).map { |n| "test_#{n}.rb" } }.freeze
 

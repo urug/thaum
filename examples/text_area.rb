@@ -41,7 +41,7 @@ end
 class TextAreaApp
   include Thaum::App
 
-  # Ctrl-W bubbles out of the TextArea, like any Ctrl+character.
+  # Ctrl-W bubbles out of the TextArea, like most Ctrl+characters.
   key_mapping escape:   :quit,
               "ctrl+w" => :cycle_wrap
 
