@@ -34,7 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - A press outside a modal's rect was eaten. In an overlay, a press on space it leaves empty goes to the overlay's `on_mouse` and stops there, a press on a backdrop is eaten, and `backdrop(press: :dismiss)` or `centered(press: :dismiss)` dismisses it instead.
   - An overlay's `on_update`, timers and resize all follow the App's, as a modal's did.
 - A Sigil or Octagram (one in an overlay included) whose own `on_mount` calls `update_context` now gets `on_update` once with that context, not twice. An `on_update` that counts its calls, appends to a list or toggles state, and was written around the second call, will see one call where it saw two.
-- A focused `TextArea` now consumes Ctrl-_ (which most terminals also send for Ctrl-/ and Ctrl--), Ctrl-Y and Ctrl-Alt-_ for undo and redo (see Added). They used to bubble, so an App or Octagram `on_key` that handled one no longer sees it while a TextArea has focus. Pass `undo_keys: []` and `redo_keys: []` (or other keys) to the TextArea to let them bubble again.
+- A focused `TextArea` now consumes Ctrl-_ (which most terminals also send for Ctrl-/ and Ctrl--), Ctrl-Y and Ctrl-Alt-_ for undo and redo (see Added). They used to bubble, so an App, Octagram or Overlay `on_key` that handled one no longer sees it while a TextArea has focus. Pass `undo_keys: []` and `redo_keys: []` (or other keys) to the TextArea to let them bubble again.
 
 ### Added
 
