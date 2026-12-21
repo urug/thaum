@@ -14,6 +14,10 @@
 # it: TextArea emits CopiedEvent, and this app sends the text to the system
 # clipboard with copy_to_clipboard (OSC 52; tmux needs `set -g
 # set-clipboard on`) and shows what was copied.
+# Ctrl-_ (also sent for Ctrl-/ on most terminals) undoes and Ctrl-Y redoes:
+# a run of typing or deleting is one step, and a paste, a cut or a line
+# break is one step each. Ctrl-Z can't undo: Thaum keeps it for suspend.
+# The status line shows whether there is anything to undo or redo.
 # Ctrl-S (or Alt-Enter) submits: the app records the note and clears the
 # field — TextArea itself never clears on submit.
 # Press esc to quit.
@@ -28,7 +32,8 @@ class NoteHint
 
   def render(canvas:, theme:)
     canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " ctrl-s submit   ctrl-a all   alt-c copy   ctrl-x cut   ctrl-w wrap   esc quits",
+    canvas.text(content: " ctrl-s submit  ctrl-_ undo  ctrl-y redo  ctrl-a all  alt-c copy  ctrl-x cut  " \
+                         "ctrl-w wrap  esc quits",
                 fg: theme.info_fg)
   end
 end
@@ -41,7 +46,7 @@ class TextAreaApp
   def initialize
     @area      = Thaum::TextArea.new
     @message   = "(nothing submitted yet)"
-    @status    = Thaum::Text.new(content: -> { " wrap: #{@area.wrap}   #{@message}" })
+    @status    = Thaum::Text.new(content: -> { " wrap: #{@area.wrap}   #{@message}   #{undo_state}" })
     @hint      = NoteHint.new
     @submitted = []
   end
@@ -83,6 +88,8 @@ class TextAreaApp
     @message = "Saved note #{@submitted.length} (#{lines} #{lines == 1 ? 'line' : 'lines'})"
     @area.clear
   end
+
+  def undo_state = "undo: #{@area.can_undo? ? 'yes' : 'no'}  redo: #{@area.can_redo? ? 'yes' : 'no'}"
 
   def show_copied(text)
     copy_to_clipboard(text)
