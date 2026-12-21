@@ -1,5 +1,10 @@
 # Glossary
 
+## Focus scope
+A region of Tab's cycle: the root of the layer holding the keyboard (the App or an Overlay), or any Octagram. Tab steps through a focus scope's units, each a focusable Sigil or a nested Octagram counted as one unit; at an Octagram's boundary it leaves for the enclosing scope, and only the layer's root wraps around.
+_Code:_ `Concerns::TabNavigation`, `Concerns::FocusTree`, `#thaum_focus_scope_units`
+_Avoid:_ scope on its own (the README uses it for where a `key_mapping` applies)
+
 ## Layer
 A root drawn over the whole screen, stacked: the App is the bottom layer, and each open Overlay is a layer above it, the latest on top (the framework's Toaster, an always-on-top Overlay, is one too). Wherever a layer places nothing, the layer below shows through.
 _Code:_ App, `Thaum::Overlay`, `OverlayStack`
