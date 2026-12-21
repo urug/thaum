@@ -424,4 +424,20 @@ class TestRadioGroupWidget < Minitest::Test
     s.render(canvas: canvas, theme: theme)
     assert_equal %w[1 2 3 4], rows_shown
   end
+
+  def test_content_size_is_the_widest_item_and_a_row_per_item
+    group = Thaum::RadioGroup.new(items: %w[S medium 日本])
+
+    assert_equal({ width: 10, height: 3 }, group.content_size(width: 80, height: 24))
+  end
+
+  def test_content_size_ignores_the_choice_and_follows_the_items
+    group = Thaum::RadioGroup.new(items: %w[a bb], chosen: 1)
+    group.items = %w[ccc]
+
+    assert_equal({ width: 7, height: 1 }, group.content_size(width: 80, height: 24))
+    group.items = []
+
+    assert_equal({ width: 0, height: 0 }, group.content_size(width: 80, height: 24))
+  end
 end

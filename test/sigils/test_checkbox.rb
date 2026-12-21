@@ -191,4 +191,15 @@ class TestCheckboxWidget < Minitest::Test
     assert_snapshot(actual: snapshot(Thaum::Checkbox.new(label: "Agree", style: :switch, checked: true), focused: true),
                     name: "checkbox/switch_focused")
   end
+
+  def test_content_size_is_its_mark_and_label
+    assert_equal({ width: 9, height: 1 }, Thaum::Checkbox.new(label: "Mixed").content_size(width: 80, height: 24))
+    assert_equal({ width: 3, height: 1 }, Thaum::Checkbox.new.content_size(width: 80, height: 24))
+  end
+
+  def test_content_size_of_a_switch_is_its_wider_mark_and_label
+    switch = Thaum::Checkbox.new(label: "Agree", style: :switch)
+
+    assert_equal({ width: 11, height: 1 }, switch.content_size(width: 80, height: 24))
+  end
 end

@@ -288,4 +288,8 @@ class TestTextInputWidget < Minitest::Test
     assert_equal "naïve café", i.value
     assert_equal 10, i.cursor
   end
+
+  def test_content_size_is_one_row_of_any_width
+    assert_equal({ width: nil, height: 1 }, Thaum::TextInput.new(value: "abc").content_size(width: 80, height: 24))
+  end
 end

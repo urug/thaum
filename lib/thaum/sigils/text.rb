@@ -22,6 +22,13 @@ module Thaum
 
     def focusable? = false
 
+    # As wide as its longest line and as tall as its lines, wrapped (with
+    # wrap:) to the width offered. See region(height: :content).
+    def content_size(width:, **)
+      resolved = content.respond_to?(:call) ? content.call : content
+      Rendering::TextLayout.measure(content: resolved.to_s, wrap: @wrap, width: width)
+    end
+
     def render(canvas:, theme:)
       resolved = content.respond_to?(:call) ? content.call : content
       canvas.fill(bg: theme.resolve(@bg) || theme.bg)

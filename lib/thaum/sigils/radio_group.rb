@@ -50,6 +50,13 @@ module Thaum
       request_render
     end
 
+    # A row per item, as wide as the widest mark and label. See
+    # region(height: :content).
+    def content_size(**)
+      widths = items.map { |item| Thaum.display_width("#{mark(0)} #{Rendering::Glyphs.utf8(item.to_s)}") }
+      { width: widths.max || 0, height: items.length }
+    end
+
     def on_key(event)
       settle
       handle_list_key(event)

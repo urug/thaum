@@ -37,6 +37,10 @@ module Thaum
     def focusable? = false
     def vertical?  = @vertical
 
+    # One row of any width, or with vertical: one column of any height. See
+    # region(height: :content).
+    def content_size(**) = vertical? ? { width: 1, height: nil } : { width: nil, height: 1 }
+
     def title=(value)
       return if value == @title
 

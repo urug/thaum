@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "minitest/mock"
 
 class TestTextWidget < Minitest::Test
   def buffer = @buffer ||= Thaum::Rendering::Buffer.new(width: 20, height: 5)
@@ -161,5 +162,27 @@ class TestTextWidget < Minitest::Test
     sigil.content = "same"
 
     refute rerendered
+  end
+
+  def test_content_size_is_the_lines_it_draws
+    assert_equal({ width: 5, height: 1 }, Thaum::Text.new(content: "hello").content_size(width: 80, height: 24))
+    assert_equal({ width: 4, height: 1 }, Thaum::Text.new(content: "日本").content_size(width: 80, height: 24))
+    assert_equal({ width: 2, height: 1 }, Thaum::Text.new(content: -> { "hi" }).content_size(width: 80, height: 24))
+  end
+
+  def test_content_size_of_wrapped_text_depends_on_the_width_offered
+    text = Thaum::Text.new(content: "one two three", wrap: :word)
+
+    assert_equal({ width: 13, height: 1 }, text.content_size(width: 80, height: 24))
+    assert_equal({ width: 7, height: 2 }, text.content_size(width: 8, height: 24))
+  end
+
+  def test_content_size_measures_without_a_canvas
+    text = Thaum::Text.new(content: "one two three", wrap: :word)
+    no_canvas = ->(**) { flunk "content_size built a Canvas; layout runs before there is a buffer" }
+
+    Thaum::Rendering::Canvas.stub(:new, no_canvas) do
+      assert_equal({ width: 7, height: 2 }, text.content_size(width: 8, height: 24))
+    end
   end
 end
