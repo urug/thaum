@@ -51,8 +51,10 @@ module Thaum
       # index when it is one of items' rows, else the best match's index
       # (index itself when nothing matches).
       def settle(index, items)
+        return index unless active?
+
         rows = rows(items)
-        return index if !active? || rows.empty? || rows.any? { |r| r.index == index }
+        return index if rows.empty? || rows.any? { |r| r.index == index }
 
         rows.first.index
       end

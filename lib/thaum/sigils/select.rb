@@ -86,7 +86,7 @@ module Thaum
 
     # Moves the cursor delta rows through the rows shown, stopping at the ends.
     def step(delta)
-      count = @filter ? @filter.rows(items).size : items.length
+      count = matches&.size || items.length
       return if count.zero?
 
       @cursor = item_index((cursor_row + delta).clamp(0, count - 1))
@@ -94,28 +94,38 @@ module Thaum
 
     # The cursor's row among the rows shown.
     def cursor_row
-      return cursor unless @filter
+      rows = matches or return cursor
 
-      @filter.rows(items).index { |r| r.index == cursor } || 0
+      rows.index { |r| r.index == cursor } || 0
     end
 
     # A new query puts the cursor on its best match; clearing the query
     # leaves it on the item it was on.
     def query_changed
-      @cursor = @filter.rows(items).first&.index || @cursor if @filter.active?
+      rows = matches or return
+
+      @cursor = rows.first&.index || @cursor
     end
 
     # The index into items of the row_no-th row shown (nil past the end).
-    def item_index(row_no) = @filter ? @filter.rows(items)[row_no]&.index : row_no
+    def item_index(row_no)
+      rows = matches or return row_no
+
+      rows[row_no]&.index
+    end
+
+    # The filter's rows while a query is typed; nil otherwise, when every
+    # item shows in order and there is nothing to match.
+    def matches = (@filter.rows(items) if @filter&.active?)
 
     # The item's text, or with a filter query, styled runs that underline
     # the matched characters. Unselected rows draw them in match_fg; the
     # cursor row keeps selection_fg, as match_fg may not read on selection.
     # The underline is what still shows a match at 16 colors or none.
     def label(item:, row_no:, fg:, bg:, selected:, theme:)
-      return item.to_s unless @filter&.active?
+      rows = matches or return item.to_s
 
-      matched = @filter.rows(items)[row_no].positions
+      matched = rows[row_no].positions
       plain   = Rendering::Style.new(fg: fg, bg: bg, highlight: selected)
       hit     = plain.with(fg: selected ? fg : theme.match_fg, underline: true)
       item.to_s.each_grapheme_cluster.with_index
@@ -123,7 +133,7 @@ module Thaum
           .map { |run| [run.map(&:first).join, matched.include?(run.first.last) ? hit : plain] }
     end
 
-    def no_matches? = @filter&.active? && @filter.rows(items).empty?
+    def no_matches? = matches&.empty?
 
     # With filter: true, draws the query line on the first row and returns
     # the canvas below it; otherwise returns the canvas.

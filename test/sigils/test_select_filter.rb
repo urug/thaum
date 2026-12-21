@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "minitest/mock"
 require "stringio"
 require "thaum/minitest"
 
@@ -85,6 +86,24 @@ class TestSelectFilter < Minitest::Test
     s = filtering
     assert_equal "", s.query
     assert_equal LANGUAGES.first(4), list(s), "the query line takes the first row"
+  end
+
+  # An empty query leaves every item in order, so a long list shouldn't pay
+  # for matching (or hashing) it on each render and keystroke.
+  def test_an_empty_query_never_runs_the_matcher
+    s = filtering
+    type(s, "r")
+    s.on_key(key(:backspace))
+    no_matching = ->(*) { flunk "matched with an empty query" }
+    Thaum::FuzzyMatcher.stub(:new, no_matching) do
+      rows(s)
+      s.on_key(key(:down))
+      s.on_key(key(:up))
+      assert_equal "Ruby", s.current
+      s.items = LANGUAGES.reverse
+      rows(s)
+      s.on_key(key(:enter))
+    end
   end
 
   def test_typing_narrows_the_items
