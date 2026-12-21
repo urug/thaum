@@ -12,35 +12,9 @@ module Thaum
       # is its own root.
       attr_accessor :thaum_root
 
-      # Wire a nested plain Layout: remember the App it is in (an Octagram
-      # uses thaum_app), its root and its enclosing dispatch scope (the
-      # innermost Octagram, or the App), then wire its children to that scope.
-      def thaum_wire_plain_layout(handler_parent:, app:, root:)
-        @thaum_layout_app   = app
-        @thaum_layout_scope = handler_parent
-        @thaum_root         = root
-        thaum_wire_handler_parents(handler_parent:, app:, root:)
-      end
-
-      # The App this node repartitions under: itself, an Octagram's
-      # thaum_app, or the App a plain Layout was wired into.
-      def thaum_repartition_app = thaum_app_ref || (is_a?(Octagram) ? @thaum_app : @thaum_layout_app)
-
-      # A plain Layout removed from the tree (alone or with an enclosing
-      # Octagram) is not detached itself; it is just no longer reachable
-      # from its root.
-      def thaum_removed_plain_layout?(root)
-        return false if root.nil? || root.equal?(self) || is_a?(Octagram)
-
-        !Tree.nodes(root).include?(self)
-      end
-
-      # A plain Layout is transparent: its children's handler parent is its
-      # own scope, not itself.
-      def thaum_child_handler_parent
-        plain = !thaum_app_ref && !is_a?(Octagram)
-        (plain && @thaum_layout_scope) || self
-      end
+      # The App this node repartitions under: itself, or an Octagram's
+      # thaum_app. nil for a Layout-only root, partitioned on its own.
+      def thaum_repartition_app = thaum_app_ref || (@thaum_app if is_a?(Octagram))
 
       # Of the leaves and Octagrams that left this subtree, the ones that
       # left the root's tree. One that moved into another subtree (a sibling

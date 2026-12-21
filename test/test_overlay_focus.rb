@@ -142,14 +142,14 @@ class TestOverlayFocus < Minitest::Test
   end
 
   # Tab leaving an Octagram inside an overlay bubbles to the overlay and
-  # wraps there, even when the overlay's focus_order interleaves the
-  # Octagram's Sigils: the Octagram is visited where its first one is listed.
+  # wraps there, following the overlay's focus_order, which lists the
+  # Octagram's Sigils after z.
   def test_tab_out_of_an_octagram_in_an_overlay_wraps_within_the_overlay
     app = FieldsApp.new
     harness(app) do |h|
       x, y, z = %i[x y z].map { |n| Field.new(n, app.log) }
       overlay = ListOverlay.new(Group.new(x, y), z)
-      overlay.define_singleton_method(:focus_order) { [x, z, y] }
+      overlay.define_singleton_method(:focus_order) { [z, x, y] }
       app.thaum_open_overlay(overlay)
       app.focus(x)
 

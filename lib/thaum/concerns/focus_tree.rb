@@ -39,23 +39,25 @@ module Thaum
         result
       end
 
-      # The direct children of this Layout in declaration order — both Sigils
-      # and nested Layouts. Built during partition (see place_child).
+      # The direct children of this Layout in declaration order: Sigils and
+      # Octagrams, the only Members a region holds. Built during partition
+      # (see place_child).
       def thaum_layout_subtree_in_order = thaum_subtree_children || []
 
-      # Scope units for Tab cycling within THIS focus scope. A "scope" is the
-      # App or an Octagram. A unit is either a focusable Sigil (reached through
-      # plain Layouts only) or a nested Octagram (which appears as one unit and
-      # is itself a scope). Plain Layouts are transparent — their units are
-      # flattened into the parent scope.
+      # The units of THIS focus scope, for Tab cycling. A focus scope is the
+      # root of the layer holding the keyboard (the App or an Overlay) or any
+      # Octagram. A unit is either a focusable Sigil or a nested Octagram with
+      # something focusable in it, which counts as one unit and is itself a
+      # focus scope.
       #
       # Units are ordered by `order`, a list of leaf Sigils (by default this
       # subtree's thaum_effective_focus_order; App Tab passes the App's, so an
       # ancestor's focus_order counts too). Each unit takes the place of the
       # first leaf in `order` that it covers; units `order` doesn't cover
-      # follow in declaration order. A focus_order that interleaves one
-      # Octagram's leaves with others can't be kept at unit level: the
-      # Octagram goes where its first leaf is.
+      # follow in declaration order. Validation keeps each Octagram's leaves
+      # in one run of every focus_order (ADR 0002), so ranking an Octagram
+      # where its first leaf is places its whole run exactly; it is no
+      # longer a fallback for an order that interleaves Octagrams.
       def thaum_focus_scope_units(order: thaum_effective_focus_order)
         rank = {}.compare_by_identity
         order.each_with_index { |leaf, i| rank[leaf] ||= i }
@@ -64,7 +66,16 @@ module Thaum
         end.map(&:first)
       end
 
-      # Recursively descend into this Octagram (or plain Layout) to find its
+      # The focusable Sigil Tab lands on entering this scope: its first unit
+      # in `order` (its last, for :prev), drilled into while that unit is a
+      # nested Octagram. nil when the scope has no focusable unit.
+      def thaum_edge_leaf(direction:, order:)
+        units = thaum_focus_scope_units(order:)
+        edge  = direction == :next ? units.first : units.last
+        edge.is_a?(Sigil) ? edge : edge&.thaum_edge_leaf(direction:, order:)
+      end
+
+      # Recursively descend into this Octagram (or Layout root) to find its
       # first focusable leaf — used when Tab enters an Octagram unit.
       def thaum_first_focusable_leaf
         (thaum_subtree_children || []).each do |child|
@@ -72,7 +83,7 @@ module Thaum
           when Sigil
             return child if child.focusable?
           else
-            leaf = child.thaum_first_focusable_leaf if child.respond_to?(:thaum_first_focusable_leaf)
+            leaf = child.thaum_first_focusable_leaf
             return leaf if leaf
           end
         end
@@ -86,7 +97,7 @@ module Thaum
           when Sigil
             return child if child.focusable?
           else
-            leaf = child.thaum_last_focusable_leaf if child.respond_to?(:thaum_last_focusable_leaf)
+            leaf = child.thaum_last_focusable_leaf
             return leaf if leaf
           end
         end
@@ -108,8 +119,6 @@ module Thaum
             result << child if child.focusable?
           when Octagram
             result << child if child.thaum_focusable_descendant?
-          else
-            result.concat(child.declared_scope_units) if child.respond_to?(:declared_scope_units, true)
           end
         end
         result
@@ -139,13 +148,38 @@ module Thaum
         extras     = order - focusable
         duplicates = order.tally.select { |_, c| c > 1 }.keys
 
-        return if missing.empty? && extras.empty? && duplicates.empty?
+        if missing.empty? && extras.empty? && duplicates.empty?
+          validate_focus_order_runs(order)
+          return
+        end
 
         msg = "#{self.class}#focus_order is invalid:"
         msg += " missing #{missing.map(&:class).join(', ')};" unless missing.empty?
         msg += " unknown entries #{extras.map(&:class).join(', ')};" unless extras.empty?
         msg += " duplicates #{duplicates.map(&:class).join(', ')};" unless duplicates.empty?
         raise FocusOrderError, msg
+      end
+
+      # Tab moves one Octagram at a time (see Concerns::TabNavigation), so a
+      # focus_order must list each nested Octagram's focusable Sigils, at any
+      # depth, as one unbroken run, or Tab and focus_next would visit
+      # different sequences (ADR 0002).
+      def validate_focus_order_runs(order)
+        position = {}.compare_by_identity
+        order.each_with_index { |leaf, i| position[leaf] = i }
+        nested_octagrams.each do |octagram|
+          spots = (octagram.thaum_subtree_leaves || []).filter_map { |leaf| position[leaf] }
+          next if spots.empty? || spots.max - spots.min + 1 == spots.size
+
+          raise FocusOrderError,
+                "#{self.class}#focus_order is invalid: it splits the Sigils of #{octagram.class}, " \
+                "an Octagram inside it, into more than one run; list them together"
+        end
+      end
+
+      # Every Octagram strictly inside this subtree, at any depth.
+      def nested_octagrams
+        Tree.nodes(self).select { |node| node.is_a?(Octagram) && !node.equal?(self) }
       end
     end
   end

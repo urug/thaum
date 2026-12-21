@@ -112,44 +112,101 @@ class TestScopedTabOrder < Minitest::Test
     assert_equal focus_next_walk(app, b, 3), tab_walk(app, b, 3)
   end
 
-  # An App focus_order that interleaves a nested Octagram's leaves with a
-  # sibling's can't be followed leaf by leaf, but Tab and Shift-Tab must
-  # still reach every unit, each the reverse of the other.
-  def test_interleaved_focus_order_still_reaches_every_unit_both_ways
+  # ---- ADR 0002: an Octagram's Sigils are one run in every focus_order --
+
+  # An App focus_order that interleaves a nested Octagram's Sigils with a
+  # sibling's names a sequence Tab, which moves one Octagram at a time,
+  # can't follow, so it is rejected, at any depth: here the outer Group's
+  # run is unbroken but the inner one's (a, c) is split by b.
+  def test_a_focus_order_that_splits_a_nested_octagrams_sigils_raises
     a, b, c = boxes(%i[a b c])
     outer = Group.new([Group.new([a, c]), b])
-    app = mount(HostApp.new([outer], order: [a, b, c]))
 
-    assert_equal [a, c, b, a], tab_walk(app, a, 3)
-    assert_equal [a, b, c, a], tab_walk(app, a, 3, shift: true)
+    err = assert_raises(Thaum::FocusOrderError) { mount(HostApp.new([outer], order: [a, b, c])) }
+    assert_match(/Group/, err.message)
   end
 
-  # With the App's focus_order listing a2 second and a1 last, the Octagram
-  # holding both is one unit placed where its first listed Sigil is
-  # (second), not its last (after c1).
-  def test_an_interleaved_octagram_is_visited_where_its_first_listed_sigil_is
-    a1, a2, b1, c1 = boxes(%i[a1 a2 b1 c1])
-    app = mount(HostApp.new([Group.new([a1, a2]), b1, c1], order: [b1, a2, c1, a1]))
-
-    assert_equal [b1, a2, a1, c1, b1], tab_walk(app, b1, 4)
-  end
-
-  # A Sigil outside any Octagram takes the same scoped path as one inside,
-  # so Tab from it agrees with Tab from inside: with the App's focus_order
-  # interleaving the Octagram's leaves (a1, b1, a2), Tab visits the
-  # Octagram where a1 is listed, its Sigils together, and never strands a1.
-  def test_tab_from_outside_an_octagram_agrees_with_tab_from_inside
+  # The example from ADR 0002: Panel holding a1, a2; sibling b1.
+  def test_an_app_focus_order_that_interleaves_an_octagram_with_a_sibling_raises
     a1, a2, b1 = boxes(%i[a1 a2 b1])
     app = HostApp.new([Group.new([a1, a2]), b1], order: [a1, b1, a2])
 
+    assert_raises(Thaum::FocusOrderError) { mount(app) }
+    assert_raises(Thaum::FocusOrderError) { Thaum::Test::Harness.run(app) { nil } }
+  end
+
+  def test_an_octagram_focus_order_that_interleaves_a_nested_octagram_raises
+    a1, a2, b1 = boxes(%i[a1 a2 b1])
+    outer = Class.new(Group) { define_method(:focus_order) { [a1, b1, a2] } }.new([Group.new([a1, a2]), b1])
+
+    assert_raises(Thaum::FocusOrderError) { mount(HostApp.new([outer])) }
+  end
+
+  # A repartition that splits an Octagram's run raises, as one that
+  # leaves a focus_order with an unknown entry does.
+  def test_a_repartition_that_splits_an_octagrams_sigils_raises
+    a1, a2, b1 = boxes(%i[a1 a2 b1])
+    group = Group.new([a1])
+    app = HostApp.new([group, b1], order: [a1, b1])
+
+    Thaum::Test::Harness.run(app) do
+      group.instance_variable_set(:@children, [a1, a2])
+      app.instance_variable_set(:@order, [a1, b1, a2])
+
+      assert_raises(Thaum::FocusOrderError) { app.repartition }
+    end
+  end
+
+  # A run may sit anywhere, in any internal order: with the App's
+  # focus_order listing the Octagram's Sigils second and third, reversed,
+  # Tab visits them there and in that order, as focus_next does.
+  def test_an_octagram_run_placed_after_a_sibling_is_followed_by_tab_and_focus_next
+    a1, a2, b1, c1 = boxes(%i[a1 a2 b1 c1])
+    app = mount(HostApp.new([Group.new([a1, a2]), b1, c1], order: [b1, a2, a1, c1]))
+
+    assert_equal [b1, a2, a1, c1, b1], tab_walk(app, b1, 4)
+    assert_equal focus_next_walk(app, b1, 4), tab_walk(app, b1, 4)
+    assert_equal [b1, c1, a1, a2, b1], tab_walk(app, b1, 4, shift: true)
+  end
+
+  # A Sigil outside any Octagram takes the same scoped path as one inside,
+  # so Tab from it agrees with Tab from inside, and both agree with
+  # focus_next.
+  def test_tab_from_outside_an_octagram_agrees_with_tab_from_inside
+    a1, a2, b1 = boxes(%i[a1 a2 b1])
+    app = HostApp.new([Group.new([a1, a2]), b1], order: [b1, a2, a1])
+
     Thaum::Test::Harness.run(app) do |h|
-      h.app.focus(a1)
+      h.app.focus(b1)
       seen = [h.focused] + Array.new(6) { h.key(:tab).then { h.focused } }
-      assert_equal [a1, a2, b1, a1, a2, b1, a1], seen
+      assert_equal [b1, a2, a1, b1, a2, a1, b1], seen
+
+      h.app.focus(a2)
+      seen = [h.focused] + Array.new(6) { h.key(:tab).then { h.focused } }
+      assert_equal [a2, a1, b1, a2, a1, b1, a2], seen
 
       seen = [h.focused] + Array.new(6) { h.key(:tab, shift: true).then { h.focused } }
-      assert_equal [a1, b1, a2, a1, b1, a2, a1], seen
+      assert_equal [a2, b1, a1, a2, b1, a1, a2], seen
     end
+  end
+
+  # ---- Re-entry: an Octagram keeps no focus of its own ------------------
+
+  # Tab entering an Octagram lands on its edge (Shift-Tab, its last unit),
+  # not on the Sigil focused there on an earlier visit.
+  def test_tab_reentering_an_octagram_lands_on_its_edge_not_the_sigil_last_focused_there
+    street, city, zip, save = boxes(%i[street city zip save])
+    app = mount(HostApp.new([Group.new([street, city, zip]), save]))
+
+    app.focus(city)
+    app.focus(save)
+    press_tab(app, shift: true)
+    assert_same zip, app.focused_sigil
+
+    app.focus(city)
+    app.focus(save)
+    press_tab(app)
+    assert_same street, app.focused_sigil
   end
 
   # ---- Bug B: nothing focusable left in the scope -----------------------

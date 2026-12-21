@@ -75,30 +75,124 @@ module Thaum
         lost
       end
 
-      # Step 2, after the new Sigils mount: focus the next surviving Sigil
-      # after `lost` in `order_before` (the thaum_effective_focus_order captured
-      # before repartition), wrapping; else, when every Sigil was rebuilt
-      # into the same structure (a resize of an app that builds Sigils in
-      # `partition`), the Sigil in lost's slot; else the first focusable in
-      # the new order; else nothing. A node in the tree that answers
-      # thaum_claim_focus(lost) with a Sigil (a Codex whose page was turned) wins
-      # over all of these. `root` is the tree the repartition ran in (the
-      # App, or an overlay): the successor and any claim come from that tree
-      # only. A covered layer's remembered focus (see Concerns::OverlayStack)
-      # is repaired the same way, without callbacks.
-      def thaum_refocus(lost:, removed:, order_before:, root: self)
-        thaum_repair_layer_focus(root:, removed:, order_before:)
-        focus(claimed_focus(lost, root:) || focus_successor(lost:, removed:, order_before:, root:)) if lost
+      # Before a repartition of `root`'s tree: the Octagrams enclosing each
+      # Sigil focus repair may need to replace (the focused Sigil, and the
+      # Sigil `root`'s layer remembers while covered), innermost first,
+      # stopping below the layer root. Captured before the removed Sigils
+      # are detached, which clears their handler parents. Keyed by identity.
+      def thaum_enclosing_octagrams(root:)
+        [@focused_sigil, thaum_layer_focus[root]].compact.to_h do |sigil|
+          [sigil, enclosing_octagrams(sigil, root:)]
+        end.compare_by_identity
+      end
+
+      # Step 2, after the new Sigils mount: focus, in order of preference,
+      # - the Sigil a node in the tree claims with thaum_claim_focus(lost)
+      #   (a Codex whose page was turned);
+      # - when no Sigil of `order_before` survived and the new order has the
+      #   same shape (every Sigil rebuilt, as on a resize), the Sigil in
+      #   lost's slot;
+      # - the initial_focus of the innermost Octagram that enclosed `lost`
+      #   (from `enclosing`, see thaum_enclosing_octagrams) and is still in
+      #   the tree, the same object, trying each enclosing Octagram outward
+      #   until one names a focusable, mounted Sigil (ADR 0003);
+      # - the next surviving Sigil after `lost` in `order_before` (the
+      #   thaum_effective_focus_order captured before repartition), wrapping;
+      #   else the first focusable in the new order;
+      # - else nothing.
+      # `root` is the tree the repartition ran in (the App, or an overlay):
+      # every candidate comes from that tree only. A covered layer's
+      # remembered focus (see Concerns::OverlayStack) is repaired the same
+      # way, without callbacks. An initial_focus naming a Sigil outside its
+      # Octagram, or one that isn't focusable, is skipped for the flat
+      # successor, so focus still lands; the FocusOrderError is returned
+      # (the first one, if both layers broke the contract) for the caller to
+      # raise once its post-repartition checks have run. nil otherwise.
+      def thaum_refocus(lost:, removed:, order_before:, enclosing: {}, root: self)
+        errors = []
+        thaum_repair_layer_focus(root:, removed:, order_before:, enclosing:, errors:)
+        focus(repair_target(lost, removed:, order_before:, enclosing:, root:, errors:)) if lost
+        errors.first
       end
 
       private
 
-      def thaum_repair_layer_focus(root:, removed:, order_before:)
+      def thaum_repair_layer_focus(root:, removed:, order_before:, enclosing:, errors:)
         remembered = thaum_layer_focus[root]
         return unless remembered && removed.include?(remembered)
 
-        thaum_layer_focus[root] = claimed_focus(remembered, root:) ||
-                                  focus_successor(lost: remembered, removed:, order_before:, root:)
+        thaum_layer_focus[root] = repair_target(remembered, removed:, order_before:, enclosing:, root:, errors:)
+      end
+
+      # A FocusOrderError from an initial_focus goes into `errors`, and the
+      # flat successor stands in for it.
+      def repair_target(lost, removed:, order_before:, enclosing:, root:, errors:)
+        claimed_focus(lost, root:) ||
+          rebuilt_slot(lost, removed:, order_before:, root:) ||
+          checked_enclosing_initial_focus(enclosing[lost], root:, errors:) ||
+          focus_successor(lost:, removed:, order_before:, root:)
+      end
+
+      def checked_enclosing_initial_focus(octagrams, root:, errors:)
+        enclosing_initial_focus(octagrams, root:)
+      rescue FocusOrderError => e
+        errors << e
+        nil
+      end
+
+      # When every Sigil of `order_before` left the tree (every one was
+      # rebuilt, as on a resize of a tree that builds its Sigils in
+      # `partition`), the Sigil in lost's slot of the same-shaped new order.
+      # One still in the tree counts as surviving even if it is no longer
+      # focusable. It wins over an enclosing Octagram's initial_focus, which
+      # would send focus back to the Octagram's first Sigil on every resize.
+      def rebuilt_slot(lost, removed:, order_before:, root:)
+        return unless order_before.all? { |sigil| removed.include?(sigil) }
+
+        same_slot(lost:, order_before:, root:)
+      end
+
+      # Innermost first; the layer root (the App, or an overlay, which is an
+      # Octagram too) is not one of them: it keeps the flat successor.
+      def enclosing_octagrams(sigil, root:)
+        chain = []
+        node = sigil.thaum_handler_parent
+        while node.is_a?(Octagram) && !node.equal?(root)
+          chain << node
+          node = node.thaum_handler_parent
+        end
+        chain
+      end
+
+      # The first focusable, mounted Sigil an Octagram in `octagrams` that
+      # is still in root's tree names as its initial_focus; nil if none.
+      def enclosing_initial_focus(octagrams, root:)
+        return if octagrams.nil? || octagrams.empty?
+
+        live = Tree.nodes(root)
+        octagrams.each do |octagram|
+          next unless live.include?(octagram)
+
+          target = checked_initial_focus(octagram)
+          return target if target && focusable_and_mounted?(target)
+        end
+        nil
+      end
+
+      # An Octagram's initial_focus, checked: one of its own focusable
+      # Sigils, or nil. A raising initial_focus is logged and counts as nil.
+      def checked_initial_focus(octagram)
+        target = Thaum.safe_invoke("#{octagram.class}#initial_focus") { octagram.initial_focus }
+        return if target.nil?
+
+        unless (octagram.thaum_subtree_leaves || []).any? { |leaf| leaf.equal?(target) }
+          raise FocusOrderError,
+                "#{octagram.class}#initial_focus returned #{target.class}, which is not a Sigil inside it; " \
+                "return one of its own Sigils, or nil to defer to the enclosing Octagram"
+        end
+        return target if target.focusable?
+
+        raise FocusOrderError, "#{octagram.class}#initial_focus returned #{target.class}, which is not focusable"
       end
 
       # A Sigil whose on_focus is still waiting for its mount never got
@@ -123,11 +217,15 @@ module Thaum
       end
 
       def focus_successor(lost:, removed:, order_before:, root: self)
-        idx = order_before.index(lost) || -1
-        rotated = order_before.rotate(idx + 1)
-        rotated.find { |s| !removed.include?(s) && focusable_and_mounted?(s) } ||
-          same_slot(lost:, order_before:, root:) ||
+        next_survivor(lost, removed:, order_before:) ||
           root.thaum_effective_focus_order.find { |s| focusable_and_mounted?(s) }
+      end
+
+      # The next Sigil after `lost` in `order_before` that is still in the
+      # tree, wrapping; nil when none survived.
+      def next_survivor(lost, removed:, order_before:)
+        idx = order_before.index(lost) || -1
+        order_before.rotate(idx + 1).find { |s| !removed.include?(s) && focusable_and_mounted?(s) }
       end
 
       # The Sigil at lost's position in the new focus order, when the new
