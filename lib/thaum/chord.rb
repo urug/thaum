@@ -70,6 +70,21 @@ module Thaum
     end
     private_class_method :parse_string
 
+    def self.control_character?(char)
+      char.ord < Input::GroundKeys::PRINTABLE_START || char.ord == Input::GroundKeys::DEL
+    end
+
+    # The terminal never sends a control character as itself: GroundKeys
+    # decodes it to a named key or a ctrl chord (ESC starts a sequence, and
+    # alone is :escape). Name that spelling.
+    def self.control_problem(char)
+      event = Input::GroundKeys.ascii_key(char.ord)
+      spelling = event ? from_event(event) : new(key: :escape, ctrl: false, alt: false, shift: false)
+      spelled = spelling.key.is_a?(Symbol) && !spelling.ctrl ? spelling.key.inspect : spelling.to_s.inspect
+      "a control character arrives as a named key or a ctrl chord: use #{spelled} => …"
+    end
+    private_class_method :control_character?, :control_problem
+
     def self.modifiers(spec, prefix)
       names = prefix.split("+")
       dup = names.find { |m| names.count(m) > 1 }
@@ -106,7 +121,9 @@ module Thaum
         "a single character must be a String: use #{name.inspect} => …"
       elsif key == :space
         space_problem(mods)
-      elsif name.split("+")[0...-1].any? { |m| MODIFIERS.include?(m.downcase) }
+      elsif chord_symbol?(name)
+        "a chord must be a String: use #{name.inspect} => …"
+      elsif miscased_modifier?(name)
         "modifiers are lowercase (#{MODIFIERS.join(', ')})"
       else
         "unknown key #{key.inspect} (or unknown modifier; modifiers are #{MODIFIERS.join(', ')}). " \
@@ -114,6 +131,15 @@ module Thaum
       end
     end
     private_class_method :unknown_key_problem
+
+    # `"ctrl+s": :save` (hash shorthand) makes the Symbol :"ctrl+s".
+    def self.chord_symbol?(name)
+      modifiers = name.split("+", -1)[0...-1]
+      modifiers.any? && modifiers.all? { |m| MODIFIERS.include?(m) }
+    end
+
+    def self.miscased_modifier?(name) = name.split("+")[0...-1].any? { |m| MODIFIERS.include?(m.downcase) }
+    private_class_method :chord_symbol?, :miscased_modifier?
 
     def self.space_problem(mods)
       reason = literal_problem(" ", mods)
@@ -134,7 +160,9 @@ module Thaum
     private_class_method :modified_ground_key?
 
     def self.literal_problem(key, mods)
-      if mods[:shift]
+      if mods.empty?
+        control_problem(key) if control_character?(key)
+      elsif mods[:shift]
         "can never arrive, shift+#{key} arrives as the shifted character itself " \
           "(shift+a arrives as \"A\"); map that character instead. Shift is only valid with named keys"
       elsif mods[:ctrl]

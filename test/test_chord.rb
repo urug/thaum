@@ -87,6 +87,31 @@ class TestChord < Minitest::Test
     end
   end
 
+  def test_a_chord_written_as_a_symbol_says_to_use_a_string
+    message = error_for(:"ctrl+s")
+
+    assert_includes message, 'a chord must be a String: use "ctrl+s" => …'
+    refute_includes message, "lowercase"
+    assert_includes error_for(:"alt+shift+up"), 'use "alt+shift+up" =>'
+  end
+
+  def test_a_capitalized_modifier_in_a_symbol_still_says_lowercase
+    assert_includes error_for(:"Ctrl+s"), "modifiers are lowercase"
+  end
+
+  def test_a_control_character_names_the_spelling_that_arrives
+    {
+      "\t" => ":tab", "\r" => ":enter", "\n" => ":enter", "\b" => ":backspace", "\x7f" => ":backspace",
+      "\e" => ":escape", "\x00" => '"ctrl+ "', "\x01" => '"ctrl+a"', "\x1a" => '"ctrl+z"',
+      "\x1c" => '"ctrl+\\\\"', "\x1f" => '"ctrl+_"'
+    }.each do |spec, spelling|
+      message = error_for(spec)
+
+      assert_includes message, "a control character", spec.inspect
+      assert_includes message, "use #{spelling}", spec.inspect
+    end
+  end
+
   def test_an_unknown_modifier_keeps_the_general_message
     refute_includes error_for("cmd+k"), "lowercase"
     refute_includes error_for(:nope), "single character"

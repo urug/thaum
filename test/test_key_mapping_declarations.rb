@@ -5,6 +5,11 @@ require "test_helper"
 # Class-level key_mapping / event_mapping declarations: recording, validation
 # and inheritance. Delivery is tested elsewhere.
 class TestKeyMappingDeclarations < Minitest::Test
+  SavedEvent = Thaum::Event.define(:path)
+  LoadedEvent = Thaum::Event.define(:path)
+  class CustomKeyEvent < Thaum::KeyEvent
+  end
+
   def chord(spec) = Thaum::Chord.parse(spec)
 
   def sigil = Class.new { include Thaum::Sigil }
@@ -43,6 +48,30 @@ class TestKeyMappingDeclarations < Minitest::Test
 
   def test_rejects_non_hash
     assert_raises(Thaum::KeyMappingError) { sigil.key_mapping :up }
+  end
+
+  def test_nil_and_empty_specs_raise
+    err = assert_raises(Thaum::KeyMappingError) { sigil.key_mapping nil => :x }
+    assert_includes err.message, "nil names no key"
+    err = assert_raises(Thaum::KeyMappingError) { sigil.key_mapping [] => :x }
+    assert_includes err.message, "[] names no key"
+    assert_raises(Thaum::KeyMappingError) { sigil.key_mapping "" => :x }
+    assert_raises(Thaum::KeyMappingError) { sigil.key_mapping [:up, nil] => :x }
+  end
+
+  def test_event_mapping_rejects_events_dispatch_never_routes_to_it
+    {
+      Thaum::KeyEvent => "use key_mapping",
+      CustomKeyEvent => "use key_mapping",
+      Thaum::MouseEvent => "handle it in on_mouse",
+      Thaum::PasteEvent => "handle it in on_paste",
+      Thaum::TickEvent => "handle it in on_tick",
+      Thaum::ResizeEvent => "handle it in on_resize"
+    }.each do |klass, hint|
+      err = assert_raises(Thaum::KeyMappingError, klass.name) { sigil.event_mapping klass => :x }
+      assert_includes err.message, "#{klass} never reaches event_mapping", klass.name
+      assert_includes err.message, hint, klass.name
+    end
   end
 
   def test_invalid_spec_raises
@@ -97,10 +126,10 @@ class TestKeyMappingDeclarations < Minitest::Test
 
   def test_event_mapping_order
     parent = sigil
-    parent.event_mapping Thaum::TickEvent => :parent_tick
+    parent.event_mapping SavedEvent => :parent_saved
     child = Class.new(parent)
-    child.event_mapping Thaum::ResizeEvent => :child_resize
-    assert_equal [[Thaum::ResizeEvent, :child_resize], [Thaum::TickEvent, :parent_tick]], child.event_mapping
+    child.event_mapping LoadedEvent => :child_loaded
+    assert_equal [[LoadedEvent, :child_loaded], [SavedEvent, :parent_saved]], child.event_mapping
   end
 
   def test_event_mapping_accepts_module_key
@@ -110,17 +139,17 @@ class TestKeyMappingDeclarations < Minitest::Test
   end
 
   def test_event_mapping_rejects_non_class_key
-    assert_raises(Thaum::KeyMappingError) { sigil.event_mapping "TickEvent" => :a }
+    assert_raises(Thaum::KeyMappingError) { sigil.event_mapping "SavedEvent" => :a }
   end
 
   def test_event_mapping_rejects_bad_action
-    assert_raises(Thaum::KeyMappingError) { sigil.event_mapping Thaum::TickEvent => "x" }
+    assert_raises(Thaum::KeyMappingError) { sigil.event_mapping SavedEvent => "x" }
   end
 
   def test_event_mapping_duplicate_class_raises
     klass = sigil
-    klass.event_mapping Thaum::TickEvent => :a
-    assert_raises(Thaum::KeyMappingError) { klass.event_mapping Thaum::TickEvent => :b }
+    klass.event_mapping SavedEvent => :a
+    assert_raises(Thaum::KeyMappingError) { klass.event_mapping SavedEvent => :b }
   end
 
   def test_available_on_sigil_octagram_app_and_thaum_app_block
