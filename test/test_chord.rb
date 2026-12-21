@@ -21,7 +21,7 @@ class TestChord < Minitest::Test
 
   def test_chord_string
     assert_equal chord("_", ctrl: true, alt: true), Chord.parse("ctrl+alt+_")
-    assert_equal chord("+", ctrl: true), Chord.parse("ctrl++")
+    assert_equal chord("+", alt: true), Chord.parse("alt++")
     assert_equal chord(:tab, shift: true), Chord.parse("shift+tab")
     assert_equal chord(:enter, alt: true), Chord.parse("alt+enter")
   end
@@ -39,6 +39,25 @@ class TestChord < Minitest::Test
     end
   end
 
+  def test_rejects_unemittable_combinations
+    %w[ctrl+shift+s ctrl+shift+a ctrl+enter ctrl+tab ctrl+escape ctrl+backspace shift+enter shift+backspace
+       shift+escape alt+escape alt+shift+tab ctrl+shift+tab ctrl+/ ctrl+1 ctrl+@ ctrl+. ctrl+alt+enter
+       alt+shift+enter].each do |spec|
+      error = assert_raises(Thaum::KeyMappingError, "expected #{spec} to be rejected") { Chord.parse(spec) }
+      assert_includes error.message, spec.inspect
+    end
+  end
+
+  def test_accepts_emittable_combinations_near_the_boundary
+    ["ctrl+up", "shift+f1", "ctrl+alt+delete", "ctrl+shift+page_up", "alt+enter", "alt+tab",
+     "alt+backspace", "shift+tab", "ctrl+_", "ctrl+\\", "ctrl+]", "ctrl+^", "alt+ctrl+s", "ctrl+a",
+     "enter", "escape"].each do |spec|
+      assert_instance_of Chord, Chord.parse(spec), spec
+    end
+    assert Chord.parse("ctrl+ ").ctrl
+    assert_equal " ", Chord.parse("ctrl+ ").key
+  end
+
   def test_rejection_messages_explain_why
     assert_match(/intercept/, error_for("ctrl+c"))
     assert_match(/"A"/, error_for("shift+a"))
@@ -53,9 +72,9 @@ class TestChord < Minitest::Test
 
   def test_to_s
     assert_equal "ctrl+s", Chord.parse("ctrl+s").to_s
-    assert_equal "ctrl+alt+shift+tab", Chord.parse("shift+alt+ctrl+tab").to_s
+    assert_equal "ctrl+alt+shift+up", Chord.parse("shift+alt+ctrl+up").to_s
     assert_equal "up", Chord.parse(:up).to_s
-    assert_equal "ctrl++", Chord.parse("ctrl++").to_s
+    assert_equal "alt++", Chord.parse("alt++").to_s
   end
 
   private

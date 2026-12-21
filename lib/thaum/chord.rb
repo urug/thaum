@@ -32,7 +32,21 @@ module Thaum
       "h" => "the terminal sends it as :backspace",
       "[" => "the terminal sends it as :escape"
     }.freeze
-    private_constant :MODIFIERS, :SPEC, :NAMED_KEYS, :CTRL_UNREACHABLE
+    # Named keys the parser reports with modifiers: only CSI sequences carry
+    # a modifier parameter (\e[1;5A, \e[3;2~, \e[1;2P).
+    MODIFIABLE_KEYS = [
+      *Input::Keys::CSI.values, *Input::Keys::TILDE.values, *Input::Keys::CSI_MODIFIED.values
+    ].uniq.freeze
+    # Named keys Alt can prefix through the ground-key path (ESC + byte).
+    ALT_GROUND_KEYS = Input::GroundKeys::NAMED.values.uniq.freeze
+    # Literals GroundKeys reports with ctrl: NUL (space), ^A-^Z, and ^\ ^] ^^ ^_.
+    CTRL_LITERALS = [
+      " ",
+      *(Input::GroundKeys::CTRL_START..Input::GroundKeys::CTRL_END).map { |b| (b + 96).chr },
+      *(Input::GroundKeys::CTRL_PUNCT_START..Input::GroundKeys::CTRL_PUNCT_END).map { |b| (b + 64).chr }
+    ].freeze
+    private_constant :MODIFIERS, :SPEC, :NAMED_KEYS, :CTRL_UNREACHABLE, :MODIFIABLE_KEYS,
+                     :ALT_GROUND_KEYS, :CTRL_LITERALS
 
     # spec: a Symbol (named key) or String (literal key or chord).
     def self.parse(spec)
@@ -66,39 +80,50 @@ module Thaum
     private_class_method :modifiers
 
     def self.build(spec, key, mods)
-      if key.is_a?(Symbol)
-        check_named(spec, key)
-      elsif mods[:ctrl]
-        key = key.downcase if key.match?(/\A[A-Za-z]\z/)
-        check_ctrl(spec, key)
-      elsif mods[:shift]
-        raise_shifted_literal(spec, key)
-      end
+      key = key.downcase if mods[:ctrl] && key.is_a?(String) && key.match?(/\A[A-Za-z]\z/)
+      reason = key.is_a?(Symbol) ? named_problem(key, mods) : literal_problem(key, mods)
+      raise KeyMappingError, "invalid key spec #{spec.inspect}: #{reason}" if reason
+
       new(key: key, ctrl: mods.fetch(:ctrl, false), alt: mods.fetch(:alt, false), shift: mods.fetch(:shift, false))
     end
     private_class_method :build
 
-    def self.check_named(spec, key)
-      return if NAMED_KEYS.include?(key)
+    def self.named_problem(key, mods)
+      unless NAMED_KEYS.include?(key)
+        return "unknown key #{key.inspect} (or unknown modifier; modifiers are #{MODIFIERS.join(', ')}). " \
+               "Named keys: #{NAMED_KEYS.join(', ')}"
+      end
+      return if mods.empty? || MODIFIABLE_KEYS.include?(key) || modified_ground_key?(key, mods)
 
-      raise KeyMappingError, "invalid key spec #{spec.inspect}: unknown key #{key.inspect} " \
-                             "(or unknown modifier; modifiers are #{MODIFIERS.join(', ')}). " \
-                             "Named keys: #{NAMED_KEYS.join(', ')}"
+      "can never arrive, the terminal does not report #{mods.keys.join('+')}+#{key}. Modified keys that " \
+        "arrive: #{MODIFIABLE_KEYS.join(', ')} with any modifier; alt+#{ALT_GROUND_KEYS.join(', alt+')}; shift+tab"
     end
-    private_class_method :check_named
+    private_class_method :named_problem
 
-    def self.check_ctrl(spec, key)
-      reason = CTRL_UNREACHABLE[key] or return
-      raise KeyMappingError, "invalid key spec #{spec.inspect}: can never arrive, #{reason}"
-    end
-    private_class_method :check_ctrl
+    # alt+enter/tab/backspace (ESC prefix) and shift+tab (\e[Z), nothing more.
+    def self.modified_ground_key?(key, mods)
+      return ALT_GROUND_KEYS.include?(key) if mods.keys == [:alt]
 
-    def self.raise_shifted_literal(spec, key)
-      raise KeyMappingError,
-            "invalid key spec #{spec.inspect}: shift+#{key} arrives as #{key.upcase.inspect}; " \
-            "map #{key.upcase.inspect} instead (shift is only valid with named keys, e.g. \"shift+tab\")"
+      key == :tab && mods.keys == [:shift]
     end
-    private_class_method :raise_shifted_literal
+    private_class_method :modified_ground_key?
+
+    def self.literal_problem(key, mods)
+      if mods[:shift]
+        "can never arrive, shift+#{key} arrives as the shifted character itself " \
+          "(shift+a arrives as \"A\"); map that character instead. Shift is only valid with named keys"
+      elsif mods[:ctrl]
+        CTRL_UNREACHABLE[key] ? "can never arrive, #{CTRL_UNREACHABLE[key]}" : unlisted_ctrl_problem(key)
+      end
+    end
+    private_class_method :literal_problem
+
+    def self.unlisted_ctrl_problem(key)
+      return if CTRL_LITERALS.include?(key)
+
+      "can never arrive, terminals send ctrl+#{key} only for a-z, space, \\ ] ^ _"
+    end
+    private_class_method :unlisted_ctrl_problem
 
     # "ctrl+alt+shift+key" form; round-trips through parse.
     def to_s
