@@ -91,6 +91,7 @@ module Thaum
                                "place the Codex as the App's only region instead"
       end
 
+      base.extend(Concerns::Mappings)
       base.extend(CodexInternals::ClassMethods)
     end
 

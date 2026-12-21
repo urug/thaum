@@ -29,6 +29,7 @@ module Thaum
       end
 
       base.extend(AppInternals::ClassMethods)
+      base.extend(Concerns::Mappings)
     end
 
     # Readers spelled out rather than attr_reader'd, so the methods carry

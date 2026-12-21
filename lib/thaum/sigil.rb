@@ -33,7 +33,10 @@ module Thaum
     include Concerns::Scheduling
     include Concerns::Summoner
 
-    def self.included(base) = base.extend(SigilInternals::ClassMethods)
+    def self.included(base)
+      base.extend(SigilInternals::ClassMethods)
+      base.extend(Concerns::Mappings)
+    end
 
     attr_accessor :rect, :thaum_app, :thaum_mounted
 

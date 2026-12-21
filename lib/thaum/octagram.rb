@@ -13,6 +13,10 @@ module Thaum
     include Concerns::Scheduling
     include Concerns::Summoner
 
+    # Modules that include Octagram (Overlay, Codex) must extend their own
+    # includers too: this hook only fires for the module doing the include.
+    def self.included(base) = base.extend(Concerns::Mappings)
+
     attr_accessor :thaum_app, :thaum_mounted
 
     # The next outer Octagram, or the App: where emit sends events.

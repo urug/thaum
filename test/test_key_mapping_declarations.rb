@@ -1,0 +1,143 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# Class-level key_mapping / event_mapping declarations: recording, validation
+# and inheritance. Delivery is tested elsewhere.
+class TestKeyMappingDeclarations < Minitest::Test
+  def chord(spec) = Thaum::Chord.parse(spec)
+
+  def sigil = Class.new { include Thaum::Sigil }
+
+  def test_array_keys_share_action
+    klass = sigil
+    klass.key_mapping %i[delete backspace] => :rm
+    assert_equal({ chord(:delete) => :rm, chord(:backspace) => :rm }, klass.key_mapping)
+  end
+
+  def test_lambda_and_symbol_values
+    fn = -> { :x }
+    klass = sigil
+    klass.key_mapping up: fn, down: :down
+    assert_same fn, klass.key_mapping[chord(:up)]
+    assert_equal :down, klass.key_mapping[chord(:down)]
+  end
+
+  def test_accepts_one_arg_lambda_and_block_proc
+    klass = sigil
+    klass.key_mapping up: ->(event) { event }, down: proc { |event| event }
+    assert_equal 2, klass.key_mapping.size
+  end
+
+  def test_rejects_string_value
+    assert_raises(Thaum::KeyMappingError) { sigil.key_mapping up: "x" }
+  end
+
+  def test_rejects_proc_with_two_args
+    assert_raises(Thaum::KeyMappingError) { sigil.key_mapping up: ->(a, b) {} }
+  end
+
+  def test_rejects_non_hash
+    assert_raises(Thaum::KeyMappingError) { sigil.key_mapping :up }
+  end
+
+  def test_invalid_spec_raises
+    assert_raises(Thaum::KeyMappingError) { sigil.key_mapping 3 => :a }
+  end
+
+  def test_no_argument_returns_frozen_table
+    klass = sigil
+    assert_predicate klass.key_mapping, :frozen?
+    assert_empty klass.key_mapping
+    assert_predicate klass.event_mapping, :frozen?
+    assert_empty klass.event_mapping
+  end
+
+  def test_duplicate_across_calls_raises
+    klass = sigil
+    klass.key_mapping up: :a
+    assert_raises(Thaum::KeyMappingError) { klass.key_mapping up: :b }
+    assert_equal :a, klass.key_mapping[chord(:up)]
+  end
+
+  def test_duplicate_across_spellings_raises
+    assert_raises(Thaum::KeyMappingError) { sigil.key_mapping "ctrl+s" => :a, "ctrl+S" => :b }
+  end
+
+  def test_duplicate_across_array_and_single_raises
+    assert_raises(Thaum::KeyMappingError) { sigil.key_mapping %i[up down] => :a, up: :b }
+  end
+
+  def test_failed_call_records_nothing
+    klass = sigil
+    assert_raises(Thaum::KeyMappingError) { klass.key_mapping up: :a, down: "bad" }
+    assert_empty klass.key_mapping
+  end
+
+  def test_subclass_overrides_parent_chord_without_error
+    parent = sigil
+    parent.key_mapping up: :parent_up, down: :parent_down
+    child = Class.new(parent)
+    child.key_mapping up: :child_up
+    assert_equal :child_up, child.key_mapping[chord(:up)]
+    assert_equal :parent_down, child.key_mapping[chord(:down)]
+    assert_equal :parent_up, parent.key_mapping[chord(:up)]
+  end
+
+  def test_parent_declared_after_subclass_is_seen
+    parent = sigil
+    child = Class.new(parent)
+    parent.key_mapping up: :late
+    assert_equal :late, child.key_mapping[chord(:up)]
+  end
+
+  def test_event_mapping_order
+    parent = sigil
+    parent.event_mapping Thaum::TickEvent => :parent_tick
+    child = Class.new(parent)
+    child.event_mapping Thaum::ResizeEvent => :child_resize
+    assert_equal [[Thaum::ResizeEvent, :child_resize], [Thaum::TickEvent, :parent_tick]], child.event_mapping
+  end
+
+  def test_event_mapping_rejects_non_class_key
+    assert_raises(Thaum::KeyMappingError) { sigil.event_mapping "TickEvent" => :a }
+  end
+
+  def test_event_mapping_rejects_bad_action
+    assert_raises(Thaum::KeyMappingError) { sigil.event_mapping Thaum::TickEvent => "x" }
+  end
+
+  def test_event_mapping_duplicate_class_raises
+    klass = sigil
+    klass.event_mapping Thaum::TickEvent => :a
+    assert_raises(Thaum::KeyMappingError) { klass.event_mapping Thaum::TickEvent => :b }
+  end
+
+  def test_available_on_sigil_octagram_app_and_thaum_app_block
+    [Thaum::Sigil, Thaum::Octagram, Thaum::App].each do |mixin|
+      klass = Class.new { include mixin }
+      klass.key_mapping "q" => :quit
+      assert_equal :quit, klass.key_mapping[chord("q")], mixin.name
+    end
+  end
+
+  def test_available_through_overlay_and_codex
+    [Thaum::Overlay, Thaum::Codex].each do |mixin|
+      klass = Class.new { include mixin }
+      klass.key_mapping "q" => :quit
+      assert_equal :quit, klass.key_mapping[chord("q")], mixin.name
+    end
+  end
+
+  def test_thaum_app_block_can_declare_key_mapping
+    captured = nil
+    original = Thaum.method(:run)
+    Thaum.define_singleton_method(:run) { |app, **| captured = app }
+    begin
+      Thaum.app { key_mapping "q" => :quit }
+    ensure
+      Thaum.define_singleton_method(:run, original)
+    end
+    assert_equal :quit, captured.class.key_mapping[chord("q")]
+  end
+end
