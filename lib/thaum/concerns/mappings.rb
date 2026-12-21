@@ -8,6 +8,8 @@ module Thaum
     # methods). A user module that includes a Thaum mixin passes it on itself:
     # `def self.included(base) = base.extend(Thaum::Concerns::Mappings)`.
     # It only records and returns tables; delivery lives elsewhere.
+    # Public: extend it from your own module to forward key_mapping; its
+    # name is stable.
     module Mappings
       # With a hash, records `spec(s) => :method` entries. Always returns the
       # merged table: the parent's entries under this class's own.

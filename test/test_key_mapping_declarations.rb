@@ -165,7 +165,7 @@ class TestKeyMappingDeclarations < Minitest::Test
     assert_raises(Thaum::KeyMappingError) { klass.event_mapping SavedEvent => :b }
   end
 
-  def test_available_on_sigil_octagram_app_and_thaum_app_block
+  def test_available_on_sigil_octagram_and_app
     [Thaum::Sigil, Thaum::Octagram, Thaum::App].each do |mixin|
       klass = Class.new { include mixin }
       klass.key_mapping "q" => :quit

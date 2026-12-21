@@ -3,7 +3,7 @@
 require "test_helper"
 require "thaum/test"
 
-# A Symbol action naming a method the node lacks is an error at startup and
+# A mapped method the node lacks or can't call is an error at startup and
 # under the Harness, and a logged warning for a node first mounted
 # mid-session in a running app.
 class TestKeyMappingMissingMethod < Minitest::Test
@@ -85,7 +85,7 @@ class TestKeyMappingMissingMethod < Minitest::Test
   # Every signature delivery can call: none, one, optional, splat, one plus
   # splat, one plus an optional keyword, an optional keyword alone, keywords
   # alone (**), a block.
-  class ArityOkLeaf < Leaf
+  class CallableLeaf < Leaf
     key_mapping up: :none, down: :one, left: :optional, right: :splat, home: :one_and_rest,
                 end: :one_and_option, page_up: :option_only, page_down: :with_block,
                 insert: :keywords_only
@@ -233,7 +233,7 @@ class TestKeyMappingMissingMethod < Minitest::Test
   end
 
   def test_methods_delivery_can_call_pass
-    Thaum::Test::Harness.run(Host.new(ArityOkLeaf.new)) { |h| assert h.running? }
+    Thaum::Test::Harness.run(Host.new(CallableLeaf.new)) { |h| assert h.running? }
   end
 
   def test_a_two_argument_method_mounted_mid_session_logs_when_switch_off

@@ -142,9 +142,9 @@ class TestKeyMappingDelivery < Minitest::Test
 
   def test_an_event_handler_calling_on_event_falls_through
     klass = Class.new(Parent) do
-      event_mapping PingEvent => :pass_on
+      event_mapping PingEvent => :fall_back
 
-      def pass_on(event) = on_event(event)
+      def fall_back(event) = on_event(event)
     end
     s = klass.new
     s.thaum_deliver_event(PingEvent.new(n: 1))
@@ -189,7 +189,7 @@ class TestKeyMappingDelivery < Minitest::Test
     end
   end
 
-  def test_symbol_action_naming_missing_method_raises
+  def test_a_missing_mapped_method_raises_name_error_when_delivered_unchecked
     klass = Class.new(Parent) { key_mapping "m" => :no_such_method }
     assert_raises(NameError) { klass.new.thaum_deliver_key(key("m")) }
   end
