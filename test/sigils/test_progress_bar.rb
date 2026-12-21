@@ -171,6 +171,11 @@ class TestProgressBarWidget < Minitest::Test
     assert_equal "29%", render_bar(Thaum::ProgressBar.new(value: 0.29, label: :percent)).row_text(y: 0).strip
   end
 
+  # Rounding to 9 places alone would carry this up to 100%.
+  def test_percent_label_shows_100_only_when_done
+    assert_equal "99%", render_bar(Thaum::ProgressBar.new(value: 0.999999999999, label: :percent)).row_text(y: 0).strip
+  end
+
   def test_percent_label_follows_the_clamped_value
     assert_equal "100%", render_bar(Thaum::ProgressBar.new(value: 1.5, label: :percent)).row_text(y: 0).strip
     assert_equal "0%", render_bar(Thaum::ProgressBar.new(value: -1.0, label: :percent)).row_text(y: 0).strip

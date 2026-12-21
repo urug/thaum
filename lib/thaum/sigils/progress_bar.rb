@@ -107,11 +107,14 @@ module Thaum
     end
 
     # :percent rounds down, so 100% means done. Rounding to 9 places
-    # first keeps float error (0.29 * 100 = 28.999...) from losing a point.
+    # first keeps float error (0.29 * 100 = 28.999...) from losing a point,
+    # and the cap keeps it from carrying 0.999999999999 up to 100.
     def label_text
       return @label.to_s unless @label == :percent
 
-      "#{(@value.clamp(0.0, 1.0) * 100).round(9).floor}%"
+      value   = @value.clamp(0.0, 1.0)
+      percent = (value * 100).round(9).floor
+      "#{value < 1.0 ? [percent, 99].min : percent}%"
     end
 
     # Whichever of theme.bg and theme.fg contrasts more with the fill
