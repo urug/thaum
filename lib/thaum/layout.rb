@@ -116,6 +116,9 @@ module Thaum
       root = thaum_root || app
       # Focus repair needs the pre-change order to find a removed Sigil's neighbor.
       order_before  = app ? root.thaum_effective_focus_order : []
+      # ...and the Octagrams around the focused Sigil, whose handler parents
+      # are cleared if it is detached.
+      enclosing     = app ? app.thaum_enclosing_octagrams(root:) : {}
 
       new_leaves    = thaum_partition_or_restore(rect)
       return false unless new_leaves
@@ -151,9 +154,15 @@ module Thaum
         added.each { |node| Lifecycle.mount(node) }
       end
 
+      # An initial_focus that breaks its contract raises, as an invalid
+      # focus_order does below; anything else repair raises is logged.
+      bad_initial_focus = nil
       Thaum.safe_invoke("App#thaum_refocus") do
-        app&.thaum_refocus(lost:, removed: removed_leaves, order_before:, root:)
+        app&.thaum_refocus(lost:, removed: removed_leaves, order_before:, enclosing:, root:)
+      rescue FocusOrderError => e
+        bad_initial_focus = e
       end
+      raise bad_initial_focus if bad_initial_focus
 
       # Re-validate focus_order after structural change, from the root when
       # known: an ancestor's focus_order covers this subtree too.

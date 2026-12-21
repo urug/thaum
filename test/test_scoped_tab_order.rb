@@ -190,6 +190,25 @@ class TestScopedTabOrder < Minitest::Test
     end
   end
 
+  # ---- Re-entry: an Octagram keeps no focus of its own ------------------
+
+  # Tab entering an Octagram lands on its edge (Shift-Tab, its last unit),
+  # not on the Sigil focused there on an earlier visit.
+  def test_tab_reentering_an_octagram_lands_on_its_edge_not_the_sigil_last_focused_there
+    street, city, zip, save = boxes(%i[street city zip save])
+    app = mount(HostApp.new([Group.new([street, city, zip]), save]))
+
+    app.focus(city)
+    app.focus(save)
+    press_tab(app, shift: true)
+    assert_same zip, app.focused_sigil
+
+    app.focus(city)
+    app.focus(save)
+    press_tab(app)
+    assert_same street, app.focused_sigil
+  end
+
   # ---- Bug B: nothing focusable left in the scope -----------------------
 
   def test_tab_bubbles_out_of_an_octagram_with_nothing_focusable

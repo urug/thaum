@@ -65,6 +65,15 @@ module Thaum
         end.map(&:first)
       end
 
+      # The focusable Sigil Tab lands on entering this scope: its first unit
+      # in `order` (its last, for :prev), drilled into while that unit is a
+      # nested Octagram. nil when the scope has no focusable unit.
+      def thaum_edge_leaf(direction:, order:)
+        units = thaum_focus_scope_units(order:)
+        edge  = direction == :next ? units.first : units.last
+        edge.is_a?(Sigil) ? edge : edge&.thaum_edge_leaf(direction:, order:)
+      end
+
       # Recursively descend into this Octagram (or plain Layout) to find its
       # first focusable leaf — used when Tab enters an Octagram unit.
       def thaum_first_focusable_leaf

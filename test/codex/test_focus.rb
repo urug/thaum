@@ -160,7 +160,10 @@ class TestCodexFocus < Minitest::Test
     end
   end
 
-  def test_a_page_dropping_its_own_focused_sigil_follows_the_app_rule
+  # The Codex claims nothing (the page is still shown), so the page, the
+  # innermost Octagram that held a2, gets focus at its initial_focus, rather
+  # than focus leaving for the next Sigil in Tab order, the chrome (ADR 0003).
+  def test_a_page_dropping_its_own_focused_sigil_keeps_focus_on_the_page
     run_forms do |h|
       c = h.app.codex
       a = c.current_page
@@ -169,8 +172,7 @@ class TestCodexFocus < Minitest::Test
       a.repartition
 
       assert_nil c.thaum_claim_focus(a.second)
-      # App rule: the next surviving Sigil after a2, wrapping, is the chrome.
-      assert_same h.app.chrome, h.focused
+      assert_same a.first, h.focused
     end
   end
 

@@ -76,11 +76,9 @@ module Thaum
       # nested Octagram's leaves in one run (ADR 0002).
       def resolve_unit(unit:, direction:, order:)
         return unit if unit.is_a?(Sigil)
-        return nil  unless unit.respond_to?(:thaum_focus_scope_units)
+        return nil  unless unit.respond_to?(:thaum_edge_leaf)
 
-        units = unit.thaum_focus_scope_units(order:)
-        edge  = direction == :next ? units.first : units.last
-        edge && resolve_unit(unit: edge, direction:, order:)
+        unit.thaum_edge_leaf(direction:, order:)
       end
 
       # Innermost enclosing Octagram in the handler chain, or nil if none
