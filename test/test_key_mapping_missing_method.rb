@@ -1,0 +1,145 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "thaum/test"
+
+# A Symbol action naming a method the node lacks is an error at startup and
+# under the Harness, and a logged warning for a node first mounted
+# mid-session in a running app.
+class TestKeyMappingMissingMethod < Minitest::Test
+  Ping = Thaum::Event.define(:n)
+
+  class Leaf
+    include Thaum::Sigil
+
+    def render(canvas:, theme:); end
+  end
+
+  class BadLeaf < Leaf
+    key_mapping up: :nope
+  end
+
+  class EventBadLeaf < Leaf
+    event_mapping Ping => :nope_event
+  end
+
+  class PrivateOk < Leaf
+    key_mapping up: :hidden
+
+    private
+
+    def hidden; end
+  end
+
+  class Overlay
+    include Thaum::Octagram
+
+    key_mapping "x" => :absent
+
+    def partition = vertical { region(height: 1) { Leaf.new } }
+    def focusable? = false
+  end
+
+  class Host
+    include Thaum::App
+
+    attr_accessor :body
+
+    def initialize(body = Leaf.new) = @body = body
+
+    def partition
+      content = body
+      vertical { region(height: :fill) { content } }
+    end
+  end
+
+  class BadApp < Host
+    key_mapping "q" => :quit_now
+  end
+
+  def start(app) = Thaum::Test::Harness.run(app, &:itself)
+
+  def with_strict(value)
+    previous = Thaum.strict_mappings?
+    Thaum.thaum_strict_mappings = value
+    yield
+  ensure
+    Thaum.thaum_strict_mappings = previous
+  end
+
+  def test_sigil_missing_method_raises_at_startup
+    error = assert_raises(Thaum::KeyMappingError) { start(Host.new(BadLeaf.new)) }
+    assert_includes error.message, "BadLeaf"
+    assert_includes error.message, "up"
+    assert_includes error.message, ":nope"
+  end
+
+  def test_event_mapping_missing_method_names_event_class
+    error = assert_raises(Thaum::KeyMappingError) { start(Host.new(EventBadLeaf.new)) }
+    assert_includes error.message, "Ping"
+    assert_includes error.message, "nope_event"
+  end
+
+  def test_app_itself_is_checked
+    error = assert_raises(Thaum::KeyMappingError) { start(BadApp.new) }
+    assert_includes error.message, "BadApp"
+    assert_includes error.message, "q"
+  end
+
+  def test_private_method_satisfies_the_mapping
+    Thaum::Test::Harness.run(Host.new(PrivateOk.new)) { |h| assert h.running? }
+  end
+
+  def test_startup_raises_even_with_the_switch_off
+    with_strict(false) do
+      assert_raises(Thaum::KeyMappingError) { Thaum::Test::Harness.new(Host.new(BadLeaf.new)).close }
+    end
+  end
+
+  def test_overlay_summoned_later_raises_under_harness
+    Thaum::Test::Harness.run(Host.new) do |h|
+      assert_raises(Thaum::KeyMappingError) { h.app.summon(Overlay.new) }
+    end
+  end
+
+  def test_repartitioned_in_node_raises_under_harness
+    Thaum::Test::Harness.run(Host.new) do |h|
+      h.app.body = BadLeaf.new
+      assert_raises(Thaum::KeyMappingError) { h.app.repartition }
+    end
+  end
+
+  def test_harness_restores_the_switch_on_close
+    refute Thaum.strict_mappings?
+    Thaum::Test::Harness.run(Host.new) { |_| assert Thaum.strict_mappings? }
+    refute Thaum.strict_mappings?
+  end
+
+  def test_mid_session_mount_logs_and_keeps_running_when_switch_off
+    Thaum::Test::Harness.run(Host.new) do |h|
+      with_strict(false) do
+        _, err = capture_io do
+          h.app.body = BadLeaf.new
+          h.app.repartition
+        end
+        assert_equal 1, err.lines.size
+        assert_includes err, "[Thaum]"
+        assert_includes err, "BadLeaf"
+        assert h.running?
+        capture_io { h.key(:up) } # still fails when pressed; dispatch logs it
+        assert h.running?
+      end
+    end
+  end
+
+  def test_overlay_summoned_mid_session_logs_when_switch_off
+    Thaum::Test::Harness.run(Host.new) do |h|
+      with_strict(false) do
+        _, err = capture_io { h.app.summon(Overlay.new) }
+        assert_equal 1, err.lines.size
+        assert_includes err, "Overlay"
+        assert_includes err, "absent"
+      end
+    end
+  end
+end

@@ -12,6 +12,7 @@ module Thaum
     def mount(node)
       return false if node.thaum_mounted
 
+      node.thaum_check_mapped_methods! if node.respond_to?(:thaum_check_mapped_methods!)
       node.thaum_mounted = true
       Thaum.safe_invoke("#{node.class}#on_mount") { node.on_mount }
       true

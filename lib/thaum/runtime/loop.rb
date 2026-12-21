@@ -25,6 +25,7 @@ module Thaum
         @app.thaum_validate_focus_order_tree
         Panel::JoinCheck.validate(@app)
         @app.thaum_open_toaster
+        @app.thaum_check_mapped_methods!(strict: true)
         nodes = []
         Tree.walk(@app) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
         @app.thaum_first_mount { mount_app(nodes) }

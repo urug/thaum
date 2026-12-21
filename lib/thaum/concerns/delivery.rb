@@ -35,7 +35,39 @@ module Thaum
         on_event(event) unless action && thaum_run_action(action, event)
       end
 
+      # Framework-internal: every Symbol action in this class's key_mapping and
+      # event_mapping must name a method this object has (private included).
+      # A missing one raises MissingMappedMethodError, naming the class, the
+      # chord or event class and the method, when `strict` (startup, the test
+      # Harness); otherwise it is logged and the node mounts anyway.
+      # `strict` defaults to: the App is starting, or Thaum.strict_mappings?.
+      def thaum_check_mapped_methods!(strict: thaum_strict_mapping_check?)
+        thaum_missing_mapped_methods.each do |message|
+          raise MissingMappedMethodError, message if strict
+
+          Thaum.warn_internal(message, level: :warn)
+        end
+        nil
+      end
+
       private
+
+      def thaum_strict_mapping_check?
+        return true if Thaum.strict_mappings?
+
+        app = is_a?(Thaum::App) ? self : thaum_app
+        !!app&.thaum_starting?
+      end
+
+      def thaum_missing_mapped_methods
+        bound = self.class.key_mapping.map { |chord, action| [chord.to_s, action] } +
+                self.class.event_mapping.map { |klass, action| [klass.to_s, action] }
+        bound.filter_map do |what, action|
+          next unless action.is_a?(Symbol) && !respond_to?(action, true)
+
+          "#{self.class} maps #{what} to :#{action}, but defines no ##{action} method"
+        end
+      end
 
       # Returns true when the action handled the event, false when it relayed.
       def thaum_run_action(action, event)

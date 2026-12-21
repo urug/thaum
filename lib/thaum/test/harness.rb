@@ -41,6 +41,8 @@ module Thaum
         @steps = []
 
         install_action_globals
+        @prev_strict_mappings = Thaum.strict_mappings?
+        Thaum.thaum_strict_mappings = true
 
         @runtime = Runtime::Loop.new(
           app:, queue: @queue,
@@ -62,6 +64,7 @@ module Thaum
       private :start_or_close
 
       def close
+        Thaum.thaum_strict_mappings = @prev_strict_mappings
         Thaum::Action.queue = @prev_action_queue
         Thaum::Action.pool  = @prev_action_pool
       end

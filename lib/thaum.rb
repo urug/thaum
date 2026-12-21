@@ -112,6 +112,16 @@ module Thaum
     warn "[Thaum] #{message}"
   end
 
+  # Whether a node mounted mid-session whose key_mapping / event_mapping names a
+  # missing method raises (true, as under Thaum::Test::Harness) or is logged
+  # (false, in a running app). Startup always raises.
+  def self.strict_mappings? = @strict_mappings || false
+
+  # Framework-internal: the test Harness turns this on. Returns the old value.
+  def self.thaum_strict_mappings=(value)
+    @strict_mappings = value
+  end
+
   # Messages warn_deprecated has already sent. Thaum::Test clears it.
   DEPRECATIONS_WARNED = Concurrent::Set.new
   private_constant :DEPRECATIONS_WARNED
@@ -130,6 +140,8 @@ module Thaum
   # backtrace through warn_internal (log file when active, else stderr).
   def self.safe_invoke(label)
     yield
+  rescue MissingMappedMethodError
+    raise
   rescue StandardError => e
     warn_internal("unhandled exception in #{label}: #{Log.format_exception(e)}", level: :error)
     nil

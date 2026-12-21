@@ -97,6 +97,10 @@ module Thaum
         @thaum_stack_queue_raises = false
       end
 
+      # Framework-internal: whether the App is still starting up: its first
+      # mount, or the stack changes that waited for it.
+      def thaum_starting? = !!(@thaum_first_mount || @thaum_stack_queue_raises)
+
       # Framework-internal: end `overlay` as :conclude (with `value`) or
       # :dismiss, now or, while the App is busy, once it has settled.
       def thaum_end_overlay(overlay, kind, value = nil)

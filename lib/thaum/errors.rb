@@ -15,4 +15,8 @@ module Thaum
   class CodexInAppError < Error; end
   # A key_mapping spec can never match a key event the terminal delivers.
   class KeyMappingError < Error; end
+  # A key_mapping / event_mapping Symbol names a method the node lacks.
+  # Thaum.safe_invoke lets it through: it is only raised where it must stop
+  # the app (startup, or under the test Harness).
+  class MissingMappedMethodError < KeyMappingError; end
 end
