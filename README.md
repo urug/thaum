@@ -724,7 +724,7 @@ terminal's output stream, it works over SSH too. It returns `false`, and sends
 nothing, when the app isn't running yet. Otherwise it returns `true` once the
 sequence is written. OSC 52 has no reply, so `true` doesn't mean the copy
 landed. `TextArea` copy and cut only emit `TextArea::CopiedEvent`, so wiring
-them to the clipboard is one mapping, as in `examples/text_area.rb`:
+them to the clipboard is one mapping:
 
 ```ruby
 event_mapping Thaum::TextArea::CopiedEvent => :copy_text
