@@ -155,6 +155,14 @@ class TestProgressBarWidget < Minitest::Test
     assert_equal dark.fg, buf.cell(x: 4, y: 0).style.fg
   end
 
+  # Named 16-color themes too: black would not read on a blue fill.
+  def test_label_on_the_fill_compares_named_colors
+    named = theme.with(bg: :black, fg: :white, accent: :blue)
+    buf   = render_bar(Thaum::ProgressBar.new(value: 1.0, label: "ab"), with: named)
+
+    assert_equal :white, buf.cell(x: 4, y: 0).style.fg
+  end
+
   def test_percent_label_shows_the_value
     buf = render_bar(Thaum::ProgressBar.new(value: 0.42, label: :percent))
     assert_equal "   42%    ", buf.row_text(y: 0)

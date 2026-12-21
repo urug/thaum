@@ -118,14 +118,24 @@ module Thaum
     end
 
     # Whichever of theme.bg and theme.fg contrasts more with the fill
-    # (theme.accent). bg, the inverse of the bar, unless all three are hex
-    # and fg reads better.
+    # (theme.accent). bg, the inverse of the bar, unless fg reads better or
+    # a color has no RGB to compare (:default).
     def on_fill_fg(theme)
-      fill, bg, fg = [theme.accent, theme.bg, theme.fg].map { |color| color.is_a?(Array) ? color.first : color }
-      return theme.bg unless [fill, bg, fg].all? { |color| Rendering::Color.hex?(color) }
+      fill, bg, fg = [theme.accent, theme.bg, theme.fg].map { |color| comparable_hex(color) }
+      return theme.bg unless fill && bg && fg
 
       ratio = ->(color) { Rendering::Color.contrast_ratio(hex_a: color, hex_b: fill) }
       ratio.call(fg) > ratio.call(bg) ? theme.fg : theme.bg
+    end
+
+    # A theme color as "#rrggbb": a hex as is, a [hex, fallback] pair by its
+    # hex, a 16-color name by its VGA RGB; nil for :default.
+    def comparable_hex(color)
+      color = color.first if color.is_a?(Array)
+      return color if Rendering::Color.hex?(color)
+
+      rgb = Rendering::Color::ANSI_16.dig(color, :rgb)
+      "##{rgb.map { |channel| channel.to_s(16).rjust(2, '0') }.join}" if rgb
     end
   end
 end
