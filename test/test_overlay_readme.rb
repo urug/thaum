@@ -13,6 +13,11 @@ class TestOverlayReadme < Minitest::Test
       @text = Thaum::Text.new(content: question)
     end
 
+    # Escape isn't mapped, so it falls through to the default on_key, which
+    # dismisses the dialog.
+    key_mapping "y" => :answer_yes,
+                "n" => :answer_no
+
     # It holds nothing focusable, so it says it takes the keyboard.
     def focusable? = true
 
@@ -20,13 +25,10 @@ class TestOverlayReadme < Minitest::Test
       centered(width: 30, height: 3, press: :dismiss, style: :dim) { @text }
     end
 
-    def on_key(event)
-      case event.key
-      when "y" then conclude(true)
-      when "n" then conclude(false)
-      else super # keeps Escape dismissing
-      end
-    end
+    private
+
+    def answer_yes = conclude(true)
+    def answer_no = conclude(false)
   end
 
   class Field
