@@ -4,9 +4,9 @@ module Thaum
   module Concerns
     # Included by App, Sigil and Octagram.
     # Instance side of `key_mapping` / `event_mapping`: looks the event up in
-    # the class's tables and runs the bound action, or `on_key` / `on_event`
-    # when nothing is bound. A handler that wants the unmapped behavior calls
-    # `on_key(event)` / `on_event(event)` itself.
+    # the class's tables and calls the mapped method, or `on_key` / `on_event`
+    # when nothing is mapped. A mapped method that wants the unmapped behavior
+    # calls `on_key(event)` / `on_event(event)` itself.
     #
     # The tables are rebuilt from the class chain on every delivery rather than
     # cached: a class or ancestor can declare more mappings at any time, and the
@@ -17,25 +17,25 @@ module Thaum
       # also keeps the App's "unhandled event" warning quiet for it.
       def ignore_event(*) = nil
 
-      # Framework-internal: run the key's mapped action, or `on_key`.
+      # Framework-internal: call the key's mapped method, or `on_key`.
       def thaum_deliver_key(event)
         action = thaum_key_table[Chord.from_event(event)]
         action ? thaum_call_action(action, event) : on_key(event)
       end
 
-      # Framework-internal: run the first mapped action whose class matches
-      # the event, or `on_event`.
+      # Framework-internal: call the mapped method of the first entry whose
+      # class matches the event, or `on_event`.
       def thaum_deliver_event(event)
         _klass, action = thaum_event_table.find { |klass, _| event.is_a?(klass) }
         action ? thaum_call_action(action, event) : on_event(event)
       end
 
-      # Framework-internal: every Symbol action in this class's key_mapping and
-      # event_mapping must name a method this object has (private included)
-      # callable with no arguments or with just the event. A missing or uncallable one raises
-      # MissingMappedMethodError, naming the class, the chord or event class
-      # and the method, when `strict` (startup, the test Harness); otherwise
-      # it is logged and the node mounts anyway.
+      # Framework-internal: every Symbol in this class's key_mapping and
+      # event_mapping must name a method this object has (private included),
+      # callable with no arguments or with just the event. A missing or
+      # uncallable one raises MissingMappedMethodError, naming the class, the
+      # chord or event class and the method, when `strict` (startup, the test
+      # Harness); otherwise it is logged and the node mounts anyway.
       # `strict` defaults to: the App is starting, or Thaum.strict_mappings?.
       def thaum_check_mapped_methods!(strict: thaum_strict_mapping_check?)
         thaum_missing_mapped_methods.each do |message|

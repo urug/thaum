@@ -106,8 +106,14 @@ module Thaum
       reason = spelling.key.is_a?(Symbol) ? named_problem(spelling.key, on) : literal_problem(spelling.key, on)
       spelled = spelling.spelling
       prefix = "a control character arrives as a named key or a ctrl chord"
-      reason ? "#{prefix}; as #{spelled} it #{reason}" : "#{prefix}: use #{spelled} => …"
+      return "#{prefix}; as #{spelled} it #{reason}" if reason
+
+      "#{prefix}: use #{entry_hint(spelling)}"
     end
+
+    # The key_mapping entry for `chord`, as the docs write it: `tab: …` for a
+    # bare named key, `"ctrl+a" => …` otherwise.
+    def self.entry_hint(chord) = chord.spelling.start_with?(":") ? "#{chord.key}: …" : "#{chord.spelling} => …"
 
     # The chord a control character arrives as, with `mods` added.
     def self.control_spelling(char, mods)
@@ -117,7 +123,7 @@ module Thaum
           shift: mods.fetch(:shift, false))
     end
 
-    private_class_method :control_character?, :control_problem, :control_spelling, :empty_problem
+    private_class_method :control_character?, :control_problem, :entry_hint, :control_spelling, :empty_problem
 
     def self.modifiers(spec, prefix)
       names = prefix.split("+")
@@ -208,7 +214,8 @@ module Thaum
     def self.unlisted_ctrl_problem(key)
       return if CTRL_LITERALS.include?(key)
 
-      "can never arrive, terminals send ctrl+#{key} only for a-z, space, \\ ] ^ _"
+      "can never arrive, terminals never send ctrl with #{key.inspect}; ctrl only combines with a-z, space, " \
+        "\\ ] ^ _"
     end
     private_class_method :unlisted_ctrl_problem
 

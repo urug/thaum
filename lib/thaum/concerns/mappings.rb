@@ -9,7 +9,7 @@ module Thaum
     # `def self.included(base) = base.extend(Thaum::Concerns::Mappings)`.
     # It only records and returns tables; delivery lives elsewhere.
     module Mappings
-      # With a hash, records `spec(s) => action` entries. Always returns the
+      # With a hash, records `spec(s) => :method` entries. Always returns the
       # merged table: the parent's entries under this class's own.
       def key_mapping(hash = nil)
         thaum_record_key_mapping(hash) if hash
@@ -17,7 +17,7 @@ module Thaum
         parent.merge(thaum_own_key_mapping).freeze
       end
 
-      # With a hash, records `EventClass (or Module) => action` entries. Returns this
+      # With a hash, records `EventClass (or Module) => :method` entries. Returns this
       # class's entries first, then the parent's.
       def event_mapping(hash = nil)
         thaum_record_event_mapping(hash) if hash
@@ -72,7 +72,7 @@ module Thaum
       def thaum_check_routable!(klass)
         return unless klass.is_a?(Class)
 
-        hint = if klass <= KeyEvent then "keys go to key_mapping: use key_mapping"
+        hint = if klass <= KeyEvent then "map keys with key_mapping"
                elsif klass <= MouseEvent then "handle it in on_mouse"
                elsif klass <= PasteEvent then "handle it in on_paste"
                elsif klass <= TickEvent then "handle it in on_tick"
@@ -84,8 +84,8 @@ module Thaum
       def thaum_check_action!(action)
         return if action.is_a?(Symbol)
 
-        raise KeyMappingError, "an action must be a Symbol naming an instance method, got #{action.inspect}; " \
-                               "name a method: up: :increment, then def increment = …"
+        raise KeyMappingError, "a mapped method must be given as a Symbol naming an instance method, " \
+                               "got #{action.inspect}; name a method: up: :increment, then def increment = …"
       end
     end
   end

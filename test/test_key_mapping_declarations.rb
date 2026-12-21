@@ -65,8 +65,8 @@ class TestKeyMappingDeclarations < Minitest::Test
 
   def test_event_mapping_rejects_events_dispatch_never_routes_to_it
     {
-      Thaum::KeyEvent => "use key_mapping",
-      CustomKeyEvent => "use key_mapping",
+      Thaum::KeyEvent => "map keys with key_mapping",
+      CustomKeyEvent => "map keys with key_mapping",
       Thaum::MouseEvent => "handle it in on_mouse",
       Thaum::PasteEvent => "handle it in on_paste",
       Thaum::TickEvent => "handle it in on_tick",

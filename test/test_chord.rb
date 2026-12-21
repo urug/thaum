@@ -60,6 +60,7 @@ class TestChord < Minitest::Test
 
   def test_rejection_messages_explain_why
     assert_match(/intercept/, error_for("ctrl+c"))
+    assert_includes error_for("ctrl++"), 'ctrl with "+"'
     assert_match(/"A"/, error_for("shift+a"))
   end
 
@@ -101,8 +102,8 @@ class TestChord < Minitest::Test
 
   def test_a_control_character_names_the_spelling_that_arrives
     {
-      "\t" => ":tab", "\r" => ":enter", "\n" => ":enter", "\b" => ":backspace", "\x7f" => ":backspace",
-      "\e" => ":escape", "\x00" => '"ctrl+ "', "\x01" => '"ctrl+a"', "\x19" => '"ctrl+y"',
+      "\t" => "tab: …", "\r" => "enter: …", "\n" => "enter: …", "\b" => "backspace: …", "\x7f" => "backspace: …",
+      "\e" => "escape: …", "\x00" => '"ctrl+ "', "\x01" => '"ctrl+a"', "\x19" => '"ctrl+y"',
       "\x1c" => '"ctrl+\\\\"', "\x1f" => '"ctrl+_"'
     }.each do |spec, spelling|
       message = error_for(spec)
