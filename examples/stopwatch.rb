@@ -8,17 +8,12 @@ require "thaum"
 class StopwatchSigil
   include Thaum::Sigil
 
+  key_mapping " " => -> { @running = !@running },
+              "r" => -> { @elapsed = 0.0 }
+
   def initialize
     @elapsed = 0.0
     @running = false
-  end
-
-  def on_key(event)
-    case event.key
-    when " " then @running = !@running
-    when "r" then @elapsed = 0.0
-    else emit(event)
-    end
   end
 
   def on_tick(event)
@@ -51,6 +46,8 @@ class StopwatchApp
 
   THEME_CYCLE = %i[catppuccin_mocha gruvbox_dark nord dracula solarized_dark catppuccin_latte].freeze
 
+  key_mapping escape: :quit, "t" => :cycle_theme
+
   def initialize
     @stopwatch   = StopwatchSigil.new
     @theme_index = 0
@@ -59,13 +56,6 @@ class StopwatchApp
   # Thaum.run reads this fresh every frame; swapping the index and requesting
   # a render is all that's needed to retheme the whole app.
   def theme = Thaum::Themes[THEME_CYCLE[@theme_index]]
-
-  def on_key(event)
-    case event.key
-    when :escape then quit
-    when "t" then cycle_theme
-    end
-  end
 
   def partition
     vertical do

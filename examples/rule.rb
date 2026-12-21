@@ -12,6 +12,8 @@ require "thaum"
 class RuleApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
   STYLES = %i[light rounded double heavy dashed dotted ascii].freeze
 
   def initialize
@@ -26,10 +28,6 @@ class RuleApp
   end
 
   def theme = Thaum::Themes::CATPPUCCIN_MOCHA
-
-  def on_key(event)
-    quit if event.key == :escape
-  end
 
   def partition
     vertical do

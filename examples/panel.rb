@@ -34,6 +34,12 @@ LANGUAGE_NOTES = {
 class PanelApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
+  event_mapping Thaum::Select::SelectedEvent => :show_detail,
+                # The checkboxes are read at render time; nothing to do on a change.
+                Thaum::Checkbox::ChangedEvent => -> {}
+
   attr_reader :languages, :wrap, :detail
 
   def initialize
@@ -43,17 +49,6 @@ class PanelApp
     @note      = Thaum::Text.new(content: "Pick a language.", wrap: :word)
     @keys      = Thaum::Text.new(content: "tab: focus\n↑/↓: move\nenter: pick\nesc: quit", wrap: :word)
     @detail    = Thaum::Panel.new(child: @note, title: "Detail", join: %i[top right], padding: 1)
-  end
-
-  def on_key(event)
-    quit if event.key == :escape
-  end
-
-  def on_event(event)
-    return unless event.is_a?(Thaum::Select::SelectedEvent)
-
-    @detail.title = event.item
-    @note.content = LANGUAGE_NOTES.fetch(event.item)
   end
 
   def partition
@@ -74,6 +69,11 @@ class PanelApp
   end
 
   private
+
+  def show_detail(event)
+    @detail.title = event.item
+    @note.content = LANGUAGE_NOTES.fetch(event.item)
+  end
 
   def list_panel
     @list_panel ||= Thaum::Panel.new(child: @languages, title: "Languages", join: %i[right bottom])

@@ -22,21 +22,18 @@ require "thaum"
 class GeneratorPanel
   include Thaum::Sigil
 
+  # Unmapped keys (esc) fall through to the default on_key and bubble to the
+  # app, which quits. "x" raises; safe_invoke routes it to the log at ERROR.
+  key_mapping "d" => -> { logged { Thaum.log.debug("debug ##{@count}") } },
+              "i" => -> { logged { Thaum.log.info("info ##{@count}") } },
+              "w" => -> { logged { Thaum.log.warn("warn ##{@count} — something looks slow") } },
+              "e" => -> { logged { Thaum.log.error(RuntimeError.new("manual error ##{@count}")) } },
+              "x" => :boom,
+              " " => :toggle_auto
+
   def initialize
     @auto  = false
     @count = 0
-  end
-
-  def on_key(event)
-    case event.key
-    when "d" then logged { Thaum.log.debug("debug ##{@count}") }
-    when "i" then logged { Thaum.log.info("info ##{@count}") }
-    when "w" then logged { Thaum.log.warn("warn ##{@count} — something looks slow") }
-    when "e" then logged { Thaum.log.error(RuntimeError.new("manual error ##{@count}")) }
-    when "x" then boom # raises; safe_invoke routes it to the log at ERROR
-    when " " then (@auto = !@auto) && request_render
-    else emit(event) # esc bubbles to the app, which quits
-    end
   end
 
   def on_tick(_event)
@@ -54,6 +51,11 @@ class GeneratorPanel
 
   private
 
+  def toggle_auto
+    @auto = !@auto
+    request_render
+  end
+
   # Count the emit, then re-render so the panel reflects it.
   def logged
     @count += 1
@@ -67,15 +69,13 @@ end
 class LogGeneratorApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
   def initialize
     @panel = GeneratorPanel.new
   end
 
   def theme = Thaum::Themes::CATPPUCCIN_MOCHA
-
-  def on_key(event)
-    quit if event.key == :escape
-  end
 
   def partition
     vertical { region(height: :fill) { @panel } }

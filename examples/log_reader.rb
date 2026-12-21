@@ -23,6 +23,15 @@ require "thaum"
 class LogTail
   include Thaum::Sigil
 
+  # Unmapped keys (f, /, esc) fall through to the default on_key, which
+  # bubbles them to the app.
+  key_mapping up:        :scroll_up,
+              down:      :scroll_down,
+              page_up:   :page_up,
+              page_down: :page_down,
+              home:      :scroll_to_top,
+              end:       :scroll_to_end
+
   Row = Data.define(:level, :text)
 
   LEVELS  = %i[debug info warn error].freeze
@@ -100,18 +109,6 @@ class LogTail
     request_render
   end
 
-  def on_key(event)
-    case event.key
-    when :up        then scroll_up
-    when :down      then scroll_down
-    when :page_up   then page_up
-    when :page_down then page_down
-    when :home      then scroll_to_top
-    when :end       then scroll_to_end
-    else emit(event) # let the app handle f / / / esc
-    end
-  end
-
   def render(canvas:, theme:)
     canvas.fill(bg: theme.bg)
     rows   = visible_rows
@@ -181,6 +178,14 @@ end
 class LogReaderApp
   include Thaum::App
 
+  # Exact matching: Alt-F is not "f", so no modifier guard is needed.
+  key_mapping "/"    => :start_search,
+              "f"    => -> { @view.cycle_min_level },
+              escape: -> { @searching ? stop_search : quit }
+
+  # TextInput bubbles Submitted on Enter — accept the query and leave the field.
+  event_mapping Thaum::TextInput::SubmittedEvent => :stop_search
+
   def initialize(path)
     @path      = path
     @view      = LogTail.new(path: path)
@@ -200,21 +205,6 @@ class LogReaderApp
   def on_tick(_event)
     @view.query = @search.value if @searching
     @bar.segments = status_segments
-  end
-
-  def on_key(event)
-    return if event.ctrl? || event.alt? # shortcuts are bare keys; Alt-F is not "f"
-
-    case event.key
-    when "/" then start_search
-    when "f" then @view.cycle_min_level
-    when :escape then @searching ? stop_search : quit
-    end
-  end
-
-  # TextInput bubbles Submitted on Enter — accept the query and leave the field.
-  def on_event(event)
-    stop_search if event.is_a?(Thaum::TextInput::SubmittedEvent)
   end
 
   def partition

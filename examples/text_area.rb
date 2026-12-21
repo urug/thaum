@@ -41,6 +41,13 @@ end
 class TextAreaApp
   include Thaum::App
 
+  # Ctrl-W bubbles out of the TextArea, like any Ctrl+character.
+  key_mapping escape:   :quit,
+              "ctrl+w" => :cycle_wrap
+
+  event_mapping Thaum::TextArea::SubmittedEvent => ->(event) { save(event.value) },
+                Thaum::TextArea::CopiedEvent    => ->(event) { show_copied(event.text) }
+
   attr_reader :submitted, :copied
 
   def initialize
@@ -57,21 +64,6 @@ class TextAreaApp
 
   WRAP_CYCLE = Thaum::TextArea::WRAP_MODES
 
-  # Ctrl-W bubbles out of the TextArea, like any Ctrl+character.
-  def on_key(event)
-    return quit if event.key == :escape
-    return unless event.key == "w" && event.ctrl?
-
-    @area.wrap = WRAP_CYCLE[(WRAP_CYCLE.index(@area.wrap) + 1) % WRAP_CYCLE.length]
-  end
-
-  def on_event(event)
-    case event
-    when Thaum::TextArea::SubmittedEvent then save(event.value)
-    when Thaum::TextArea::CopiedEvent    then show_copied(event.text)
-    end
-  end
-
   def partition
     vertical do
       region(height: 1)     { @status }
@@ -81,6 +73,10 @@ class TextAreaApp
   end
 
   private
+
+  def cycle_wrap
+    @area.wrap = WRAP_CYCLE[(WRAP_CYCLE.index(@area.wrap) + 1) % WRAP_CYCLE.length]
+  end
 
   def save(value)
     @submitted << value

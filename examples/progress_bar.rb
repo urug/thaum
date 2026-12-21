@@ -59,6 +59,9 @@ end
 class ProgressApp
   include Thaum::App
 
+  key_mapping escape: :quit,
+              "r" => -> { @determinate.value = 0.0 }
+
   def initialize
     @determinate   = Thaum::ProgressBar.new(value: 0.0, label: :percent)
     @indeterminate = Thaum::ProgressBar.new(indeterminate: true, label: "working")
@@ -69,13 +72,6 @@ class ProgressApp
   end
 
   def theme = Thaum::Themes::CATPPUCCIN_MOCHA
-
-  def on_key(event)
-    case event.key
-    when :escape then quit
-    when "r" then @determinate.value = 0.0
-    end
-  end
 
   def partition
     vertical do

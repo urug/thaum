@@ -40,6 +40,8 @@ end
 class ScrollViewApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
   def initialize
     @view = Thaum::ScrollView.new(rows: ROWS)
     @hint = Hint.new
@@ -47,10 +49,6 @@ class ScrollViewApp
 
   def on_mount
     focus(@view)
-  end
-
-  def on_key(event)
-    quit if event.key == :escape
   end
 
   def partition

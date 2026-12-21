@@ -101,6 +101,8 @@ end
 class LayoutDemoApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
   def initialize
     t = Thaum::Themes::SOLARIZED_LIGHT
     @title    = HeaderItem.new(label: "Layout DSL — region settings demo", color: t.accent)
@@ -114,10 +116,6 @@ class LayoutDemoApp
   end
 
   def theme = Thaum::Themes::SOLARIZED_LIGHT
-
-  def on_key(event)
-    quit if event.key == :escape
-  end
 
   def partition
     vertical do

@@ -26,17 +26,13 @@ class OrderPage
   include Thaum::Sigil
   include Thaum::Codex::Navigation
 
+  key_mapping "c" => -> { turn_to(page: :customers) }
+
   attr_reader :customer
 
   def customer=(name)
     @customer = name
     request_render
-  end
-
-  def on_key(event)
-    return emit(event) unless event.key == "c"
-
-    turn_to(page: :customers)
   end
 
   def render(canvas:, theme:)
@@ -52,15 +48,17 @@ class CustomerPicker
   include Thaum::Octagram
   include Thaum::Codex::Navigation
 
+  event_mapping Thaum::Select::SelectedEvent => :picked
+
   attr_reader :list
 
   def initialize = @list = Thaum::Select.new(items: CUSTOMERS)
 
   def partition = vertical { region(height: :fill) { @list } }
 
-  def on_event(event)
-    return emit(event) unless event.is_a?(Thaum::Select::SelectedEvent)
+  private
 
+  def picked(event)
     emit(CustomerPicked.new(name: event.item))
     back
   end
@@ -68,6 +66,9 @@ end
 
 class Shop
   include Thaum::Codex
+
+  # Events from the pages arrive here, the picker's pick among them.
+  event_mapping CustomerPicked => ->(event) { @order.customer = event.name }
 
   page(:order) { @order }
   pages customers: CustomerPicker
@@ -93,38 +94,23 @@ class Shop
     @title.content  = " #{to.to_s.capitalize}"
     @status.content = " from #{from} · history #{history.join(' > ')}"
   end
-
-  # Events from the pages arrive here, the picker's pick among them.
-  def on_event(event)
-    return emit(event) unless event.is_a?(CustomerPicked)
-
-    @order.customer = event.name
-  end
 end
 
 class CodexApp
   include Thaum::App
+
+  key_mapping "h"     => -> { @shop.turn_to(page: :help) },
+              "o"     => -> { @shop.turn_to(page: :order) },
+              escape: -> { @shop.back || quit }
+
+  # The Shop's on_turned already updated the chrome; nothing more to do.
+  event_mapping Thaum::Codex::TurnedEvent => -> {}
 
   attr_reader :shop
 
   def initialize = @shop = Shop.new
 
   def partition = vertical { region(height: :fill) { @shop } }
-
-  def on_key(event)
-    case event.key
-    when "h"     then @shop.turn_to(page: :help)
-    when "o"     then @shop.turn_to(page: :order)
-    when :escape then @shop.back || quit
-    end
-  end
-
-  def on_event(event)
-    case event
-    when Thaum::Codex::TurnedEvent then nil # the Shop's on_turned already updated the chrome
-    else super
-    end
-  end
 end
 
 CodexApp.run if __FILE__ == $PROGRAM_NAME

@@ -52,6 +52,8 @@ end
 class TextApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
   def initialize
     @bar_align = Bar.new(label: "alignment — left / center / right")
     @left      = Thaum::Text.new(content: "left-aligned",   align: :left)
@@ -71,10 +73,6 @@ class TextApp
     @disabled  = SemanticText.new(label: "⊘ Disabled", semantic_color: :disabled_fg)
 
     @hint      = Bar.new(label: "esc to quit")
-  end
-
-  def on_key(event)
-    quit if event.key == :escape
   end
 
   def partition

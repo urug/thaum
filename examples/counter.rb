@@ -8,16 +8,13 @@ require "thaum"
 class CounterSigil
   include Thaum::Sigil
 
+  # Unmapped keys (escape) fall through to the default on_key, which
+  # passes them up to the app.
+  key_mapping up:   -> { @count += 1 },
+              down: -> { @count -= 1 }
+
   def initialize
     @count = 0
-  end
-
-  def on_key(event)
-    case event.key
-    when :up   then @count += 1
-    when :down then @count -= 1
-    else emit(event) # Pass unhandled events up to the app
-    end
   end
 
   def render(canvas:, theme:)
@@ -32,12 +29,10 @@ end
 class CounterApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
   def initialize
     @counter = CounterSigil.new
-  end
-
-  def on_key(event)
-    quit if event.key == :escape
   end
 
   def partition
@@ -47,4 +42,4 @@ class CounterApp
   end
 end
 
-CounterApp.run
+CounterApp.run if __FILE__ == $PROGRAM_NAME

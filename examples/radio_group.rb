@@ -40,6 +40,12 @@ end
 class RadioGroupApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
+  # The status line reads each group's value when it draws, so a change
+  # only needs acknowledging.
+  event_mapping Thaum::RadioGroup::ChangedEvent => -> {}
+
   def initialize
     @size   = Thaum::RadioGroup.new(items: %w[small medium large family])
     @crust  = Thaum::RadioGroup.new(items: %w[thin regular deep-dish stuffed], chosen: 1)
@@ -47,18 +53,6 @@ class RadioGroupApp
                Thaum::Panel.new(child: @crust, title: "Crust", join: %i[left])]
     @status = OrderStatus.new(size: @size, crust: @crust)
     @hint   = Hint.new
-  end
-
-  def on_key(event)
-    quit if event.key == :escape
-  end
-
-  # The status line reads each group's value when it draws, so a change
-  # only needs acknowledging.
-  def on_event(event)
-    return if event.is_a?(Thaum::RadioGroup::ChangedEvent)
-
-    super
   end
 
   def partition

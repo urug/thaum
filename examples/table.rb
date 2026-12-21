@@ -62,6 +62,15 @@ class FileTable
 
   PAGE_STEP = 10
 
+  # Unmapped keys (esc, tab) fall through to the default on_key and bubble up.
+  key_mapping up:        -> { @cursor = [@cursor - 1, 0].max },
+              down:      -> { @cursor = [@cursor + 1, rows.length - 1].min if rows.any? },
+              home:      -> { @cursor = 0 },
+              end:       -> { @cursor = rows.length - 1 if rows.any? },
+              page_up:   -> { @cursor = [@cursor - PAGE_STEP, 0].max },
+              page_down: -> { @cursor = [@cursor + PAGE_STEP, rows.length - 1].min if rows.any? },
+              enter:     :emit_selected
+
   attr_reader :rows, :cursor, :offset
 
   def initialize(headers:, rows:)
@@ -72,19 +81,6 @@ class FileTable
   end
 
   SelectedEvent = Thaum::Event.define(:index, :row)
-
-  def on_key(event)
-    case event.key
-    when :up        then @cursor = [@cursor - 1, 0].max
-    when :down      then @cursor = [@cursor + 1, rows.length - 1].min if rows.any?
-    when :home      then @cursor = 0
-    when :end       then @cursor = rows.length - 1 if rows.any?
-    when :page_up   then @cursor = [@cursor - PAGE_STEP, 0].max
-    when :page_down then @cursor = [@cursor + PAGE_STEP, rows.length - 1].min if rows.any?
-    when :enter     then emit_selected
-    else                 emit event
-    end
-  end
 
   def render(canvas:, theme:)
     canvas.fill(bg: theme.bg)
@@ -160,6 +156,10 @@ end
 class TableApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
+  event_mapping FileTable::SelectedEvent => :picked
+
   attr_reader :result
 
   def initialize
@@ -172,22 +172,18 @@ class TableApp
     focus(@table)
   end
 
-  def on_key(event)
-    quit if event.key == :escape
-  end
-
-  def on_event(event)
-    return unless event.is_a?(FileTable::SelectedEvent)
-
-    @result = event.row
-    quit
-  end
-
   def partition
     vertical do
       region(height: :fill) { @table }
       region(height: 1)     { @hint }
     end
+  end
+
+  private
+
+  def picked(event)
+    @result = event.row
+    quit
   end
 end
 

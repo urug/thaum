@@ -43,6 +43,11 @@ end
 class TreeViewApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
+  event_mapping Thaum::TreeView::SelectedEvent => :pick,
+                Thaum::TreeView::ToggledEvent  => -> {}
+
   attr_reader :picked
 
   def initialize
@@ -55,23 +60,19 @@ class TreeViewApp
     focus(@tree)
   end
 
-  def on_key(event)
-    quit if event.key == :escape
-  end
-
-  def on_event(event)
-    return unless event.is_a?(Thaum::TreeView::SelectedEvent)
-
-    path = event.path.map(&:label).join("/")
-    @picked << path
-    @hint.message = " picked #{path}"
-  end
-
   def partition
     vertical do
       region(height: :fill) { @tree }
       region(height: 1)     { @hint }
     end
+  end
+
+  private
+
+  def pick(event)
+    path = event.path.map(&:label).join("/")
+    @picked << path
+    @hint.message = " picked #{path}"
   end
 end
 

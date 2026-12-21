@@ -88,6 +88,13 @@ class Picker
   SelectedEvent  = Thaum::Event.define(:value)
   CancelledEvent = Thaum::Event.define
 
+  # Everything else (typing, a bare Escape from elsewhere) goes on up to the App.
+  key_mapping up:     -> { @list.cursor_up },
+              down:   -> { @list.cursor_down },
+              escape: -> { emit CancelledEvent.new }
+
+  event_mapping Thaum::TextInput::SubmittedEvent => :submitted
+
   attr_reader :input, :list
 
   def initialize(items:)
@@ -110,23 +117,13 @@ class Picker
     canvas.border(fg: theme.border, style: :rounded)
   end
 
-  def on_key(event)
-    case event.key
-    when :up     then @list.cursor_up
-    when :down   then @list.cursor_down
-    when :escape then emit CancelledEvent.new
-    else              emit event
-    end
-  end
+  private
 
-  def on_event(event)
-    case event
-    when Thaum::TextInput::SubmittedEvent
-      value = @list.current
-      emit(value ? SelectedEvent.new(value: value) : event)
-    else
-      emit event
-    end
+  # With nothing to pick, relay: the Submitted event goes on up as it came.
+  def submitted
+    value = @list.current or relay
+
+    emit SelectedEvent.new(value: value)
   end
 end
 
@@ -181,6 +178,9 @@ end
 class PickerApp
   include Thaum::App
 
+  event_mapping Picker::SelectedEvent  => :picked,
+                Picker::CancelledEvent => :quit
+
   attr_reader :result
 
   def initialize
@@ -196,16 +196,6 @@ class PickerApp
     focus(@picker.input)
   end
 
-  def on_event(event)
-    case event
-    when Picker::SelectedEvent
-      @result = event.value
-      quit
-    when Picker::CancelledEvent
-      quit
-    end
-  end
-
   def partition
     vertical do
       region(height: :fill) do
@@ -216,6 +206,13 @@ class PickerApp
       end
       region(height: 1) { @hint }
     end
+  end
+
+  private
+
+  def picked(event)
+    @result = event.value
+    quit
   end
 end
 

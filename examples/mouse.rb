@@ -35,14 +35,12 @@ end
 class MouseApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
   def initialize
     @left    = ClickPane.new("LEFT")
     @right   = ClickPane.new("RIGHT")
     @scrolls = 0
-  end
-
-  def on_key(event)
-    quit if event.key == :escape
   end
 
   def on_mouse(event)

@@ -28,6 +28,8 @@ end
 class SpinnerApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
   def initialize
     @default = Thaum::Spinner.new # ⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏
     @dots    = Thaum::Spinner.new(frames: %w[. .. ...], interval: 0.3)
@@ -40,10 +42,6 @@ class SpinnerApp
   end
 
   def theme = Thaum::Themes::CATPPUCCIN_MOCHA
-
-  def on_key(event)
-    quit if event.key == :escape
-  end
 
   def partition
     vertical do

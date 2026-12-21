@@ -35,6 +35,11 @@ end
 class TextInputApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
+  event_mapping Thaum::TextInput::ChangedEvent   => -> { @pin_state.content = pin_status },
+                Thaum::TextInput::SubmittedEvent => :submit
+
   PIN_RULE = ->(pin) { "needs at least 4 digits" if pin.length < 4 }
 
   attr_reader :submitted, :pin
@@ -51,17 +56,6 @@ class TextInputApp
 
   def on_mount
     focus(@name)
-  end
-
-  def on_key(event)
-    quit if event.key == :escape
-  end
-
-  def on_event(event)
-    case event
-    when Thaum::TextInput::ChangedEvent   then @pin_state.content = pin_status
-    when Thaum::TextInput::SubmittedEvent then submit(event)
-    end
   end
 
   def partition

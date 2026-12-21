@@ -104,6 +104,13 @@ end
 class PickerApp
   include Thaum::App
 
+  key_mapping up:     -> { @list.cursor_up },
+              down:   -> { @list.cursor_down },
+              escape: :quit
+
+  event_mapping Thaum::TextInput::SubmittedEvent => -> { @list.pick },
+                FilteredList::PickedEvent        => :picked
+
   def initialize
     @input = Thaum::TextInput.new
     @list  = FilteredList.new(source: LANGUAGES, query_source: @input)
@@ -118,30 +125,19 @@ class PickerApp
     focus(@input)
   end
 
-  def on_key(event)
-    case event.key
-    when :up     then @list.cursor_up
-    when :down   then @list.cursor_down
-    when :escape then quit
-    end
-  end
-
-  def on_event(event)
-    case event
-    when Thaum::TextInput::SubmittedEvent
-      @list.pick
-    when FilteredList::PickedEvent
-      @picked = event.value
-      quit
-    end
-  end
-
   def partition
     vertical do
       region(height: 1)     { @input }
       region(height: :fill) { @list }
       region(height: 1)     { @hint }
     end
+  end
+
+  private
+
+  def picked(event)
+    @picked = event.value
+    quit
   end
 end
 

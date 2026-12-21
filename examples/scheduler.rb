@@ -77,6 +77,9 @@ end
 class SchedulerApp
   include Thaum::App
 
+  key_mapping escape: :quit,
+              "c" => -> { @blinker.stop }
+
   def initialize
     @countdown = Countdown.new(from: 5)
     @blinker   = Blinker.new
@@ -95,13 +98,6 @@ class SchedulerApp
     every(1.0) do
       @elapsed += 1
       @clock.content = " elapsed #{@elapsed}s"
-    end
-  end
-
-  def on_key(event)
-    case event.key
-    when :escape then quit
-    when "c"     then @blinker.stop
     end
   end
 

@@ -70,6 +70,14 @@ end
 class AsyncTreeViewApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
+  # Action results arrive here, on the main loop, where the tree may change.
+  event_mapping RemoteLister::Listed           => ->(event) { @tree.loaded(event.node, event.kids) },
+                RemoteLister::Failed           => :failed,
+                Thaum::TreeView::SelectedEvent => :picked,
+                Thaum::TreeView::ToggledEvent  => -> {}
+
   attr_reader :tree, :hint
 
   # latency: seconds each listing takes, standing in for a slow network.
@@ -88,28 +96,23 @@ class AsyncTreeViewApp
     focus(@tree)
   end
 
-  def on_key(event)
-    quit if event.key == :escape
-  end
-
   # Action results arrive here, on the main loop, where the tree may change.
-  def on_event(event)
-    case event
-    when RemoteLister::Listed
-      @tree.loaded(event.node, event.kids)
-    when RemoteLister::Failed
-      @tree.load_failed(event.node)
-      @hint.message = " #{event.error}"
-    when Thaum::TreeView::SelectedEvent
-      @hint.message = " picked #{event.node.value.join('/')}"
-    end
-  end
-
   def partition
     vertical do
       region(height: :fill) { @tree }
       region(height: 1)     { @hint }
     end
+  end
+
+  private
+
+  def picked(event)
+    @hint.message = " picked #{event.node.value.join('/')}"
+  end
+
+  def failed(event)
+    @tree.load_failed(event.node)
+    @hint.message = " #{event.error}"
   end
 end
 

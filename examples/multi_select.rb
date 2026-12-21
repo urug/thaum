@@ -47,6 +47,10 @@ end
 class MultiSelectApp
   include Thaum::App
 
+  key_mapping escape: :quit
+
+  event_mapping Thaum::MultiSelect::ChangedEvent => ->(event) { @picked.items = event.items }
+
   attr_reader :list
 
   def initialize
@@ -55,16 +59,6 @@ class MultiSelectApp
     @picked = Picked.new
     @picked.items = @list.value
     @hint = Hint.new
-  end
-
-  def on_key(event)
-    quit if event.key == :escape
-  end
-
-  def on_event(event)
-    return super unless event.is_a?(Thaum::MultiSelect::ChangedEvent)
-
-    @picked.items = event.items
   end
 
   def partition
