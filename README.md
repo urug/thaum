@@ -125,6 +125,7 @@ bundle exec ruby examples/keyed_sigils.rb    # sigil(key) keeps state across rep
 bundle exec ruby examples/codex.rb           # pages, history, navigating by events
 bundle exec ruby examples/panel.rb           # Panel borders, joined junctions, focus accent
 bundle exec ruby examples/tree_view_async.rb # TreeView children listed by a background Action
+bundle exec ruby examples/scrollbar.rb       # scrollbars on ScrollView, Table, TreeView, LogView
 ```
 
 Per-sigil demos: `text.rb`, `text_input.rb`, `text_area.rb`, `select.rb`, `radio_group.rb`, `multi_select.rb`, `checkbox.rb`, `tabs.rb`, `spinner.rb`, `progress_bar.rb`, `scroll_view.rb`, `table.rb`, `status_bar.rb`, `log_view.rb` (`Button` is covered by `button_mouse.rb`).
@@ -202,6 +203,47 @@ or that leaves the tree, loses its capture too, but it doesn't get
 nowhere.
 `mouse_captured?` says whether a Sigil holds the capture now. `TextArea` uses it to
 keep scrolling a selection drag held above or below its edge.
+
+### Scrollbars
+
+`ScrollView`, `LogView`, `TreeView` and `Table` draw a proportional scrollbar
+inside their own rect when you ask for one with `scrollbar:`. Without it they
+draw exactly as before.
+
+```ruby
+Thaum::ScrollView.new(rows: lines, scrollbar: :both)   # last column and last row
+Thaum::LogView.new(scrollbar: true)                     # last column
+Thaum::Table.new(headers:, rows:, scrollbar: true)      # beside the data rows only
+Thaum::TreeView.new(roots:, scrollbar: true)
+```
+
+`true` and `:vertical` put the bar in the last column; `ScrollView` also takes
+`:horizontal` (last row) and `:both`, which leaves the shared corner blank. The
+bar takes its column or row from the content rather than drawing over it, and a
+vertical bar replaces `ScrollView`'s ▲/▼ indicators.
+
+The thumb's length is the visible share of the content, at least one cell, and
+there is no thumb while everything fits. It sits flush with an end only when the
+view is at that end. The track is drawn `│` (or `─`) in `theme.border` and the
+thumb `█` in `theme.dim`, so the two stay apart without color.
+
+A left press on the track pages one viewport toward the press. A press on the
+thumb grabs it: dragging scrolls in proportion, with the grabbed cell staying
+under the pointer, and because of pointer capture the drag keeps tracking after
+the pointer leaves the bar, pinning the thumb at either end. A press the bar
+takes keeps its drag and release, so it never starts a selection or picks a
+row. In `Table` and `TreeView` the bar scrolls without moving the cursor, as
+the wheel does in `TreeView`; the next key brings the cursor back into view.
+In `LogView`, moving the thumb off the bottom pauses following and moving it
+back resumes it.
+
+A Sigil of your own can draw one too: keep a `Thaum::Scrollbar.new(axis:
+:vertical)`, call its `render(canvas:, rect:, theme:, extent:)` after drawing
+your content, and offer it each mouse event first with
+`on_mouse(event, extent:) { |offset| ... }`, which returns true when the bar
+took the event. `Thaum::Scrollbar::Extent.new(offset:, content:, viewport:)`
+is all it needs to know: the first row shown, how many rows there are, and how
+many fit.
 
 ## Colors and theme tokens
 

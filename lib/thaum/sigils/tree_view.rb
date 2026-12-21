@@ -2,6 +2,7 @@
 
 require_relative "tree_view/carry_over"
 require_relative "tree_view/loading"
+require_relative "tree_view/scrolling"
 
 module Thaum
   # An expand/collapse tree of Nodes, drawn with box-drawing guides.
@@ -56,9 +57,12 @@ module Thaum
   # parent. Enter toggles a branch and emits SelectedEvent on a leaf. A click
   # selects a row; a click on the ▸/▾ glyph also toggles it. The wheel scrolls
   # the viewport, as in ScrollView; the next key brings the cursor back.
+  # scrollbar: true draws a vertical Scrollbar in the last column, which
+  # scrolls the same way.
   class TreeView
     include Sigil
     include Loading
+    include Scrolling
 
     Node = Struct.new(:label, :children, :value, keyword_init: true)
 
@@ -87,7 +91,7 @@ module Thaum
 
     # key: a callable from Node to a value (its value, a path) that roots=
     # uses to match old nodes to new ones. Without it, matching is by identity.
-    def initialize(roots:, children_for: nil, key: nil)
+    def initialize(roots:, children_for: nil, key: nil, scrollbar: false)
       @roots        = roots
       @children_for = children_for
       @key          = key
@@ -96,6 +100,7 @@ module Thaum
       @offset       = 0
       @height       = 0
       @follow       = true
+      @bars         = Scrollbar.bars_for(scrollbar, owner: "TreeView", allowed: [:vertical])
     end
 
     # Building the rows re-checks it (see invalidate_rows).
@@ -189,6 +194,8 @@ module Thaum
     end
 
     def on_mouse(event)
+      return if @bars.any? { |_, bar| bar.on_mouse(event, extent: extent) { |at| scroll_by(at - @offset) } }
+
       case event.button
       when :wheel_up   then scroll_by(-WHEEL_STEP)
       when :wheel_down then scroll_by(WHEEL_STEP)
@@ -200,6 +207,8 @@ module Thaum
     end
 
     def render(canvas:, theme:)
+      full   = canvas
+      canvas = Scrollbar.content_canvas(full, @bars)
       # Drawn in an overlay, it lands over whatever was underneath, so clear
       # its highlight too.
       canvas.fill(fg: theme.fg, bg: theme.bg, highlight: false)
@@ -212,6 +221,7 @@ module Thaum
         line = canvas.row(y) or break
         draw_row(line: line, row: row, theme: theme)
       end
+      Scrollbar.render_bars(@bars, canvas: full, theme: theme) { extent }
     end
 
     private
@@ -284,24 +294,6 @@ module Thaum
       @current = row.node
       @follow  = true
       user_toggle(row.node) if event.x == glyph_column(row) && expandable?(row.node)
-    end
-
-    def scroll_by(delta)
-      @follow = false
-      max     = [visible_rows.length - @height, 0].max
-      @offset = (@offset + delta).clamp(0, max)
-    end
-
-    def scroll_into_view(rows)
-      height = @height
-      return @offset = 0 if height <= 0
-
-      if @follow
-        idx = cursor
-        @offset = idx if idx < @offset
-        @offset = idx - height + 1 if idx >= @offset + height
-      end
-      @offset = @offset.clamp(0, [rows.length - height, 0].max)
     end
 
     def glyph_column(row) = row.depth * 2

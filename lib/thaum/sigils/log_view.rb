@@ -24,6 +24,10 @@ module Thaum
   # Array by an absolute offset, while here the offset follows from whether
   # the view is following, and lines carry styles. Lines wider than the view
   # are clipped; there is no horizontal scrolling.
+  #
+  # scrollbar: true draws a vertical Scrollbar in the last column (see
+  # ScrollView). Moving the thumb off the bottom pauses following, and
+  # back to the bottom resumes it.
   class LogView
     include Sigil
 
@@ -38,7 +42,7 @@ module Thaum
 
     attr_reader :max_lines
 
-    def initialize(max_lines: DEFAULT_MAX_LINES)
+    def initialize(max_lines: DEFAULT_MAX_LINES, scrollbar: false)
       unless max_lines.is_a?(Integer) && max_lines.positive?
         raise ArgumentError, "max_lines must be a positive Integer, got #{max_lines.inspect}"
       end
@@ -47,6 +51,7 @@ module Thaum
       @lines     = []
       @follow    = true
       @top       = 0 # first visible line while not following
+      @bars      = Scrollbar.bars_for(scrollbar, owner: "LogView", allowed: [:vertical])
     end
 
     # Line records are frozen, and so is their content.
@@ -100,6 +105,8 @@ module Thaum
     end
 
     def on_mouse(event)
+      return if @bars.any? { |_, bar| bar.on_mouse(event, extent: extent) { |top| scroll_to(top) } }
+
       case event.button
       when :wheel_up   then scroll_by(-WHEEL_STEP)
       when :wheel_down then scroll_by(WHEEL_STEP)
@@ -107,7 +114,11 @@ module Thaum
       end
     end
 
+    def reset_pointer_state = @bars.each_value(&:reset)
+
     def render(canvas:, theme:)
+      full   = canvas
+      canvas = Scrollbar.content_canvas(full, @bars)
       @viewport_height = canvas.height
       canvas.fill(bg: theme.bg)
       top = first_visible
@@ -118,6 +129,7 @@ module Thaum
       end
 
       draw_paused_marker(canvas: canvas, theme: theme, below: @lines.size - top - canvas.height)
+      Scrollbar.render_bars(@bars, canvas: full, theme: theme) { extent }
     end
 
     private
@@ -126,6 +138,7 @@ module Thaum
     def page            = [viewport_height, 1].max
     def max_top         = [@lines.size - viewport_height, 0].max
     def first_visible   = @follow ? max_top : @top.clamp(0, max_top)
+    def extent = Scrollbar::Extent.new(offset: first_visible, content: @lines.size, viewport: viewport_height)
 
     def scroll_by(delta)
       scroll_to(first_visible + delta)
