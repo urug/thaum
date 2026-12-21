@@ -7,7 +7,7 @@ class TestThemeTokens < Minitest::Test
 
   def theme = Thaum::Themes::DEFAULT
 
-  def test_token_is_a_symbol_naming_a_theme_member
+  def test_token_is_a_symbol_naming_a_theme_color
     assert Theme.token?(:error_fg)
     assert Theme.token?(:bar_bg)
     assert Theme.token?(:bar_fg)

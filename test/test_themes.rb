@@ -130,8 +130,8 @@ class TestThemes < Minitest::Test
   end
 
   # A Theme is a resolved palette: defaults are filled in once, at
-  # construction, and with changes only the members it names.
-  def test_with_keeps_members_that_defaulted_from_the_one_it_changes
+  # construction, and with changes only the tokens it names.
+  def test_with_keeps_tokens_that_defaulted_from_the_one_it_changes
     t = Thaum::Theme.new(
       bg: "#000000", fg: "#ffffff", accent: "#00aaff", border: "#333333",
       dim: "#777777", selection: "#111111", selection_fg: "#ffffff",
