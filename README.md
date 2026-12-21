@@ -217,8 +217,8 @@ have optional keywords alongside. Anything else, a lambda included, raises
 key_mapping up:   :move_up,
             "d" => :delete_item
 
-def move_up = @cursor -= 1
-def delete_item(event) = …
+def move_up = @cursor -= 1                          # no arguments
+def delete_item(_event) = @items.delete_at(@cursor) # or the event
 ```
 
 ### Events
