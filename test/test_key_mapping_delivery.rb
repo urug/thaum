@@ -69,6 +69,30 @@ class TestKeyMappingDelivery < Minitest::Test
     assert_equal [%i[down down]], s.calls
   end
 
+  def test_an_optional_keyword_only_method_is_called_with_no_argument
+    klass = Class.new(Parent) do
+      key_mapping "k" => :keyword
+
+      def keyword(flag: :default) = @calls << [:keyword, flag]
+    end
+    s = klass.new
+    s.thaum_deliver_key(key("k"))
+
+    assert_equal [%i[keyword default]], s.calls
+  end
+
+  def test_a_method_with_the_event_and_an_optional_keyword_gets_the_event
+    klass = Class.new(Parent) do
+      key_mapping "k" => :keyword
+
+      def keyword(event, flag: :default) = @calls << [event.key, flag]
+    end
+    s = klass.new
+    s.thaum_deliver_key(key("k"))
+
+    assert_equal [["k", :default]], s.calls
+  end
+
   def test_a_handler_calling_on_key_falls_through
     s = Child.new
     s.thaum_deliver_key(key("x"))

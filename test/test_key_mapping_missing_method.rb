@@ -46,15 +46,40 @@ class TestKeyMappingMissingMethod < Minitest::Test
     def needs_two(_a, _b, *_rest); end
   end
 
-  # Every arity delivery can call: none, one, optional, splat, one plus splat.
+  # A required keyword, keywords only (**), and two required positionals:
+  # delivery can call none of them with no argument or with the event.
+  class KeyreqLeaf < Leaf
+    key_mapping up: :act
+
+    def act(event:); end
+  end
+
+  class KeyrestLeaf < Leaf
+    key_mapping up: :act
+
+    def act(**kw); end
+  end
+
+  class TwoPositionalLeaf < Leaf
+    key_mapping up: :act
+
+    def act(a, b); end
+  end
+
+  # Every signature delivery can call: none, one, optional, splat, one plus
+  # splat, one plus an optional keyword, an optional keyword alone, a block.
   class ArityOkLeaf < Leaf
-    key_mapping up: :none, down: :one, left: :optional, right: :splat, home: :one_and_rest
+    key_mapping up: :none, down: :one, left: :optional, right: :splat, home: :one_and_rest,
+                end: :one_and_option, page_up: :option_only, page_down: :with_block
 
     def none; end
     def one(_event); end
     def optional(_event = nil); end
     def splat(*); end
     def one_and_rest(_event, *_rest); end
+    def one_and_option(_event, flag: 1); end
+    def option_only(flag: 1); end
+    def with_block(&); end
   end
 
   class Overlay
@@ -150,6 +175,24 @@ class TestKeyMappingMissingMethod < Minitest::Test
     error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(RestTwoLeaf.new)) }
     assert_includes error.message, "Ping"
     assert_includes error.message, ":needs_two"
+  end
+
+  def test_a_required_keyword_raises_at_startup
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(KeyreqLeaf.new)) }
+    assert_includes error.message, "KeyreqLeaf maps up to :act"
+    assert_includes error.message, "#act(event:)"
+    assert_includes error.message, "0 or 1 arguments"
+  end
+
+  def test_keywords_only_raises_at_startup
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(KeyrestLeaf.new)) }
+    assert_includes error.message, "#act(**kw)"
+    assert_includes error.message, "0 or 1 arguments"
+  end
+
+  def test_two_required_positionals_raise_at_startup
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(TwoPositionalLeaf.new)) }
+    assert_includes error.message, "#act(a, b)"
   end
 
   def test_methods_delivery_can_call_pass

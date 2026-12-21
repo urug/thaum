@@ -68,22 +68,53 @@ module Thaum
         end
       end
 
-      # nil when thaum_call_action can call the method: with no argument
-      # (arity 0) or with the event. The same bound as a mapped Proc's.
+      # nil when thaum_call_action can call the method.
       def thaum_mapped_method_problem(name, prefix)
         return "#{prefix} defines no ##{name} method" unless respond_to?(name, true)
 
-        arity = method(name).arity
-        return if arity.between?(-2, 1)
+        params = method(name).parameters
+        return if thaum_action_arguments(params)
 
-        required = arity.negative? ? -arity - 1 : arity
-        "#{prefix} ##{name} needs #{required} arguments; a mapped method must accept 0 or 1 arguments (the event)"
+        "#{prefix} ##{name}(#{thaum_signature(params)}) can't be called that way; a mapped method must " \
+          "accept 0 or 1 arguments (the event, as one positional argument)"
       rescue NameError
-        nil # respond_to_missing? without a real method: no arity to check
+        nil # respond_to_missing? without a real method: no parameters to check
+      end
+
+      # How delivery calls a method with these Method#parameters: :event (the
+      # event as its one positional argument), :none (no argument), or nil
+      # when it can do neither: more than one required positional, a required
+      # keyword, or keywords (**) with no room for a positional.
+      def thaum_action_arguments(params)
+        types = params.map(&:first)
+        return if types.count(:req) > 1 || types.include?(:keyreq)
+
+        positional = types.intersect?(%i[req opt rest])
+        return if types.include?(:keyrest) && !positional
+
+        positional ? :event : :none
+      end
+
+      def thaum_signature(params)
+        params.map do |type, name|
+          case type
+          when :req then name.to_s
+          when :opt then "#{name} = …"
+          when :rest then "*#{name unless name == :*}"
+          when :keyreq then "#{name}:"
+          when :key then "#{name}: …"
+          when :keyrest then "**#{name unless name == :**}"
+          when :block then "&#{name unless name == :&}"
+          else type.to_s
+          end
+        end.join(", ")
       end
 
       def thaum_call_action(action, event)
-        method(action).arity.zero? ? send(action) : send(action, event)
+        case thaum_action_arguments(method(action).parameters)
+        when :none then send(action)
+        else send(action, event)
+        end
       end
     end
   end
