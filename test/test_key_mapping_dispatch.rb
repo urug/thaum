@@ -127,6 +127,20 @@ class TestKeyMappingDispatch < Minitest::Test
     end
   end
 
+  # Passes every key it gets on to its opener.
+  class PassOnOverlay < PlainOverlay
+    def on_key(event) = emit(event)
+  end
+
+  # Opens PassOnOverlay on "s"; maps "p" itself.
+  class OpenerField < MappedField
+    key_mapping "s" => -> { summon(PassOnOverlay.new(Field.new(:in_overlay))) }, "p" => :passed_on
+
+    private
+
+    def passed_on = @log << :opener_mapped
+  end
+
   class ConfirmOverlay < PlainOverlay
     key_mapping "y" => -> { conclude(:yes) }
   end
@@ -254,5 +268,21 @@ class TestKeyMappingDispatch < Minitest::Test
 
     assert_equal [[:field_on_key, "r"]], log
     assert_equal [:app_r], app.log
+  end
+
+  def test_a_key_an_overlay_passes_on_hits_its_openers_key_mapping
+    log = []
+    opener = OpenerField.new(:opener, log)
+    app = MappedApp.new(opener)
+    harness(app) do |h|
+      h.key("s")
+
+      refute_same opener, h.focused
+      h.key("p")
+      h.key("x")
+    end
+
+    assert_equal [:opener_mapped, [:field_on_key, "x"]], log
+    assert_equal [[:app_on_key, "x"]], app.log
   end
 end
