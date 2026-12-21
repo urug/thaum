@@ -117,7 +117,7 @@ module Thaum
   # (false, in a running app). Startup always raises.
   def self.strict_mappings? = @strict_mappings || false
 
-  # Framework-internal: the test Harness turns this on. Returns the old value.
+  # Framework-internal: the test Harness turns this on for its lifetime and restores it on close.
   def self.thaum_strict_mappings=(value)
     @strict_mappings = value
   end

@@ -53,11 +53,37 @@ class TestKeyMappingMissingMethod < Minitest::Test
     end
   end
 
+  # Summons a bad overlay from inside a mapped key handler (run by dispatch
+  # under safe_invoke).
+  class SummonOnKeyApp < Host
+    key_mapping "s" => :open_bad
+
+    private
+
+    def open_bad = summon(Overlay.new)
+  end
+
+  # Repartitions in a bad node from its own on_mount (run under safe_invoke),
+  # after startup's check of the first body has passed.
+  class RepartitionInMountApp < Host
+    def on_mount
+      self.body = BadLeaf.new
+      repartition
+    end
+  end
+
   class BadApp < Host
     key_mapping "q" => :quit_now
   end
 
   def start(app) = Thaum::Test::Harness.run(app, &:itself)
+
+  def start_loop(app)
+    Thaum::Runtime::Loop.new(
+      app:, queue: Thread::Queue.new, terminal: Thaum::Test::FakeTerminal.new(cols: 80, rows: 24),
+      renderer: Thaum::Test::CapturingRenderer.new, cols: 80, rows: 24
+    ).start
+  end
 
   def with_strict(value)
     previous = Thaum.strict_mappings?
@@ -68,20 +94,20 @@ class TestKeyMappingMissingMethod < Minitest::Test
   end
 
   def test_sigil_missing_method_raises_at_startup
-    error = assert_raises(Thaum::KeyMappingError) { start(Host.new(BadLeaf.new)) }
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(BadLeaf.new)) }
     assert_includes error.message, "BadLeaf"
     assert_includes error.message, "up"
     assert_includes error.message, ":nope"
   end
 
   def test_event_mapping_missing_method_names_event_class
-    error = assert_raises(Thaum::KeyMappingError) { start(Host.new(EventBadLeaf.new)) }
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(EventBadLeaf.new)) }
     assert_includes error.message, "Ping"
     assert_includes error.message, "nope_event"
   end
 
   def test_app_itself_is_checked
-    error = assert_raises(Thaum::KeyMappingError) { start(BadApp.new) }
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(BadApp.new) }
     assert_includes error.message, "BadApp"
     assert_includes error.message, "q"
   end
@@ -91,21 +117,22 @@ class TestKeyMappingMissingMethod < Minitest::Test
   end
 
   def test_startup_raises_even_with_the_switch_off
+    # A Runtime::Loop built directly, so the Harness does not turn the switch on.
     with_strict(false) do
-      assert_raises(Thaum::KeyMappingError) { Thaum::Test::Harness.new(Host.new(BadLeaf.new)).close }
+      assert_raises(Thaum::MissingMappedMethodError) { start_loop(Host.new(BadLeaf.new)) }
     end
   end
 
   def test_overlay_summoned_later_raises_under_harness
     Thaum::Test::Harness.run(Host.new) do |h|
-      assert_raises(Thaum::KeyMappingError) { h.app.summon(Overlay.new) }
+      assert_raises(Thaum::MissingMappedMethodError) { h.app.summon(Overlay.new) }
     end
   end
 
   def test_repartitioned_in_node_raises_under_harness
     Thaum::Test::Harness.run(Host.new) do |h|
       h.app.body = BadLeaf.new
-      assert_raises(Thaum::KeyMappingError) { h.app.repartition }
+      assert_raises(Thaum::MissingMappedMethodError) { h.app.repartition }
     end
   end
 
@@ -141,5 +168,15 @@ class TestKeyMappingMissingMethod < Minitest::Test
         assert_includes err, "absent"
       end
     end
+  end
+
+  def test_raise_escapes_safe_invoke_from_a_key_handler
+    Thaum::Test::Harness.run(SummonOnKeyApp.new) do |h|
+      assert_raises(Thaum::MissingMappedMethodError) { h.key("s") }
+    end
+  end
+
+  def test_raise_escapes_safe_invoke_from_on_mount
+    assert_raises(Thaum::MissingMappedMethodError) { start(RepartitionInMountApp.new) }
   end
 end
