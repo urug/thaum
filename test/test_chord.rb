@@ -136,7 +136,7 @@ class TestChord < Minitest::Test
   end
 
   def test_an_empty_spec_names_no_key
-    ["", :""].each do |spec|
+    ["", :"", nil, []].each do |spec|
       assert_includes error_for(spec), "#{spec.inspect} names no key", spec.inspect
     end
   end

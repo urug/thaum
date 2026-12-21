@@ -35,8 +35,7 @@ module Thaum
 
         entries = hash.flat_map do |specs, action|
           thaum_check_action!(action)
-          thaum_check_specs!(specs)
-          Array(specs).map { |spec| [Chord.parse(spec), action] }
+          thaum_spec_list(specs).map { |spec| [Chord.parse(spec), action] }
         end
         seen = thaum_own_key_mapping.dup
         entries.each do |chord, action|
@@ -65,14 +64,9 @@ module Thaum
         thaum_own_event_mapping.replace(seen)
       end
 
-      # Array(nil) and Array([]) are both empty: without this the entry
-      # would vanish without a word.
-      def thaum_check_specs!(specs)
-        return unless specs.nil? || specs == []
-
-        raise KeyMappingError, "invalid key spec #{specs.inspect}: #{specs.inspect} names no key. " \
-                               "Name one, as in up: :move_up or \"q\" => :quit"
-      end
+      # An Array of specs, or one spec. nil and [] stay whole so Chord.parse
+      # rejects them, rather than the entry vanishing as Array(nil) would.
+      def thaum_spec_list(specs) = specs.is_a?(Array) && !specs.empty? ? specs : [specs]
 
       # Dispatch sends these to their own hooks, never to event_mapping.
       def thaum_check_routable!(klass)

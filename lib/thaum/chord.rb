@@ -49,9 +49,14 @@ module Thaum
     private_constant :MODIFIERS, :SPEC, :MODIFIERS_ONLY, :NAMED_KEYS, :CTRL_UNREACHABLE, :MODIFIABLE_KEYS,
                      :ALT_GROUND_KEYS, :CTRL_LITERALS
 
+    # Specs that name no key. [] is here so `key_mapping [] => :x` gets the
+    # same message, rather than its entry vanishing.
+    EMPTY_SPECS = ["", :"", nil, []].freeze
+    private_constant :EMPTY_SPECS
+
     # spec: a Symbol (named key) or String (literal key or chord).
     def self.parse(spec)
-      raise KeyMappingError, "invalid key spec #{spec.inspect}: #{empty_problem(spec)}" if ["", :""].include?(spec)
+      raise KeyMappingError, "invalid key spec #{spec.inspect}: #{empty_problem(spec)}" if EMPTY_SPECS.include?(spec)
 
       case spec
       when Symbol then build(spec, spec, {})

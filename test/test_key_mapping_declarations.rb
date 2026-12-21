@@ -59,7 +59,8 @@ class TestKeyMappingDeclarations < Minitest::Test
     assert_includes err.message, "\"\" names no key"
     err = assert_raises(Thaum::KeyMappingError) { sigil.key_mapping "": :x }
     assert_includes err.message, ":\"\" names no key"
-    assert_raises(Thaum::KeyMappingError) { sigil.key_mapping [:up, nil] => :x }
+    err = assert_raises(Thaum::KeyMappingError) { sigil.key_mapping [:up, nil] => :x }
+    assert_includes err.message, "nil names no key"
   end
 
   def test_event_mapping_rejects_events_dispatch_never_routes_to_it
