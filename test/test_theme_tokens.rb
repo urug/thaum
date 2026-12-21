@@ -17,6 +17,12 @@ class TestThemeTokens < Minitest::Test
     refute Theme.token?(nil)
   end
 
+  def test_tokens_lists_every_token_in_declaration_order
+    assert_equal Theme.members, Theme.tokens
+    assert_equal :bg, Theme.tokens.first
+    assert(Theme.tokens.all? { |name| Theme.token?(name) })
+  end
+
   def test_resolve_looks_up_a_token_in_this_theme
     assert_equal theme.error_fg, theme.resolve(:error_fg)
     assert_equal Thaum::Themes::NORD.bar_bg, Thaum::Themes::NORD.resolve(:bar_bg)
