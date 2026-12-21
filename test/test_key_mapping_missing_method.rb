@@ -70,6 +70,12 @@ class TestKeyMappingMissingMethod < Minitest::Test
     def act(event:); end
   end
 
+  class EventAndKeyreqLeaf < Leaf
+    key_mapping up: :act
+
+    def act(event, flag:); end
+  end
+
   class TwoPositionalLeaf < Leaf
     key_mapping up: :act
 
@@ -168,7 +174,7 @@ class TestKeyMappingMissingMethod < Minitest::Test
     error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(SpaceBadLeaf.new)) }
     assert_includes error.message, 'SpaceBadLeaf maps " " to :nope'
     error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(BadLeaf.new)) }
-    assert_includes error.message, 'BadLeaf maps :up to :nope'
+    assert_includes error.message, "BadLeaf maps :up to :nope"
   end
 
   def test_event_mapping_missing_method_names_event_class
@@ -188,7 +194,8 @@ class TestKeyMappingMissingMethod < Minitest::Test
     assert_includes error.message, "TwoArgLeaf"
     assert_includes error.message, "up"
     assert_includes error.message, ":two"
-    assert_includes error.message, "0 or 1 arguments"
+    assert_includes error.message, "it needs two or more positional arguments"
+    assert_includes error.message, "a mapped method must be callable with no arguments or with just the event"
   end
 
   def test_an_event_mapped_method_needing_two_arguments_raises_at_startup
@@ -201,12 +208,22 @@ class TestKeyMappingMissingMethod < Minitest::Test
     error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(KeyreqLeaf.new)) }
     assert_includes error.message, "KeyreqLeaf maps :up to :act"
     assert_includes error.message, "#act(event:)"
-    assert_includes error.message, "0 or 1 arguments"
+    assert_includes error.message, "it needs a required keyword (event:)"
+    assert_includes error.message, "a mapped method must be callable with no arguments or with just the event"
   end
 
   def test_two_required_positionals_raise_at_startup
     error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(TwoPositionalLeaf.new)) }
     assert_includes error.message, "#act(a, b)"
+    assert_includes error.message, "it needs two or more positional arguments"
+    assert_includes error.message, "a mapped method must be callable with no arguments or with just the event"
+  end
+
+  def test_a_required_keyword_beside_the_event_names_the_keyword
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(EventAndKeyreqLeaf.new)) }
+    assert_includes error.message, "#act(event, flag:)"
+    assert_includes error.message, "it needs a required keyword (flag:)"
+    refute_includes error.message, "two or more"
   end
 
   def test_an_event_entry_a_subclass_shadows_is_not_checked

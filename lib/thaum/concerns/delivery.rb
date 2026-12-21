@@ -32,7 +32,7 @@ module Thaum
 
       # Framework-internal: every Symbol action in this class's key_mapping and
       # event_mapping must name a method this object has (private included)
-      # that accepts 0 or 1 arguments. A missing or uncallable one raises
+      # callable with no arguments or with just the event. A missing or uncallable one raises
       # MissingMappedMethodError, naming the class, the chord or event class
       # and the method, when `strict` (startup, the test Harness); otherwise
       # it is logged and the node mounts anyway.
@@ -78,8 +78,9 @@ module Thaum
         params = method(name).parameters
         return if thaum_action_arguments(params)
 
-        "#{prefix} ##{name}(#{thaum_signature(params)}) can't be called that way; a mapped method must " \
-          "accept 0 or 1 arguments (the event, as one positional argument)"
+        "#{prefix} ##{name}(#{thaum_signature(params)}) can't be called that way: " \
+          "#{thaum_uncallable_reason(params)}; a mapped method must be callable with no arguments " \
+          "or with just the event"
       rescue NameError
         nil # respond_to_missing? without a real method: no parameters to check
       end
@@ -93,6 +94,17 @@ module Thaum
         return if types.count(:req) > 1 || types.include?(:keyreq)
 
         types.intersect?(%i[req opt rest]) ? :event : :none
+      end
+
+      # Why thaum_action_arguments returned nil for these parameters.
+      def thaum_uncallable_reason(params)
+        keywords = params.filter_map { |type, name| "#{name}:" if type == :keyreq }
+        reasons = []
+        reasons << "two or more positional arguments" if params.count { |type, _| type == :req } > 1
+        if keywords.any?
+          reasons << "#{keywords.one? ? 'a required keyword' : 'required keywords'} (#{keywords.join(', ')})"
+        end
+        "it needs #{reasons.join(' and ')}"
       end
 
       def thaum_signature(params)
