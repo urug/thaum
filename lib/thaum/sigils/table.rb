@@ -29,7 +29,7 @@ module Thaum
       @cursor = cursor # settle against the old rows first
       @rows   = new_rows
       @cursor = cursor
-      @offset = @offset.clamp(0, @cursor)
+      @offset = @offset.clamp(0, @cursor) if @follow # a bar scroll may sit past the cursor
       request_render
     end
 

@@ -208,6 +208,39 @@ class TestScrollbar < Minitest::Test
     assert_equal [false, []], feed(press(5, action: :drag), extent: extent)
   end
 
+  # On a one-cell track the thumb fills the track and has nowhere to go:
+  # dragging it must leave the offset alone, not jump to the start.
+  def test_a_drag_on_a_one_cell_track_scrolls_nothing
+    extent = Extent.new(offset: 40, content: 100, viewport: 1)
+    draw(extent: extent, rect: Thaum::Rect.new(x: 2, y: 0, width: 1, height: 1))
+    assert_equal [true, []], feed(press(0), extent: extent)
+    assert_equal [true, []], feed(press(3, action: :drag), extent: extent)
+  end
+
+  # Many offsets share one thumb position, so moving the pointer across
+  # the bar, not along it, must not snap the view to that position's
+  # offset: offset 1 of 990 would jump to 110.
+  def test_a_drag_across_the_bar_scrolls_nothing
+    extent = Extent.new(offset: 1, content: 1000, viewport: 10)
+    draw(extent: extent)
+    thumb = Thaum::Scrollbar.thumb(track: 10, offset: 1, content: 1000, viewport: 10)
+    feed(press(thumb.start), extent: extent)
+    assert_equal [true, []], feed(press(thumb.start, x: 7, action: :drag), extent: extent)
+  end
+
+  # A bar whose strip no longer fits is not drawn, and must stop taking
+  # presses where it was drawn before.
+  def test_a_bar_left_out_of_the_layout_takes_nothing
+    bars = { vertical: vbar }
+    extent = Extent.new(offset: 0, content: 40, viewport: 10)
+    Thaum::Scrollbar.render_bars(bars, canvas: canvas, theme: theme) { extent }
+    assert feed(press(8), extent: extent).first
+    vbar.reset
+    Thaum::Scrollbar.render_bars(bars, canvas: canvas, theme: theme,
+                                       area: Thaum::Rect.new(x: 0, y: 0, width: 0, height: 10)) { extent }
+    assert_equal [false, []], feed(press(8), extent: extent)
+  end
+
   def test_a_horizontal_drag_follows_x
     hbar = Thaum::Scrollbar.new(axis: :horizontal)
     canvas_rect = Thaum::Rect.new(x: 0, y: 9, width: 3, height: 1)

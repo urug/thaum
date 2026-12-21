@@ -92,6 +92,18 @@ class TestTableScrollbar < Minitest::Test
     end
   end
 
+  # rows= used to clamp the offset to the cursor, which the bar can now
+  # scroll past: a refresh must not throw that scroll away.
+  def test_replacing_the_rows_keeps_a_scroll_the_bar_made
+    run_app do |h|
+      h.mouse(action: :press, button: :left, x: 13, y: 10).mouse(action: :release, x: 13, y: 10)
+      h.app.table.rows = ROWS.dup
+      h.tick
+      assert_equal 10, h.app.table.offset
+      assert_includes h.text, "item 11"
+    end
+  end
+
   def test_the_next_key_brings_the_cursor_back_into_view
     run_app do |h|
       h.mouse(action: :press, button: :left, x: 13, y: 10).mouse(action: :release, x: 13, y: 10)

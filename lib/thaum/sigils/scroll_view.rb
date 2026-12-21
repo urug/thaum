@@ -75,6 +75,8 @@ module Thaum
       # Per-canvas vertical clamp: don't scroll past the last page.
       max_offset = [rows.length - canvas.height, 0].max
       @offset_y = max_offset if @offset_y > max_offset
+      # A horizontal bar's thumb ends at the last full view: stop there too.
+      @offset_x = @offset_x.clamp(0, [widest - canvas.width, 0].max) if @bars.key?(:horizontal)
 
       canvas.height.times do |row_idx|
         file_row = @offset_y + row_idx

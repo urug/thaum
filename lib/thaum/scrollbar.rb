@@ -129,7 +129,9 @@ module Thaum
     def self.render_bars(bars, canvas:, theme:, area: whole(canvas))
       rects = layout(area: area, axes: bars.keys).last
       bars.each do |axis, bar|
-        rects[axis] && bar.render(canvas: canvas, rect: rects[axis], theme: theme, extent: yield(axis))
+        next bar.hide unless rects[axis]
+
+        bar.render(canvas: canvas, rect: rects[axis], theme: theme, extent: yield(axis))
       end
     end
 
@@ -184,6 +186,13 @@ module Thaum
       true
     end
 
+    # Forgets where the bar was drawn, for a frame with no room for it, so
+    # it takes no press there until it is drawn again.
+    def hide
+      @rect = nil
+      reset
+    end
+
     # Forgets a press or drag in progress: on release, and when the owning
     # Sigil resets its pointer state.
     def reset
@@ -229,7 +238,11 @@ module Thaum
 
     def drag(event, extent)
       thumb = thumb_for(extent) or return
-      yield Scrollbar.offset_at(start: along(event) - @grab, track: length_of(@rect), length: thumb.length,
+      start = along(event) - @grab
+      # Many offsets share a thumb position: scroll only when the thumb moves.
+      return if start == thumb.start || thumb.length >= length_of(@rect)
+
+      yield Scrollbar.offset_at(start: start, track: length_of(@rect), length: thumb.length,
                                 max_offset: extent.max_offset)
     end
   end

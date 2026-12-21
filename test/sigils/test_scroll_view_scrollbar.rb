@@ -83,6 +83,18 @@ class TestScrollViewScrollbar < Minitest::Test
     assert_equal "█████───────", line(9)
   end
 
+  # Rows are 27 columns in a 12-column view: with a horizontal bar, Right
+  # stops where the thumb reaches the end, not one column before the
+  # widest row's last, which left the view nearly blank.
+  def test_right_stops_at_the_thumbs_end_with_a_horizontal_bar
+    view = Thaum::ScrollView.new(rows: ROWS, scrollbar: :horizontal)
+    draw(view)
+    30.times { view.on_key(Thaum::KeyEvent.new(key: :right)) }
+    draw(view)
+    assert_equal 15, view.offset_x
+    assert_equal "." * 12, line(0)
+  end
+
   # With both, each bar stops short of the corner they would share.
   def test_both_draws_both_bars_and_leaves_the_corner_blank
     draw(Thaum::ScrollView.new(rows: ROWS, scrollbar: :both))
