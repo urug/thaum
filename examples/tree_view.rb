@@ -23,23 +23,6 @@ PROJECT = {
   "README.md" => nil
 }.freeze
 
-class TreeHint
-  include Thaum::Sigil
-
-  rerenders_on :message
-
-  def initialize
-    @message = " ↑/↓ move   →/← open/close   enter picks   esc quits"
-  end
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: message, fg: theme.info_fg, bg: theme.bar_bg)
-  end
-end
-
 class TreeViewApp
   include Thaum::App
 
@@ -54,7 +37,8 @@ class TreeViewApp
 
   def initialize
     @tree   = Thaum::TreeView.new(roots: Thaum::TreeView.from_hash(PROJECT))
-    @hint   = TreeHint.new
+    @hint   = Thaum::Text.new(content: " ↑/↓ move   →/← open/close   enter picks   esc quits",
+                              bg: :bar_bg, fg: :info_fg)
     @picked = []
   end
 
@@ -74,7 +58,7 @@ class TreeViewApp
   def pick(event)
     path = event.path.map(&:label).join("/")
     @picked << path
-    @hint.message = " picked #{path}"
+    @hint.content = " picked #{path}"
   end
 end
 

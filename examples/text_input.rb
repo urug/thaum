@@ -20,18 +20,6 @@
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"
 
-class Hint
-  include Thaum::Sigil
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " type, enter submits   tab next field   ←/→ home/end move   esc quits",
-                fg: theme.info_fg)
-  end
-end
-
 class TextInputApp
   include Thaum::App
 
@@ -50,7 +38,8 @@ class TextInputApp
                                       max_length: 6, validate: PIN_RULE)
     @echo      = Thaum::Text.new(content: " (nothing submitted yet)")
     @pin_state = Thaum::Text.new(content: pin_status)
-    @hint      = Hint.new
+    @hint      = Thaum::Text.new(content: " type, enter submits   tab next field   ←/→ home/end move   esc quits",
+                                 bg: :bar_bg, fg: :info_fg)
     @submitted = []
   end
 

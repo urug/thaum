@@ -173,6 +173,7 @@ module Thaum
       [:bar_fg, :bar_bg, 4.0],
       [:selection_fg, :selection, 4.3],
       [:accent, :bg, 2.5],
+      [:match_fg, :bg, 2.5],
       [:muted_fg, :bg, 2.0],
       [:disabled_fg, :bg, 1.5]
     ].freeze

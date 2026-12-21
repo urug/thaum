@@ -39,23 +39,6 @@ class Driver
   def render(canvas:, theme:); end
 end
 
-class Label
-  include Thaum::Sigil
-
-  def initialize(text:, semantic_fg: nil)
-    @text = text
-    @semantic_fg = semantic_fg
-  end
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bg)
-    fg = @semantic_fg ? theme.send(@semantic_fg) : theme.dim
-    canvas.text(content: @text, fg: fg)
-  end
-end
-
 class ProgressApp
   include Thaum::App
 
@@ -66,9 +49,9 @@ class ProgressApp
     @determinate   = Thaum::ProgressBar.new(value: 0.0, label: :percent)
     @indeterminate = Thaum::ProgressBar.new(indeterminate: true, label: "working")
     @driver        = Driver.new(bar: @determinate)
-    @det_label     = Label.new(text: " determinate (auto-fills, resets at 100%)", semantic_fg: :info_fg)
-    @indet_label   = Label.new(text: " indeterminate (always animating)", semantic_fg: :muted_fg)
-    @hint          = Label.new(text: " esc to quit   r to reset determinate bar", semantic_fg: :dim)
+    @det_label     = Thaum::Text.new(content: " determinate (auto-fills, resets at 100%)", fg: :info_fg)
+    @indet_label   = Thaum::Text.new(content: " indeterminate (always animating)", fg: :muted_fg)
+    @hint          = Thaum::Text.new(content: " esc to quit   r to reset determinate bar", fg: :dim)
   end
 
   def theme = Thaum::Themes::CATPPUCCIN_MOCHA

@@ -250,6 +250,7 @@ module Thaum
 
     def place_child(child:, rect:)
       @subtree_children ||= []
+      thaum_check_member(child)
       reject_second_placement(child)
       if child.is_a?(Sigil)
         child.rect = rect
@@ -260,6 +261,22 @@ module Thaum
         @subtree_children << child
         child.thaum_run_partition(rect: rect, collector: @leaf_sigils)
       end
+    end
+
+    # A region holds a Member: a Sigil or an Octagram. An Overlay is its own
+    # layer, opened with summon; an App is the root of its own tree; and a
+    # class that includes Layout without Octagram is not a Member. Placing
+    # any of them raises.
+    def thaum_check_member(child)
+      if child.is_a?(Overlay)
+        raise LayoutError, "#{child.class} is an Overlay and can't be placed in a region; " \
+                           "open it with summon instead"
+      end
+      raise LayoutError, "#{child.class} is an App and can't be placed in a region" if child.is_a?(App)
+      return unless child.is_a?(Layout) && !child.is_a?(Octagram)
+
+      raise LayoutError, "#{child.class} includes Thaum::Layout without Thaum::Octagram, so it can't be " \
+                         "placed in a region; include Thaum::Octagram to group Members into one"
     end
 
     # Used by repartition to wire new sigils to the app.

@@ -33,17 +33,6 @@ class Picked
   end
 end
 
-class Hint
-  include Thaum::Sigil
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " ↑/↓ move   space/enter/click toggle   ctrl-a all/none   esc quits", fg: theme.dim)
-  end
-end
-
 class MultiSelectApp
   include Thaum::App
 
@@ -58,7 +47,8 @@ class MultiSelectApp
     @panel  = Thaum::Panel.new(child: @list, title: "Toppings")
     @picked = Picked.new
     @picked.items = @list.value
-    @hint = Hint.new
+    @hint = Thaum::Text.new(content: " ↑/↓ move   space/enter/click toggle   ctrl-a all/none   esc quits",
+                            bg: :bar_bg, fg: :dim)
   end
 
   def partition

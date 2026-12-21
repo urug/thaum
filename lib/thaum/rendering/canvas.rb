@@ -4,11 +4,6 @@ module Thaum
   # A rectangular view into a Buffer that translates local coordinates to buffer coordinates.
   module Rendering
     class Canvas
-      # 0.2 names => their new key. border(style:) warns once for each, while
-      # BORDERS also keeps them as plain entries so direct readers still work.
-      # Both go at 1.0.
-      DEPRECATED_BORDERS = { single: :light, thick: :heavy }.freeze
-
       # Keys follow Unicode's names for the lines (BOX DRAWINGS LIGHT, HEAVY, DOUBLE ...).
       BORDERS = {
         light:   { tl: "┌", tr: "┐", bl: "└", br: "┘", h: "─", v: "│" },
@@ -21,7 +16,7 @@ module Thaum
         dashed:  { tl: "┌", tr: "┐", bl: "└", br: "┘", h: "╌", v: "╎" },
         dotted:  { tl: "┌", tr: "┐", bl: "└", br: "┘", h: "┈", v: "┊" },
         ascii:   { tl: "+", tr: "+", bl: "+", br: "+", h: "-", v: "|" }
-      }.then { |borders| borders.merge(DEPRECATED_BORDERS.transform_values { |new| borders.fetch(new) }) }.freeze
+      }.freeze
 
       attr_reader :rect
 
@@ -148,12 +143,7 @@ module Thaum
         clusters.size == 1 && Glyphs.width(char) == 1 ? char : " "
       end
 
-      # BORDERS' entry for style, accepting a deprecated name with a warning.
       def border_chars(style)
-        if (renamed = DEPRECATED_BORDERS[style])
-          Thaum.warn_deprecated("border style #{style.inspect} is deprecated, use #{renamed.inspect}")
-          style = renamed
-        end
         BORDERS.fetch(style) { raise ArgumentError, "unknown border style: #{style.inspect}" }
       end
 
@@ -224,9 +214,12 @@ module Thaum
         row_y = @rect.y + y
         right_edge = @rect.x + @rect.width
 
+        # A run cut short (a wide glyph that didn't fit) ends the line, so no
+        # later run slides into the column it left.
         runs.each do |str, style|
+          run_end = bx + Glyphs.string_width(str)
           bx = draw_clusters(str: str, bx: bx, cy: row_y) { style }
-          break if bx >= right_edge
+          break if bx < run_end || bx >= right_edge
         end
       end
 

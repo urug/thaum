@@ -18,8 +18,7 @@ module Thaum
   class Rule
     include Sigil
 
-    # Canvas::BORDERS keys, less its deprecated aliases.
-    STYLES = %i[light rounded double heavy dashed dotted ascii].freeze
+    STYLES = Rendering::Canvas::BORDERS.keys.freeze
     ALIGNS = %i[left center right].freeze
     private_constant :STYLES, :ALIGNS
 

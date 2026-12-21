@@ -1,13 +1,14 @@
 # frozen_string_literal: true
 
 module Thaum
-  # A composite container — a distributable component that owns both
-  # layout (Layout DSL) and behavior (Sigil-like handlers). Sits between
-  # its child Sigils and the App in the dispatch chain: when a focused
-  # child Sigil emits, the innermost enclosing Octagram's handler runs
-  # first, and propagates upward only if it calls emit.
-  #
-  # See DECISIONS.md (2026-06-02) for the naming rationale.
+  # A Member that packages other Members (Sigils and Octagrams) into one
+  # object, so they can go where one Member is expected (a Panel's child, a
+  # Codex page) or be reused. It has a layout, and may add behavior or
+  # chrome (handlers, a `render` background, timers, lifecycle hooks), but
+  # grouping alone is enough. Sits between its children and the App in the
+  # dispatch chain: when a focused child Sigil emits, the innermost
+  # enclosing Octagram's handler runs first, and propagates upward only if
+  # it calls emit. See GLOSSARY.md.
   module Octagram
     include Layout
     include Concerns::Scheduling

@@ -1,12 +1,12 @@
 ```
-╭─────────────────────────────────────────────────────╮
-│  ▒▒▒▒▒▒▒▒╗ ▒▒╗  ▒▒╗  ▒▒▒▒▒╗  ▒▒╗   ▒▒╗ ▒▒▒╗   ▒▒▒╗  │ 
-│  ╚══▒▒╔══╝ ▒▒║  ▒▒║ ▒▒╔══▒▒╗ ▒▒║   ▒▒║ ▒▒▒▒╗ ▒▒▒▒║  │
-│     ▒▒║    ▒▒▒▒▒▒▒║ ▒▒▒▒▒▒▒║ ▒▒║   ▒▒║ ▒▒╔▒▒▒▒╔▒▒║  │
-│     ▒▒║    ▒▒╔══▒▒║ ▒▒╔══▒▒║ ▒▒║   ▒▒║ ▒▒║╚▒▒╔╝▒▒║  │
-│     ▒▒║    ▒▒║  ▒▒║ ▒▒║  ▒▒║ ╚▒▒▒▒▒▒╔╝ ▒▒║ ╚═╝ ▒▒║  │
-│     ╚═╝    ╚═╝  ╚═╝ ╚═╝  ╚═╝  ╚═════╝  ╚═╝     ╚═╝  │ 
-╰─────────────────────────────────────────────────────╯
+╔═════════════════════════════════════════════════════╗
+║  ████████┐ ██┐  ██┐  █████┐  ██┐   ██┐ ███┐   ███┐  ║
+║  └──██┌──┘ ██│  ██│ ██┌──██┐ ██│   ██│ ████┐ ████│  ║
+║     ██│    ███████│ ███████│ ██│   ██│ ██┌████┌██│  ║
+║     ██│    ██┌──██│ ██┌──██│ ██│   ██│ ██│└██┌┘██│  ║
+║     ██│    ██│  ██│ ██│  ██│ └██████┌┘ ██│ └─┘ ██│  ║
+║     └─┘    └─┘  └─┘ └─┘  └─┘  └─────┘  └─┘     └─┘  ║
+╚═════════════════════════════════════════════════════╝
 ```
 > A Thaum is the basic unit of magical strength. It has been universally established as the amount of magic needed to create one small white pigeon or three normal-sized billiard balls. [*](#Footnotes)
 >
@@ -15,9 +15,9 @@
 Compose full-screen TUI apps from a few parts:
 
 - **App** — top-level container that owns layout, focus, and event handling
-- **Layout** — vertical/horizontal split DSL (`region(height: 3)`, `region(width: :fill)`, …)
+- **Layout** — the ability to partition a rect into regions with a vertical/horizontal split DSL (`region(height: 3)`, `region(width: :fill)`, …); App, Overlay and Octagram have one
 - **Sigil** — focusable, renderable leaf component (`Text`, `TextInput`, `TextArea`, `Select`, `RadioGroup`, `MultiSelect`, `Button`, `ScrollView`, `Table`, `Spinner`, `ProgressBar`, `Checkbox`, `Tabs`, `StatusBar`, `Spacer`, `Rule`, `TreeView`, `LogView`)
-- **Octagram** — composite that contains sigils and presents itself as a distributable component (stock: `Panel`, a titled border around one child; adjacent Panels share edges with `join:`, and a seam that ends mid-edge gets its T-junction)
+- **Octagram** — packages Sigils and other Octagrams into one object, so they can go where one is expected (a Panel's child, a Codex page) or be reused; behavior and chrome are optional (stock: `Panel`, a titled border around one child; adjacent Panels share edges with `join:`, and a seam that ends mid-edge gets its T-junction)
 
 Features:
 
@@ -108,7 +108,7 @@ The `examples/` directory has a runnable demo for every shipped sigil plus a few
 ```bash
 bundle exec ruby examples/hello_world.rb     # Thaum.app quick start
 bundle exec ruby examples/counter.rb         # minimal app with a custom Sigil
-bundle exec ruby examples/picker.rb          # filter-as-you-type list selector
+bundle exec ruby examples/picker.rb          # Select with type-to-filter and fuzzy matching
 bundle exec ruby examples/todo.rb            # TextInput + custom list + button
 bundle exec ruby examples/stopwatch.rb       # on_tick driven
 bundle exec ruby examples/progress_bar.rb    # bars with a label or percent centered over them
@@ -339,6 +339,11 @@ end
 parent (`"25%"`, rounded down), or `:fill`, a share of what the others leave.
 `min:` and `max:` bound the result. A region's block returns a Sigil or
 Octagram, or lays out further with its own `vertical` or `horizontal`.
+To put several Sigils where one is expected, package them in an Octagram;
+grouping alone is enough, with no handlers or `render`. Placing anything
+else in a region raises `Thaum::LayoutError`: an Overlay (open it with
+`summon`), an App, or a class that includes `Thaum::Layout` without
+`Thaum::Octagram`.
 
 ```ruby
 def partition
@@ -580,6 +585,7 @@ one you leave out is copied from another member when the theme is built:
 | `success_fg`, `warning_fg`, `error_fg`, `info_fg` | `accent` |
 | `muted_fg`, `disabled_fg` | `dim` |
 | `bar_fg` | `fg` |
+| `match_fg` | `accent` |
 
 The copy happens once. A `Theme` holds every member as a color, and `with`
 changes only the members you name, so `theme.with(fg: "#ffffff")` keeps the
@@ -590,13 +596,47 @@ theme = Thaum::Themes::NORD
 lighter = theme.with(fg: "#ffffff", bar_fg: "#ffffff")
 ```
 
+## Filtering a Select
+
+`Select.new(items:, filter: true)` lets the user type to narrow the list.
+Typing keeps the items that fuzzily match the query (its characters appear in
+order, ignoring case), best match first, and underlines the matched
+characters in the theme's `match_fg`. The top row shows the query after a
+`/`, so the list gets one row less. A new query moves the cursor to the best
+match. Backspace deletes the last character and Escape clears the query,
+leaving the cursor where it was; with nothing typed, both bubble as they do
+from a plain Select.
+
+```ruby
+@list = Thaum::Select.new(items: LANGUAGES, filter: true)
+
+def on_event(event)
+  return unless event.is_a?(Thaum::Select::SelectedEvent)
+
+  LANGUAGES[event.index] # the item picked, whatever the filter showed
+end
+```
+
+`SelectedEvent#index` and `Select#cursor` are always indexes into the items
+you passed, never into the filtered rows. While a Select with `filter: true`
+has focus, plain characters go into the query, so an App shortcut on a bare
+letter won't fire; Ctrl and Alt chords still bubble. When nothing matches, the
+list shows "no matches", `current` is `nil` and Enter emits nothing.
+`Select#query` returns what was typed.
+
+The matcher is `Thaum::FuzzyMatcher`, usable on its own:
+`Thaum::FuzzyMatcher.new("rb").filter(names)` returns a `Result` (`index`,
+`item`, `score`, `positions`) for each match, best first, and
+`#match(text)` scores one text. Positions count grapheme clusters, so
+they line up with the columns a Canvas draws.
+
 ## Keeping a Sigil across partitions
 
 `partition` runs again on every resize, resume and `repartition`, and Thaum
 matches the old tree to the new one by object identity. A Sigil built inline
 (`region { Thaum::TextInput.new }`) is a new object each pass, so the old one
 is unmounted: typed text, the cursor, focus and timers are lost. Wrap it in
-`sigil(key)`, available in any App, Octagram or Layout:
+`sigil(key)`, available in any App, Overlay or Octagram:
 
 ```ruby
 def partition

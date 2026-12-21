@@ -9,7 +9,7 @@ require_relative "../examples/octagram_picker"
 # the App, which acknowledges it.
 class TestOctagramPickerExample < Minitest::Test
   def test_enter_on_a_match_picks_it
-    app = PickerApp.new
+    app = OctagramPickerApp.new
     Thaum::Test::Harness.run(app, cols: 80, rows: 12) do |h|
       h.type("rub").key(:enter)
     end
@@ -18,7 +18,7 @@ class TestOctagramPickerExample < Minitest::Test
   end
 
   def test_enter_with_no_match_passes_submitted_up_without_a_warning
-    app = PickerApp.new
+    app = OctagramPickerApp.new
     _, err = capture_io do
       Thaum::Test::Harness.run(app, cols: 80, rows: 12) { |h| h.type("zzz").key(:enter) }
     end

@@ -13,14 +13,16 @@
 #     :escape   → emit Picker::CancelledEvent
 #     SubmittedEvent → translate to Picker::SelectedEvent(value:)
 #
-# Compare with examples/picker.rb (same UX, but the App had to know
-# about the filter list and route :up/:down itself). With Octagram, the
-# App only knows about Picker::SelectedEvent and Picker::CancelledEvent.
+# The App only knows about Picker::SelectedEvent and
+# Picker::CancelledEvent. For the picker itself, Select's filter: true
+# does this out of the box (see examples/picker.rb); this example builds
+# it from a TextInput and a list to show how an Octagram packages several
+# Sigils and translates their events.
 
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"
 
-LANGUAGES = %w[
+OCTAGRAM_PICKER_LANGUAGES = %w[
   Ruby Python Elixir Erlang Haskell OCaml Rust Go Crystal Zig
   JavaScript TypeScript CoffeeScript Lua Perl Raku Tcl
   C C++ Java Kotlin Scala Clojure Groovy
@@ -133,17 +135,6 @@ class Picker
   end
 end
 
-class Hint
-  include Thaum::Sigil
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " type to filter   ↑/↓ navigate   enter picks   esc cancels", fg: theme.dim)
-  end
-end
-
 # Sits next to the Picker. Belongs to the App, not the Octagram —
 # visible proof that the App composes the Picker alongside other
 # sigils it owns. Updates when the user navigates inside the Picker,
@@ -181,7 +172,7 @@ class Notes
   end
 end
 
-class PickerApp
+class OctagramPickerApp
   include Thaum::App
 
   event_mapping Picker::SelectedEvent  => :picked,
@@ -193,9 +184,10 @@ class PickerApp
   attr_reader :result
 
   def initialize
-    @picker = Picker.new(items: LANGUAGES)
+    @picker = Picker.new(items: OCTAGRAM_PICKER_LANGUAGES)
     @notes  = Notes.new(picker: @picker)
-    @hint   = Hint.new
+    @hint   = Thaum::Text.new(content: " type to filter   ↑/↓ navigate   enter picks   esc cancels",
+                              bg: :bar_bg, fg: :dim)
     @result = nil
   end
 
@@ -226,7 +218,7 @@ class PickerApp
 end
 
 if __FILE__ == $PROGRAM_NAME
-  app = PickerApp.new
+  app = OctagramPickerApp.new
   Thaum.run(app)
   puts app.result if app.result
 end

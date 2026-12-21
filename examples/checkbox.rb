@@ -37,17 +37,6 @@ class Status
   end
 end
 
-class Hint
-  include Thaum::Sigil
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " tab next   space/enter toggles   esc quits", fg: theme.dim)
-  end
-end
-
 class CheckboxApp
   include Thaum::App
 
@@ -65,7 +54,7 @@ class CheckboxApp
     @wifi     = Thaum::Checkbox.new(label: "Wi-Fi", checked: true, style: :switch)
     @airplane = Thaum::Checkbox.new(label: "Airplane mode", style: :switch)
     @status   = Status.new([@ssl, @notify, @beta, @newsletter, @wifi, @airplane])
-    @hint     = Hint.new
+    @hint     = Thaum::Text.new(content: " tab next   space/enter toggles   esc quits", bg: :bar_bg, fg: :dim)
   end
 
   def theme = Thaum::Themes::CATPPUCCIN_MOCHA

@@ -88,9 +88,9 @@ class PanelApp
     @keys_panel ||= Thaum::Panel.new(child: @keys, title: "Keys", join: %i[top left])
   end
 
-  # A plain Layout: Panel wraps one child, so two checkboxes go in a Layout.
+  # Panel wraps one child, so an Octagram packages the two checkboxes.
   class Options
-    include Thaum::Layout
+    include Thaum::Octagram
 
     def initialize(*boxes)
       @boxes = boxes

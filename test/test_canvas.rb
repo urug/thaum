@@ -1,11 +1,9 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "thaum/test"
 
 class TestCanvas < Minitest::Test
   def setup
-    Thaum::Test.reset_deprecation_warnings
     @buf = Thaum::Rendering::Buffer.new(width: 20, height: 10)
     @canvas = Thaum::Rendering::Canvas.new(buffer: @buf, rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 10))
   end
@@ -153,30 +151,6 @@ class TestCanvas < Minitest::Test
     assert_raises(ArgumentError) { @canvas.border(style: :bogus) }
   end
 
-  # The 0.2 names :single and :thick still draw, warn once per process,
-  # and are removed at 1.0.
-  def test_deprecated_border_styles_draw_like_their_new_names
-    { single: :light, thick: :heavy }.each do |old, new|
-      capture_io { assert_equal border_rows(new), border_rows(old), "style #{old}" }
-    end
-  end
-
-  def test_deprecated_border_styles_warn_once
-    { single: :light, thick: :heavy }.each do |old, new|
-      _, first = capture_io { @canvas.border(style: old) }
-      _, again = capture_io { @canvas.border(style: old) }
-      assert_match(/border style :#{old} is deprecated.*:#{new}/, first)
-      assert_empty again, "style #{old} warned twice"
-    end
-  end
-
-  # Direct readers of the 0.2 keys keep working, without a warning.
-  def test_borders_keeps_the_deprecated_keys_as_the_same_glyphs
-    borders = Thaum::Rendering::Canvas::BORDERS
-    assert_same borders[:light], borders[:single]
-    assert_same borders[:heavy], borders[:thick]
-  end
-
   def test_border_on_tiny_canvas_does_not_blow_up
     tiny_canvas = Thaum::Rendering::Canvas.new(buffer: @buf, rect: Thaum::Rect.new(x: 0, y: 0, width: 1, height: 1))
     inner = tiny_canvas.border
@@ -290,14 +264,5 @@ class TestCanvas < Minitest::Test
     @canvas.fill(bg: :blue, highlight: false)
 
     refute @buf.cell(x: 0, y: 0).style.highlight
-  end
-
-  private
-
-  def border_rows(style)
-    buf = Thaum::Rendering::Buffer.new(width: 4, height: 3)
-    canvas = Thaum::Rendering::Canvas.new(buffer: buf, rect: Thaum::Rect.new(x: 0, y: 0, width: 4, height: 3))
-    canvas.border(style: style)
-    (0...3).map { |y| buf.row_text(y: y) }
   end
 end

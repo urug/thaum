@@ -23,20 +23,6 @@ ROWS = (1..120).map do |n|
   end
 end.freeze
 
-class Hint
-  include Thaum::Sigil
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(
-      content: " ↑/↓ or wheel scroll   pgup/pgdn page   ←/→ horizontal   home/end edges   esc quits",
-      fg: theme.dim
-    )
-  end
-end
-
 class ScrollViewApp
   include Thaum::App
 
@@ -44,7 +30,10 @@ class ScrollViewApp
 
   def initialize
     @view = Thaum::ScrollView.new(rows: ROWS)
-    @hint = Hint.new
+    @hint = Thaum::Text.new(
+      content: " ↑/↓ or wheel scroll   pgup/pgdn page   ←/→ horizontal   home/end edges   esc quits",
+      bg: :bar_bg, fg: :dim
+    )
   end
 
   def on_mount

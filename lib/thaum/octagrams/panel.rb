@@ -2,16 +2,15 @@
 
 module Thaum
   # A stock Octagram that draws a border, with an optional title in its top
-  # edge, around one child (a Sigil or a Layout). While any Sigil inside the
+  # edge, around one child (a Sigil or an Octagram). While any Sigil inside the
   # Panel has focus, the border and title are drawn in theme.accent with
   # highlight, so the focused Panel stays visible at 16 colors and none.
   #
   #   Thaum::Panel.new(child: list, title: "Files", style: :heavy, padding: 1)
   #
   # style: is :light, :heavy, :double or :rounded, named as in
-  # Canvas#border. (weight: is its deprecated 0.3 spelling.) padding: is
-  # the number of blank cells between the border and the child, on every
-  # side.
+  # Canvas#border. padding: is the number of blank cells between the
+  # border and the child, on every side.
   #
   # Junctions: box-drawing glyphs merge only where two borders land on the
   # same cell, and Layout regions never overlap, so neighbors opt in on both
@@ -65,19 +64,14 @@ module Thaum
 
     attr_reader :child, :title, :style, :padding, :join
 
-    def initialize(child:, title: nil, style: nil, weight: nil, padding: 0, join: [])
+    def initialize(child:, title: nil, style: nil, padding: 0, join: [])
       @child   = child
       @title   = title
-      @style   = resolve_style(style: style, weight: weight)
+      # nil means not given, so callers can forward an absent option.
+      @style   = style.nil? ? :light : style
       @padding = padding
       @join    = Array(join)
       validate!
-    end
-
-    # Deprecated 0.3 name for #style; removed at 1.0.
-    def weight
-      Thaum.warn_deprecated("Panel#weight is deprecated, use Panel#style")
-      @style
     end
 
     def title=(value)
@@ -181,17 +175,6 @@ module Thaum
     end
 
     private
-
-    # weight: is the 0.3 spelling of style:, with the same values. nil
-    # means not given, so callers can forward an absent option; anything
-    # else, false included, is validated.
-    def resolve_style(style:, weight:)
-      return style.nil? ? :light : style if weight.nil?
-      raise ArgumentError, "weight: and style: both given (weight: is deprecated, use style:)" unless style.nil?
-
-      Thaum.warn_deprecated("Panel weight: is deprecated, use style:")
-      weight
-    end
 
     def validate!
       unless STYLES.include?(@style)

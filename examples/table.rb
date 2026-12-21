@@ -10,7 +10,7 @@ require "thaum"
 
 HEADERS = %w[Name Size Type Modified].freeze
 
-ROWS = [
+FILE_ROWS = [
   ["CLAUDE.md",        "1.2K",  "doc",   "2026-05-27"],
   ["DECISIONS.md",     "8.4K",  "doc",   "2026-06-10"],
   ["Gemfile",          "237B",  "ruby",  "2026-05-27"],
@@ -44,18 +44,6 @@ ROWS = [
   ["lib/thaum/sigils/text_input.rb", "1.7K", "ruby", "2026-06-15"],
   ["lib/thaum/themes.rb", "2.8K", "ruby", "2026-06-10"]
 ].freeze
-
-class Hint
-  include Thaum::Sigil
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " ↑/↓ navigate   pgup/pgdn jump   home/end edges   enter picks   esc quits",
-                fg: theme.muted_fg)
-  end
-end
 
 class FileTable
   include Thaum::Sigil
@@ -175,8 +163,9 @@ class TableApp
   attr_reader :result
 
   def initialize
-    @table  = FileTable.new(headers: HEADERS, rows: ROWS)
-    @hint   = Hint.new
+    @table  = FileTable.new(headers: HEADERS, rows: FILE_ROWS)
+    @hint   = Thaum::Text.new(content: " ↑/↓ navigate   pgup/pgdn jump   home/end edges   enter picks   esc quits",
+                              bg: :bar_bg, fg: :muted_fg)
     @result = nil
   end
 

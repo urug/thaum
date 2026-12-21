@@ -60,17 +60,6 @@ class Page
   end
 end
 
-class Hint
-  include Thaum::Sigil
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " ←/→ switch tabs   esc quits", fg: theme.dim)
-  end
-end
-
 class TabsApp
   include Thaum::App
 
@@ -83,7 +72,7 @@ class TabsApp
   def initialize
     @tabs = Thaum::Tabs.new(labels: PAGES.keys)
     @page = Page.new(@tabs)
-    @hint = Hint.new
+    @hint = Thaum::Text.new(content: " ←/→ switch tabs   esc quits", bg: :bar_bg, fg: :dim)
   end
 
   def theme = Thaum::Themes::CATPPUCCIN_MOCHA

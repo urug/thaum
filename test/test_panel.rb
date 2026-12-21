@@ -24,15 +24,6 @@ class TestPanel < Minitest::Test
 
   def fill(node) = proc { vertical { region(height: :fill) { node } } }
 
-  def setup
-    Thaum::Test.reset_deprecation_warnings
-  end
-
-  def panel_rows(**)
-    panel = Thaum::Panel.new(child: text(""), title: "T", **)
-    run_host(fill(panel), cols: 6, rows: 3) { |h| return rows_of(h) }
-  end
-
   def rows_of(h) = h.text.split("\n")
 
   # ----- Border, title, child -------------------------------------------
@@ -104,6 +95,10 @@ class TestPanel < Minitest::Test
   end
 
   # nil means "not given" (so options can be forwarded); false is a value.
+  def test_nil_style_means_light
+    assert_equal :light, Thaum::Panel.new(child: text(""), style: nil).style
+  end
+
   def test_false_style_raises_instead_of_meaning_light
     error = assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), style: false) }
     assert_match(/unknown style false/, error.message)
@@ -112,41 +107,6 @@ class TestPanel < Minitest::Test
   def test_style_reader
     assert_equal :heavy, Thaum::Panel.new(child: text(""), style: :heavy).style
     assert_equal :light, Thaum::Panel.new(child: text("")).style
-  end
-
-  # ----- weight: (0.3 spelling of style:, removed at 1.0) ---------------
-
-  def test_deprecated_weight_draws_like_style
-    %i[light heavy double].each do |name|
-      capture_io { assert_equal panel_rows(style: name), panel_rows(weight: name), "weight #{name}" }
-    end
-  end
-
-  def test_deprecated_weight_warns_once
-    _, first = capture_io { Thaum::Panel.new(child: text(""), weight: :heavy) }
-    _, again = capture_io { Thaum::Panel.new(child: text(""), weight: :double) }
-    assert_match(/Panel weight: is deprecated.*style:/, first)
-    assert_empty again
-  end
-
-  def test_deprecated_weight_reader_returns_the_style_and_warns_once
-    panel = Thaum::Panel.new(child: text(""), style: :double)
-    _, first = capture_io { assert_equal :double, panel.weight }
-    _, again = capture_io { assert_equal :double, panel.weight }
-    assert_match(/Panel#weight is deprecated.*#style/, first)
-    assert_empty again
-  end
-
-  def test_weight_and_style_together_raise
-    error = assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), weight: :heavy, style: :heavy) }
-    assert_match(/weight:.*style:/, error.message)
-  end
-
-  def test_unknown_weight_raises
-    capture_io do
-      error = assert_raises(ArgumentError) { Thaum::Panel.new(child: text(""), weight: :bogus) }
-      assert_match(/unknown style :bogus/, error.message)
-    end
   end
 
   def test_padding_insets_the_child_inside_the_border
@@ -168,11 +128,11 @@ class TestPanel < Minitest::Test
     end
   end
 
-  def test_wraps_a_layout_child
+  def test_wraps_an_octagram_child
     a = text("a")
     b = text("b")
     inner = Class.new do
-      include Thaum::Layout
+      include Thaum::Octagram
 
       define_method(:partition) do
         horizontal do

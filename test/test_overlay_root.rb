@@ -88,37 +88,6 @@ class TestOverlayRoot < Minitest::Test
     end
   end
 
-  # A plain Layout (no handlers) holding the given children side by side.
-  class PlainRow
-    include Thaum::Layout
-
-    attr_accessor :children
-
-    def initialize(children) = @children = children
-
-    def partition
-      kids = children
-      horizontal { kids.each { |c| region(width: 1) { c } } }
-    end
-  end
-
-  # One plain Layout on row 0.
-  class PlainOverlay
-    include Thaum::Overlay
-
-    attr_reader :row
-
-    def initialize(children) = @row = PlainRow.new(children)
-
-    def partition
-      r = row
-      vertical do
-        region(height: 1) { r }
-        region(height: :fill) { nil }
-      end
-    end
-  end
-
   def letter(char) = Thaum::Text.new(content: char)
 
   def harness(app, &) = Thaum::Test::Harness.run(app, cols: 10, rows: 3, &)
@@ -241,22 +210,6 @@ class TestOverlayRoot < Minitest::Test
       assert_equal [overlay.label], overlay.thaum_leaf_sigils
       assert_equal app.rows, app.thaum_leaf_sigils
       assert_equal "aaaaaaaaaa\nbbQQQbbbbb\ncccccccccc", h.text
-    end
-  end
-
-  def test_a_plain_layout_inside_an_overlay_can_repartition
-    app = RowsApp.new
-    harness(app) do |h|
-      added = letter("p")
-      overlay = PlainOverlay.new([])
-      app.thaum_open_overlay(overlay)
-      overlay.row.children = [added]
-      overlay.row.repartition
-      h.tick
-
-      assert added.thaum_mounted
-      assert_equal [added], overlay.thaum_leaf_sigils
-      assert_equal "paaaaaaaaa", h.text.lines.first.chomp
     end
   end
 

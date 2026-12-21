@@ -1,0 +1,4 @@
+# Invariants
+
+- An Overlay is opened only with `summon` (`App#summon`, or `#summon` on a Sigil or Octagram), never placed in a region; it is its own layer, not part of another node's tree. (ConfirmDialog placed in an App region: renders, keeps itself as root, Escape does nothing; enforced: `Layout#thaum_check_member` raises `LayoutError` when a region's block returns an Overlay, or an App; tested in `test/test_region_members.rb`)
+- A class that includes Layout without Octagram, App or Overlay is never placed in a region; grouping Members is an Octagram's job. (Options grouping two Checkboxes for a Panel in examples/panel.rb; enforced: `Layout#thaum_check_member` raises `LayoutError`, so a Codex turn to such a page fails and rolls back; tested in `test/test_region_members.rb` and `test/codex/test_focus.rb`. Partitioning one on its own, as a root, is still allowed.)
