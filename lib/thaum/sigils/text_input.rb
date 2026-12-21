@@ -181,14 +181,28 @@ module Thaum
     end
 
     # The part of +text+ that accept: and max_length: let in: the clusters
-    # accept: rejects are dropped, and the rest are cut to the room
-    # max_length: leaves. Text that fuses with a neighbor into one cluster
-    # only lowers the count, so the result never overflows.
+    # accept: rejects are dropped, and the rest are cut to fit max_length:.
     def admit(text)
       parts = text.grapheme_clusters
       parts = parts.select { |c| accepts?(c) } if @accept
-      parts = parts.first([@max_length - clusters.length, 0].max) if @max_length
+      parts = parts.first(room_for(parts)) if @max_length
       parts.join
+    end
+
+    # How many of +parts+, inserted at the cursor, keep the value within
+    # max_length: clusters. The count is taken on the joined value, since
+    # a part can fuse with its neighbor (a combining mark completing the
+    # cluster before it). The plain room is always safe, as fusing only
+    # lowers the count; beyond it, each further part is kept while the
+    # joined value still fits.
+    def room_for(parts)
+      kept = parts.length.clamp(0, [@max_length - clusters.length, 0].max)
+      kept += 1 while kept < parts.length && clusters_with(parts.first(kept + 1)) <= @max_length
+      kept
+    end
+
+    def clusters_with(parts)
+      (clusters[0...@cursor] + parts + clusters[@cursor..]).join.grapheme_clusters.length
     end
 
     def accepts?(cluster) = @accept.is_a?(Regexp) ? @accept.match?(cluster) : @accept.call(cluster)

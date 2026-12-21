@@ -94,6 +94,22 @@ class TestTextInputFilters < Minitest::Test
     assert_equal 4, input.cursor
   end
 
+  # max_length counts the clusters the value ends up with, so a combining
+  # mark that completes the last cluster still fits in a full field.
+  def test_a_mark_that_completes_a_cluster_fits_a_full_field
+    input = Thaum::TextInput.new(value: "e", max_length: 1)
+    input.on_key(key("\u0301"))
+
+    assert_equal "e\u0301", input.value
+  end
+
+  def test_paste_counts_clusters_after_joining_its_neighbors
+    input = Thaum::TextInput.new(value: "e", max_length: 2)
+    input.on_paste(paste("\u0301xy"))
+
+    assert_equal "e\u0301x", input.value
+  end
+
   def test_full_field_ignores_a_paste
     input = Thaum::TextInput.new(value: "ab", max_length: 2)
     emitted = recording(input)
