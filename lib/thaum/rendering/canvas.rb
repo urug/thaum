@@ -224,9 +224,12 @@ module Thaum
         row_y = @rect.y + y
         right_edge = @rect.x + @rect.width
 
+        # A run cut short (a wide glyph that didn't fit) ends the line, so no
+        # later run slides into the column it left.
         runs.each do |str, style|
+          run_end = bx + Glyphs.string_width(str)
           bx = draw_clusters(str: str, bx: bx, cy: row_y) { style }
-          break if bx >= right_edge
+          break if bx < run_end || bx >= right_edge
         end
       end
 

@@ -435,6 +435,15 @@ class TestSelectFilter < Minitest::Test
     refute buffer.cell(x: 2, y: 1).style.underline
   end
 
+  def test_a_matched_wide_glyph_that_does_not_fit_clips_the_rest_of_the_row
+    s = filtering(%W[\u65E5\u672C\u8A9Eabc])
+    type(s, "\u8A9E")
+    narrow = Thaum::Rendering::Buffer.new(width: 5, height: 2)
+    rect   = Thaum::Rect.new(x: 0, y: 0, width: 5, height: 2)
+    s.render(canvas: Thaum::Rendering::Canvas.new(buffer: narrow, rect: rect), theme: theme)
+    assert_equal "\u65E5\u672C", narrow.row_text(y: 1).strip
+  end
+
   def test_highlight_lands_on_the_column_after_a_combined_character
     s = filtering(%W[cafe\u0301s])
     type(s, "s")

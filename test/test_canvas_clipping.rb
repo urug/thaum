@@ -59,6 +59,14 @@ class TestCanvasClipping < Minitest::Test
     assert_equal "    cd      ", chars(y: 1)
   end
 
+  # A wide glyph that doesn't fit at the right edge ends the line for every
+  # run after it too, as it does in plain text: later text must not slide
+  # into the column it left.
+  def test_styled_runs_stop_at_a_wide_glyph_that_does_not_fit
+    @canvas.text(content: [["日x", nil], ["日", nil], ["z", nil]])
+    assert_equal(["日", "", "x", " "], (4..7).map { |x| @buf.cell(x: x, y: 1).char })
+  end
+
   def rect(x, y, width, height) = Thaum::Rect.new(x: x, y: y, width: width, height: height)
 
   def test_bottom_past_the_height_is_the_whole_canvas
