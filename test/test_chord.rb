@@ -141,6 +141,26 @@ class TestChord < Minitest::Test
     end
   end
 
+  def test_a_trailing_plus_names_a_modifier_but_no_key
+    ["ctrl+", "alt+", "ctrl+alt+", "shift+"].each do |spec|
+      message = error_for(spec)
+
+      assert_includes message, spec.inspect
+      assert_includes message, "names a modifier but no key", spec
+      assert_includes message, '"ctrl+s"', spec
+      refute_includes message, "must be a String", spec
+    end
+    assert_equal chord("+", alt: true), Chord.parse("alt++")
+    refute_includes error_for("ctrl++"), "names a modifier but no key"
+  end
+
+  def test_a_modified_newline_names_the_spelling_that_arrives
+    message = error_for("alt+\n")
+
+    assert_includes message, "a control character"
+    assert_includes message, 'use "alt+enter"'
+  end
+
   def test_an_unknown_modifier_keeps_the_general_message
     refute_includes error_for("cmd+k"), "lowercase"
     refute_includes error_for(:nope), "single character"

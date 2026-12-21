@@ -14,7 +14,8 @@ module Thaum
   # parse time rather than silently never firing.
   class Chord < Data.define(:key, :ctrl, :alt, :shift)
     MODIFIERS = %w[ctrl alt shift].freeze
-    SPEC = /\A((?:ctrl|alt|shift)\+)*(.+)\z/
+    SPEC = /\A((?:ctrl|alt|shift)\+)*(.+)\z/m
+    MODIFIERS_ONLY = /\A(?:(?:ctrl|alt|shift)\+)+\z/
     # Every Symbol the input parser can emit.
     NAMED_KEYS = [
       *Input::Keys::CSI.values, *Input::Keys::TILDE.values, *Input::Keys::SS3.values,
@@ -45,7 +46,7 @@ module Thaum
       *(Input::GroundKeys::CTRL_START..Input::GroundKeys::CTRL_END).map { |b| (b + 96).chr },
       *(Input::GroundKeys::CTRL_PUNCT_START..Input::GroundKeys::CTRL_PUNCT_END).map { |b| (b + 64).chr }
     ].freeze
-    private_constant :MODIFIERS, :SPEC, :NAMED_KEYS, :CTRL_UNREACHABLE, :MODIFIABLE_KEYS,
+    private_constant :MODIFIERS, :SPEC, :MODIFIERS_ONLY, :NAMED_KEYS, :CTRL_UNREACHABLE, :MODIFIABLE_KEYS,
                      :ALT_GROUND_KEYS, :CTRL_LITERALS
 
     # spec: a Symbol (named key) or String (literal key or chord).
@@ -66,8 +67,12 @@ module Thaum
 
     def self.parse_string(spec)
       return build(spec, spec, {}) if spec.length == 1
+      if MODIFIERS_ONLY.match?(spec)
+        raise KeyMappingError, "invalid key spec #{spec.inspect}: #{spec.inspect} names a modifier but no key; " \
+                               "add one, as in \"ctrl+s\""
+      end
 
-      tail = (SPEC.match(spec) or raise KeyMappingError, "invalid key spec #{spec.inspect}: empty")[2]
+      tail = SPEC.match(spec)[2] # always matches a non-empty String
       build(spec, tail.length == 1 ? tail : tail.to_sym, modifiers(spec, spec.delete_suffix(tail)))
     end
     private_class_method :parse_string
