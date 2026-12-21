@@ -155,4 +155,9 @@ class TestRuleWidget < Minitest::Test
       assert_snapshot(actual: out.string, name: "rule/titled_#{capability}")
     end
   end
+
+  def test_content_size_is_one_row_or_one_column
+    assert_equal({ width: nil, height: 1 }, Thaum::Rule.new(title: "Logs").content_size(width: 80, height: 24))
+    assert_equal({ width: 1, height: nil }, Thaum::Rule.new(vertical: true).content_size(width: 80, height: 24))
+  end
 end

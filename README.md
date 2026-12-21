@@ -222,7 +222,9 @@ returns `{ width:, height: }`, like `Canvas#measure`, with an Integer for each
 axis it knows and `nil` for one it doesn't. An Octagram's answer is its whole
 size, its `partition_inset` included. `Text` (its wrapped lines at the
 offered width), `Button`, `Checkbox`, `Spinner` and `RadioGroup` (a row
-per item) answer both axes; `TextInput` and `ProgressBar` answer one row. A node without `content_size`,
+per item) answer both axes; `TextInput`, `ProgressBar` and `Rule` answer one
+row (a vertical `Rule` one column). A `Rule`'s own `align:` places its title
+on the line and has nothing to do with a region's `align:`. A node without `content_size`,
 or one that answers `nil` for the axis, is sized as a `:fill` there, and on
 the other axis spans the parent.
 
