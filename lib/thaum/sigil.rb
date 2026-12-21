@@ -31,6 +31,7 @@ module Thaum
 
   module Sigil
     include Concerns::Scheduling
+    include Concerns::Delivery
     include Concerns::Summoner
 
     def self.included(base)

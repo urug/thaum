@@ -11,6 +11,7 @@ module Thaum
   module Octagram
     include Layout
     include Concerns::Scheduling
+    include Concerns::Delivery
     include Concerns::Summoner
 
     # Modules that include Octagram (Overlay, Codex) must extend their own

@@ -21,6 +21,7 @@ module Thaum
     include Concerns::OverlayStack
     include Concerns::TabNavigation
     include Concerns::Scheduling
+    include Concerns::Delivery
 
     def self.included(base)
       if defined?(Thaum::Codex) && base.include?(Thaum::Codex)
