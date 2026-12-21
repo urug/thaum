@@ -25,8 +25,6 @@ module Thaum
   module Overlay
     include Octagram
 
-    def self.included(base) = base.extend(Concerns::Mappings)
-
     # An overlay is the root of its own tree.
     def thaum_root = self
 

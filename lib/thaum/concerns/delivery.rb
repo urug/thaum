@@ -24,14 +24,14 @@ module Thaum
 
       # Framework-internal: run the key's mapped action, or `on_key`.
       def thaum_deliver_key(event)
-        action = self.class.key_mapping[Chord.from_event(event)]
+        action = thaum_key_table[Chord.from_event(event)]
         on_key(event) unless action && thaum_run_action(action, event)
       end
 
       # Framework-internal: run the first mapped action whose class matches
       # the event, or `on_event`.
       def thaum_deliver_event(event)
-        _klass, action = self.class.event_mapping.find { |klass, _| event.is_a?(klass) }
+        _klass, action = thaum_event_table.find { |klass, _| event.is_a?(klass) }
         on_event(event) unless action && thaum_run_action(action, event)
       end
 
@@ -52,6 +52,11 @@ module Thaum
 
       private
 
+      # The class's tables, or none for a class Mappings was never installed
+      # on (the object then gets plain on_key / on_event, as before mappings).
+      def thaum_key_table = self.class.respond_to?(:key_mapping) ? self.class.key_mapping : {}
+      def thaum_event_table = self.class.respond_to?(:event_mapping) ? self.class.event_mapping : []
+
       def thaum_strict_mapping_check?
         return true if Thaum.strict_mappings?
 
@@ -60,8 +65,8 @@ module Thaum
       end
 
       def thaum_missing_mapped_methods
-        bound = self.class.key_mapping.map { |chord, action| [chord.to_s, action] } +
-                self.class.event_mapping.map { |klass, action| [klass.to_s, action] }
+        bound = thaum_key_table.map { |chord, action| [chord.to_s, action] } +
+                thaum_event_table.map { |klass, action| [klass.to_s, action] }
         bound.filter_map do |what, action|
           next unless action.is_a?(Symbol) && !respond_to?(action, true)
 

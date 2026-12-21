@@ -14,9 +14,12 @@ module Thaum
     include Concerns::Delivery
     include Concerns::Summoner
 
-    # Modules that include Octagram (Overlay, Codex) must extend their own
-    # includers too: this hook only fires for the module doing the include.
-    def self.included(base) = base.extend(Concerns::Mappings)
+    # Also reaches classes that include Octagram through a module (Overlay,
+    # Codex, or a user's own): see Concerns::Mappings.thaum_install.
+    def self.included(base)
+      super
+      Concerns::Mappings.thaum_install(base)
+    end
 
     attr_accessor :thaum_app, :thaum_mounted
 
