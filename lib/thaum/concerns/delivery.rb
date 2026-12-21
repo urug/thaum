@@ -60,9 +60,12 @@ module Thaum
         !!app&.thaum_starting?
       end
 
+      # Only entries delivery can reach: an event class a subclass maps
+      # again shadows the parent's entry for it (a key chord's is already
+      # replaced in the merged table).
       def thaum_missing_mapped_methods
         bound = thaum_key_table.map { |chord, action| [chord.to_s, action] } +
-                thaum_event_table.map { |klass, action| [klass.to_s, action] }
+                thaum_event_table.uniq(&:first).map { |klass, action| [klass.to_s, action] }
         bound.filter_map do |what, action|
           thaum_mapped_method_problem(action, "#{self.class} maps #{what} to :#{action}, but") if action.is_a?(Symbol)
         end

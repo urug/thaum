@@ -23,6 +23,18 @@ class TestKeyMappingMissingMethod < Minitest::Test
     event_mapping Ping => :nope_event
   end
 
+  # The parent's Ping entry names no method, but the child's own Ping entry
+  # shadows it, so it can never run for the child and isn't checked there.
+  class ShadowedParent < Leaf
+    event_mapping Ping => :missing_in_parent
+  end
+
+  class ShadowingChild < ShadowedParent
+    event_mapping Ping => :present
+
+    def present; end
+  end
+
   class PrivateOk < Leaf
     key_mapping up: :hidden
 
@@ -193,6 +205,12 @@ class TestKeyMappingMissingMethod < Minitest::Test
   def test_two_required_positionals_raise_at_startup
     error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(TwoPositionalLeaf.new)) }
     assert_includes error.message, "#act(a, b)"
+  end
+
+  def test_an_event_entry_a_subclass_shadows_is_not_checked
+    Thaum::Test::Harness.run(Host.new(ShadowingChild.new)) { |h| assert h.running? }
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(ShadowedParent.new)) }
+    assert_includes error.message, ":missing_in_parent"
   end
 
   def test_methods_delivery_can_call_pass
