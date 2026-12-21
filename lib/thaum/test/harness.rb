@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "concurrent"
+
 module Thaum
   module Test
     # Drives a real app through the real Runtime::Loop with no TTY and no background

@@ -10,13 +10,12 @@ module Thaum
     :bar_fg,
     :match_fg
   ) do
-    # New semantic fields are optional to keep existing Theme.new callers
-    # working. Each defaults off an earlier required field, chosen to be
-    # safe and legible. bar_fg, the text color on bar_bg (StatusBar,
-    # inactive Tabs), comes last so positional callers keep their order;
-    # built-in themes leave it at fg unless fg is too faint on bar_bg.
-    # match_fg, the color of the characters a filter matched (Select's
-    # filter: true), follows it the same way and defaults to accent.
+    # The semantic fields are optional, so a theme names only the colors it
+    # cares about. Each defaults off an earlier required field, chosen to be
+    # safe and legible. bar_fg is the text color on bar_bg (StatusBar,
+    # inactive Tabs); built-in themes leave it at fg unless fg is too faint
+    # on bar_bg. match_fg, the color of the characters a filter matched
+    # (Select's filter: true), defaults to accent.
     #
     # A Theme is a resolved palette: the defaults are copied in here, once,
     # and every member holds a color. #with changes only the members it

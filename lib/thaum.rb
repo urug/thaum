@@ -5,7 +5,6 @@ require "unicode/display_width"
 
 require_relative "thaum/version"
 require_relative "thaum/errors"
-require_relative "thaum/renamed_constants"
 require_relative "thaum/rendering/style"
 require_relative "thaum/rendering/cell"
 require_relative "thaum/rect"
@@ -109,19 +108,6 @@ module Thaum
       end
     end
     warn "[Thaum] #{message}"
-  end
-
-  # Messages warn_deprecated has already sent. Thaum::Test clears it.
-  DEPRECATIONS_WARNED = Concurrent::Set.new
-  private_constant :DEPRECATIONS_WARNED
-
-  # Warn through warn_internal that a spelling is deprecated, once per
-  # process per message, so a deprecated call in a render loop doesn't
-  # flood the log.
-  def self.warn_deprecated(message)
-    return unless DEPRECATIONS_WARNED.add?(message)
-
-    warn_internal("#{message} (removed in 1.0)", level: :warn)
   end
 
   # Invoke a handler, rescuing any exception so a bug in user code can't
