@@ -128,6 +128,7 @@ bundle exec ruby examples/codex.rb           # pages, history, navigating by eve
 bundle exec ruby examples/panel.rb           # Panel borders, joined junctions, focus accent
 bundle exec ruby examples/tree_view_async.rb # TreeView children listed by a background Action
 bundle exec ruby examples/scrollbar.rb       # scrollbars on ScrollView, Table, TreeView, LogView
+bundle exec ruby examples/directory_tree.rb  # filesystem tree: icons, dotfiles, unreadable dirs and broken links
 ```
 
 Per-sigil demos: `text.rb`, `text_input.rb`, `text_area.rb`, `select.rb`, `radio_group.rb`, `multi_select.rb`, `checkbox.rb`, `tabs.rb`, `spinner.rb`, `progress_bar.rb`, `scroll_view.rb`, `table.rb`, `status_bar.rb`, `log_view.rb`, `rule.rb` (`Button` is covered by `button_mouse.rb`).
