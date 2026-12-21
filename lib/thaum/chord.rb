@@ -96,7 +96,7 @@ module Thaum
       spelling = control_spelling(char, mods)
       on = { ctrl: spelling.ctrl, alt: spelling.alt, shift: spelling.shift }.select { |_, set| set }
       reason = spelling.key.is_a?(Symbol) ? named_problem(spelling.key, on) : literal_problem(spelling.key, on)
-      spelled = spell(spelling, on)
+      spelled = spelling.spelling
       prefix = "a control character arrives as a named key or a ctrl chord"
       reason ? "#{prefix}; as #{spelled} it #{reason}" : "#{prefix}: use #{spelled} => …"
     end
@@ -109,9 +109,7 @@ module Thaum
           shift: mods.fetch(:shift, false))
     end
 
-    # A bare named key as its Symbol (:tab), anything else as its String.
-    def self.spell(chord, mods) = chord.key.is_a?(Symbol) && mods.empty? ? chord.key.inspect : chord.to_s.inspect
-    private_class_method :control_character?, :control_problem, :control_spelling, :empty_problem, :spell
+    private_class_method :control_character?, :control_problem, :control_spelling, :empty_problem
 
     def self.modifiers(spec, prefix)
       names = prefix.split("+")
@@ -205,6 +203,10 @@ module Thaum
       "can never arrive, terminals send ctrl+#{key} only for a-z, space, \\ ] ^ _"
     end
     private_class_method :unlisted_ctrl_problem
+
+    # How a key_mapping writes it, for messages: a bare named key as its
+    # Symbol (:up), anything else as its quoted String ("ctrl+s", " ").
+    def spelling = key.is_a?(Symbol) && !(ctrl || alt || shift) ? key.inspect : to_s.inspect
 
     # "ctrl+alt+shift+key" form; round-trips through parse.
     def to_s

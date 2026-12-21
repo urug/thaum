@@ -101,6 +101,15 @@ class TestKeyMappingDeclarations < Minitest::Test
     assert_raises(Thaum::KeyMappingError) { sigil.key_mapping "ctrl+s" => :a, "ctrl+S" => :b }
   end
 
+  def test_a_duplicate_names_the_key_quoted_so_space_shows
+    klass = sigil
+    klass.key_mapping " " => :a
+    err = assert_raises(Thaum::KeyMappingError) { klass.key_mapping " " => :b }
+    assert_includes err.message, '" " is already mapped'
+    err = assert_raises(Thaum::KeyMappingError) { sigil.key_mapping "ctrl+s" => :a, "ctrl+S" => :b }
+    assert_includes err.message, '"ctrl+s" is already mapped'
+  end
+
   def test_duplicate_across_array_and_single_raises
     assert_raises(Thaum::KeyMappingError) { sigil.key_mapping %i[up down] => :a, up: :b }
   end

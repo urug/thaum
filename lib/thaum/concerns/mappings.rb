@@ -39,7 +39,7 @@ module Thaum
         end
         seen = thaum_own_key_mapping.dup
         entries.each do |chord, action|
-          raise KeyMappingError, "#{chord} is already mapped in #{self}" if seen.key?(chord)
+          raise KeyMappingError, "#{chord.spelling} is already mapped in #{self}" if seen.key?(chord)
 
           seen[chord] = action
         end

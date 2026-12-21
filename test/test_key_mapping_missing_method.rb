@@ -19,6 +19,10 @@ class TestKeyMappingMissingMethod < Minitest::Test
     key_mapping up: :nope
   end
 
+  class SpaceBadLeaf < Leaf
+    key_mapping " " => :nope
+  end
+
   class EventBadLeaf < Leaf
     event_mapping Ping => :nope_event
   end
@@ -160,6 +164,13 @@ class TestKeyMappingMissingMethod < Minitest::Test
     assert_includes error.message, ":nope"
   end
 
+  def test_a_missing_method_names_the_key_quoted_so_space_shows
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(SpaceBadLeaf.new)) }
+    assert_includes error.message, 'SpaceBadLeaf maps " " to :nope'
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(BadLeaf.new)) }
+    assert_includes error.message, 'BadLeaf maps :up to :nope'
+  end
+
   def test_event_mapping_missing_method_names_event_class
     error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(EventBadLeaf.new)) }
     assert_includes error.message, "Ping"
@@ -188,7 +199,7 @@ class TestKeyMappingMissingMethod < Minitest::Test
 
   def test_a_required_keyword_raises_at_startup
     error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(KeyreqLeaf.new)) }
-    assert_includes error.message, "KeyreqLeaf maps up to :act"
+    assert_includes error.message, "KeyreqLeaf maps :up to :act"
     assert_includes error.message, "#act(event:)"
     assert_includes error.message, "0 or 1 arguments"
   end
