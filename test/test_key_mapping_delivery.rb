@@ -168,4 +168,90 @@ class TestKeyMappingDelivery < Minitest::Test
 
     assert_equal "", err
   end
+
+  class Inner
+    include Thaum::Sigil
+
+    attr_reader :calls
+
+    key_mapping "r" => -> { relay }, "n" => -> { relay }, "o" => -> { @other.relay }
+    attr_writer :other
+
+    def initialize = (@calls = [])
+
+    def on_key(event)
+      (@calls << [:on_key, event.key]
+       (relay if event.key == "n"))
+    end
+  end
+
+  class Outer
+    include Thaum::Sigil
+
+    attr_reader :calls, :inner_error
+
+    key_mapping "r" => :run_inner, "n" => :run_nested_bad_relay, "o" => :relay_on_other
+
+    def initialize
+      (@calls = []
+       @inner = Inner.new)
+    end
+
+    def on_key(event) = @calls << [:on_key, event.key]
+
+    private
+
+    def run_inner
+      @inner.thaum_deliver_key(Thaum::KeyEvent.new(key: "r"))
+      @calls << :outer_continued
+    end
+
+    def run_nested_bad_relay
+      @inner.thaum_deliver_key(Thaum::KeyEvent.new(key: "n"))
+      @calls << :outer_continued
+    rescue Thaum::Error => e
+      @calls << [:raised, e.message]
+    end
+
+    def relay_on_other
+      @inner.other = Inner.new
+      @inner.thaum_deliver_key(Thaum::KeyEvent.new(key: "o"))
+    rescue Thaum::Error => e
+      @calls << [:raised, e.message]
+    end
+  end
+
+  def test_nested_delivery_inner_relay_leaves_outer_running
+    o = Outer.new
+    o.thaum_deliver_key(key("r"))
+
+    assert_equal [:outer_continued], o.calls
+  end
+
+  def test_relay_in_on_key_after_relay_raises_and_does_not_abort_outer
+    o = Outer.new
+    o.thaum_deliver_key(key("n"))
+
+    assert_equal [[:raised, "relay called outside a mapped handler"]], o.calls
+  end
+
+  def test_relay_on_another_object_from_handler_raises
+    o = Outer.new
+    o.thaum_deliver_key(key("o"))
+
+    assert_equal [[:raised, "relay called outside a mapped handler"]], o.calls
+  end
+
+  def test_module_key_matches_via_is_a
+    klass = Class.new(Parent) { event_mapping Thaum::Event => -> { @calls << :module_hit } }
+    s = klass.new
+    s.thaum_deliver_event(OtherEvent.new(n: 1))
+
+    assert_equal [:module_hit], s.calls
+  end
+
+  def test_symbol_action_naming_missing_method_raises
+    klass = Class.new(Parent) { key_mapping "m" => :no_such_method }
+    assert_raises(NameError) { klass.new.thaum_deliver_key(key("m")) }
+  end
 end

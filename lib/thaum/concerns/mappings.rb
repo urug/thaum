@@ -14,7 +14,7 @@ module Thaum
         parent.merge(thaum_own_key_mapping).freeze
       end
 
-      # With a hash, records `EventClass => action` entries. Returns this
+      # With a hash, records `EventClass (or Module) => action` entries. Returns this
       # class's entries first, then the parent's.
       def event_mapping(hash = nil)
         thaum_record_event_mapping(hash) if hash
@@ -48,7 +48,10 @@ module Thaum
 
         seen = thaum_own_event_mapping.dup
         hash.each do |klass, action|
-          raise KeyMappingError, "event_mapping key #{klass.inspect} must be a Class" unless klass.is_a?(Class)
+          unless klass.is_a?(Module)
+            raise KeyMappingError,
+                  "event_mapping key #{klass.inspect} must be a Class or Module"
+          end
           raise KeyMappingError, "#{klass} is already mapped in #{self}" if seen.any? { |k, _| k == klass }
 
           thaum_check_action!(action)

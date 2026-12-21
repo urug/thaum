@@ -99,6 +99,12 @@ class TestKeyMappingDeclarations < Minitest::Test
     assert_equal [[Thaum::ResizeEvent, :child_resize], [Thaum::TickEvent, :parent_tick]], child.event_mapping
   end
 
+  def test_event_mapping_accepts_module_key
+    klass = sigil
+    klass.event_mapping Thaum::Event => :a
+    assert_equal [[Thaum::Event, :a]], klass.event_mapping
+  end
+
   def test_event_mapping_rejects_non_class_key
     assert_raises(Thaum::KeyMappingError) { sigil.event_mapping "TickEvent" => :a }
   end

@@ -11,13 +11,15 @@ module Thaum
     # cached: a class or ancestor can declare more mappings at any time, and the
     # merge of a handful of entries is cheap next to a keypress.
     module Delivery
-      # Inside a mapped handler (method or lambda): abandon it and deliver the
+      # Inside a mapped handler (method or lambda) of this object
+      # (the innermost one running on this thread): abandon it and deliver the
       # event to `on_key` / `on_event` as if it were unmapped. Never consults a
       # parent class's binding for the same chord. Does not return.
       def relay
-        throw :thaum_relay
-      rescue UncaughtThrowError
-        raise Error, "relay called outside a mapped handler"
+        owner, tag = Thread.current[:thaum_relay_frames]&.last
+        raise Error, "relay called outside a mapped handler" unless owner.equal?(self)
+
+        throw tag
       end
 
       # Framework-internal: run the key's mapped action, or `on_key`.
@@ -37,10 +39,17 @@ module Thaum
 
       # Returns true when the action handled the event, false when it relayed.
       def thaum_run_action(action, event)
+        tag = Object.new
         handled = false
-        catch(:thaum_relay) do
-          thaum_call_action(action, event)
-          handled = true
+        frames = (Thread.current[:thaum_relay_frames] ||= [])
+        frames.push([self, tag])
+        begin
+          catch(tag) do
+            thaum_call_action(action, event)
+            handled = true
+          end
+        ensure
+          frames.pop
         end
         handled
       end
