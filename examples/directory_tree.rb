@@ -265,6 +265,7 @@ class DirectoryTreeApp
     @parent      = {}.compare_by_identity # child Node => its directory Node
     @real        = {}.compare_by_identity # directory Node => real paths from the root down to it
     @requests    = {}.compare_by_identity # directory Node => its Request in flight
+    @hidden_rows = {}.compare_by_identity # directory Node => its "N hidden" row
     @tree        = Thaum::TreeView.new(roots: [directory_node(File.expand_path(dir))],
                                        children_for: method(:start_listing), scrollbar: true)
     @status      = DirectoryStatus.new
@@ -371,7 +372,7 @@ class DirectoryTreeApp
       @tree.load_failed(node)
     else
       @tree.collapse(node)
-      forget(node)
+      forget_children(node) # its row stays, so r on it reads its parent again
       node.children = nil
       @tree.invalidate_rows
     end
@@ -380,25 +381,42 @@ class DirectoryTreeApp
 
   def apply_load(node, kids)
     @all[node] = kids
-    forget(node) unless @tree.loaded(node, shown_children(node)) # it left the tree meanwhile
+    return if @tree.loaded(node, shown_children(node))
+    return forget(node) unless kept?(node) # it left the tree for good
+
+    # Hidden meanwhile: TreeView dropped the result, but the Node will be
+    # shown again, so it takes its children now.
+    node.children = shown_children(node)
+    @tree.collapse(node) if node.children.empty?
+  end
+
+  # Whether node is still one of its directory's entries, shown or not.
+  def kept?(node)
+    parent = @parent[node] or return false
+    @all.fetch(parent, []).any? { |kid| kid.equal?(node) }
   end
 
   # A reload keeps the Nodes of entries that are still there, so whatever was
   # open under them stays open.
   def replace_children(node, kids)
-    old = @all.fetch(node, []).select(&:value).to_h { |n| [[n.value.name, n.value.kind], n] }
+    notes, entries = @all.fetch(node, []).partition { |n| n.value.nil? }
+    old = entries.to_h { |n| [reuse_key(n), n] }
     kids = kids.map do |kid|
-      kept = kid.value && old.delete([kid.value.name, kid.value.kind]) or next kid
+      kept = kid.value && old.delete(reuse_key(kid)) or next kid
+      forget(kid)
       kept.value = kid.value
       kept.label = kid.label
       kept
     end
-    old.each_value { |gone| forget(gone) }
+    (old.values + notes).each { |gone| forget(gone) }
     @all[node] = kids
     node.children = shown_children(node)
     @tree.collapse(node) if node.children.empty? # an open node with no rows confuses Right
     @tree.invalidate_rows
   end
+
+  # A link pointed somewhere else is a different directory.
+  def reuse_key(node) = [node.value.name, node.value.kind, node.value.target]
 
   # The Nodes for a listing: one per entry, then a note row for whatever the
   # listing couldn't show.
@@ -418,7 +436,11 @@ class DirectoryTreeApp
     return all if @show_hidden
 
     shown = all.reject { |kid| kid.value&.hidden? }
-    shown.empty? && all.any? ? [note_node(@labels.hidden(all.length), node)] : shown
+    return shown unless shown.empty? && all.any?
+
+    row = @hidden_rows[node] ||= note_node("", node)
+    row.label = @labels.hidden(all.length)
+    [row]
   end
 
   def toggle_hidden
@@ -469,8 +491,14 @@ class DirectoryTreeApp
 
   # Drops what is kept for node's subtree, once it has left the tree.
   def forget(node)
-    @all.delete(node).to_a.each { |kid| forget(kid) }
+    forget_children(node)
     @parent.delete(node)
+  end
+
+  # Drops what is kept below node, which itself stays in the tree.
+  def forget_children(node)
+    @all.delete(node).to_a.each { |kid| forget(kid) }
+    @hidden_rows.delete(node)&.then { |row| @parent.delete(row) }
     @real.delete(node)
     @requests.delete(node)
   end

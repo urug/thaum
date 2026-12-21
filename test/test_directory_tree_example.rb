@@ -293,6 +293,91 @@ class TestDirectoryTreeExample < Minitest::Test
     end
   end
 
+  # A directory whose reload found it gone keeps its place under its parent,
+  # so r on its row reads the parent again and clears the mark once it's back.
+  def test_r_on_a_directory_found_gone_reads_its_parent_again
+    run_app do |h|
+      select_row(h, "docs/")
+      h.key(:right)
+      FileUtils.rm_rf(path("docs"))
+      h.type("r")
+      assert_includes h.text, "d docs/  (gone)"
+
+      FileUtils.mkdir_p(path("docs"))
+      h.type("r")
+
+      refute_includes h.text, "(gone)"
+    end
+  end
+
+  # Hidden while its listing was in flight, a dot-directory takes the listing
+  # anyway, and shows it once dotfiles are shown again.
+  def test_a_dot_directory_hidden_while_loading_shows_its_children_later
+    FileUtils.mkdir_p(path(".cache"))
+    File.write(path(".cache/blob"), "")
+
+    run_app(deferred: true) do |h, pool|
+      pool.run_all
+      h.type(".")
+      select_row(h, ".cache/")
+      h.key(:right)
+      h.type(".")
+      pool.run_all
+      h.tick
+      h.type(".")
+
+      assert_includes h.text, "- blob"
+    end
+  end
+
+  # With --follow-links, a link pointed somewhere else is a different
+  # directory: reading its parent again drops what was open under it.
+  def test_a_retargeted_link_does_not_keep_the_old_targets_children
+    File.write(path("docs/guide.md"), "")
+    File.symlink("docs", path("link"))
+
+    run_app(follow_links: true) do |h|
+      select_row(h, "link/")
+      h.key(:right)
+      assert_includes h.text, "guide.md"
+
+      File.unlink(path("link"))
+      File.symlink("src", path("link"))
+      select_row(h, "README.md")
+      h.type("r")
+
+      refute_includes h.text, "guide.md"
+    end
+  end
+
+  # Reading a directory again, or toggling dotfiles, doesn't leave Nodes
+  # behind in the app's bookkeeping: not the entries it read again, nor the
+  # "more not shown" and "hidden" rows it replaced.
+  def test_reloads_and_toggles_keep_no_stale_nodes
+    5.times { |i| File.write(path("docs/page#{i}.md"), "") }
+    2.times { |i| File.write(path("src/lib/.hidden#{i}"), "") }
+
+    run_app(limit: 4) do |h|
+      [%w[docs/], %w[src/], %w[lib/]].each do |(dir)|
+        select_row(h, dir)
+        h.key(:right)
+      end
+      parents = h.app.instance_variable_get(:@parent)
+      before = parents.size
+
+      3.times do
+        h.type(".")
+        h.type(".")
+        ["more not shown", "main.rb", "hidden"].each do |row|
+          select_row(h, row)
+          h.type("r")
+        end
+      end
+
+      assert_equal before, parents.size
+    end
+  end
+
   def test_unicode_mode_draws_icons
     run_app(rows: 14) do |h|
       refute_includes h.text, "📁"
