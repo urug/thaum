@@ -493,4 +493,9 @@ class TestSplit < Minitest::Test
     end
     assert_match(/align: :bottom.*:left, :center or :right/, err.message)
   end
+
+  def test_region_align_words_are_checked_without_a_measurement
+    err = assert_raises(Thaum::LayoutError) { rows({ height: 1, width: :content, align: :bottom }) }
+    assert_match(/align: :bottom.*:left, :center or :right/, err.message)
+  end
 end

@@ -106,7 +106,8 @@ module Thaum
     end
 
     # The rect narrowed on the cross axis to a cross :content measurement,
-    # and placed there by the region's align:.
+    # and placed there by the region's align:. Without a measurement it
+    # spans the parent, but align: is still checked.
     def cross_fit(rect:, axis:, spec:)
       cross_axis = axis == :cols ? :rows : :cols
       cross_key  = cross_axis == :cols ? :width : :height
@@ -117,10 +118,10 @@ module Thaum
         raise LayoutError, "region(align:) places a region on the cross axis, so it needs #{cross_key}: :content"
       end
 
-      measured = spec.dig(:content, cross_key) or return rect
-      full  = rect.public_send(cross_key)
-      size  = [measured, full].min
-      shift = align_shift(axis: cross_axis, align: opts[:align], unused: full - size, where: "on a region")
+      full     = rect.public_send(cross_key)
+      measured = spec.dig(:content, cross_key) || full
+      size     = [measured, full].min
+      shift    = align_shift(axis: cross_axis, align: opts[:align], unused: full - size, where: "on a region")
       if cross_axis == :cols
         Rect.new(x: rect.x + shift, y: rect.y, width: size, height: rect.height)
       else
