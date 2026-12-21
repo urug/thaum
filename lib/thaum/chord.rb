@@ -50,6 +50,8 @@ module Thaum
 
     # spec: a Symbol (named key) or String (literal key or chord).
     def self.parse(spec)
+      raise KeyMappingError, "invalid key spec #{spec.inspect}: #{empty_problem(spec)}" if ["", :""].include?(spec)
+
       case spec
       when Symbol then build(spec, spec, {})
       when String then parse_string(spec)
@@ -70,20 +72,36 @@ module Thaum
     end
     private_class_method :parse_string
 
+    def self.empty_problem(spec) = "#{spec.inspect} names no key. Name one, as in up: :move_up or \"q\" => :quit"
+
     def self.control_character?(char)
       char.ord < Input::GroundKeys::PRINTABLE_START || char.ord == Input::GroundKeys::DEL
     end
 
     # The terminal never sends a control character as itself: GroundKeys
     # decodes it to a named key or a ctrl chord (ESC starts a sequence, and
-    # alone is :escape). Name that spelling.
-    def self.control_problem(char)
-      event = Input::GroundKeys.ascii_key(char.ord)
-      spelling = event ? from_event(event) : new(key: :escape, ctrl: false, alt: false, shift: false)
-      spelled = spelling.key.is_a?(Symbol) && !spelling.ctrl ? spelling.key.inspect : spelling.to_s.inspect
-      "a control character arrives as a named key or a ctrl chord: use #{spelled} => …"
+    # alone is :escape). Name that spelling, with `mods` added, or say why
+    # even that can never arrive.
+    def self.control_problem(char, mods)
+      spelling = control_spelling(char, mods)
+      on = { ctrl: spelling.ctrl, alt: spelling.alt, shift: spelling.shift }.select { |_, set| set }
+      reason = spelling.key.is_a?(Symbol) ? named_problem(spelling.key, on) : literal_problem(spelling.key, on)
+      spelled = spell(spelling, on)
+      prefix = "a control character arrives as a named key or a ctrl chord"
+      reason ? "#{prefix}; as #{spelled} it #{reason}" : "#{prefix}: use #{spelled} => …"
     end
-    private_class_method :control_character?, :control_problem
+
+    # The chord a control character arrives as, with `mods` added.
+    def self.control_spelling(char, mods)
+      event = Input::GroundKeys.ascii_key(char.ord)
+      base = event ? from_event(event) : new(key: :escape, ctrl: false, alt: false, shift: false)
+      new(key: base.key, ctrl: base.ctrl || mods.fetch(:ctrl, false), alt: mods.fetch(:alt, false),
+          shift: mods.fetch(:shift, false))
+    end
+
+    # A bare named key as its Symbol (:tab), anything else as its String.
+    def self.spell(chord, mods) = chord.key.is_a?(Symbol) && mods.empty? ? chord.key.inspect : chord.to_s.inspect
+    private_class_method :control_character?, :control_problem, :control_spelling, :empty_problem, :spell
 
     def self.modifiers(spec, prefix)
       names = prefix.split("+")
@@ -160,8 +178,8 @@ module Thaum
     private_class_method :modified_ground_key?
 
     def self.literal_problem(key, mods)
-      if mods.empty?
-        control_problem(key) if control_character?(key)
+      if control_character?(key)
+        control_problem(key, mods)
       elsif mods[:shift]
         "can never arrive, shift+#{key} arrives as the shifted character itself " \
           "(shift+a arrives as \"A\"); map that character instead. Shift is only valid with named keys"

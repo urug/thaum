@@ -202,8 +202,9 @@ and Escape. `shift+` a printable key arrives as the shifted character, so map
 `"Q"`, not `"shift+q"`. With a printable key, Ctrl combines only with letters, space and `\ ] ^ _`,
 and Ctrl or Shift on Enter, Backspace and Escape never arrive. A control
 character such as `"\t"` or `"\e"` never arrives as itself either; the error
-names the spelling that does (`:tab`, `:escape`, `"ctrl+a"`). A `nil` or empty
-key raises. Mapping the same chord twice in one class raises too; a subclass
+names the spelling that does (`:tab`, `:escape`, `"ctrl+a"`, and `"alt+tab"`
+for `"alt+\t"`), or says that even that can never arrive. A `nil` or empty key
+raises. Mapping the same chord twice in one class raises too; a subclass
 may map a chord its parent mapped, and its action wins.
 
 ### Actions are methods

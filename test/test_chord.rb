@@ -102,13 +102,42 @@ class TestChord < Minitest::Test
   def test_a_control_character_names_the_spelling_that_arrives
     {
       "\t" => ":tab", "\r" => ":enter", "\n" => ":enter", "\b" => ":backspace", "\x7f" => ":backspace",
-      "\e" => ":escape", "\x00" => '"ctrl+ "', "\x01" => '"ctrl+a"', "\x1a" => '"ctrl+z"',
+      "\e" => ":escape", "\x00" => '"ctrl+ "', "\x01" => '"ctrl+a"', "\x19" => '"ctrl+y"',
       "\x1c" => '"ctrl+\\\\"', "\x1f" => '"ctrl+_"'
     }.each do |spec, spelling|
       message = error_for(spec)
 
       assert_includes message, "a control character", spec.inspect
       assert_includes message, "use #{spelling}", spec.inspect
+    end
+  end
+
+  def test_a_modified_control_character_names_the_modified_spelling
+    {
+      "alt+\t" => '"alt+tab"', "alt+\r" => '"alt+enter"', "alt+\x7f" => '"alt+backspace"',
+      "alt+\x01" => '"ctrl+alt+a"', "shift+\t" => '"shift+tab"'
+    }.each do |spec, spelling|
+      message = error_for(spec)
+
+      assert_includes message, "a control character", spec.inspect
+      assert_includes message, "use #{spelling}", spec.inspect
+    end
+  end
+
+  def test_a_modified_control_character_that_cannot_arrive_says_so
+    # ^Z is suspend, intercepted before any mapping sees it.
+    %W[alt+\e ctrl+\t \x1a].each do |spec|
+      message = error_for(spec)
+
+      assert_includes message, "a control character", spec.inspect
+      assert_includes message, "can never arrive", spec.inspect
+      refute_includes message, "use ", spec.inspect
+    end
+  end
+
+  def test_an_empty_spec_names_no_key
+    ["", :""].each do |spec|
+      assert_includes error_for(spec), "#{spec.inspect} names no key", spec.inspect
     end
   end
 

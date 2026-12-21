@@ -55,7 +55,10 @@ class TestKeyMappingDeclarations < Minitest::Test
     assert_includes err.message, "nil names no key"
     err = assert_raises(Thaum::KeyMappingError) { sigil.key_mapping [] => :x }
     assert_includes err.message, "[] names no key"
-    assert_raises(Thaum::KeyMappingError) { sigil.key_mapping "" => :x }
+    err = assert_raises(Thaum::KeyMappingError) { sigil.key_mapping "" => :x }
+    assert_includes err.message, "\"\" names no key"
+    err = assert_raises(Thaum::KeyMappingError) { sigil.key_mapping "": :x }
+    assert_includes err.message, ":\"\" names no key"
     assert_raises(Thaum::KeyMappingError) { sigil.key_mapping [:up, nil] => :x }
   end
 
