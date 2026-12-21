@@ -309,6 +309,18 @@ class TestSelectFilter < Minitest::Test
     assert_equal "/ru", rows(s).first
   end
 
+  # A long paste shouldn't cost each render a pass over the query per
+  # character dropped: measuring stays linear in the query's length.
+  def test_a_long_query_is_measured_once_per_render
+    s = filtering
+    s.on_paste(Thaum::PasteEvent.new(text: "x" * 1000))
+    measured = 0
+    real = Thaum.method(:display_width)
+    Thaum.stub(:display_width, ->(str) { (measured += str.length) && real.call(str) }) { rows(s) }
+    assert_equal "x" * 19, rows(s).first
+    assert_operator measured, :<=, 2 * 1001
+  end
+
   def test_a_query_wider_than_the_row_shows_its_end_with_the_cursor_after_it
     s = filtering
     s.define_singleton_method(:focused?) { true }

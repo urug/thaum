@@ -163,8 +163,15 @@ module Thaum
     # cursor after it.
     def query_tail(width:)
       clusters = "/#{@filter.query}".each_grapheme_cluster.to_a
-      clusters.shift while clusters.size > 1 && Thaum.display_width(clusters.join) > width
-      clusters.join
+      start = clusters.size
+      used  = 0
+      while start.positive?
+        used += Thaum.display_width(clusters[start - 1])
+        break if used > width
+
+        start -= 1
+      end
+      clusters[[start, clusters.size - 1].min..].join
     end
 
     def draw_no_matches(canvas:, theme:)
