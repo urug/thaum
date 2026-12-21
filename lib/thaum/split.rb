@@ -96,7 +96,7 @@ module Thaum
     # cut to the room the fixed and percentage regions and the :content
     # regions before it leave.
     def content_sizes(sizes:, total:)
-      room = [total - sizes.sum { |val| fixed_size(val: val, total: total) || 0 }, 0].max
+      room = [total - sizes.sum { |val| [fixed_size(val: val, total: total) || 0, 0].max }, 0].max
       sizes.each_with_index.with_object({}) do |(val, i), out|
         next unless val.is_a?(Array)
 

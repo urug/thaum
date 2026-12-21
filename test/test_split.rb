@@ -416,6 +416,11 @@ class TestSplit < Minitest::Test
     assert_equal [20, 10], heights(r)
   end
 
+  def test_content_room_ignores_a_negative_fixed_size
+    # A negative size is floored at 0, so it frees no room for the content.
+    assert_equal [0, 10], heights(rows({ height: -3 }, { height: :content, measured: { height: 20 } }, height: 10))
+  end
+
   def test_content_is_zero_when_fixed_regions_overflow
     r = cols({ width: 81 }, { width: :content, measured: { width: 4 } })
 
