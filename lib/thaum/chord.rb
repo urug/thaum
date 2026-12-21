@@ -96,15 +96,17 @@ module Thaum
       return if mods.empty? || MODIFIABLE_KEYS.include?(key) || modified_ground_key?(key, mods)
 
       "can never arrive, the terminal does not report #{mods.keys.join('+')}+#{key}. Modified keys that " \
-        "arrive: #{MODIFIABLE_KEYS.join(', ')} with any modifier; alt+#{ALT_GROUND_KEYS.join(', alt+')}; shift+tab"
+        "arrive: #{MODIFIABLE_KEYS.join(', ')} with any modifier; alt+#{ALT_GROUND_KEYS.join(', alt+')}; " \
+        "shift+tab, alt+shift+tab"
     end
     private_class_method :named_problem
 
-    # alt+enter/tab/backspace (ESC prefix) and shift+tab (\e[Z), nothing more.
+    # alt+enter/tab/backspace (ESC prefix) and shift+tab (\e[Z), which Alt
+    # can prefix too (\e\e[Z); nothing more.
     def self.modified_ground_key?(key, mods)
       return ALT_GROUND_KEYS.include?(key) if mods.keys == [:alt]
 
-      key == :tab && mods.keys == [:shift]
+      key == :tab && mods[:shift] && !mods[:ctrl]
     end
     private_class_method :modified_ground_key?
 

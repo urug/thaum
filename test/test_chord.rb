@@ -41,7 +41,7 @@ class TestChord < Minitest::Test
 
   def test_rejects_unemittable_combinations
     %w[ctrl+shift+s ctrl+shift+a ctrl+enter ctrl+tab ctrl+escape ctrl+backspace shift+enter shift+backspace
-       shift+escape alt+escape alt+shift+tab ctrl+shift+tab ctrl+/ ctrl+1 ctrl+@ ctrl+. ctrl+alt+enter
+       shift+escape alt+escape ctrl+shift+tab ctrl+/ ctrl+1 ctrl+@ ctrl+. ctrl+alt+enter
        alt+shift+enter].each do |spec|
       error = assert_raises(Thaum::KeyMappingError, "expected #{spec} to be rejected") { Chord.parse(spec) }
       assert_includes error.message, spec.inspect
@@ -50,7 +50,7 @@ class TestChord < Minitest::Test
 
   def test_accepts_emittable_combinations_near_the_boundary
     ["ctrl+up", "shift+f1", "ctrl+alt+delete", "ctrl+shift+page_up", "alt+enter", "alt+tab",
-     "alt+backspace", "shift+tab", "ctrl+_", "ctrl+\\", "ctrl+]", "ctrl+^", "alt+ctrl+s", "ctrl+a",
+     "alt+backspace", "shift+tab", "alt+shift+tab", "ctrl+_", "ctrl+\\", "ctrl+]", "ctrl+^", "alt+ctrl+s", "ctrl+a",
      "enter", "escape"].each do |spec|
       assert_instance_of Chord, Chord.parse(spec), spec
     end
