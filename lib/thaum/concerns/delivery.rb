@@ -36,10 +36,11 @@ module Thaum
       end
 
       # Framework-internal: every Symbol action in this class's key_mapping and
-      # event_mapping must name a method this object has (private included).
-      # A missing one raises MissingMappedMethodError, naming the class, the
-      # chord or event class and the method, when `strict` (startup, the test
-      # Harness); otherwise it is logged and the node mounts anyway.
+      # event_mapping must name a method this object has (private included)
+      # that accepts 0 or 1 arguments. A missing or uncallable one raises
+      # MissingMappedMethodError, naming the class, the chord or event class
+      # and the method, when `strict` (startup, the test Harness); otherwise
+      # it is logged and the node mounts anyway.
       # `strict` defaults to: the App is starting, or Thaum.strict_mappings?.
       def thaum_check_mapped_methods!(strict: thaum_strict_mapping_check?)
         thaum_missing_mapped_methods.each do |message|
@@ -68,10 +69,22 @@ module Thaum
         bound = thaum_key_table.map { |chord, action| [chord.to_s, action] } +
                 thaum_event_table.map { |klass, action| [klass.to_s, action] }
         bound.filter_map do |what, action|
-          next unless action.is_a?(Symbol) && !respond_to?(action, true)
-
-          "#{self.class} maps #{what} to :#{action}, but defines no ##{action} method"
+          thaum_mapped_method_problem(action, "#{self.class} maps #{what} to :#{action}, but") if action.is_a?(Symbol)
         end
+      end
+
+      # nil when thaum_call_action can call the method: with no argument
+      # (arity 0) or with the event. The same bound as a mapped Proc's.
+      def thaum_mapped_method_problem(name, prefix)
+        return "#{prefix} defines no ##{name} method" unless respond_to?(name, true)
+
+        arity = method(name).arity
+        return if arity.between?(-2, 1)
+
+        required = arity.negative? ? -arity - 1 : arity
+        "#{prefix} ##{name} needs #{required} arguments; a mapped method must accept 0 or 1 arguments (the event)"
+      rescue NameError
+        nil # respond_to_missing? without a real method: no arity to check
       end
 
       # Returns true when the action handled the event, false when it relayed.

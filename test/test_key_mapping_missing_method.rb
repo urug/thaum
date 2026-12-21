@@ -31,6 +31,32 @@ class TestKeyMappingMissingMethod < Minitest::Test
     def hidden; end
   end
 
+  # Each takes too many required arguments for delivery to call it.
+  class TwoArgLeaf < Leaf
+    key_mapping up: :two
+
+    private
+
+    def two(_event, _other); end
+  end
+
+  class RestTwoLeaf < Leaf
+    event_mapping Ping => :needs_two
+
+    def needs_two(_a, _b, *_rest); end
+  end
+
+  # Every arity delivery can call: none, one, optional, splat, one plus splat.
+  class ArityOkLeaf < Leaf
+    key_mapping up: :none, down: :one, left: :optional, right: :splat, home: :one_and_rest
+
+    def none; end
+    def one(_event); end
+    def optional(_event = nil); end
+    def splat(*); end
+    def one_and_rest(_event, *_rest); end
+  end
+
   class Overlay
     include Thaum::Octagram
 
@@ -110,6 +136,38 @@ class TestKeyMappingMissingMethod < Minitest::Test
     error = assert_raises(Thaum::MissingMappedMethodError) { start(BadApp.new) }
     assert_includes error.message, "BadApp"
     assert_includes error.message, "q"
+  end
+
+  def test_a_mapped_method_needing_two_arguments_raises_at_startup
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(TwoArgLeaf.new)) }
+    assert_includes error.message, "TwoArgLeaf"
+    assert_includes error.message, "up"
+    assert_includes error.message, ":two"
+    assert_includes error.message, "0 or 1 arguments"
+  end
+
+  def test_an_event_mapped_method_needing_two_arguments_raises_at_startup
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(RestTwoLeaf.new)) }
+    assert_includes error.message, "Ping"
+    assert_includes error.message, ":needs_two"
+  end
+
+  def test_methods_delivery_can_call_pass
+    Thaum::Test::Harness.run(Host.new(ArityOkLeaf.new)) { |h| assert h.running? }
+  end
+
+  def test_a_two_argument_method_mounted_mid_session_logs_when_switch_off
+    Thaum::Test::Harness.run(Host.new) do |h|
+      with_strict(false) do
+        _, err = capture_io do
+          h.app.body = TwoArgLeaf.new
+          h.app.repartition
+        end
+        assert_equal 1, err.lines.size
+        assert_includes err, "TwoArgLeaf"
+        assert h.running?
+      end
+    end
   end
 
   def test_private_method_satisfies_the_mapping
