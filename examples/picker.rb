@@ -19,18 +19,6 @@ LANGUAGES = %w[
   Lisp Scheme Racket Prolog SmallTalk Forth
 ].freeze
 
-class HintBar
-  include Thaum::Sigil
-
-  def focusable? = false
-
-  def render(canvas:, theme:)
-    canvas.fill(bg: theme.bar_bg)
-    canvas.text(content: " type to filter   ↑/↓ navigate   enter picks   esc clears, then quits",
-                fg: theme.bar_fg)
-  end
-end
-
 class PickerApp
   include Thaum::App
 
@@ -38,7 +26,8 @@ class PickerApp
 
   def initialize
     @list   = Thaum::Select.new(items: LANGUAGES, filter: true)
-    @hint   = HintBar.new
+    @hint   = Thaum::Text.new(content: " type to filter   ↑/↓ navigate   enter picks   esc clears, then quits",
+                              bg: :bar_bg, fg: :bar_fg)
     @result = nil
   end
 
