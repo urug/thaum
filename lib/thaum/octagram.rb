@@ -30,10 +30,6 @@ module Thaum
       @handler_parent = parent
     end
 
-    # Marker so the framework's tree-walks can distinguish Octagrams
-    # from plain Layouts (which don't participate in event dispatch).
-    def thaum_octagram? = true
-
     # Where focus goes when a repartition removes the focused Sigil from
     # inside this Octagram (see ADR 0003): return one of its own focusable
     # Sigils, or nil to defer to the enclosing Octagram. Returning a Sigil

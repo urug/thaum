@@ -10,7 +10,7 @@ module Thaum
     # not repeat it.
     #
     # Adjacency is Panel#abutting: by rect, not by tree position, so Panels
-    # in different plain Layouts still share a seam. A Panel without an App
+    # in different Octagrams still share a seam. A Panel without an App
     # (a Layout partitioned on its own) has no neighbors to ask about and is
     # skipped, as is a collapsed one, which draws nothing.
     module JoinCheck

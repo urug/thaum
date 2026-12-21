@@ -3,7 +3,8 @@
 module Thaum
   module Concerns
     # Included by Layout (and so App and Octagram).
-    # `sigil(key) { ... }` for any Layout node (App, Octagram, plain Layout).
+    # `sigil(key) { ... }` for any Layout node (App, Octagram, Overlay, or a
+    # Layout-only root).
     # `partition` re-runs on every resize, resume and repartition, and the
     # repartition diff compares nodes by identity, so a Sigil built inline
     # is unmounted and replaced each pass, losing typed text, cursor, focus

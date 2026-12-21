@@ -39,15 +39,16 @@ module Thaum
         result
       end
 
-      # The direct children of this Layout in declaration order — both Sigils
-      # and nested Layouts. Built during partition (see place_child).
+      # The direct children of this Layout in declaration order: Sigils and
+      # Octagrams, the only Members a region holds. Built during partition
+      # (see place_child).
       def thaum_layout_subtree_in_order = thaum_subtree_children || []
 
-      # Scope units for Tab cycling within THIS focus scope. A "scope" is the
-      # App or an Octagram. A unit is either a focusable Sigil (reached through
-      # plain Layouts only) or a nested Octagram (which appears as one unit and
-      # is itself a scope). Plain Layouts are transparent — their units are
-      # flattened into the parent scope.
+      # The units of THIS focus scope, for Tab cycling. A focus scope is the
+      # root of the layer holding the keyboard (the App or an Overlay) or any
+      # Octagram. A unit is either a focusable Sigil or a nested Octagram with
+      # something focusable in it, which counts as one unit and is itself a
+      # focus scope.
       #
       # Units are ordered by `order`, a list of leaf Sigils (by default this
       # subtree's thaum_effective_focus_order; App Tab passes the App's, so an
@@ -74,7 +75,7 @@ module Thaum
         edge.is_a?(Sigil) ? edge : edge&.thaum_edge_leaf(direction:, order:)
       end
 
-      # Recursively descend into this Octagram (or plain Layout) to find its
+      # Recursively descend into this Octagram (or Layout root) to find its
       # first focusable leaf — used when Tab enters an Octagram unit.
       def thaum_first_focusable_leaf
         (thaum_subtree_children || []).each do |child|
@@ -82,7 +83,7 @@ module Thaum
           when Sigil
             return child if child.focusable?
           else
-            leaf = child.thaum_first_focusable_leaf if child.respond_to?(:thaum_first_focusable_leaf)
+            leaf = child.thaum_first_focusable_leaf
             return leaf if leaf
           end
         end
@@ -96,7 +97,7 @@ module Thaum
           when Sigil
             return child if child.focusable?
           else
-            leaf = child.thaum_last_focusable_leaf if child.respond_to?(:thaum_last_focusable_leaf)
+            leaf = child.thaum_last_focusable_leaf
             return leaf if leaf
           end
         end
@@ -118,8 +119,6 @@ module Thaum
             result << child if child.focusable?
           when Octagram
             result << child if child.thaum_focusable_descendant?
-          else
-            result.concat(child.declared_scope_units) if child.respond_to?(:declared_scope_units, true)
           end
         end
         result
