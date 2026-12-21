@@ -78,7 +78,7 @@ class SchedulerApp
   include Thaum::App
 
   key_mapping escape: :quit,
-              "c" => -> { @blinker.stop }
+              "c" => :stop_blinking
 
   def initialize
     @countdown = Countdown.new(from: 5)
@@ -110,6 +110,10 @@ class SchedulerApp
       region(height: :fill) { @hint }
     end
   end
+
+  private
+
+  def stop_blinking = @blinker.stop
 end
 
 SchedulerApp.run if __FILE__ == $PROGRAM_NAME

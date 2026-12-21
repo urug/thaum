@@ -39,11 +39,11 @@ class ConfirmOverlay
 
   # Keys the dialog's Sigils leave stop here. Unmapped keys fall through to
   # the default on_key, so a plain Escape still dismisses the dialog.
-  key_mapping "y" => -> { conclude(true) },
-              "n" => -> { conclude(false) },
+  key_mapping "y" => :answer_yes,
+              "n" => :answer_no,
               "d" => :ask_again
 
-  event_mapping Thaum::Button::PressedEvent => ->(event) { conclude(event.label == "Yes") }
+  event_mapping Thaum::Button::PressedEvent => :pressed
 
   def initialize(question)
     @prompt = Prompt.new(question)
@@ -55,6 +55,10 @@ class ConfirmOverlay
   def partition
     centered(width: 36, height: 7, press: :dismiss, style: :dim) { @box }
   end
+
+  def answer_yes = conclude(true)
+  def answer_no = conclude(false)
+  def pressed(event) = conclude(event.label == "Yes")
 
   def ask_again
     summon(ConfirmOverlay.new("Really sure?")) { |on| on.conclude { |yes| conclude(yes) } }

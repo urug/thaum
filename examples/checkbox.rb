@@ -54,7 +54,7 @@ class CheckboxApp
   key_mapping escape: :quit
 
   # The Status sigil reads each Checkbox at render time; acknowledging the event silences the default warning.
-  event_mapping Thaum::Checkbox::ChangedEvent => -> {}
+  event_mapping Thaum::Checkbox::ChangedEvent => :ignore_event
 
   def initialize
     @ssl      = Thaum::Checkbox.new(label: "Enable SSL", checked: true)

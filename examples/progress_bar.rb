@@ -60,7 +60,7 @@ class ProgressApp
   include Thaum::App
 
   key_mapping escape: :quit,
-              "r" => -> { @determinate.value = 0.0 }
+              "r" => :reset_determinate
 
   def initialize
     @determinate   = Thaum::ProgressBar.new(value: 0.0, label: :percent)
@@ -83,6 +83,10 @@ class ProgressApp
       region(height: 0) { @driver } # off-screen ticker (height: 0 → no render)
     end
   end
+
+  private
+
+  def reset_determinate = @determinate.value = 0.0
 end
 
 ProgressApp.run

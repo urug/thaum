@@ -10,12 +10,15 @@ class CounterSigil
 
   # Unmapped keys (escape) fall through to the default on_key, which
   # passes them up to the app.
-  key_mapping up:   -> { @count += 1 },
-              down: -> { @count -= 1 }
+  key_mapping up:   :increment,
+              down: :decrement
 
   def initialize
     @count = 0
   end
+
+  def increment = @count += 1
+  def decrement = @count -= 1
 
   def render(canvas:, theme:)
     y = canvas.height / 2

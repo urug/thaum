@@ -8,8 +8,8 @@ require "thaum"
 class StopwatchSigil
   include Thaum::Sigil
 
-  key_mapping " " => -> { @running = !@running },
-              "r" => -> { @elapsed = 0.0 }
+  key_mapping " " => :toggle_running,
+              "r" => :reset
 
   def initialize
     @elapsed = 0.0
@@ -32,6 +32,9 @@ class StopwatchSigil
   end
 
   private
+
+  def toggle_running = @running = !@running
+  def reset = @elapsed = 0.0
 
   def format_time
     minutes = (@elapsed / 60).to_i

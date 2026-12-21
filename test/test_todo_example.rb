@@ -12,7 +12,7 @@ class TestTodoExample < Minitest::Test
     end
   end
 
-  def test_up_at_the_top_of_the_list_relays_focus_back_to_the_input
+  def test_up_at_the_top_of_the_list_falls_through_and_moves_focus_back_to_the_input
     with_two_items do |h|
       h.key(:down)
 

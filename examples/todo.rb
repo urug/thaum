@@ -23,10 +23,10 @@ end
 class TodoList
   include Thaum::Sigil
 
-  # Keys that aren't mapped (and :up at the top of the list, via relay) fall
-  # through to the default on_key, which bubbles them to the App.
+  # Keys that aren't mapped fall through to the default on_key, which
+  # bubbles them to the App.
   key_mapping up:   :move_up,
-              down: -> { @cursor = (@cursor + 1).clamp(0, [@items.size - 1, 0].max) },
+              down: :move_down,
               " " => :toggle,
               %i[delete backspace] => :delete_item
 
@@ -57,11 +57,13 @@ class TodoList
 
   private
 
-  # At the top, relay hands :up to on_key, which bubbles it so the App can
-  # move focus back to the input.
-  def move_up
-    @cursor.positive? ? @cursor -= 1 : relay
+  # At the top, behave as if :up were unmapped: on_key bubbles it so the App
+  # can move focus back to the input.
+  def move_up(event)
+    @cursor.positive? ? @cursor -= 1 : on_key(event)
   end
+
+  def move_down = @cursor = (@cursor + 1).clamp(0, [@items.size - 1, 0].max)
 
   def render_item(row, item, focused:, theme:)
     bg   = focused ? theme.selection : theme.bg
@@ -95,7 +97,7 @@ end
 class ActionButton
   include Thaum::Sigil
 
-  key_mapping [:enter, " "] => -> { emit(Thaum::Button::PressedEvent.new(label: @label)) }
+  key_mapping [:enter, " "] => :press
 
   def initialize(label:)
     @label = label
@@ -107,6 +109,10 @@ class ActionButton
     canvas.fill(bg: bg)
     canvas.text(content: @label, fg: fg, bg: bg, align: :center)
   end
+
+  private
+
+  def press = emit(Thaum::Button::PressedEvent.new(label: @label))
 end
 
 class Help
@@ -140,8 +146,8 @@ class TodoApp
               down:   :down_pressed,
               up:     :up_pressed
 
-  event_mapping Thaum::TextInput::SubmittedEvent => ->(event) { submit(event.value) },
-                Thaum::Button::PressedEvent      => ->(event) { press(event.label) }
+  event_mapping Thaum::TextInput::SubmittedEvent => :submit,
+                Thaum::Button::PressedEvent      => :press
 
   def initialize
     @input = Thaum::TextInput.new
@@ -191,16 +197,16 @@ class TodoApp
     focus(@input) if focused_sigil.equal?(@list)
   end
 
-  def submit(value)
-    value = value.strip
+  def submit(event)
+    value = event.value.strip
     return if value.empty?
 
     @list.add(value)
     @input.clear
   end
 
-  def press(label)
-    quit if label == "Quit"
+  def press(event)
+    quit if event.label == "Quit"
   end
 end
 

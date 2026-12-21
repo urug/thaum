@@ -44,7 +44,7 @@ class RadioGroupApp
 
   # The status line reads each group's value when it draws, so a change
   # only needs acknowledging.
-  event_mapping Thaum::RadioGroup::ChangedEvent => -> {}
+  event_mapping Thaum::RadioGroup::ChangedEvent => :ignore_event
 
   def initialize
     @size   = Thaum::RadioGroup.new(items: %w[small medium large family])

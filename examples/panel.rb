@@ -38,7 +38,7 @@ class PanelApp
 
   event_mapping Thaum::Select::SelectedEvent => :show_detail,
                 # The checkboxes are read at render time; nothing to do on a change.
-                Thaum::Checkbox::ChangedEvent => -> {}
+                Thaum::Checkbox::ChangedEvent => :ignore_event
 
   attr_reader :languages, :wrap, :detail
 

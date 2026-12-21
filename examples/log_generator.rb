@@ -24,10 +24,10 @@ class GeneratorPanel
 
   # Unmapped keys (esc) fall through to the default on_key and bubble to the
   # app, which quits. "x" raises; safe_invoke routes it to the log at ERROR.
-  key_mapping "d" => -> { logged { Thaum.log.debug("debug ##{@count}") } },
-              "i" => -> { logged { Thaum.log.info("info ##{@count}") } },
-              "w" => -> { logged { Thaum.log.warn("warn ##{@count} — something looks slow") } },
-              "e" => -> { logged { Thaum.log.error(RuntimeError.new("manual error ##{@count}")) } },
+  key_mapping "d" => :log_debug,
+              "i" => :log_info,
+              "w" => :log_warn,
+              "e" => :log_error,
               "x" => :boom,
               " " => :toggle_auto
 
@@ -50,6 +50,11 @@ class GeneratorPanel
   end
 
   private
+
+  def log_debug = logged { Thaum.log.debug("debug ##{@count}") }
+  def log_info = logged { Thaum.log.info("info ##{@count}") }
+  def log_warn = logged { Thaum.log.warn("warn ##{@count} — something looks slow") }
+  def log_error = logged { Thaum.log.error(RuntimeError.new("manual error ##{@count}")) }
 
   def toggle_auto
     @auto = !@auto

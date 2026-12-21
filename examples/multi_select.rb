@@ -49,7 +49,7 @@ class MultiSelectApp
 
   key_mapping escape: :quit
 
-  event_mapping Thaum::MultiSelect::ChangedEvent => ->(event) { @picked.items = event.items }
+  event_mapping Thaum::MultiSelect::ChangedEvent => :show_picked
 
   attr_reader :list
 
@@ -74,6 +74,10 @@ class MultiSelectApp
       region(height: 1) { @hint }
     end
   end
+
+  private
+
+  def show_picked(event) = @picked.items = event.items
 end
 
 if __FILE__ == $PROGRAM_NAME

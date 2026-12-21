@@ -180,8 +180,8 @@ class LogReaderApp
 
   # Exact matching: Alt-F is not "f", so no modifier guard is needed.
   key_mapping "/"    => :start_search,
-              "f"    => -> { @view.cycle_min_level },
-              escape: -> { @searching ? stop_search : quit }
+              "f"    => :cycle_min_level,
+              escape: :escape_pressed
 
   # TextInput bubbles Submitted on Enter — accept the query and leave the field.
   event_mapping Thaum::TextInput::SubmittedEvent => :stop_search
@@ -216,6 +216,9 @@ class LogReaderApp
   end
 
   private
+
+  def cycle_min_level = @view.cycle_min_level
+  def escape_pressed = @searching ? stop_search : quit
 
   def start_search
     @searching = true

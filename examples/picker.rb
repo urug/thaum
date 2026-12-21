@@ -104,11 +104,11 @@ end
 class PickerApp
   include Thaum::App
 
-  key_mapping up:     -> { @list.cursor_up },
-              down:   -> { @list.cursor_down },
+  key_mapping up:     :cursor_up,
+              down:   :cursor_down,
               escape: :quit
 
-  event_mapping Thaum::TextInput::SubmittedEvent => -> { @list.pick },
+  event_mapping Thaum::TextInput::SubmittedEvent => :pick,
                 FilteredList::PickedEvent        => :picked
 
   def initialize
@@ -134,6 +134,10 @@ class PickerApp
   end
 
   private
+
+  def cursor_up = @list.cursor_up
+  def cursor_down = @list.cursor_down
+  def pick = @list.pick
 
   def picked(event)
     @picked = event.value

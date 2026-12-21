@@ -42,7 +42,7 @@ class ButtonMouseApp
 
   key_mapping escape: :quit
 
-  event_mapping Thaum::Button::PressedEvent => ->(event) { @log.record(event.label) }
+  event_mapping Thaum::Button::PressedEvent => :record
 
   attr_reader :log
 
@@ -67,6 +67,8 @@ class ButtonMouseApp
   end
 
   private
+
+  def record(event) = @log.record(event.label)
 
   def button_row
     horizontal do

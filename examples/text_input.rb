@@ -37,7 +37,7 @@ class TextInputApp
 
   key_mapping escape: :quit
 
-  event_mapping Thaum::TextInput::ChangedEvent   => -> { @pin_state.content = pin_status },
+  event_mapping Thaum::TextInput::ChangedEvent   => :show_pin_status,
                 Thaum::TextInput::SubmittedEvent => :submit
 
   PIN_RULE = ->(pin) { "needs at least 4 digits" if pin.length < 4 }
@@ -78,6 +78,7 @@ class TextInputApp
     end
   end
 
+  def show_pin_status = @pin_state.content = pin_status
   def pin_status = @pin.valid? ? " ✓ PIN looks good" : " ✗ #{@pin.error}"
 
   # The event doesn't say which field sent it, so ask the focused one.

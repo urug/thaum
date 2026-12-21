@@ -21,7 +21,7 @@ class KeyedSigilsApp
               "ctrl+a" => :toggle_advanced
 
   event_mapping Thaum::TextInput::SubmittedEvent => :report,
-                Thaum::Button::PressedEvent      => ->(event) { delete(event.label) }
+                Thaum::Button::PressedEvent      => :delete
 
   attr_reader :records
 
@@ -58,8 +58,8 @@ class KeyedSigilsApp
     sigil(:status).content = line
   end
 
-  def delete(name)
-    record = @records.find { |r| r[:name] == name } or return
+  def delete(event)
+    record = @records.find { |r| r[:name] == event.label } or return
     @records.delete(record)
     forget([:row, record[:id]])
     repartition

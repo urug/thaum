@@ -89,9 +89,9 @@ class Picker
   CancelledEvent = Thaum::Event.define
 
   # Everything else (typing, a bare Escape from elsewhere) goes on up to the App.
-  key_mapping up:     -> { @list.cursor_up },
-              down:   -> { @list.cursor_down },
-              escape: -> { emit CancelledEvent.new }
+  key_mapping up:     :cursor_up,
+              down:   :cursor_down,
+              escape: :cancel
 
   event_mapping Thaum::TextInput::SubmittedEvent => :submitted
 
@@ -119,9 +119,15 @@ class Picker
 
   private
 
-  # With nothing to pick, relay: the Submitted event goes on up as it came.
-  def submitted
-    value = @list.current or relay
+  def cursor_up = @list.cursor_up
+  def cursor_down = @list.cursor_down
+  def cancel = emit(CancelledEvent.new)
+
+  # With nothing to pick, behave as if Submitted were unmapped: on_event
+  # passes it on up as it came.
+  def submitted(event)
+    value = @list.current
+    return on_event(event) unless value
 
     emit SelectedEvent.new(value: value)
   end
@@ -216,6 +222,8 @@ class PickerApp
   end
 end
 
-app = PickerApp.new
-Thaum.run(app)
-puts app.result if app.result
+if __FILE__ == $PROGRAM_NAME
+  app = PickerApp.new
+  Thaum.run(app)
+  puts app.result if app.result
+end

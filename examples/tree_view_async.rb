@@ -73,10 +73,10 @@ class AsyncTreeViewApp
   key_mapping escape: :quit
 
   # Action results arrive here, on the main loop, where the tree may change.
-  event_mapping RemoteLister::Listed           => ->(event) { @tree.loaded(event.node, event.kids) },
+  event_mapping RemoteLister::Listed           => :listed,
                 RemoteLister::Failed           => :failed,
                 Thaum::TreeView::SelectedEvent => :picked,
-                Thaum::TreeView::ToggledEvent  => -> {} # expanding or collapsing needs no reply
+                Thaum::TreeView::ToggledEvent  => :ignore_event # expanding or collapsing needs no reply
 
   attr_reader :tree, :hint
 
@@ -104,6 +104,8 @@ class AsyncTreeViewApp
   end
 
   private
+
+  def listed(event) = @tree.loaded(event.node, event.kids)
 
   def picked(event)
     @hint.message = " picked #{event.node.value.join('/')}"

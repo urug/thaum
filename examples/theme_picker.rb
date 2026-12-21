@@ -20,8 +20,8 @@ SLOTS = %i[
 class ThemeList
   include Thaum::Sigil
 
-  key_mapping up:   -> { move(-1) },
-              down: -> { move(1) }
+  key_mapping up:   :move_up,
+              down: :move_down
 
   def initialize
     @themes = Thaum::Themes.names
@@ -42,6 +42,9 @@ class ThemeList
       row.text(content: " #{item}", fg: fg, bg: bg)
     end
   end
+
+  def move_up = move(-1)
+  def move_down = move(1)
 
   def move(offset)
     @cursor = (@cursor + offset) % @themes.size

@@ -26,12 +26,12 @@ end
 class LogViewApp
   include Thaum::App
 
-  key_mapping "a"    => -> { LogViewFetch.fetch(@fetches += 1) },
-              "c"    => -> { @log.clear },
+  key_mapping "a"    => :fetch,
+              "c"    => :clear_log,
               escape: :quit
 
   # An Action's result arrives here, on the main loop, where append is safe.
-  event_mapping LogViewFetch::FetchedEvent => ->(event) { @log.append("FETCH #{event.summary}", style: :success_fg) }
+  event_mapping LogViewFetch::FetchedEvent => :fetched
 
   LEVELS = [
     ["INFO ", :info_fg,    "request served in 12ms"],
@@ -68,6 +68,10 @@ class LogViewApp
   end
 
   private
+
+  def fetch = LogViewFetch.fetch(@fetches += 1)
+  def clear_log = @log.clear
+  def fetched(event) = @log.append("FETCH #{event.summary}", style: :success_fg)
 
   def emit_line
     tag, token, message = LEVELS[@count % LEVELS.size]

@@ -45,8 +45,8 @@ class TextAreaApp
   key_mapping escape:   :quit,
               "ctrl+w" => :cycle_wrap
 
-  event_mapping Thaum::TextArea::SubmittedEvent => ->(event) { save(event.value) },
-                Thaum::TextArea::CopiedEvent    => ->(event) { show_copied(event.text) }
+  event_mapping Thaum::TextArea::SubmittedEvent => :save,
+                Thaum::TextArea::CopiedEvent    => :show_copied
 
   attr_reader :submitted, :copied
 
@@ -78,7 +78,8 @@ class TextAreaApp
     @area.wrap = WRAP_CYCLE[(WRAP_CYCLE.index(@area.wrap) + 1) % WRAP_CYCLE.length]
   end
 
-  def save(value)
+  def save(event)
+    value = event.value
     @submitted << value
     lines = value.count("\n") + 1
     @message = "Saved note #{@submitted.length} (#{lines} #{lines == 1 ? 'line' : 'lines'})"
@@ -87,7 +88,8 @@ class TextAreaApp
 
   def undo_state = "undo: #{@area.can_undo? ? 'yes' : 'no'}  redo: #{@area.can_redo? ? 'yes' : 'no'}"
 
-  def show_copied(text)
+  def show_copied(event)
+    text = event.text
     copy_to_clipboard(text)
     @copied = text
     @message = "Copied #{text.grapheme_clusters.length} characters"

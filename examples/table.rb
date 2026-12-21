@@ -63,12 +63,12 @@ class FileTable
   PAGE_STEP = 10
 
   # Unmapped keys (esc, tab) fall through to the default on_key and bubble up.
-  key_mapping up:        -> { @cursor = [@cursor - 1, 0].max },
-              down:      -> { @cursor = [@cursor + 1, rows.length - 1].min if rows.any? },
-              home:      -> { @cursor = 0 },
-              end:       -> { @cursor = rows.length - 1 if rows.any? },
-              page_up:   -> { @cursor = [@cursor - PAGE_STEP, 0].max },
-              page_down: -> { @cursor = [@cursor + PAGE_STEP, rows.length - 1].min if rows.any? },
+  key_mapping up:        :cursor_up,
+              down:      :cursor_down,
+              home:      :cursor_first,
+              end:       :cursor_last,
+              page_up:   :cursor_page_up,
+              page_down: :cursor_page_down,
               enter:     :emit_selected
 
   attr_reader :rows, :cursor, :offset
@@ -92,6 +92,18 @@ class FileTable
   end
 
   private
+
+  def cursor_up = @cursor = [@cursor - 1, 0].max
+  def cursor_down = move_to(@cursor + 1)
+  def cursor_first = @cursor = 0
+  def cursor_last = move_to(rows.length - 1)
+  def cursor_page_up = @cursor = [@cursor - PAGE_STEP, 0].max
+  def cursor_page_down = move_to(@cursor + PAGE_STEP)
+
+  # Clamped to the last row; nothing to move to in an empty table.
+  def move_to(index)
+    @cursor = [index, rows.length - 1].min if rows.any?
+  end
 
   def emit_selected
     return if rows.empty?
