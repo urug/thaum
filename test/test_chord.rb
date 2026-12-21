@@ -63,6 +63,35 @@ class TestChord < Minitest::Test
     assert_match(/"A"/, error_for("shift+a"))
   end
 
+  def test_a_one_character_symbol_says_to_use_a_string
+    message = error_for(:q)
+
+    assert_includes message, ":q"
+    assert_includes message, 'a single character must be a String: use "q" =>'
+    assert_includes error_for(:Q), 'use "Q" =>'
+  end
+
+  def test_space_says_to_use_a_literal_space
+    assert_includes error_for(:space), 'use " "'
+    assert_includes error_for("ctrl+space"), 'use "ctrl+ "'
+    assert_includes error_for("alt+space"), 'use "alt+ "'
+    refute_includes error_for("shift+space"), "use"
+  end
+
+  def test_a_capitalized_modifier_says_modifiers_are_lowercase
+    %w[Ctrl+s CTRL+s Alt+x ctrl+Shift+up].each do |spec|
+      message = error_for(spec)
+
+      assert_includes message, spec.inspect
+      assert_includes message, "modifiers are lowercase (ctrl, alt, shift)", spec
+    end
+  end
+
+  def test_an_unknown_modifier_keeps_the_general_message
+    refute_includes error_for("cmd+k"), "lowercase"
+    refute_includes error_for(:nope), "single character"
+  end
+
   def test_from_event_round_trips
     assert_equal Chord.parse("ctrl+s"), Chord.from_event(Thaum::KeyEvent.new(key: "s", ctrl: true))
     assert_equal Chord.parse("A"), Chord.from_event(Thaum::KeyEvent.new(key: "A"))

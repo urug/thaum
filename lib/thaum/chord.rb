@@ -89,10 +89,7 @@ module Thaum
     private_class_method :build
 
     def self.named_problem(key, mods)
-      unless NAMED_KEYS.include?(key)
-        return "unknown key #{key.inspect} (or unknown modifier; modifiers are #{MODIFIERS.join(', ')}). " \
-               "Named keys: #{NAMED_KEYS.join(', ')}"
-      end
+      return unknown_key_problem(key, mods) unless NAMED_KEYS.include?(key)
       return if mods.empty? || MODIFIABLE_KEYS.include?(key) || modified_ground_key?(key, mods)
 
       "can never arrive, the terminal does not report #{mods.keys.join('+')}+#{key}. Modified keys that " \
@@ -100,6 +97,32 @@ module Thaum
         "shift+tab, alt+shift+tab"
     end
     private_class_method :named_problem
+
+    # The likely slips first: `q: :quit` (hash shorthand makes a Symbol),
+    # :space for " ", and "Ctrl+s".
+    def self.unknown_key_problem(key, mods)
+      name = key.to_s
+      if name.length == 1
+        "a single character must be a String: use #{name.inspect} => …"
+      elsif key == :space
+        space_problem(mods)
+      elsif name.split("+")[0...-1].any? { |m| MODIFIERS.include?(m.downcase) }
+        "modifiers are lowercase (#{MODIFIERS.join(', ')})"
+      else
+        "unknown key #{key.inspect} (or unknown modifier; modifiers are #{MODIFIERS.join(', ')}). " \
+          "Named keys: #{NAMED_KEYS.join(', ')}"
+      end
+    end
+    private_class_method :unknown_key_problem
+
+    def self.space_problem(mods)
+      reason = literal_problem(" ", mods)
+      return "the space key is the literal \" \"; with #{mods.keys.join('+')} it #{reason}" if reason
+
+      spelled = new(key: " ", **MODIFIERS.to_h { |m| [m.to_sym, mods.fetch(m.to_sym, false)] }).to_s
+      "the space key is the literal \" \": use #{spelled.inspect}"
+    end
+    private_class_method :space_problem
 
     # alt+enter/tab/backspace (ESC prefix) and shift+tab (\e[Z), which Alt
     # can prefix too (\e\e[Z); nothing more.
