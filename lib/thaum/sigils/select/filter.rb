@@ -40,12 +40,28 @@ module Thaum
       end
 
       # The rows for items, recomputed when the query or the items change.
+      # Finding an in-place change means hashing every item, so inside
+      # holding that check is made once and then trusted.
       def rows(items)
-        key = [@query, items.hash]
-        return @rows if @rows_key == key
+        return @rows if @held.equal?(items) && @rows_key&.first == @query
 
+        key = [@query, items.hash]
+        @rows = FuzzyMatcher.new(@query).filter(items) unless @rows_key == key
         @rows_key = key
-        @rows = FuzzyMatcher.new(@query).filter(items)
+        @held = items if @holding
+        @rows
+      end
+
+      # Runs the block with the items taken as unchanged after rows first
+      # checks them: for a render, which reads the rows once per row drawn
+      # and can't change the items while it draws.
+      def holding
+        outer = @holding
+        @holding = true
+        yield
+      ensure
+        @holding = outer
+        @held = nil unless outer
       end
 
       # index when it is one of items' rows, else the best match's index

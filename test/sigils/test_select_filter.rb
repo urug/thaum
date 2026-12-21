@@ -360,6 +360,33 @@ class TestSelectFilter < Minitest::Test
     assert_equal [0, "Ruby"], [emitted.first.index, emitted.first.item]
   end
 
+  def test_in_place_change_of_the_same_length_refilters_between_renders
+    s = filtering
+    type(s, "ru")
+    assert_equal %w[Ruby Rust], list(s)
+    s.items[2] = "Rusty"
+    s.items[0] = "Go"
+    assert_equal %w[Rusty], list(s)
+    assert_equal "Rusty", s.current
+    s.items[2] = "Python"
+    assert_nil s.current, "read before the next render, after one"
+  end
+
+  # A render checks the items for an in-place change once, not per row.
+  def test_a_render_hashes_the_items_once
+    items = Array.new(30) { |i| "item #{i}" }
+    hashed = []
+    items.define_singleton_method(:hash) do
+      hashed << self
+      super()
+    end
+    s = filtering(items)
+    type(s, "i")
+    hashed.clear
+    rows(s)
+    assert_equal 1, hashed.size
+  end
+
   def test_in_place_change_to_no_matches_leaves_no_current_item
     s = filtering
     type(s, "ru")

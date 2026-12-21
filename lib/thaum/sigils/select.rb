@@ -62,6 +62,14 @@ module Thaum
     end
 
     def render(canvas:, theme:)
+      return draw(canvas: canvas, theme: theme) unless @filter
+
+      @filter.holding { draw(canvas: canvas, theme: theme) }
+    end
+
+    private
+
+    def draw(canvas:, theme:)
       @cursor = cursor # settle an in-place shrink where it is drawn
       canvas  = draw_query(canvas: canvas, theme: theme)
       offset  = scroll_offset(canvas.height)
@@ -81,8 +89,6 @@ module Thaum
       end
       draw_no_matches(canvas: canvas, theme: theme)
     end
-
-    private
 
     # Moves the cursor delta rows through the rows shown, stopping at the ends.
     def step(delta)
