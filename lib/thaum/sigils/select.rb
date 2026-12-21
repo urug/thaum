@@ -80,7 +80,7 @@ module Thaum
         item = items[item_idx] or next
         row  = canvas.row(row_idx) or break
 
-        selected = item_idx == cursor
+        selected = item_idx == @cursor
         bg = selected ? theme.selection : theme.bg
         fg = selected ? theme.selection_fg : theme.fg
         row.fill(fg: fg, bg: bg, highlight: selected)
@@ -100,9 +100,10 @@ module Thaum
 
     # The cursor's row among the rows shown.
     def cursor_row
-      rows = matches or return cursor
+      at   = cursor
+      rows = matches or return at
 
-      rows.index { |r| r.index == cursor } || 0
+      rows.index { |r| r.index == at } || 0
     end
 
     # A new query puts the cursor on its best match; clearing the query

@@ -387,6 +387,23 @@ class TestSelectFilter < Minitest::Test
     assert_equal 1, hashed.size
   end
 
+  # Each cursor read scans the matches, so a render or a move resolves the
+  # cursor a fixed number of times, not once per row searched or drawn.
+  def test_moving_and_rendering_resolve_the_cursor_a_fixed_number_of_times
+    s = filtering(Array.new(200) { |i| "item #{i}" })
+    type(s, "i")
+    190.times { s.on_key(key(:down)) }
+    settles = 0
+    filter = s.instance_variable_get(:@filter)
+    filter.define_singleton_method(:settle) do |*args|
+      settles += 1
+      super(*args)
+    end
+    s.on_key(key(:down))
+    rows(s)
+    assert_operator settles, :<=, 4
+  end
+
   def test_in_place_change_to_no_matches_leaves_no_current_item
     s = filtering
     type(s, "ru")
