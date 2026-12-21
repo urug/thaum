@@ -266,7 +266,7 @@ class DirectoryTreeApp
     @real        = {}.compare_by_identity # directory Node => real paths from the root down to it
     @requests    = {}.compare_by_identity # directory Node => its Request in flight
     @tree        = Thaum::TreeView.new(roots: [directory_node(File.expand_path(dir))],
-                                       children_for: method(:start_listing))
+                                       children_for: method(:start_listing), scrollbar: true)
     @status      = DirectoryStatus.new
     @hints       = Thaum::StatusBar.new(segments: hints)
   end

@@ -120,6 +120,27 @@ class TestDirectoryTreeExample < Minitest::Test
     end
   end
 
+  # The scrollbar scrolls the view without moving the cursor, so the status
+  # line keeps naming the row the cursor is on, even once it is out of view.
+  def test_the_scrollbar_pages_while_the_status_line_keeps_the_cursors_path
+    30.times { |i| File.write(path(format("file%02d.txt", i)), "") }
+
+    run_app(rows: 10) do |h|
+      tree = h.app.tree
+      bar  = h.buffer.width - 1
+      assert_equal "█", h.buffer.cell(x: bar, y: 0).char
+
+      select_row(h, "docs/")
+      h.mouse(action: :press, button: :left, x: bar, y: 7)
+      h.tick
+
+      assert_operator tree.offset, :>, 0
+      refute_includes h.text, "docs/"
+      assert_equal "docs", tree.current.label.split.last.chomp("/")
+      assert_includes h.text.lines[8], path("docs")
+    end
+  end
+
   def test_an_unreadable_directory_says_permission_denied_in_the_tree
     skip "permissions don't apply to root" if Process.uid.zero?
     FileUtils.mkdir_p(path("secret"))
