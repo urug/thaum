@@ -147,16 +147,18 @@ module Thaum
     # size rather than running off its edge.
     def centered(width:, height:, press: :block, style: nil, &content)
       screen = @rect
-      vertical do
-        backdrop(height: :fill, press:, style:)
-        region(height:, max: screen.height) do
-          horizontal do
-            backdrop(width: :fill, press:, style:)
-            region(width:, max: screen.width, &content)
-            backdrop(width: :fill, press:, style:)
+      thaum_scaffold(content) do |member|
+        vertical do
+          backdrop(height: :fill, press:, style:)
+          region(height:, max: screen.height) do
+            horizontal do
+              backdrop(width: :fill, press:, style:)
+              region(width:, max: screen.width, &member)
+              backdrop(width: :fill, press:, style:)
+            end
           end
+          backdrop(height: :fill, press:, style:)
         end
-        backdrop(height: :fill, press:, style:)
       end
     end
 
@@ -241,16 +243,18 @@ module Thaum
     # The block at (left, top), width x height, backdrop everywhere else.
     def thaum_place(left, top, width, height, around, &content)
       screen = @rect
-      vertical do
-        backdrop(height: top - screen.y, **around)
-        region(height:) do
-          horizontal do
-            backdrop(width: left - screen.x, **around)
-            region(width:, &content)
-            backdrop(width: :fill, **around)
+      thaum_scaffold(content) do |member|
+        vertical do
+          backdrop(height: top - screen.y, **around)
+          region(height:) do
+            horizontal do
+              backdrop(width: left - screen.x, **around)
+              region(width:, &member)
+              backdrop(width: :fill, **around)
+            end
           end
+          backdrop(height: :fill, **around)
         end
-        backdrop(height: :fill, **around)
       end
     end
 
