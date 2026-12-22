@@ -94,11 +94,11 @@ class TestOverlayReentrancy < Minitest::Test
     end
   end
 
-  def test_focus_from_a_ending_overlays_on_blur_wins_over_the_remembered_focus
+  def test_focus_from_an_ending_overlays_on_blur_wins_over_the_remembered_focus
     assert_focus_from_ending_overlay_wins(:blur)
   end
 
-  def test_focus_from_a_ending_overlays_on_unmount_wins_over_the_remembered_focus
+  def test_focus_from_an_ending_overlays_on_unmount_wins_over_the_remembered_focus
     assert_focus_from_ending_overlay_wins(:unmount)
   end
 
