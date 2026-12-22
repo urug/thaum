@@ -19,12 +19,14 @@ module Thaum
     # elsewhere (e.g. `initialize`) is cancelled at the first unmount and
     # nothing recreates it.
     #
-    # A timer runs only while its node is mounted. A node that has unmounted
-    # and not mounted again (from its own `on_unmount` included) schedules
-    # nothing: `after` / `every` warn and return a cancelled Timer, which would
-    # otherwise sit frozen and run if the node came back. A node that has
-    # never mounted may schedule; its timers start when it mounts. An App
-    # never unmounts, so it always schedules.
+    # A timer runs only while its node is in the tree. A node that has left
+    # it (detached by a repartition or the end of its overlay, or inside its
+    # own `on_unmount`) schedules nothing: `after` / `every` warn and return
+    # a cancelled Timer, which would otherwise sit frozen and run if the node
+    # came back. A node that is not yet mounted may schedule, whether it has
+    # never mounted or is back in a tree and about to (as when a parent
+    # Octagram's `on_mount`, which runs first, schedules on it); its timers
+    # start when it mounts. An App never unmounts, so it always schedules.
     module Scheduling
       def scheduler = (@scheduler ||= Scheduler.new(owner: self))
 
@@ -55,9 +57,15 @@ module Thaum
 
       private
 
-      # false, not nil: nil is a node that has not mounted yet (and an App,
-      # which never does). Read as an ivar because App has no accessor.
-      def thaum_left_tree? = @thaum_mounted == false
+      # Refused while the framework is unmounting the node (its on_unmount
+      # and reset_pointer_state included), and once it is detached. Detached
+      # is false, not nil: nil is a node that has not mounted yet (and an
+      # App, which never does). A node that unmounted but is attached again
+      # (thaum_app set) is back in a tree and waiting to mount. Read as ivars
+      # because App has no accessors.
+      def thaum_left_tree?
+        Lifecycle.unmounting?(self) || (@thaum_mounted == false && @thaum_app.nil?)
+      end
 
       # Validates as a scheduled timer would, so a missing block or bad
       # interval still raises, then warns and hands back a Timer that is

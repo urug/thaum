@@ -27,8 +27,8 @@ module Thaum
     # node unmounts; any Timer an app still holds reports `cancelled?`.
     # Safe from inside a timer callback: {#advance} iterates a snapshot and
     # skips cancelled timers. A timer scheduled afterwards survives, but only
-    # a remounted node can schedule one: {Concerns::Scheduling} refuses
-    # timers on a node that has unmounted, its own on_unmount included.
+    # a node back in a tree can schedule one: {Concerns::Scheduling} refuses
+    # timers on a node out of the tree or in its own on_unmount.
     def cancel_all
       @timers.each(&:cancel)
       @timers.clear

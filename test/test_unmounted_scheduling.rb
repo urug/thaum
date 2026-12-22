@@ -91,6 +91,24 @@ class TestUnmountedScheduling < Minitest::Test
     end
   end
 
+  # reset_pointer_state runs after the node's timers are cancelled, still
+  # attached, as the last step of unmounting.
+  class PointerResetScheduler < Plain
+    attr_reader :late
+
+    def reset_pointer_state = (@late = after(0.1) { nil })
+  end
+
+  def test_scheduling_from_reset_pointer_state_during_unmount_is_refused
+    Thaum::Test::Harness.run(Toggling.new(PointerResetScheduler.new)) do |h|
+      err = capture_io { h.app.toggle! }.last
+
+      assert_predicate h.app.plain.late, :cancelled?
+      assert_equal 0, h.app.plain.scheduler.count
+      assert_match(/#{Regexp.escape(PointerResetScheduler.name)}#after scheduled nothing/, err)
+    end
+  end
+
   def test_a_never_mounted_sigil_schedules_and_its_timer_runs_once_mounted
     plain = Plain.new
     fired = false
@@ -113,6 +131,39 @@ class TestUnmountedScheduling < Minitest::Test
       h.tick(delta: 0.5)
 
       assert fired
+    end
+  end
+
+  # Schedules on its child from its own on_mount. Added Octagrams mount
+  # before added Sigils, so on a remount the child is back in the tree but
+  # has not mounted yet.
+  class ClockFrame
+    include Thaum::Octagram
+
+    attr_reader :clock, :ticks
+
+    def initialize
+      @clock = Plain.new
+      @ticks = 0
+    end
+
+    def partition = vertical { region(height: 1) { @clock } }
+    def on_mount = @clock.every(1.0) { @ticks += 1 }
+  end
+
+  class FrameToggling < Toggling
+    def initialize = super(ClockFrame.new)
+  end
+
+  def test_a_parent_schedules_on_a_child_that_is_back_in_the_tree_but_not_yet_mounted
+    Thaum::Test::Harness.run(FrameToggling.new) do |h|
+      frame = h.app.plain
+      h.app.toggle!
+      err = capture_io { h.app.toggle! }.last
+      h.tick(delta: 1.0)
+
+      assert_equal 1, frame.ticks
+      assert_empty err
     end
   end
 
