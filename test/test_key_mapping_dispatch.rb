@@ -137,13 +137,13 @@ class TestKeyMappingDispatch < Minitest::Test
     def on_key(event) = emit(event)
   end
 
-  # Opens PassOnOverlay on "s"; maps "p" itself.
+  # Summons PassOnOverlay on "s"; maps "p" itself.
   class OpenerField < MappedField
-    key_mapping "s" => :open_overlay, "p" => :passed_on
+    key_mapping "s" => :summon_overlay, "p" => :passed_on
 
     private
 
-    def open_overlay = summon(PassOnOverlay.new(Field.new(:in_overlay)))
+    def summon_overlay = summon(PassOnOverlay.new(Field.new(:in_overlay)))
     def passed_on = @log << :opener_mapped
   end
 

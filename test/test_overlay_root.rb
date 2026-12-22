@@ -6,8 +6,6 @@ require "thaum/test"
 # An overlay is a second root above the App's tree: it is laid out at the
 # whole screen, keeps its own leaf index, and paints over the App wherever
 # it places something. Where it places nothing, the App shows through.
-# These tests open it with the framework-internal thaum_open_overlay; the
-# public summon is built on top of it.
 class TestOverlayRoot < Minitest::Test
   class RowsApp
     include Thaum::App
@@ -96,7 +94,7 @@ class TestOverlayRoot < Minitest::Test
     app = RowsApp.new
     harness(app) do
       overlay = LabelOverlay.new
-      app.thaum_open_overlay(overlay)
+      app.summon(overlay)
 
       assert_same overlay, overlay.thaum_root
       assert_same overlay, overlay.label.thaum_root
@@ -108,18 +106,18 @@ class TestOverlayRoot < Minitest::Test
     app = RowsApp.new
     harness(app) do
       overlay = LabelOverlay.new
-      app.thaum_open_overlay(overlay)
+      app.summon(overlay)
 
       assert_equal [overlay.label], overlay.thaum_leaf_sigils
       assert_equal app.rows, app.thaum_leaf_sigils
     end
   end
 
-  def test_an_overlays_nodes_are_mounted_when_it_opens
+  def test_an_overlays_nodes_are_mounted_when_it_is_summoned
     app = RowsApp.new
     harness(app) do
       overlay = LabelOverlay.new
-      app.thaum_open_overlay(overlay)
+      app.summon(overlay)
 
       assert overlay.thaum_mounted
       assert overlay.label.thaum_mounted
@@ -129,7 +127,7 @@ class TestOverlayRoot < Minitest::Test
   def test_an_overlay_paints_over_the_app_and_the_app_shows_where_it_places_nothing
     app = RowsApp.new
     harness(app) do |h|
-      app.thaum_open_overlay(LabelOverlay.new)
+      app.summon(LabelOverlay.new)
       h.tick
 
       assert_equal "aaaaaaaaaa\nbbXYZbbbbb\ncccccccccc", h.text
@@ -139,8 +137,8 @@ class TestOverlayRoot < Minitest::Test
   def test_a_later_overlay_paints_over_an_earlier_one
     app = RowsApp.new
     harness(app) do |h|
-      app.thaum_open_overlay(LabelOverlay.new("XYZ"))
-      app.thaum_open_overlay(LabelOverlay.new("QR"))
+      app.summon(LabelOverlay.new("XYZ"))
+      app.summon(LabelOverlay.new("QR"))
       h.tick
 
       assert_equal "aaaaaaaaaa\nbbQR bbbbb\ncccccccccc", h.text
@@ -153,7 +151,7 @@ class TestOverlayRoot < Minitest::Test
       a = letter("a")
       b = letter("b")
       overlay = TwoRowsOverlay.new([a], [])
-      app.thaum_open_overlay(overlay)
+      app.summon(overlay)
       overlay.right.children = [b]
       overlay.right.repartition
 
@@ -169,7 +167,7 @@ class TestOverlayRoot < Minitest::Test
     harness(app) do
       moved = letter("m")
       overlay = TwoRowsOverlay.new([moved], [])
-      app.thaum_open_overlay(overlay)
+      app.summon(overlay)
       log = []
       moved.define_singleton_method(:on_unmount) { log << :unmount }
       overlay.right.children = [moved]
@@ -188,7 +186,7 @@ class TestOverlayRoot < Minitest::Test
     harness(app) do
       gone = letter("g")
       overlay = TwoRowsOverlay.new([gone], [])
-      app.thaum_open_overlay(overlay)
+      app.summon(overlay)
       overlay.left.children = []
       overlay.left.repartition
 
@@ -202,7 +200,7 @@ class TestOverlayRoot < Minitest::Test
     app = RowsApp.new
     harness(app) do |h|
       overlay = LabelOverlay.new
-      app.thaum_open_overlay(overlay)
+      app.summon(overlay)
       overlay.label.content = "QQQ"
       overlay.repartition
       h.tick
@@ -213,16 +211,16 @@ class TestOverlayRoot < Minitest::Test
     end
   end
 
-  def test_closing_an_overlay_unmounts_its_nodes_and_stops_painting_it
+  def test_dismissing_an_overlay_unmounts_its_nodes_and_stops_painting_it
     app = RowsApp.new
     harness(app) do |h|
       overlay = LabelOverlay.new
-      app.thaum_open_overlay(overlay)
+      app.summon(overlay)
       log = []
       overlay.label.define_singleton_method(:on_unmount) { log << :label }
       overlay.define_singleton_method(:on_unmount) { log << :overlay }
 
-      app.thaum_close_overlay(overlay)
+      overlay.dismiss
       h.tick
 
       assert_equal %i[label overlay], log
@@ -233,16 +231,16 @@ class TestOverlayRoot < Minitest::Test
     end
   end
 
-  def test_closing_an_overlay_twice_does_nothing_the_second_time
+  def test_dismissing_an_overlay_twice_does_nothing_the_second_time
     app = RowsApp.new
     harness(app) do
       overlay = LabelOverlay.new
-      app.thaum_open_overlay(overlay)
-      app.thaum_close_overlay(overlay)
+      app.summon(overlay)
+      overlay.dismiss
       log = []
       overlay.define_singleton_method(:on_unmount) { log << :overlay }
 
-      app.thaum_close_overlay(overlay)
+      overlay.dismiss
 
       assert_empty log
     end

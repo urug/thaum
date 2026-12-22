@@ -226,7 +226,7 @@ class TestInputParser < Minitest::Test
   end
 
   # --- Unrecognized sequences ---
-  # :escape quits apps and dismisses modals, so it may only come from a lone
+  # :escape quits apps and dismisses overlays, so it may only come from a lone
   # ESC. A complete sequence we don't decode is consumed whole; the trailing
   # "x" proves nothing of it was left behind (or over-consumed).
 
@@ -467,7 +467,7 @@ class TestInputParser < Minitest::Test
   # Past MAX_PASTE_BYTES the buffer is flushed as a PasteEvent to bound
   # memory, but the parser stays in paste mode: the rest of the paste must
   # not be decoded as live keys (an Enter or a closing \e[201~ in pasted text
-  # would otherwise submit a form or dismiss a modal).
+  # would otherwise submit a form or dismiss an overlay).
 
   def test_oversized_paste_is_flushed_and_stays_in_paste_mode
     max = Thaum::Input::Parser::MAX_PASTE_BYTES

@@ -5,10 +5,10 @@ module Thaum
     # Included by Sigil and Octagram (and so by Overlay). The App has its own
     # summon (Concerns::OverlayStack).
     module Summoner
-      # Open `overlay` with this node as its opener: events the overlay
+      # Summon `overlay` with this node as its opener: events the overlay
       # passes on bubble here, and then up this node's own chain. Takes the
       # same block as App#summon and returns the overlay. A node that is not
-      # in a tree opens nothing.
+      # in a tree summons nothing.
       def summon(overlay, &)
         app = thaum_app
         unless app

@@ -38,7 +38,7 @@ module Thaum
     # opener or the App, so the App's shortcuts do not fire under a
     # dialog. Override to handle it; call emit to pass it on deliberately.
     # A key passed on goes to the opener first (its key_mapping, then its
-    # on_key), then up its chain: emitting Enter from a dialog a Button opened presses that
+    # on_key), then up its chain: emitting Enter from a dialog a Button summoned presses that
     # Button again, so pass on only the keys the opener should see.
     # Other events still bubble on (Octagram#on_event).
     #
@@ -75,15 +75,17 @@ module Thaum
     # the first focusable Sigil, as on the App.
     def initial_focus = (thaum_leaf_sigils || []).find(&:focusable?)
 
-    # End the overlay with `value`: it closes, and the on.conclude handler
-    # given to summon runs with `value`. Does nothing if it is not open.
+    # End the overlay with `value`: it leaves the stack, and the
+    # on.conclude handler given to summon runs with `value`. Does nothing
+    # if it is not open.
     def conclude(value)
       thaum_app&.thaum_end_overlay(self, :conclude, value)
       nil
     end
 
-    # End the overlay without a value: it closes, and the on.dismiss
-    # handler given to summon runs. Does nothing if it is not open.
+    # End the overlay without a value: it leaves the stack, and the
+    # on.dismiss handler given to summon runs. Does nothing if it is not
+    # open.
     def dismiss
       thaum_app&.thaum_end_overlay(self, :dismiss)
       nil

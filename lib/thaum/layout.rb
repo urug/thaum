@@ -270,13 +270,13 @@ module Thaum
     end
 
     # A region holds a Member: a Sigil or an Octagram. An Overlay is its own
-    # layer, opened with summon; an App is the root of its own tree; and a
+    # layer, summoned; an App is the root of its own tree; and a
     # class that includes Layout without Octagram is not a Member. Placing
     # any of them raises.
     def thaum_check_member(child)
       if child.is_a?(Overlay)
         raise LayoutError, "#{child.class} is an Overlay and can't be placed in a region; " \
-                           "open it with summon instead"
+                           "summon it instead"
       end
       raise LayoutError, "#{child.class} is an App and can't be placed in a region" if child.is_a?(App)
       return unless child.is_a?(Layout) && !child.is_a?(Octagram)

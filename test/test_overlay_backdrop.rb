@@ -90,7 +90,7 @@ class TestOverlayBackdrop < Minitest::Test
 
   def harness(app, &) = Thaum::Test::Harness.run(app, cols: 10, rows: 6, &)
 
-  def open_dialog(app)
+  def summon_dialog(app)
     overlay = DialogOverlay.new(app.log)
     dismissed = []
     app.summon(overlay) { |on| on.dismiss { dismissed << overlay } }
@@ -105,7 +105,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_a_press_on_a_dismiss_backdrop_dismisses_the_overlay_and_goes_nowhere
     app = PadApp.new
     harness(app) do |h|
-      overlay, dismissed = open_dialog(app)
+      overlay, dismissed = summon_dialog(app)
       press(h, 2, 0)
       drag(h, 3, 0)
       release(h, 3, 0)
@@ -119,7 +119,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_a_press_on_a_block_backdrop_is_eaten_and_the_overlay_stays
     app = PadApp.new
     harness(app) do |h|
-      overlay, dismissed = open_dialog(app)
+      overlay, dismissed = summon_dialog(app)
       press(h, 2, 2)
       drag(h, 3, 3)
       release(h, 3, 3)
@@ -133,7 +133,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_a_press_on_a_plain_empty_region_still_goes_to_the_overlay
     app = PadApp.new
     harness(app) do |h|
-      _, dismissed = open_dialog(app)
+      _, dismissed = summon_dialog(app)
       press(h, 2, 4)
 
       assert_empty dismissed
@@ -160,7 +160,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_moves_and_the_wheel_over_a_dismiss_backdrop_are_eaten_and_do_not_dismiss
     app = PadApp.new
     harness(app) do |h|
-      overlay, dismissed = open_dialog(app)
+      overlay, dismissed = summon_dialog(app)
       h.mouse(action: :move, x: 2, y: 0)
       h.mouse(action: :scroll_down, x: 2, y: 0)
 
@@ -173,7 +173,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_the_pointer_moving_onto_a_backdrop_leaves_the_sigil_it_was_on
     app = PadApp.new
     harness(app) do |h|
-      open_dialog(app)
+      summon_dialog(app)
       h.mouse(action: :move, x: 2, y: 1)
       h.mouse(action: :move, x: 2, y: 2)
 
@@ -184,7 +184,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_the_wheel_over_a_backdrop_during_a_held_press_is_eaten
     app = PadApp.new
     harness(app) do |h|
-      open_dialog(app)
+      summon_dialog(app)
       press(h, 2, 1)
       h.mouse(action: :scroll_down, x: 2, y: 2)
 
@@ -195,7 +195,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_backdrops_follow_a_resize
     app = PadApp.new
     harness(app) do |h|
-      overlay, dismissed = open_dialog(app)
+      overlay, dismissed = summon_dialog(app)
       overlay.top_height = "50%"
       h.resize(10, 8)
       press(h, 2, 3)
@@ -207,7 +207,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_a_partition_that_raises_keeps_the_previous_backdrops
     app = PadApp.new
     harness(app) do |h|
-      overlay, dismissed = open_dialog(app)
+      overlay, dismissed = summon_dialog(app)
       overlay.broken = true
       _, err = capture_io { overlay.repartition }
 
@@ -254,8 +254,8 @@ class TestOverlayBackdrop < Minitest::Test
 
   # --- passing presses on ---
 
-  def open_passing(app, press)
-    overlay, dismissed = open_dialog(app)
+  def summon_passing(app, press)
+    overlay, dismissed = summon_dialog(app)
     overlay.top_press = press
     overlay.repartition
     [overlay, dismissed]
@@ -264,7 +264,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_a_press_on_a_pass_backdrop_goes_to_the_layer_below_and_the_overlay_stays
     app = PadApp.new
     harness(app) do |h|
-      overlay, dismissed = open_passing(app, :pass)
+      overlay, dismissed = summon_passing(app, :pass)
       press(h, 2, 0)
 
       assert_equal [%i[a press]], app.log
@@ -276,7 +276,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_a_drag_pressed_through_a_pass_backdrop_stays_with_its_captor_over_the_overlay
     app = PadApp.new
     harness(app) do |h|
-      open_passing(app, :pass)
+      summon_passing(app, :pass)
       press(h, 2, 0)
       drag(h, 2, 1)
       release(h, 2, 1)
@@ -288,7 +288,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_moves_and_the_wheel_over_a_pass_backdrop_go_to_the_layer_below
     app = PadApp.new
     harness(app) do |h|
-      open_passing(app, :pass)
+      summon_passing(app, :pass)
       h.mouse(action: :move, x: 2, y: 0)
       h.mouse(action: :scroll_down, x: 2, y: 0)
 
@@ -299,7 +299,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_the_pointer_moving_from_a_sigil_onto_a_pass_backdrop_leaves_it_for_the_sigil_below
     app = PadApp.new
     harness(app) do |h|
-      open_passing(app, :pass)
+      summon_passing(app, :pass)
       h.mouse(action: :move, x: 2, y: 1)
       h.mouse(action: :move, x: 2, y: 0)
 
@@ -310,7 +310,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_the_wheel_over_a_pass_backdrop_during_a_held_press_goes_to_the_layer_below
     app = PadApp.new
     harness(app) do |h|
-      open_passing(app, :pass)
+      summon_passing(app, :pass)
       press(h, 2, 1)
       h.mouse(action: :scroll_down, x: 2, y: 0)
 
@@ -321,7 +321,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_a_press_on_a_dismiss_and_pass_backdrop_dismisses_and_then_reaches_the_layer_below
     app = PadApp.new
     harness(app) do |h|
-      overlay, dismissed = open_passing(app, :dismiss_and_pass)
+      overlay, dismissed = summon_passing(app, :dismiss_and_pass)
       press(h, 2, 0)
       release(h, 2, 0)
 
@@ -335,7 +335,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_a_move_over_a_dismiss_and_pass_backdrop_goes_through_without_dismissing
     app = PadApp.new
     harness(app) do |h|
-      overlay, dismissed = open_passing(app, :dismiss_and_pass)
+      overlay, dismissed = summon_passing(app, :dismiss_and_pass)
       h.mouse(action: :move, x: 2, y: 0)
 
       assert_empty dismissed
@@ -344,16 +344,16 @@ class TestOverlayBackdrop < Minitest::Test
     end
   end
 
-  def test_one_press_closes_a_chain_of_dismiss_and_pass_overlays
+  def test_one_press_dismisses_a_chain_of_dismiss_and_pass_overlays
     app = PadApp.new
     harness(app) do |h|
-      lower, = open_passing(app, :dismiss_and_pass)
-      upper, = open_passing(app, :dismiss_and_pass)
-      closed = []
-      [lower, upper].each { |o| o.define_singleton_method(:on_unmount) { closed << self } }
+      lower, = summon_passing(app, :dismiss_and_pass)
+      upper, = summon_passing(app, :dismiss_and_pass)
+      dismissed_order = []
+      [lower, upper].each { |o| o.define_singleton_method(:on_unmount) { dismissed_order << self } }
       press(h, 2, 0)
 
-      assert_equal [upper, lower], closed
+      assert_equal [upper, lower], dismissed_order
       assert_equal [%i[a press]], app.log
     end
   end
@@ -374,7 +374,7 @@ class TestOverlayBackdrop < Minitest::Test
   def test_a_pass_backdrop_hands_the_press_to_a_sigil_in_the_overlay_below
     app = PadApp.new
     harness(app) do |h|
-      lower, = open_dialog(app)
+      lower, = summon_dialog(app)
       upper = PassRowOverlay.new
       app.summon(upper)
       press(h, 2, 1)

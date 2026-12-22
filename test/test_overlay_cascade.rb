@@ -3,9 +3,9 @@
 require "test_helper"
 require "thaum/test"
 
-# Ending an overlay first dismisses every overlay it opened, newest first:
-# those it summoned itself and those its Sigils summoned. Layers it did
-# not open stay. An overlay whose opener leaves the tree is dismissed
+# Ending an overlay first dismisses every overlay summoned from it, newest
+# first: those it summoned itself and those its Sigils summoned. Layers not
+# summoned from it stay. An overlay whose opener leaves the tree is dismissed
 # once the repartition that removed the opener has finished.
 class TestOverlayCascade < Minitest::Test
   # A focusable Sigil that logs its callbacks as [hook, name].
@@ -90,7 +90,7 @@ class TestOverlayCascade < Minitest::Test
     end
   end
 
-  def test_ending_an_overlay_dismisses_what_it_and_its_sigils_opened_newest_first
+  def test_ending_an_overlay_dismisses_what_it_and_its_sigils_summoned_newest_first
     app = CascadeApp.new
     harness(app) do
       got = []
@@ -105,7 +105,7 @@ class TestOverlayCascade < Minitest::Test
     end
   end
 
-  def test_the_cascade_reaches_overlays_opened_by_overlays_it_dismisses
+  def test_the_cascade_reaches_overlays_summoned_by_overlays_it_dismisses
     app = CascadeApp.new
     harness(app) do
       got = []
@@ -132,7 +132,7 @@ class TestOverlayCascade < Minitest::Test
     end
   end
 
-  def test_ending_an_overlay_below_the_top_leaves_layers_it_did_not_open
+  def test_ending_an_overlay_below_the_top_leaves_layers_it_did_not_summon
     app = CascadeApp.new
     harness(app) do |h|
       got = []

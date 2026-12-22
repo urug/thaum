@@ -227,7 +227,7 @@ class TestSummonOpener < Minitest::Test
     end
   end
 
-  def test_an_overlay_that_passes_tab_to_the_overlay_that_opened_it_moves_focus_once
+  def test_an_overlay_that_passes_tab_to_the_overlay_that_summoned_it_moves_focus_once
     app = OpenerApp.new
     harness(app) do |h|
       outer = app.summon(ListOverlay.new(Field.new(:x)))

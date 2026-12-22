@@ -101,7 +101,7 @@ class TestSummon < Minitest::Test
     end
   end
 
-  def test_conclude_closes_the_overlay_and_runs_the_conclude_handler_with_the_value
+  def test_conclude_ends_the_overlay_and_runs_the_conclude_handler_with_the_value
     app = FieldsApp.new
     harness(app) do |h|
       overlay = overlay_for(app)
@@ -118,7 +118,7 @@ class TestSummon < Minitest::Test
     end
   end
 
-  def test_dismiss_closes_the_overlay_and_runs_the_dismiss_handler
+  def test_dismiss_ends_the_overlay_and_runs_the_dismiss_handler
     app = FieldsApp.new
     harness(app) do
       overlay = overlay_for(app)
@@ -134,7 +134,7 @@ class TestSummon < Minitest::Test
     end
   end
 
-  def test_an_overlay_summoned_without_handlers_still_closes
+  def test_an_overlay_summoned_without_handlers_still_ends
     app = FieldsApp.new
     harness(app) do |h|
       concluded = overlay_for(app, :x)
@@ -261,7 +261,7 @@ class TestSummon < Minitest::Test
     end
   end
 
-  def test_a_handler_that_raises_is_logged_and_the_overlay_still_closes
+  def test_a_handler_that_raises_is_logged_and_the_overlay_still_ends
     app = FieldsApp.new
     harness(app) do |h|
       overlay = overlay_for(app)

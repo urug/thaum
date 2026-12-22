@@ -93,14 +93,14 @@ class TestOverlayDim < Minitest::Test
     end
   end
 
-  def show(h, overlay)
+  def summon_and_tick(h, overlay)
     h.app.summon(overlay)
     h.tick
   end
 
   def test_a_dim_backdrop_dims_the_layer_below_and_keeps_its_characters
     harness do |h|
-      show(h, Strip.new(Fill.new("x"), top: { style: :dim }, rest: { style: :dim }))
+      summon_and_tick(h, Strip.new(Fill.new("x"), top: { style: :dim }, rest: { style: :dim }))
 
       assert_equal %w[dddd .... dddd dddd], dim_map(h)
       assert_equal %w[.... xxxx .... ....], h.text.lines.map(&:chomp)
@@ -109,7 +109,7 @@ class TestOverlayDim < Minitest::Test
 
   def test_a_backdrop_without_style_leaves_the_layer_below_untouched
     harness do |h|
-      show(h, Strip.new(Fill.new("x"), top: { style: :dim }))
+      summon_and_tick(h, Strip.new(Fill.new("x"), top: { style: :dim }))
 
       assert_equal %w[dddd .... .... ....], dim_map(h)
     end
@@ -117,7 +117,7 @@ class TestOverlayDim < Minitest::Test
 
   def test_an_empty_region_is_never_dimmed
     harness do |h|
-      show(h, Strip.new(nil, top: { style: :dim }, rest: { style: :dim }))
+      summon_and_tick(h, Strip.new(nil, top: { style: :dim }, rest: { style: :dim }))
 
       assert_equal %w[dddd .... dddd dddd], dim_map(h)
     end
@@ -125,8 +125,8 @@ class TestOverlayDim < Minitest::Test
 
   def test_an_overlay_above_dims_the_overlay_below
     harness do |h|
-      show(h, Strip.new(Fill.new("x")))
-      show(h, Centered.new(style: :dim))
+      summon_and_tick(h, Strip.new(Fill.new("x")))
+      summon_and_tick(h, Centered.new(style: :dim))
 
       assert_equal %w[dddd d..d dddd dddd], dim_map(h)
       assert_equal %w[.... xCCx .... ....], h.text.lines.map(&:chomp)
@@ -135,7 +135,7 @@ class TestOverlayDim < Minitest::Test
 
   def test_centered_passes_style_to_every_backdrop
     harness do |h|
-      show(h, Centered.new(style: :dim, press: :dismiss))
+      summon_and_tick(h, Centered.new(style: :dim, press: :dismiss))
 
       assert_equal %w[dddd d..d dddd dddd], dim_map(h)
     end
@@ -143,7 +143,7 @@ class TestOverlayDim < Minitest::Test
 
   def test_below_passes_style_to_every_backdrop
     harness(AnchorApp.new) do |h|
-      show(h, NextTo.new(:below, h.app.anchor, style: :dim))
+      summon_and_tick(h, NextTo.new(:below, h.app.anchor, style: :dim))
 
       assert_equal %w[dddd ..dd dddd dddd], dim_map(h)
     end
@@ -151,7 +151,7 @@ class TestOverlayDim < Minitest::Test
 
   def test_above_passes_style_to_every_backdrop
     harness(AnchorApp.new) do |h|
-      show(h, NextTo.new(:above, Thaum::Rect.new(x: 1, y: 3, width: 1, height: 1), style: :dim))
+      summon_and_tick(h, NextTo.new(:above, Thaum::Rect.new(x: 1, y: 3, width: 1, height: 1), style: :dim))
 
       assert_equal %w[dddd dddd d..d dddd], dim_map(h)
     end
@@ -159,7 +159,7 @@ class TestOverlayDim < Minitest::Test
 
   def test_beside_passes_style_to_every_backdrop
     harness(AnchorApp.new) do |h|
-      show(h, NextTo.new(:beside, Thaum::Rect.new(x: 0, y: 1, width: 1, height: 1), style: :dim))
+      summon_and_tick(h, NextTo.new(:beside, Thaum::Rect.new(x: 0, y: 1, width: 1, height: 1), style: :dim))
 
       assert_equal %w[dddd d..d dddd dddd], dim_map(h)
     end
@@ -168,7 +168,7 @@ class TestOverlayDim < Minitest::Test
   def test_dimming_ends_with_the_overlay
     harness do |h|
       overlay = Strip.new(Fill.new("x"), top: { style: :dim })
-      show(h, overlay)
+      summon_and_tick(h, overlay)
       overlay.dismiss
       h.tick
 
@@ -208,7 +208,7 @@ class TestOverlayDim < Minitest::Test
   # cannot be dimmed: a glyph across the backdrop's edge is dimmed whole.
   def test_a_wide_glyph_across_a_dim_backdrops_edge_is_dimmed_whole
     harness(WideApp.new) do |h|
-      show(h, LeftDim.new)
+      summon_and_tick(h, LeftDim.new)
 
       assert_equal ".世.", h.text.lines.first.chomp.strip
       assert_equal %w[ddd. dd.. dd.. dd..], dim_map(h)
@@ -228,7 +228,7 @@ class TestOverlayDim < Minitest::Test
   def test_style_does_not_change_what_a_press_does
     harness do |h|
       overlay = Strip.new(nil, top: { style: :dim, press: :dismiss })
-      show(h, overlay)
+      summon_and_tick(h, overlay)
       h.mouse(action: :press, button: :left, x: 0, y: 0)
 
       refute h.app.thaum_overlays.include?(overlay)

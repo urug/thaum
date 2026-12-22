@@ -142,11 +142,11 @@ class TestKeyMappingMissingMethod < Minitest::Test
   # Summons a bad overlay from inside a mapped key handler (run by dispatch
   # under safe_invoke).
   class SummonOnKeyApp < Host
-    key_mapping "s" => :open_bad
+    key_mapping "s" => :summon_bad
 
     private
 
-    def open_bad = summon(Overlay.new)
+    def summon_bad = summon(Overlay.new)
   end
 
   # Repartitions in a bad node from its own on_mount (run under safe_invoke),
