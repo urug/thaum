@@ -288,7 +288,7 @@ class TodoList
 end
 ```
 
-### Where you declare it is its scope
+### Where a mapping fires
 
 A mapping applies where its class sits in the tree. On a Sigil it fires when the
 Sigil is focused. On an Octagram it fires when a child passes the key up. On the
@@ -296,7 +296,9 @@ App it fires from anywhere, unless something closer claims the key first, and
 not while an Overlay holds the keyboard, unless the overlay passes the key on.
 At the App, Tab cycles focus first, then the App's mapping sees `:tab`. A Sigil
 or Octagram that maps `:tab` takes the key and focus doesn't move, so don't,
-unless that's what you want.
+unless that's what you want. A Member that maps `tab:` should leave Shift-Tab unmapped
+so keyboard users can still leave it: `tab:` doesn't match Shift-Tab, which
+bubbles and moves focus back.
 
 ### Mapping or `on_key`
 
