@@ -59,6 +59,11 @@ Anything a Layout's region can hold: a Sigil or an Octagram. App and Overlay are
 _Code:_ no constant; the value a `region` block returns (`Layout#place_child`)
 _Avoid:_ node in docs (internal word for anything in a tree, roots included; TreeView also uses it for tree items), component (implies a distributable unit), child (only means something relative to a parent), occupant (earlier name), Theme member (say token)
 
+## Mount
+To enter the tree of the App or an open Overlay as a Sigil or **Octagram**: `on_mount` runs and the node is wired to the App, so it can **Emit**, `summon` and run timers. A node mounts each time it enters after being out (a partition placing it, its Overlay opening, its Codex page turned into view). It doesn't mount again when it stays in the tree, even if a repartition moves it to another Octagram.
+_Code:_ `Lifecycle.mount`, `App#thaum_mount_node`, `#on_mount`, `thaum_mounted` (`nil` until the first mount)
+_Avoid:_ attach (internal half of mounting: the wiring to the App), show (a node can be mounted and covered by an Overlay)
+
 ## Octagram
 A Member that packages other Members into one object with an identity, so it can be given where one Member is expected (a Panel's child, a Codex page) or reused. It may add behavior or chrome (handlers, a `render` background, a `partition_inset`, timers, `summon`, lifecycle hooks), but grouping alone is enough.
 _Code:_ `Thaum::Octagram`, `lib/thaum/octagram.rb`; stock: `Thaum::Panel`, `Thaum::Codex`
@@ -77,3 +82,8 @@ _Code:_ `#partition`, `#repartition`, `thaum_run_partition`
 One of a Theme's named, purpose-based colors (`fg`, `bar_bg`, `error_fg`, …), and the Symbol that names it (`:bar_bg`). A Sigil color option takes a token or a raw color; a token is looked up in the current theme at render time.
 _Code:_ `Thaum::Theme`, `Theme.tokens`, `Theme.token?`, `Theme#resolve`
 _Avoid:_ member (now means what a region holds; `Theme.members` is Ruby's `Data` API), color (can't tell the name from the value)
+
+## Unmount
+To leave the tree of the App or an open Overlay: `on_unmount` runs, the node's timers are cancelled, and it is cut off from the App. After that its **Emit**s are dropped and `summon` opens nothing. A partition that no longer returns it, its Overlay **End**ing, or its Codex page being turned away unmounts it. The object can **Mount** again later.
+_Code:_ `Lifecycle.unmount` and `Lifecycle.detach` (always called together), `#on_unmount`, `thaum_mounted == false`
+_Avoid:_ detach (internal name for cutting the node off; it is never a separate state), remove (says what happened to the tree, not the node), hide (a page out of sight is unmounted, not hidden)
