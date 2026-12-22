@@ -137,6 +137,9 @@ module Thaum
 
       # Every focus group around `sigil`, up to its layer root, remembers it.
       def thaum_remember_focus(sigil)
+        # Not in any layer's tree: no layer root to stop at.
+        return unless sigil.thaum_root
+
         enclosing_octagrams(sigil, root: sigil.thaum_root).each do |octagram|
           octagram.thaum_remembered_focus = sigil if octagram.focus_group?
         end

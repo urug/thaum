@@ -158,6 +158,17 @@ class TestFocusGroups < Minitest::Test
     assert_nil plain.thaum_remembered_focus
   end
 
+  def test_a_sigil_outside_every_layer_is_remembered_by_no_group
+    a = Field.new(:a)
+    group = Column.new(a)
+    app = mount(Host.new(group))
+    a.thaum_root = nil
+
+    app.thaum_set_initial_focus(a)
+
+    assert_nil group.thaum_remembered_focus
+  end
+
   def test_initial_focus_at_startup_is_remembered
     b1, b2 = fields(:b1, :b2)
     panel = Thaum::Panel.new(child: Column.new(b1, b2))

@@ -24,7 +24,10 @@ module Thaum
     attr_accessor :thaum_app, :thaum_mounted
 
     # The Sigil last focused inside this Octagram while it is a focus group;
-    # nil before any, and on a group built anew.
+    # nil before any, and on a group built anew. Ignored, not cleared, when
+    # that Sigil leaves the tree: a Codex page turned back to brings the same
+    # Sigil back, and it counts again. App#thaum_group_entry checks it is
+    # still inside the group and can take focus on every read.
     attr_accessor :thaum_remembered_focus
 
     # The next outer Octagram, or the App: where emit sends events.
