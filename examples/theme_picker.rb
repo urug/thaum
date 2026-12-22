@@ -7,8 +7,9 @@
 # the preview at once — no events, no context, no on_update.
 #
 # Type to narrow the list; Escape clears what you typed, then quits.
-# ←/→ switch between the Widgets and Colors pages. Tab moves into the
-# preview, so you can see each widget's focus color.
+# Tab moves to the tab strip, where ←/→ switch between the Widgets and
+# Colors pages, and on into the preview, so you can see each widget's
+# focus color.
 
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"
@@ -121,9 +122,7 @@ end
 class ThemePickerApp
   include Thaum::App
 
-  # The theme list doesn't use ←/→, so they reach the App wherever focus
-  # is on a widget that doesn't use them either.
-  key_mapping escape: :quit, left: :page_key, right: :page_key
+  key_mapping escape: :quit
 
   # The preview's widgets are only for show.
   SHOWCASE_EVENTS = [
@@ -165,9 +164,7 @@ class ThemePickerApp
 
   private
 
-  # The strip owns which tab is active; hand it the key.
-  def page_key(event) = @tabs.on_key(event)
-
+  # The tab strip handles ←/→ itself and tells the App which page is active.
   def show_page = repartition
 
   def widgets_page
@@ -182,7 +179,7 @@ class ThemePickerApp
     @themes_panel = Thaum::Panel.new(child: @list, title: "Themes")
     @tabs         = Thaum::Tabs.new(labels: %w[Widgets Colors])
     @colors_panel = Thaum::Panel.new(child: ColorsPage.new, title: "Tokens", padding: 1)
-    @status       = Thaum::StatusBar.new(segments: ["←/→: page", "tab: focus", "type: filter", "esc: quit"])
+    @status       = Thaum::StatusBar.new(segments: ["tab: focus", "←/→ on tabs: page", "type: filter", "esc: quit"])
   end
 
   def table

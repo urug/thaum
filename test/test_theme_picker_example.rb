@@ -62,15 +62,16 @@ class TestThemePickerExample < Minitest::Test
     end
   end
 
-  # ←/→ switch pages from the theme list, which doesn't use them, so the
-  # pages are reachable without tabbing to the strip first.
-  def test_arrows_switch_between_the_widgets_and_colors_pages
+  # ←/→ belong to the tab strip, which is horizontal: Tab from the theme
+  # list reaches it, and there they switch pages.
+  def test_arrows_on_the_tab_strip_switch_between_the_widgets_and_colors_pages
     harness do |h|
       h.type("dracula")
 
       assert_includes h.text, "Deploy failed"
       refute_includes h.text, Thaum::Themes[:dracula].bg
 
+      h.key(:tab)
       h.key(:right)
 
       refute_includes h.text, "Deploy failed"
@@ -83,8 +84,21 @@ class TestThemePickerExample < Minitest::Test
     end
   end
 
+  # The theme list is vertical, so ←/→ there leave the page alone.
+  def test_arrows_in_the_theme_list_do_not_switch_pages
+    harness do |h|
+      h.key(:right)
+
+      assert_includes h.text, "Deploy failed"
+      h.key(:left)
+
+      assert_includes h.text, "Deploy failed"
+    end
+  end
+
   def test_the_colors_page_shows_every_token_on_an_80_by_24_terminal
     Thaum::Test::Harness.run(ThemePickerApp.new, cols: 80, rows: 24) do |h|
+      h.key(:tab)
       h.key(:right)
 
       Thaum::Theme.tokens.each { |token| assert_includes h.text, "#{token} ", token }
@@ -92,7 +106,7 @@ class TestThemePickerExample < Minitest::Test
   end
 
   def test_the_status_bar_says_how_to_switch_pages
-    harness { |h| assert_includes h.text, "←/→: page" }
+    harness { |h| assert_includes h.text, "←/→ on tabs: page" }
   end
 
   private

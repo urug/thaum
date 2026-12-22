@@ -95,7 +95,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- `examples/theme_picker.rb` lists the themes in a `Select`, so the list scrolls to every theme and narrows as you type, and its preview has two pages, switched with ←/→ from anywhere: Widgets, real widgets in panels (a form with an input, checkboxes, radio buttons and buttons; a progress bar, spinner and log in the status colors; a table), and Colors, every token with its swatch and value. It used to draw one row per theme and stop at the bottom of the screen.
+- `examples/theme_picker.rb` lists the themes in a `Select`, so the list scrolls to every theme and narrows as you type, and its preview has two pages, switched with ←/→ on the tab strip (Tab reaches it from the list): Widgets, real widgets in panels (a form with an input, checkboxes, radio buttons and buttons; a progress bar, spinner and log in the status colors; a table), and Colors, every token with its swatch and value. It used to draw one row per theme and stop at the bottom of the screen.
 - The examples use `key_mapping` and `event_mapping` in place of `on_key` / `on_event`.
 - `examples/todo.rb`: Tab now cycles the input, the list and Quit. The old key handler undid the App's tab cycle, and handled `:backtab`, which never arrives.
 - The examples that used to ignore an event silently (a Checkbox or Tabs change, a TreeView toggle) now map it to `ignore_event`, so the App's "unhandled event" warning stays for events nobody meant to skip. `examples/octagram_picker.rb` does the same for Enter with no match, and `examples/scrollbar.rb` for its Table's and TreeView's events, which used to warn.
