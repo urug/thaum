@@ -189,19 +189,27 @@ class TestCodexRequests < Minitest::Test
     end
   end
 
+  # Records the Pings that bubble through it, then passes them on.
   class FarewellBook
     include Thaum::Codex
 
     page(:leaving) { Farewell.new("leaving") }
     page(:next)    { CodexFixtures::Label.new("next") }
+
+    def pings = (@pings ||= [])
+
+    def on_event(event)
+      pings << event.tag if event.is_a?(Ping)
+      super
+    end
   end
 
-  def test_an_event_emitted_from_on_unmount_by_a_page_turned_away_reaches_the_app
+  def test_an_event_emitted_from_on_unmount_by_a_page_turned_away_reaches_the_app_through_the_codex
     run_book(FarewellBook.new) do |h|
       h.app.codex.turn_to(page: :next)
-      pings = h.app.events.grep(Ping)
 
-      assert_equal ["leaving"], pings.map(&:tag)
+      assert_equal ["leaving"], h.app.codex.pings
+      assert_equal ["leaving"], h.app.events.grep(Ping).map(&:tag)
     end
   end
 
