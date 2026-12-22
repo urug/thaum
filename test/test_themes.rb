@@ -1,23 +1,11 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "thaum/minitest"
 require "support/terminal_palette"
 
 class TestThemes < Minitest::Test
   include TerminalPalette
-
-  # CONTRAST_RULES each built-in theme misses once its colors are reduced to
-  # the tier's palette. Matched exactly, so a new miss fails the test and so
-  # does an entry that no longer applies.
-  CONTRAST_GAPS = {
-    "256": {
-      solarized_light: %i[fg/bg selection_fg/selection] # 3.87 < 4.0 and 4.13 < 4.3
-    },
-    ansi: {
-      catppuccin_latte: %i[selection_fg/selection], # white on bright_black: 3.21 < 4.3
-      gruvbox_dark:     %i[selection_fg/selection]  # white on bright_black: 3.21 < 4.3
-    }
-  }.freeze
 
   def test_default_theme_has_semantic_tokens
     t = Thaum::Themes::DEFAULT
@@ -162,12 +150,17 @@ class TestThemes < Minitest::Test
     assert_empty themes_where_same(:hover, :pressed, capability: :"256")
   end
 
-  def test_contrast_rules_hold_at_256_colors_outside_the_known_gaps
-    assert_equal CONTRAST_GAPS.fetch(:"256"), contrast_gaps(:"256")
-  end
-
-  def test_contrast_rules_hold_at_16_colors_outside_the_known_gaps
-    assert_equal CONTRAST_GAPS.fetch(:ansi), contrast_gaps(:ansi)
+  # The CONTRAST_RULES each theme misses once a terminal reduces its colors
+  # to 256 or 16, with the ratio it reaches. A new theme, or a change to one,
+  # rewrites test/snapshots/theme_contrast_gaps.txt under UPDATE_SNAPSHOTS=1:
+  # read the diff before accepting it.
+  def test_contrast_gaps_at_reduced_colors
+    lines = %i[256 ansi].flat_map do |capability|
+      Thaum::Themes.to_h.flat_map do |name, theme|
+        missed_rules(theme, capability: capability).map { |gap| "#{capability} #{name} #{gap}" }
+      end
+    end
+    assert_snapshot(actual: "#{lines.join("\n")}\n", name: "theme_contrast_gaps")
   end
 
   private
@@ -181,17 +174,12 @@ class TestThemes < Minitest::Test
     end.keys
   end
 
-  def contrast_gaps(capability)
-    Thaum::Themes.to_h.transform_values { |theme| missed_rules(theme, capability: capability) }
-                 .reject { |_name, missed| missed.empty? }
-  end
-
   def missed_rules(theme, capability:)
-    missed = Thaum::Themes::CONTRAST_RULES.reject do |fg_key, bg_key, min|
+    Thaum::Themes::CONTRAST_RULES.filter_map do |fg_key, bg_key, min|
       bg = displayed_hex(theme.public_send(bg_key), capability: capability)
       fg = displayed_hex(theme.public_send(fg_key), capability: capability, against: theme.public_send(bg_key))
-      Thaum::Rendering::Color.contrast_ratio(hex_a: fg, hex_b: bg) >= min
+      ratio = Thaum::Rendering::Color.contrast_ratio(hex_a: fg, hex_b: bg)
+      format("%<fg>s/%<bg>s %<ratio>.2f < %<min>.1f", fg: fg_key, bg: bg_key, ratio: ratio, min: min) if ratio < min
     end
-    missed.map { |fg_key, bg_key, _min| :"#{fg_key}/#{bg_key}" }
   end
 end

@@ -1,0 +1,4 @@
+256 solarized_light fg/bg 3.87 < 4.0
+256 solarized_light selection_fg/selection 4.13 < 4.3
+ansi catppuccin_latte selection_fg/selection 3.21 < 4.3
+ansi gruvbox_dark selection_fg/selection 3.21 < 4.3
