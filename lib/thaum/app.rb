@@ -157,11 +157,12 @@ module Thaum
     # TextInput::ChangedEvent is exempt because of its rate: it fires on every
     # keystroke, and the App can read the value whenever it wants. The
     # ChangedEvents of Checkbox, RadioGroup and MultiSelect fire once per user
-    # action and still warn, like every other unhandled event.
+    # action and still warn, like every other unhandled event. The warning goes
+    # through Thaum.warn_internal: to the log when one is open, else stderr.
     def on_event(event)
       return if event.is_a?(TextInput::ChangedEvent)
 
-      warn "[Thaum] unhandled event: #{event.class} #{event.inspect}"
+      Thaum.warn_internal("unhandled event: #{event.class} #{event.inspect}", level: :warn)
     end
 
     private
