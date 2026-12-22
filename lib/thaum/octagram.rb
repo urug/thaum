@@ -42,6 +42,10 @@ module Thaum
       thaum_edge_leaf(direction: :next, order: (thaum_root || self).thaum_effective_focus_order)
     end
 
+    # True when this Octagram is a focus group, declared with the class
+    # macro `focus_group`.
+    def focus_group? = self.class.focus_group?
+
     # Optional background — drawn before the Octagram's child sigils.
     # Override to paint a frame, border, or fill behind the children.
     def render(canvas:, theme:); end

@@ -31,8 +31,8 @@ class TestInternalMethodNames < Minitest::Test
     Thaum::Concerns::RepartitionGuard => [],
     Thaum::Concerns::TreeIndex => [],
     Thaum::Octagram => %i[
-      emit initial_focus on_event on_key on_mount on_mouse on_paste on_tick on_unmount on_update partition_inset
-      render
+      emit focus_group? initial_focus on_event on_key on_mount on_mouse on_paste on_tick on_unmount on_update
+      partition_inset render
     ],
     Thaum::Sigil => %i[
       emit focusable? focused? mouse_captured? on_blur on_event on_focus on_key on_mount on_mouse

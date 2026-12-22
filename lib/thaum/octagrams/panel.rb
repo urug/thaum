@@ -10,7 +10,8 @@ module Thaum
   #
   # style: is :light, :heavy, :double or :rounded, named as in
   # Canvas#border. padding: is the number of blank cells between the
-  # border and the child, on every side.
+  # border and the child, on every side. focus_group: false opts the Panel
+  # out of being a focus group, which it is by default.
   #
   # Junctions: box-drawing glyphs merge only where two borders land on the
   # same cell, and Layout regions never overlap, so neighbors opt in on both
@@ -64,15 +65,19 @@ module Thaum
 
     attr_reader :child, :title, :style, :padding, :join
 
-    def initialize(child:, title: nil, style: nil, padding: 0, join: [])
+    def initialize(child:, title: nil, style: nil, padding: 0, join: [], focus_group: true)
       @child   = child
       @title   = title
       # nil means not given, so callers can forward an absent option.
       @style   = style.nil? ? :light : style
       @padding = padding
       @join    = Array(join)
+      @focus_group = focus_group
       validate!
     end
+
+    # True unless built with focus_group: false.
+    def focus_group? = @focus_group
 
     def title=(value)
       return if value == @title
@@ -181,6 +186,8 @@ module Thaum
         raise ArgumentError, "unknown style #{@style.inspect} (use #{STYLES.map(&:inspect).join(', ')})"
       end
       raise ArgumentError, "padding must be a non-negative Integer" unless @padding.is_a?(Integer) && @padding >= 0
+
+      raise ArgumentError, "focus_group must be true or false" unless [true, false].include?(@focus_group)
 
       bad = @join - JOIN_SIDES
       raise ArgumentError, "unknown join side #{bad.first.inspect} (use :left, :right, :top, :bottom)" unless bad.empty?
