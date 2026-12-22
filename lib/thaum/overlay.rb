@@ -75,17 +75,10 @@ module Thaum
     # the first focusable Sigil, as on the App.
     def initial_focus = (thaum_leaf_sigils || []).find(&:focusable?)
 
-    # End the overlay with `value`: it leaves the stack, and the
-    # on.conclude handler given to summon runs with `value`. Does nothing
-    # if it is not open.
-    def conclude(value)
-      thaum_app&.thaum_end_overlay(self, :conclude, value)
-      nil
-    end
-
     # End the overlay without a value: it leaves the stack, and the
     # on.dismiss handler given to summon runs. Does nothing if it is not
-    # open.
+    # open. Anything may dismiss an overlay; only the overlay concludes
+    # itself (see conclude).
     def dismiss
       thaum_app&.thaum_end_overlay(self, :dismiss)
       nil
@@ -134,6 +127,17 @@ module Thaum
     def thaum_anchor_moved? = (@thaum_anchors || []).any? { |node, rect| node.rect != rect }
 
     private
+
+    # End the overlay with `value`: it leaves the stack, and the
+    # on.conclude handler given to summon runs with `value`. Does nothing
+    # if it is not open. Private: the value comes from what the user did
+    # in the overlay, so only the overlay concludes itself, from its own
+    # methods (key_mapping and event_mapping targets included). Code
+    # outside that wants it gone dismisses it and acts on the result.
+    def conclude(value)
+      thaum_app&.thaum_end_overlay(self, :conclude, value)
+      nil
+    end
 
     # In a partition: lay the block out in a width x height region in the
     # middle of the screen, with a backdrop on every side carrying press:.

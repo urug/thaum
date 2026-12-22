@@ -69,6 +69,10 @@ class TestSummon < Minitest::Test
 
     def initialize(field) = @field = field
 
+    # Stands in for the user picking a value in the overlay: conclude is
+    # private, so the overlay concludes itself through its own method.
+    def answer(value) = conclude(value)
+
     def partition
       item = field
       vertical do
@@ -110,7 +114,7 @@ class TestSummon < Minitest::Test
         on.conclude { |value| got << [:concluded, value] }
         on.dismiss  { got << [:dismissed] }
       end
-      overlay.conclude(42)
+      overlay.answer(42)
 
       assert_equal [[:concluded, 42]], got
       assert_empty app.thaum_overlays
@@ -140,7 +144,7 @@ class TestSummon < Minitest::Test
       concluded = overlay_for(app, :x)
       dismissed = overlay_for(app, :y)
       app.summon(concluded) { |on| on.dismiss { flunk "dismiss handler ran on conclude" } }
-      concluded.conclude(:ok)
+      concluded.answer(:ok)
       app.summon(dismissed)
       dismissed.dismiss
 
@@ -155,7 +159,7 @@ class TestSummon < Minitest::Test
       overlay = overlay_for(app)
       app.summon(overlay) { |on| on.conclude { app.log << [:handler, app.thaum_overlays.size] } }
       app.log.clear
-      overlay.conclude(nil)
+      overlay.answer(nil)
 
       assert_equal [%i[blur x], %i[unmount x], [:handler, 0], %i[focus a]], app.log
     end
@@ -169,7 +173,7 @@ class TestSummon < Minitest::Test
       app.focus(app.b)
       app.summon(first) { |on| on.conclude { app.summon(second) } }
       app.log.clear
-      first.conclude(true)
+      first.answer(true)
 
       assert_equal [%i[blur x], %i[unmount x], %i[focus y]], app.log
       assert_same second.field, h.focused
@@ -202,8 +206,8 @@ class TestSummon < Minitest::Test
         on.conclude { |value| got << value }
         on.dismiss  { got << :dismissed }
       end
-      overlay.conclude(1)
-      overlay.conclude(2)
+      overlay.answer(1)
+      overlay.answer(2)
       overlay.dismiss
 
       assert_equal [1], got
@@ -265,7 +269,7 @@ class TestSummon < Minitest::Test
       end
       overlay.field.on_blur_hook = -> { overlay.dismiss }
       app.log.clear
-      overlay.conclude(1)
+      overlay.answer(1)
 
       assert_equal [1], got
       assert_equal [%i[blur x], %i[unmount x], [:handler], %i[focus a]], app.log
@@ -277,7 +281,7 @@ class TestSummon < Minitest::Test
     app = FieldsApp.new
     harness(app) do |h|
       overlay = overlay_for(app)
-      overlay.conclude(1)
+      overlay.answer(1)
       overlay.dismiss
 
       assert_empty app.thaum_overlays
@@ -296,7 +300,7 @@ class TestSummon < Minitest::Test
       assert_same overlay, app.summon(overlay) { |on| on.conclude { got << :second } }
       assert_empty app.log
       assert_equal [overlay], app.thaum_overlays
-      overlay.conclude(nil)
+      overlay.answer(nil)
 
       assert_equal [:first], got
     end
@@ -307,7 +311,7 @@ class TestSummon < Minitest::Test
     harness(app) do |h|
       overlay = overlay_for(app)
       app.summon(overlay) { |on| on.conclude { raise "boom" } }
-      overlay.conclude(nil)
+      overlay.answer(nil)
 
       assert_empty app.thaum_overlays
       assert_same app.a, h.focused

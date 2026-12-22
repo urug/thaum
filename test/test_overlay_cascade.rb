@@ -70,6 +70,10 @@ class TestOverlayCascade < Minitest::Test
       @shown = items.size
     end
 
+    # Stands in for the user picking a value in the overlay: conclude is
+    # private, so the overlay concludes itself through its own method.
+    def answer(value) = conclude(value)
+
     def partition
       list = items.take(shown)
       vertical do
@@ -98,7 +102,7 @@ class TestOverlayCascade < Minitest::Test
       outer = summon_logged(app, ListOverlay.new(x), got, :outer)
       summon_logged(outer, ListOverlay.new(field(app, :y)), got, :by_overlay)
       summon_logged(x, ListOverlay.new(field(app, :z)), got, :by_sigil)
-      outer.conclude(1)
+      outer.answer(1)
 
       assert_equal [%i[dismissed by_sigil], %i[dismissed by_overlay], [:concluded, :outer, 1]], got
       assert_empty app.thaum_overlays
@@ -141,7 +145,7 @@ class TestOverlayCascade < Minitest::Test
       w = field(app, :w)
       top = summon_logged(app, ListOverlay.new(w), got, :top)
       app.log.clear
-      lower.conclude(:done)
+      lower.answer(:done)
 
       assert_equal [%i[dismissed child], %i[concluded lower done]], got
       assert_equal [top], app.thaum_overlays

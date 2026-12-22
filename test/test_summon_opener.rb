@@ -115,6 +115,10 @@ class TestSummonOpener < Minitest::Test
       @log << [:overlay, event.tag]
       super
     end
+
+    # Stands in for the user picking a value in the overlay: conclude is
+    # private, so the overlay concludes itself through its own method.
+    def answer(value) = conclude(value)
   end
 
   def setup
@@ -144,7 +148,7 @@ class TestSummonOpener < Minitest::Test
     harness(app) do |h|
       got = []
       overlay = app.opener.summon(ListOverlay.new(Field.new(:x))) { |on| on.conclude { |v| got << v } }
-      overlay.conclude(7)
+      overlay.answer(7)
 
       assert_equal [7], got
       assert_same app.opener, h.focused

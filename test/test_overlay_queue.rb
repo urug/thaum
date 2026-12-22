@@ -75,6 +75,10 @@ class TestOverlayQueue < Minitest::Test
     end
 
     def on_mount = on_mount_hook&.call
+
+    # Stands in for the user picking a value in the overlay: conclude is
+    # private, so the overlay concludes itself through its own method.
+    def answer(value) = conclude(value)
   end
 
   def harness(app, &) = Thaum::Test::Harness.run(app, cols: 10, rows: 6, &)
@@ -104,7 +108,7 @@ class TestOverlayQueue < Minitest::Test
     harness(app) do |h|
       overlay = ListOverlay.new(field(app, :x))
       got = []
-      overlay.on_mount_hook = -> { overlay.conclude(:early) }
+      overlay.on_mount_hook = -> { overlay.answer(:early) }
       app.log.clear
       app.summon(overlay) { |on| on.conclude { |v| got << v } }
 
@@ -137,7 +141,7 @@ class TestOverlayQueue < Minitest::Test
       overlay = ListOverlay.new(field(app, :x))
       got = []
       overlay.on_mount_hook = lambda do
-        overlay.conclude(1)
+        overlay.answer(1)
         overlay.dismiss
       end
       app.summon(overlay) do |on|
