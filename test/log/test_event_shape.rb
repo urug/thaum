@@ -64,4 +64,9 @@ class TestEventShape < Minitest::Test
     assert_equal "TestEventShape::AppStruct (note: String[28])", shape(AppStruct.new(SECRET))
     assert_equal "String", shape(SECRET)
   end
+
+  def test_an_anonymous_event_class_is_still_named
+    assert_match(/\A#<Class:0x\h+> \(value: 1\)\z/, shape(Data.define(:value).new(value: 1)))
+    assert_match(/\A#<Class:0x\h+>\z/, shape(Data.define.new))
+  end
 end

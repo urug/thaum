@@ -23,14 +23,14 @@ module Thaum
       # booleans and nil are shown as-is; a String, Array or Hash as its class
       # and size; anything else as its class. A masked field shows [masked].
       def event_shape(event)
-        return event.class.name unless event.is_a?(Data) || event.is_a?(Struct)
+        return class_label(event) unless event.is_a?(Data) || event.is_a?(Struct)
 
         fields = event.to_h
-        return event.class.name if fields.empty?
+        return class_label(event) if fields.empty?
 
         masked = event.respond_to?(:masked?) && event.masked?
         shown  = fields.map { |name, value| "#{name}: #{masked ? '[masked]' : value_shape(value)}" }
-        "#{event.class.name} (#{shown.join(', ')})"
+        "#{class_label(event)} (#{shown.join(', ')})"
       end
 
       private
@@ -39,9 +39,13 @@ module Thaum
         case value
         when Numeric, Symbol, true, false, nil then value.inspect
         when String, Array, Hash then "#{value.class}[#{value.size}]"
-        else value.class.name || value.class.inspect
+        else class_label(value)
         end
       end
+
+      # An anonymous class (Data.define inline) has no name; its inspect
+      # still tells one from another.
+      def class_label(object) = object.class.name || object.class.inspect
     end
   end
 end
