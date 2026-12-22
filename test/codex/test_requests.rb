@@ -179,6 +179,52 @@ class TestCodexRequests < Minitest::Test
     end
   end
 
+  # Logs its mounts and the contexts it is handed, and keeps what is typed
+  # into it.
+  class Reader < CodexFixtures::Label
+    attr_reader :typed
+
+    def log = (@log ||= [])
+
+    def on_mount
+      super
+      log << :mount
+    end
+
+    def on_update(context) = log << context[:n]
+    def on_key(event) = (@typed = "#{@typed}#{event.key}")
+  end
+
+  class Reading
+    include Thaum::Codex
+
+    page(:reader) { Reader.new("reader") }
+    page(:other)  { CodexFixtures::Label.new("other") }
+  end
+
+  # Turned away it misses n: 2 and n: 3; turned back it is handed only the
+  # current context, once, after its on_mount, and keeps its own state.
+  def test_page_turned_back_gets_only_the_current_context_and_keeps_its_state
+    run_book(Reading.new) do |h|
+      c = h.app.codex
+      reader = c.current_page
+      h.app.focus(reader)
+      h.type("hi")
+      h.app.update_context(n: 1)
+      c.turn_to(page: :other)
+      h.app.update_context(n: 2)
+      h.app.update_context(n: 3)
+
+      assert_equal [:mount, 1], reader.log
+      reader.log.clear
+      c.back
+
+      assert_same reader, c.current_page
+      assert_equal [:mount, 3], reader.log
+      assert_equal "hi", reader.typed
+    end
+  end
+
   Ping = Thaum::Event.define(:tag)
 
   # Emits a Ping from on_unmount, as it is turned away.
