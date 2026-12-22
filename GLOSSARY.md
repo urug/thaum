@@ -1,9 +1,23 @@
 # Glossary
 
+## Action
+A unit of background work: a class that includes `Thaum::Action`, whose public methods, called on the class, run on the thread pool and report back by emitting **Event**s. An Action's Events always go to the App's `event_mapping` / `on_event`, never to whatever started it, since that may have left the tree by the time the work finishes.
+_Code:_ `Thaum::Action`, `Action#emit`
+_Avoid:_ job (Rails' word; an Action has no queue backend, retries or persistence), task, and action for a **Mapped method**
+
+## Emit
+To send an **Event**, a key or other input one step toward the App: from a Sigil or Octagram to its enclosing Octagram (or the App), from an Overlay to its **Opener**, and from an Action straight to the App through the main queue. It both originates a new Event and passes on one the class was given, skipping the class's own `on_key` / `on_event`; repeated hop by hop, it is what makes input bubble.
+_Code:_ `Sigil#emit`, `Octagram#emit`, `Action#emit`; received by `#thaum_dispatch_from_child`
+_Avoid:_ propagate (code comments' word for the same hop), dispatch (`Runtime::Dispatch` routes from the queue, not one hop), pass on as a method name (it's prose for emitting what you were given)
+
+## Event
+Something emitted to say what happened, by a Sigil, Octagram or Overlay (bubbling from there) or by an Action (straight to the App): `Button::PressedEvent`, `TextInput::SubmittedEvent`, or an app's own made with `Event.define`. It is handled by `event_mapping` or `on_event`. Keys, mouse input, pastes, ticks and resizes also include `Thaum::Event` but are called by their own names (`KeyEvent`, `MouseEvent`, `PasteEvent`, `TickEvent`, `ResizeEvent`) and never reach `event_mapping`.
+_Code:_ `Thaum::Event`, `Event.define`, `#emit`, `event_mapping`, `#on_event`
+
 ## Focus scope
 A region of Tab's cycle: the root of the layer holding the keyboard (the App or an Overlay), or any Octagram. Tab steps through a focus scope's units, each a focusable Sigil or a nested Octagram counted as one unit; at an Octagram's boundary it leaves for the enclosing scope, and only the layer's root wraps around.
 _Code:_ `Concerns::TabNavigation`, `Concerns::FocusTree`, `#thaum_focus_scope_units`
-_Avoid:_ scope on its own (the README uses it for where a `key_mapping` applies)
+_Avoid:_ scope on its own (too generic; a `key_mapping` "fires" somewhere, it has no scope)
 
 ## Layer
 A root drawn over the whole screen, stacked: the App is the bottom layer, and each open Overlay is a layer above it, the latest on top (the framework's Toaster, an always-on-top Overlay, is one too). Wherever a layer places nothing, the layer below shows through.
@@ -15,6 +29,11 @@ The ability to partition a rect into regions (`partition`, `vertical`, `horizont
 _Code:_ `Thaum::Layout`, `lib/thaum/layout.rb`
 _Avoid:_ "a Layout" as a noun for a node, plain or bare Layout (a class with only a layout is an Octagram that hasn't said so), Arrangement
 
+## Mapped method
+The instance method a `key_mapping` or `event_mapping` entry names with a Symbol, called when that key or **Event** reaches the class; it takes the event or nothing. Input that no entry maps goes to `on_key` or `on_event` instead.
+_Code:_ the values of `key_mapping` and `event_mapping`; called by `Concerns::Delivery#thaum_deliver_key` and `#thaum_deliver_event`
+_Avoid:_ action (means a `Thaum::Action`, work run on the background thread pool), handler (the `on_key` / `on_event` hooks a mapping falls through to)
+
 ## Member
 Anything a Layout's region can hold: a Sigil or an Octagram. App and Overlay are never members; each is the root of its own tree.
 _Code:_ no constant; the value a `region` block returns (`Layout#place_child`)
@@ -24,6 +43,11 @@ _Avoid:_ node in docs (internal word for anything in a tree, roots included; Tre
 A Member that packages other Members into one object with an identity, so it can be given where one Member is expected (a Panel's child, a Codex page) or reused. It may add behavior or chrome (handlers, a `render` background, a `partition_inset`, timers, `summon`, lifecycle hooks), but grouping alone is enough.
 _Code:_ `Thaum::Octagram`, `lib/thaum/octagram.rb`; stock: `Thaum::Panel`, `Thaum::Codex`
 _Avoid:_ component (implies a distributable unit; reuse is not what makes an Octagram), composite
+
+## Opener
+What an Overlay was summoned from: the App, or a Sigil or **Octagram** (an Overlay included) whose `summon` opened it. Events the Overlay passes on with `emit` go to its opener and then up the opener's own chain; an Overlay is the root of its own **Layer** and has no tree parent.
+_Code:_ the `opener:` argument of `OverlayStack#thaum_summon`, `thaum_overlay_openers`; held as the Overlay's `thaum_handler_parent`
+_Avoid:_ parent (a layout-tree word), summoner (`Concerns::Summoner` is the mixin that grants `summon`, not the role)
 
 ## Partition
 To divide a rect into non-overlapping regions, and the hook an entity with a layout overrides to do it. Regions never overlap, but gaps, padding and alignment can leave cells that belong to no region.
