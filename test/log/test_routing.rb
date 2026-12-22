@@ -91,6 +91,14 @@ class TestLogRouting < Minitest::Test
     refute_includes err, "hunter2"
   end
 
+  def test_safe_invoke_survives_a_message_with_invalid_utf8
+    Thaum::Log.sink = (sink = RecordingSink.new)
+    result = Thaum.safe_invoke("App#on_event") { raise String.new("bad \"\xFF\"", encoding: Encoding::UTF_8) }
+
+    assert_nil result
+    assert_includes sink.lines.first, "unhandled exception in App#on_event: RuntimeError: bad String[1]"
+  end
+
   def test_an_app_logging_its_own_exception_gets_the_message_unchanged
     Thaum::Log.sink = (sink = RecordingSink.new)
     Thaum.log.error(ArgumentError.new('invalid value for Integer(): "hunter2"'))

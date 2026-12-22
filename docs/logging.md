@@ -44,9 +44,10 @@ Behavior:
   In an "unhandled exception" line each quoted literal in the message becomes
   its length (`invalid value for Integer(): String[7]`), because Ruby's own
   errors quote the value that failed. A `NameError` or `NoMethodError` keeps
-  its message, which names only a method and a class. Text you interpolate
-  without quotes (`raise "bad #{x}"`) is logged as written, so keep user input
-  out of messages you raise if the log must not hold it. `Thaum.log.error(e)`
+  the method or constant name it is about. Text you interpolate without quotes
+  (`raise "bad #{x}"`) is logged as written, and so is a name that came from
+  user input (`public_send(input)`, `const_get(input)`), so keep user input out
+  of messages you raise, and out of names, if the log must not hold it. `Thaum.log.error(e)`
   logs your exception's message unchanged.
 
 ## The console examples

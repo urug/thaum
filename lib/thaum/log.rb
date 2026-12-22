@@ -5,9 +5,12 @@ module Thaum
     # The currently-active sink for this run, or nil when logging is off.
     # Set by the run loop when `Thaum.run(app, log: path)` is given a path.
     # A quoted literal in an exception message: "..." as Ruby's inspect
-    # writes it, or '...' opened at the start of a word (so "can't" is not
-    # one).
-    QUOTED = /"(?:[^"\\]|\\.)*"|(?<!\w)'[^']*'/
+    # writes it, or '...' that opens before a word and closes after one, so
+    # the apostrophes in "can't", "l'été" and 'it's here' don't open or close
+    # it. A '...' value may span lines and contain \' escapes. [[:word:]], not
+    # \w, so non-ASCII letters count. (Ruby 3.3 and earlier quote a name
+    # `like_this', which this leaves be.)
+    QUOTED = /"(?:[^"\\]|\\.)*"|(?<![[:word:]])'(?:[^\\]|\\.)*?'(?![[:word:]])/
     private_constant :QUOTED
 
     class << self
@@ -21,8 +24,9 @@ module Thaum
       # message into String[length]: Ruby's built-in errors quote the value
       # that failed (Integer("..."), fetch, JSON.parse), and that value is
       # often what the user typed. A NameError (NoMethodError included) keeps
-      # its message, which names a method and a class, never a value. Text
-      # interpolated without quotes (raise "bad #{x}") is not caught.
+      # the quoted name it is about, the method or constant, but not other
+      # quoted values (Ruby 3.2 quotes the receiver too). Text interpolated
+      # without quotes (raise "bad #{x}", const_get(input)) is not caught.
       # Logger#error doesn't redact: an app logging its own exception gets it
       # as raised.
       def format_exception(error, redact: false)
@@ -50,17 +54,24 @@ module Thaum
 
       private
 
+      # Scrubbed first: gsub raises on invalid UTF-8, and this runs inside
+      # safe_invoke's rescue, where a raise would take the app down. Anything
+      # else that goes wrong shows a placeholder rather than the message.
       def redacted_message(error)
-        return error.message if error.is_a?(NameError)
-
-        error.message.gsub(QUOTED) { |quoted| "String[#{unquoted_length(quoted)}]" }
+        kept = error.name.to_s if error.is_a?(NameError)
+        error.message.to_s.scrub.gsub(QUOTED) do |quoted|
+          value = unquote(quoted)
+          value == kept ? quoted : "String[#{value.length}]"
+        end
+      rescue StandardError
+        "[message redacted]"
       end
 
-      # The value's length, not its escaped form's: "a\nb" is 3.
-      def unquoted_length(quoted)
-        quoted.start_with?('"') ? quoted.undump.length : quoted.length - 2
-      rescue RuntimeError
-        quoted.length - 2
+      # The quoted value, unescaped: "a\nb" is 3 characters, not 4.
+      def unquote(quoted)
+        quoted.start_with?('"') ? quoted.undump : quoted[1..-2]
+      rescue RuntimeError, EncodingError
+        quoted[1..-2]
       end
 
       def value_shape(value)
