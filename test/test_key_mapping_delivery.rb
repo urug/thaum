@@ -10,6 +10,23 @@ class TestKeyMappingDelivery < Minitest::Test
   end
   OtherEvent = Thaum::Event.define(:n)
 
+  module Tagged; end
+
+  class TaggedPingEvent < PingEvent
+    include Tagged
+  end
+
+  module Extended; end
+
+  ExtendedPingEvent = Thaum::Event.define(:n) do
+    # Events are frozen once built, so extend before Data's initialize.
+    def initialize(**)
+      extend(Extended)
+
+      super
+    end
+  end
+
   class Parent
     include Thaum::Sigil
 
@@ -140,11 +157,91 @@ class TestKeyMappingDelivery < Minitest::Test
     assert_equal [:ping], s.calls
   end
 
-  def test_first_matching_entry_wins_in_table_order
+  def test_a_general_entry_takes_what_no_specific_entry_maps
     s = Child.new
     s.thaum_deliver_event(OtherEvent.new(n: 1))
 
     assert_equal [[:base, OtherEvent]], s.calls
+  end
+
+  def test_a_specific_entry_beats_a_general_one_declared_before_it
+    klass = Class.new(Parent) do
+      event_mapping Thaum::Event => :general, PingEvent => :specific
+
+      def general = @calls << :general
+      def specific = @calls << :specific
+    end
+    s = klass.new
+    s.thaum_deliver_event(PingEvent.new(n: 1))
+    s.thaum_deliver_event(OtherEvent.new(n: 1))
+
+    assert_equal %i[specific general], s.calls
+  end
+
+  def test_a_parents_specific_entry_beats_a_subclasss_general_one
+    parent = Class.new(Parent) do
+      event_mapping PingEvent => :specific
+
+      def specific = @calls << :specific
+    end
+    child = Class.new(parent) do
+      event_mapping Thaum::Event => :general
+
+      def general = @calls << :general
+    end
+    s = child.new
+    s.thaum_deliver_event(LoudPingEvent.new(n: 1))
+    s.thaum_deliver_event(OtherEvent.new(n: 1))
+
+    assert_equal %i[specific general], s.calls
+  end
+
+  def test_a_subclasss_entry_beats_its_parents_for_the_same_key
+    parent = Class.new(Parent) do
+      event_mapping PingEvent => :from_parent
+
+      def from_parent = @calls << :from_parent
+    end
+    child = Class.new(parent) do
+      event_mapping PingEvent => :from_child
+
+      def from_child = @calls << :from_child
+    end
+    s = child.new
+    s.thaum_deliver_event(PingEvent.new(n: 1))
+
+    assert_equal [:from_child], s.calls
+  end
+
+  # TaggedPingEvent's ancestors put Tagged before PingEvent.
+  def test_an_included_module_ranks_by_its_place_in_the_ancestors
+    klass = Class.new(Parent) do
+      event_mapping PingEvent => :ping, Tagged => :tagged, Thaum::Event => :general
+
+      def ping = @calls << :ping
+      def tagged = @calls << :tagged
+      def general = @calls << :general
+    end
+    s = klass.new
+    s.thaum_deliver_event(TaggedPingEvent.new(n: 1))
+    s.thaum_deliver_event(LoudPingEvent.new(n: 1))
+
+    assert_equal %i[tagged ping], s.calls
+  end
+
+  # An extended module answers is_a? but isn't in event.class.ancestors: it
+  # still matches, and as the most specific key.
+  def test_a_module_extended_onto_the_event_matches_and_is_most_specific
+    klass = Class.new(Parent) do
+      event_mapping Thaum::Event => :general, Extended => :extended
+
+      def general = @calls << :general
+      def extended = @calls << :extended
+    end
+    s = klass.new
+    s.thaum_deliver_event(ExtendedPingEvent.new(n: 1))
+
+    assert_equal [:extended], s.calls
   end
 
   def test_unmapped_event_reaches_on_event
