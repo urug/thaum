@@ -958,6 +958,9 @@ end
 
 - **Ending.** The overlay ends itself with `conclude(value)`, which runs the
   `on.conclude` block with the value, or `dismiss`, which runs `on.dismiss`.
+  `conclude` is private: only the overlay's own methods call it, since the
+  value comes from what the user did in it. Anything may call `dismiss`, so
+  code outside the overlay that wants it gone dismisses it.
   Overlays stack: one summoned from inside another opens above it. Ending an
   overlay first dismisses the overlays it and its Sigils summoned, newest
   first, and leaves the others. An overlay whose opener (the Sigil or
