@@ -210,6 +210,47 @@ class TestSummon < Minitest::Test
     end
   end
 
+  # Quitting is not an ending: cleanup outside the process belongs to
+  # shutdown, not to on.dismiss.
+  def test_quitting_with_an_overlay_open_runs_neither_handler
+    app = FieldsApp.new
+    harness(app) do |h|
+      overlay = overlay_for(app)
+      got = []
+      app.summon(overlay) do |on|
+        on.conclude { |value| got << [:concluded, value] }
+        on.dismiss  { got << [:dismissed] }
+      end
+      h.key("c", ctrl: true)
+
+      refute_predicate h, :running?
+      assert_empty got
+      assert_equal [overlay], app.thaum_overlays
+    end
+  end
+
+  def test_quitting_with_an_overlay_summoned_from_an_overlay_runs_no_handler_in_the_stack
+    app = FieldsApp.new
+    harness(app) do |h|
+      first  = overlay_for(app, :x)
+      second = overlay_for(app, :y)
+      got = []
+      app.summon(first) do |on|
+        on.conclude { |value| got << [:first_concluded, value] }
+        on.dismiss  { got << [:first_dismissed] }
+      end
+      first.summon(second) do |on|
+        on.conclude { |value| got << [:second_concluded, value] }
+        on.dismiss  { got << [:second_dismissed] }
+      end
+      h.key("c", ctrl: true)
+
+      refute_predicate h, :running?
+      assert_empty got
+      assert_equal [first, second], app.thaum_overlays
+    end
+  end
+
   def test_ending_an_overlay_from_inside_its_own_ending_does_nothing_more
     app = FieldsApp.new
     harness(app) do
