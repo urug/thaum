@@ -220,6 +220,34 @@ class TestSummonOpener < Minitest::Test
     end
   end
 
+  # Emits a Ping from on_unmount, as its overlay ends.
+  class Farewell < Field
+    def on_unmount = emit(Ping.new(tag: :bye))
+  end
+
+  def test_an_event_emitted_from_on_unmount_in_a_dismissed_overlay_reaches_the_app_that_opened_it
+    app = OpenerApp.new
+    harness(app) do
+      overlay = app.summon(ListOverlay.new(Farewell.new(:f)))
+      overlay.dismiss
+
+      assert_equal [%i[overlay bye]], overlay.log
+      assert_equal [%i[app bye]], app.log
+    end
+  end
+
+  def test_an_event_emitted_from_on_unmount_in_a_dismissed_overlay_reaches_the_sigil_that_opened_it
+    app = OpenerApp.new
+    harness(app) do
+      overlay = app.opener.summon(ListOverlay.new(Farewell.new(:f)))
+      overlay.dismiss
+
+      assert_equal [%i[overlay bye]], overlay.log
+      assert_equal [%i[opener bye]], app.opener.log
+      assert_empty app.log
+    end
+  end
+
   def test_raw_keys_still_stop_at_an_overlay_a_sigil_summoned
     app = OpenerApp.new
     harness(app) do |h|

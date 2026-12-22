@@ -838,4 +838,97 @@ class TestRepartitionDetach < Minitest::Test
       assert_equal [%i[unmount inner], %i[unmount outer]], app.log
     end
   end
+
+  # --- emitting from on_unmount -------------------------------------------
+
+  # Emits a Ping tagged with its name from its own on_unmount.
+  class Farewell
+    include Thaum::Sigil
+
+    def initialize(name) = @name = name
+    def on_unmount = emit(Ping.new(tag: @name))
+    def render(canvas:, theme:); end
+  end
+
+  # Logs what bubbles up to it as [name, tag] and passes it on.
+  module PassesOn
+    def on_event(event)
+      @log << [@name, event.tag]
+      emit(event)
+    end
+  end
+
+  # Wraps a Farewell and emits its own Ping from on_unmount.
+  class FarewellBox
+    include Thaum::Octagram
+    include PassesOn
+
+    def initialize(log)
+      @log = log
+      @name = :box
+    end
+
+    def on_unmount = emit(Ping.new(tag: :box))
+
+    def partition
+      vertical { region(height: 1) { Farewell.new(:chip) } }
+    end
+  end
+
+  # Wraps a FarewellBox, so the box has a parent that is leaving too.
+  class FarewellShell
+    include Thaum::Octagram
+    include PassesOn
+
+    def initialize(log)
+      @log = log
+      @name = :shell
+    end
+
+    def partition
+      log = @log
+      vertical { region(height: 1) { FarewellBox.new(log) } }
+    end
+  end
+
+  # Builds a fresh FarewellShell on every pass, so each repartition
+  # removes the shell, the box and its Sigil together.
+  class FarewellApp
+    include Thaum::App
+
+    attr_reader :log
+
+    def initialize = (@log = [])
+
+    def partition
+      log = @log
+      vertical { region(height: 1) { FarewellShell.new(log) } }
+    end
+
+    def on_event(event) = @log << [:app, event.tag]
+  end
+
+  def test_an_event_emitted_from_on_unmount_reaches_the_enclosing_octagram_that_is_leaving_too
+    app = FarewellApp.new
+    harness(app) do
+      app.log.clear
+      app.repartition
+
+      chip_events = app.log.select { |_, tag| tag == :chip }
+
+      assert_equal [%i[box chip], %i[shell chip], %i[app chip]], chip_events
+    end
+  end
+
+  def test_an_event_an_octagram_emits_from_its_own_on_unmount_reaches_the_enclosing_octagram_that_is_leaving_too
+    app = FarewellApp.new
+    harness(app) do
+      app.log.clear
+      app.repartition
+
+      box_events = app.log.select { |_, tag| tag == :box }
+
+      assert_equal [%i[shell box], %i[app box]], box_events
+    end
+  end
 end
