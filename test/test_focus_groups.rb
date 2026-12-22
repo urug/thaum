@@ -375,24 +375,73 @@ class TestFocusGroups < Minitest::Test
   end
 
   def test_tab_in_a_layer_whose_only_stop_is_one_group_steps_inside_it
-    yes, maybe, no, o_yes, o_no = fields(:yes, :maybe, :no, :o_yes, :o_no)
-    app = Host.new(panel(yes, maybe, no))
+    yes, maybe, no = fields(:yes, :maybe, :no)
+    app = mount(Host.new(panel(yes, maybe, no)))
+
+    assert_equal [yes, maybe, no, yes], tab_walk(app, yes, 3)
+    assert_equal [yes, no, maybe, yes], tab_walk(app, yes, 3, shift: true)
+  end
+
+  def test_tab_in_an_overlay_whose_only_stop_is_one_group_steps_inside_it
+    x, yes, maybe, no = fields(:x, :yes, :maybe, :no)
+    app = Host.new(x)
 
     Thaum::Test::Harness.run(app, cols: 20, rows: 20) do |h|
-      assert_equal [yes, maybe, no, yes], tab_walk(app, yes, 3)
-      assert_equal [yes, no, maybe, yes], tab_walk(app, yes, 3, shift: true)
+      app.summon(OnePanelOverlay.new(panel(yes, maybe, no)))
 
-      app.summon(OnePanelOverlay.new(panel(o_yes, o_no)))
-      h.key(:tab)
-
-      assert_same o_no, h.focused
-      h.key(:tab)
-
-      assert_same o_yes, h.focused
-      h.key(:tab, shift: true)
-
-      assert_same o_no, h.focused
+      assert_equal [yes, maybe, no, yes], [h.focused] + Array.new(3) { h.key(:tab).focused }
+      assert_equal [yes, no, maybe, yes], [h.focused] + Array.new(3) { h.key(:tab, shift: true).focused }
     end
+  end
+
+  # An Overlay's handler parent is the Sigil that summoned it, so the
+  # search for the group Tab starts in must stop at the overlay.
+  class StackOverlay
+    include Thaum::Overlay
+
+    def initialize(*items) = (@items = items)
+
+    def partition
+      list = @items
+      vertical { list.each { |item| region(height: :fill) { item } } }
+    end
+  end
+
+  def test_tab_in_an_overlay_summoned_from_inside_a_panel_ignores_the_panel
+    opener, other, x, yes, no = fields(:opener, :other, :x, :yes, :no)
+    app = Host.new(panel(opener, other), x)
+
+    Thaum::Test::Harness.run(app, cols: 20, rows: 20) do |h|
+      app.focus(opener)
+      opener.summon(StackOverlay.new(yes, no))
+
+      assert_equal [yes, no, yes], [h.focused] + Array.new(2) { h.key(:tab).focused }
+      assert_equal [yes, no, yes], [h.focused] + Array.new(2) { h.key(:tab, shift: true).focused }
+    end
+  end
+
+  def test_app_focus_order_ranks_groups_as_tab_stops
+    a1, a2, b1, b2 = fields(:a1, :a2, :b1, :b2)
+    app = Host.new(panel(a1, a2), panel(b1, b2))
+    app.define_singleton_method(:focus_order) { [b1, b2, a1, a2] }
+    mount(app)
+    app.thaum_validate_focus_order_tree
+    app.focus(a2)
+    app.focus(b2)
+
+    assert_equal [b2, a2, b2], tab_walk(app, b2, 2)
+    app.focus(b1)
+
+    assert_equal [b1, a2, b1], tab_walk(app, b1, 2)
+  end
+
+  def test_shift_tab_out_of_a_group_and_back_lands_on_the_remembered_sigil
+    x, b1, b2, b3, y = fields(:x, :b1, :b2, :b3, :y)
+    app = mount(Host.new(x, panel(b1, b2, b3), y))
+
+    assert_equal [b2, x], tab_walk(app, b2, 1, shift: true)
+    assert_same b2, press_tab(app)
+    assert_equal [b2, x, y, b2], tab_walk(app, b2, 3, shift: true)
   end
 
   def test_opted_out_panel_keeps_todays_tab_order

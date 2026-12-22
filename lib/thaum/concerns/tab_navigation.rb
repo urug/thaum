@@ -73,11 +73,12 @@ module Thaum
         end
       end
 
-      # The innermost leaf focus group in `sigil`'s handler chain, or nil.
+      # The innermost leaf focus group around `sigil` inside the layer
+      # holding the keyboard, or nil. Bounded at the layer root: an Overlay's
+      # handler parent is the Sigil that summoned it, and a group around that
+      # Sigil is not one Tab is in. The same chain remembered focus uses.
       def enclosing_leaf_focus_group(sigil)
-        node = innermost_octagram_for(sigil)
-        node = innermost_octagram_for(node) while node && !node.thaum_leaf_focus_group?
-        node
+        enclosing_octagrams(sigil, root: thaum_keyboard_root).find(&:thaum_leaf_focus_group?)
       end
 
       # The unit after (or before) current_unit, or nil past the scope's
