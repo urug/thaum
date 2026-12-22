@@ -5,10 +5,30 @@ A unit of background work: a class that includes `Thaum::Action`, whose public m
 _Code:_ `Thaum::Action`, `Action#emit`
 _Avoid:_ job (Rails' word; an Action has no queue backend, retries or persistence), task, and action for a **Mapped method**
 
+## Anchor
+The Sigil or Octagram an Overlay's `partition` placed content next to with `below`, `above` or `beside`. The Overlay is laid out again when its anchor moves and is **Dismiss**ed when its anchor leaves the tree; a `Rect` given in its place is a position, not an anchor.
+_Code:_ the first argument of `Overlay#below` / `#above` / `#beside`; `Overlay#thaum_anchor_nodes`, `#thaum_anchor_gone?`, `#thaum_anchor_moved?`
+_Avoid:_ target (TreeView and focus use it), parent (a layout-tree word; an anchor is in another layer's tree)
+
+## Conclude
+To end an Overlay with a value, which the `on.conclude` block given to `summon` receives. Only the Overlay itself concludes; the other way an Overlay ends is to **Dismiss**.
+_Code:_ `Overlay#conclude`, `OverlayOutcomes#conclude`
+_Avoid:_ submit, confirm (one dialog's meaning; a concluded value can be anything, `false` included), return (an Overlay is summoned, not called)
+
+## Dismiss
+To end an Overlay without a value, whoever ends it: the user (plain Escape, a `press: :dismiss` or `:dismiss_and_pass` backdrop), the Overlay itself, its **Opener** or other code holding it, the ending of the Overlay it was summoned from, or its Opener or **Anchor** leaving the tree. The `on.dismiss` block given to `summon` can't tell which.
+_Code:_ `Overlay#dismiss`, `OverlayOutcomes#dismiss`; framework-ended in `OverlayStack#thaum_remove_overlay` (cascade) and `#thaum_repartitions_settled` (left behind)
+_Avoid:_ cancel (implies the user chose it; a dismiss may be the framework's), close (says nothing about the outcome)
+
 ## Emit
 To send an **Event**, a key or other input one step toward the App: from a Sigil or Octagram to its enclosing Octagram (or the App), from an Overlay to its **Opener**, and from an Action straight to the App through the main queue. It both originates a new Event and passes on one the class was given, skipping the class's own `on_key` / `on_event`; repeated hop by hop, it is what makes input bubble.
 _Code:_ `Sigil#emit`, `Octagram#emit`, `Action#emit`; received by `#thaum_dispatch_from_child`
 _Avoid:_ propagate (code comments' word for the same hop), dispatch (`Runtime::Dispatch` routes from the queue, not one hop), pass on as a method name (it's prose for emitting what you were given)
+
+## End
+What an Overlay does when it stops being open: it either **Conclude**s or is **Dismiss**ed, and the matching outcome block given to `summon` runs, if one was given. An Overlay is open from when `summon` puts it on the stack (which can be after `summon` returns, when the App is busy) until it ends.
+_Code:_ `OverlayStack#thaum_end_overlay(overlay, kind, value)`, `#thaum_overlay_open?`
+_Avoid:_ close (says nothing about the outcome), open as a verb (an Overlay is summoned; open is its state)
 
 ## Event
 Something emitted to say what happened, by a Sigil, Octagram or Overlay (bubbling from there) or by an Action (straight to the App): `Button::PressedEvent`, `TextInput::SubmittedEvent`, or an app's own made with `Event.define`. It is handled by `event_mapping` or `on_event`. Keys, mouse input, pastes, ticks and resizes also include `Thaum::Event` but are called by their own names (`KeyEvent`, `MouseEvent`, `PasteEvent`, `TickEvent`, `ResizeEvent`) and never reach `event_mapping`.
@@ -20,7 +40,7 @@ _Code:_ `Concerns::TabNavigation`, `Concerns::FocusTree`, `#thaum_focus_scope_un
 _Avoid:_ scope on its own (too generic; a `key_mapping` "fires" somewhere, it has no scope)
 
 ## Layer
-A root drawn over the whole screen, stacked: the App is the bottom layer, and each open Overlay is a layer above it, the latest on top (the framework's Toaster, an always-on-top Overlay, is one too). Wherever a layer places nothing, the layer below shows through.
+A root drawn over the whole screen, stacked: the App is the bottom layer, and each open Overlay is a layer above it, the latest on top (the framework's Toaster, an Overlay opened at startup rather than summoned, sits on top for good, is one too). Wherever a layer places nothing, the layer below shows through.
 _Code:_ App, `Thaum::Overlay`, `OverlayStack`
 _Avoid:_ root in docs (internal word, also used for the root of any tree walk), screen (the terminal itself)
 
