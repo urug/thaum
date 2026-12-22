@@ -179,6 +179,32 @@ class TestCodexRequests < Minitest::Test
     end
   end
 
+  Ping = Thaum::Event.define(:tag)
+
+  # Emits a Ping from on_unmount, as it is turned away.
+  class Farewell < CodexFixtures::Label
+    def on_unmount
+      super
+      emit(Ping.new(tag: label))
+    end
+  end
+
+  class FarewellBook
+    include Thaum::Codex
+
+    page(:leaving) { Farewell.new("leaving") }
+    page(:next)    { CodexFixtures::Label.new("next") }
+  end
+
+  def test_an_event_emitted_from_on_unmount_by_a_page_turned_away_reaches_the_app
+    run_book(FarewellBook.new) do |h|
+      h.app.codex.turn_to(page: :next)
+      pings = h.app.events.grep(Ping)
+
+      assert_equal ["leaving"], pings.map(&:tag)
+    end
+  end
+
   def test_on_turned_runs_before_the_turned_event_is_emitted
     run_book do |h|
       c = h.app.codex

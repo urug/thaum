@@ -838,4 +838,70 @@ class TestRepartitionDetach < Minitest::Test
       assert_equal [%i[unmount inner], %i[unmount outer]], app.log
     end
   end
+
+  # --- emitting from on_unmount -------------------------------------------
+
+  # Emits a Ping tagged with its name from its own on_unmount.
+  class Farewell
+    include Thaum::Sigil
+
+    def initialize(name) = @name = name
+    def on_unmount = emit(Ping.new(tag: @name))
+    def render(canvas:, theme:); end
+  end
+
+  # Wraps a Farewell, logs what bubbles up and passes it on; emits its own
+  # Ping from on_unmount too.
+  class FarewellBox
+    include Thaum::Octagram
+
+    def initialize(log) = (@log = log)
+    def on_unmount = emit(Ping.new(tag: :box))
+    def on_event(event) = (@log << [:box, event.tag]) && emit(event)
+
+    def partition
+      vertical { region(height: 1) { Farewell.new(:chip) } }
+    end
+  end
+
+  # Builds a fresh FarewellBox on every pass, so each repartition removes
+  # the box and its Sigil together.
+  class FarewellApp
+    include Thaum::App
+
+    attr_reader :log
+
+    def initialize = (@log = [])
+
+    def partition
+      log = @log
+      vertical { region(height: 1) { FarewellBox.new(log) } }
+    end
+
+    def on_event(event) = @log << [:app, event.tag]
+  end
+
+  def test_an_event_emitted_from_on_unmount_reaches_the_enclosing_octagram_that_is_leaving_too
+    app = FarewellApp.new
+    harness(app) do
+      app.log.clear
+      app.repartition
+
+      chip_events = app.log.select { |_, tag| tag == :chip }
+
+      assert_equal [%i[box chip], %i[app chip]], chip_events
+    end
+  end
+
+  def test_an_event_an_octagram_emits_from_its_own_on_unmount_reaches_the_app
+    app = FarewellApp.new
+    harness(app) do
+      app.log.clear
+      app.repartition
+
+      box_events = app.log.select { |_, tag| tag == :box }
+
+      assert_equal [%i[app box]], box_events
+    end
+  end
 end
