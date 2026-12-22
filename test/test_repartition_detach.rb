@@ -3,11 +3,14 @@
 require "test_helper"
 require "thaum/test"
 require "timeout"
+require "support/mount_nesting"
 
 # A node repartitioned out of the tree is detached: its app and handler
 # chain are cleared (as ending an overlay does), walks already in flight skip it,
 # and a repartition requested while another is running waits for it.
 class TestRepartitionDetach < Minitest::Test
+  include MountNesting
+
   Ping = Thaum::Event.define(:tag)
 
   # Logs every lifecycle callback it receives as [hook, name, ...].
@@ -836,6 +839,37 @@ class TestRepartitionDetach < Minitest::Test
       app.repartition
 
       assert_equal [%i[unmount inner], %i[unmount outer]], app.log
+    end
+  end
+
+  # Hides a Section (an Octagram around a FormPanel) until `shown` is set.
+  class LateSectionApp
+    include Thaum::App
+
+    attr_reader :log, :section
+    attr_accessor :shown
+
+    def initialize
+      @log     = []
+      @section = MountNesting::Section.new(:section, @log)
+    end
+
+    def partition
+      section = @section
+      vertical do
+        region(height: 2) { section } if shown
+        region(height: 1) { Thaum::Text.new(content: "x") }
+      end
+    end
+  end
+
+  def test_added_octagrams_mount_before_everything_inside_them
+    app = LateSectionApp.new
+    harness(app) do
+      app.shown = true
+      app.repartition
+
+      assert_section_mounted_outside_in(app.log, app.section)
     end
   end
 

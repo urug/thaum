@@ -2,11 +2,16 @@
 
 require "test_helper"
 require "thaum/test"
+require "support/mount_nesting"
 
 # Startup mounts each node in the tree exactly once, even when App#on_mount
 # repartitions (which mounts the new Sigils itself), and a focus chosen in
-# App#on_mount survives start.
+# App#on_mount survives start. Mounting goes from the outside in: the App
+# mounts before anything in its tree, and an Octagram before everything
+# inside it.
 class TestStartupMount < Minitest::Test
+  include MountNesting
+
   class Probe
     include Thaum::Sigil
 
@@ -92,6 +97,43 @@ class TestStartupMount < Minitest::Test
       focus_calls = h.app.log.select { |(hook, _)| %i[focus blur].include?(hook) }
 
       assert_equal [%i[focus second]], focus_calls
+    end
+  end
+
+  # A Section (Octagram) holding a FormPanel (Octagram) and its fields,
+  # beside a plain Sigil.
+  class FormApp
+    include Thaum::App
+
+    attr_reader :log, :section
+
+    def initialize
+      @log     = []
+      @section = MountNesting::Section.new(:section, @log)
+      @aside   = Probe.new(:aside, @log)
+    end
+
+    def on_mount = @log << %i[mount app]
+
+    def partition
+      section = @section
+      aside   = @aside
+      vertical do
+        region(height: 2) { section }
+        region(height: 1) { aside }
+      end
+    end
+  end
+
+  def test_app_mounts_before_anything_in_its_tree
+    Thaum::Test::Harness.run(FormApp.new) do |h|
+      assert_mounts_inside(h.app.log, outer: :app, inner: [*section_names(h.app.section), :aside])
+    end
+  end
+
+  def test_octagrams_mount_before_everything_inside_them_at_startup
+    Thaum::Test::Harness.run(FormApp.new) do |h|
+      assert_section_mounted_outside_in(h.app.log, h.app.section)
     end
   end
 end
