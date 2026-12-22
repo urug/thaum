@@ -23,7 +23,7 @@ Features:
 
 - Buffer-diffing renderer with synchronized output (`\e[?2026h`)
 - Truecolor with automatic degradation to 256 / 16 / no-color based on `$COLORTERM` and `$TERM`
-- Themes (43 built-in palettes — Catppuccin, Tokyo Night, Rosé Pine, Gruvbox, Kanagawa, Nord, … — and your own, registered by name)
+- Themes (42 built-in palettes — Catppuccin, Tokyo Night, Rosé Pine, Gruvbox, Kanagawa, Nord, … — and your own, registered by name)
 - Event dispatch: keys (including non-ASCII UTF-8 input), bracketed paste, mouse (press/release/drag/move/scroll), ticks, resize, suspend/resume
 - Key and event mappings: `key_mapping` and `event_mapping` bind keys (chords such as `"ctrl+s"` included, matched exactly) and event classes to methods. The keys are checked when the class loads, and the methods when the app starts.
 - Hover support: an `on_mouse_leave` hook on every Sigil, called when the pointer moves onto another Sigil or empty space
@@ -728,7 +728,7 @@ Each is picked by name, as in `Thaum::Themes[:tokyo_night]`:
 | Family | Names |
 | --- | --- |
 | Catppuccin | `catppuccin_mocha` (the default), `catppuccin_macchiato`, `catppuccin_frappe`, `catppuccin_latte` |
-| Tokyo Night | `tokyo_night`, `tokyo_night_storm`, `tokyo_night_day` |
+| Tokyo Night | `tokyo_night`, `tokyo_night_day` |
 | Rosé Pine | `rose_pine`, `rose_pine_moon`, `rose_pine_dawn` |
 | Kanagawa | `kanagawa_wave`, `kanagawa_dragon`, `kanagawa_lotus` |
 | Nightfox | `nightfox`, `dayfox`, `dawnfox`, `duskfox`, `nordfox`, `terafox`, `carbonfox` |

@@ -28,5 +28,3 @@ ansi oxocarbon selection_fg/selection 3.21 < 4.3
 ansi palenight fg/bg 3.21 < 4.0
 ansi palenight bar_fg/bar_bg 3.21 < 4.0
 ansi tokyo_night_day selection_fg/selection 3.21 < 4.3
-ansi tokyo_night_storm accent/bg 1.47 < 2.5
-ansi tokyo_night_storm match_fg/bg 1.47 < 2.5
