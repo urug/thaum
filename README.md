@@ -23,7 +23,7 @@ Features:
 
 - Buffer-diffing renderer with synchronized output (`\e[?2026h`)
 - Truecolor with automatic degradation to 256 / 16 / no-color based on `$COLORTERM` and `$TERM`
-- Themes (8 built-in palettes — Solarized, Gruvbox, Catppuccin, … — and your own, registered by name)
+- Themes (43 built-in palettes — Catppuccin, Tokyo Night, Rosé Pine, Gruvbox, Kanagawa, Nord, … — and your own, registered by name)
 - Event dispatch: keys (including non-ASCII UTF-8 input), bracketed paste, mouse (press/release/drag/move/scroll), ticks, resize, suspend/resume
 - Key and event mappings: `key_mapping` and `event_mapping` bind keys (chords such as `"ctrl+s"` included, matched exactly) and event classes to methods. The keys are checked when the class loads, and the methods when the app starts.
 - Hover support: an `on_mouse_leave` hook on every Sigil, called when the pointer moves onto another Sigil or empty space
@@ -720,6 +720,32 @@ old `bar_fg`. When you change a token, also pass the ones that should follow it:
 theme = Thaum::Themes[:nord]
 lighter = theme.with(fg: "#ffffff", bar_fg: "#ffffff")
 ```
+
+### Built-in themes
+
+Each is picked by name, as in `Thaum::Themes[:tokyo_night]`:
+
+| Family | Names |
+| --- | --- |
+| Catppuccin | `catppuccin_mocha` (the default), `catppuccin_macchiato`, `catppuccin_frappe`, `catppuccin_latte` |
+| Tokyo Night | `tokyo_night`, `tokyo_night_storm`, `tokyo_night_day` |
+| Rosé Pine | `rose_pine`, `rose_pine_moon`, `rose_pine_dawn` |
+| Kanagawa | `kanagawa_wave`, `kanagawa_dragon`, `kanagawa_lotus` |
+| Nightfox | `nightfox`, `dayfox`, `dawnfox`, `duskfox`, `nordfox`, `terafox`, `carbonfox` |
+| Ayu | `ayu_dark`, `ayu_mirage`, `ayu_light` |
+| Gruvbox | `gruvbox_dark`, `gruvbox_light` |
+| Solarized | `solarized_dark`, `solarized_light` |
+| Everforest | `everforest_dark`, `everforest_light` |
+| One | `one_dark`, `one_light` |
+| GitHub | `github_dark`, `github_light` |
+| Night Owl | `night_owl`, `light_owl` |
+| Flexoki | `flexoki_dark`, `flexoki_light` |
+| Others | `dracula`, `material`, `monokai`, `nord`, `oxocarbon`, `palenight` |
+
+Each theme's colors come from its official palette, credited in its file
+under `lib/thaum/themes/`. Where a color failed Thaum's contrast rules it was
+replaced by another of the palette's colors or lifted in lightness, keeping
+its hue, with a comment saying so.
 
 ### Registering themes
 

@@ -67,7 +67,7 @@ class TestThemes < Minitest::Test
   # Built-ins leave bar_fg to its default, so bars render as they did
   # before the token existed, except where fg is too faint on bar_bg.
   def test_built_in_themes_draw_bar_text_in_fg_unless_it_is_too_faint
-    Thaum::Themes.to_h.except(:solarized_light).each do |name, theme|
+    Thaum::Themes.to_h.except(:solarized_light, :tokyo_night_day).each do |name, theme|
       assert_equal theme.fg, theme.bar_fg, name.to_s
     end
   end
