@@ -35,15 +35,15 @@ module Thaum
       def thaum_record_key_mapping(hash)
         raise KeyMappingError, "key_mapping expects a Hash, got #{hash.inspect}" unless hash.is_a?(Hash)
 
-        entries = hash.flat_map do |specs, action|
-          thaum_check_action!(action)
-          thaum_spec_list(specs).map { |spec| [Chord.parse(spec), action] }
+        entries = hash.flat_map do |specs, mapped_method|
+          thaum_check_mapped_method!(mapped_method)
+          thaum_spec_list(specs).map { |spec| [Chord.parse(spec), mapped_method] }
         end
         seen = thaum_own_key_mapping.dup
-        entries.each do |chord, action|
+        entries.each do |chord, mapped_method|
           raise KeyMappingError, "#{chord.spelling} is already mapped in #{self}" if seen.key?(chord)
 
-          seen[chord] = action
+          seen[chord] = mapped_method
         end
         thaum_own_key_mapping.replace(seen)
       end
@@ -52,7 +52,7 @@ module Thaum
         raise KeyMappingError, "event_mapping expects a Hash, got #{hash.inspect}" unless hash.is_a?(Hash)
 
         seen = thaum_own_event_mapping.dup
-        hash.each do |klass, action|
+        hash.each do |klass, mapped_method|
           unless klass.is_a?(Module)
             raise KeyMappingError,
                   "event_mapping key #{klass.inspect} must be a Class or Module"
@@ -60,8 +60,8 @@ module Thaum
           thaum_check_routable!(klass)
           raise KeyMappingError, "#{klass} is already mapped in #{self}" if seen.any? { |k, _| k == klass }
 
-          thaum_check_action!(action)
-          seen << [klass, action]
+          thaum_check_mapped_method!(mapped_method)
+          seen << [klass, mapped_method]
         end
         thaum_own_event_mapping.replace(seen)
       end
@@ -83,11 +83,11 @@ module Thaum
         raise KeyMappingError, "#{klass} never reaches event_mapping; #{hint}" if hint
       end
 
-      def thaum_check_action!(action)
-        return if action.is_a?(Symbol)
+      def thaum_check_mapped_method!(mapped_method)
+        return if mapped_method.is_a?(Symbol)
 
         raise KeyMappingError, "a mapped method must be given as a Symbol naming an instance method, " \
-                               "got #{action.inspect}; name a method: up: :increment, then def increment = …"
+                               "got #{mapped_method.inspect}; name a method: up: :increment, then def increment = …"
       end
     end
   end
