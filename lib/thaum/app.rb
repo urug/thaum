@@ -158,11 +158,13 @@ module Thaum
     # keystroke, and the App can read the value whenever it wants. The
     # ChangedEvents of Checkbox, RadioGroup and MultiSelect fire once per user
     # action and still warn, like every other unhandled event. The warning goes
-    # through Thaum.warn_internal: to the log when one is open, else stderr.
+    # through Thaum.warn_internal: to the log when one is open, else stderr. It
+    # names the event's fields by shape (Log.event_shape), not their text, so
+    # what the user typed or copied stays out of the log file.
     def on_event(event)
       return if event.is_a?(TextInput::ChangedEvent)
 
-      Thaum.warn_internal("unhandled event: #{event.class} #{event.inspect}", level: :warn)
+      Thaum.warn_internal("unhandled event: #{Log.event_shape(event)}", level: :warn)
     end
 
     private

@@ -82,7 +82,7 @@ module Thaum
       # teardown stops this thread, and it is guarded because stderr is often
       # the same terminal that just failed: the marker is queued regardless.
       def input_lost(error)
-        Thaum.warn_internal("input reader stopped: #{Log.format_exception(error)}", level: :error)
+        Thaum.warn_internal("input reader stopped: #{Log.format_exception(error, redact: true)}", level: :error)
       rescue StandardError
         nil
       ensure

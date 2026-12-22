@@ -251,7 +251,9 @@ raises with the hook to use instead (`key_mapping`, `on_mouse`, `on_paste`,
 `TurnNext`, `Back`, ...) before its `event_mapping` sees them.
 
 The App's default `on_event` logs a warning for an event nothing handles, except
-`TextInput::ChangedEvent`. To acknowledge one on purpose, map it to
+`TextInput::ChangedEvent`. The warning names the event's class and the shape of
+its fields (`Thaum::TextArea::SubmittedEvent (value: String[14])`), never their
+text, so what the user typed stays out of the log. To acknowledge one on purpose, map it to
 `ignore_event`, a method every Sigil, Octagram and App has that does nothing:
 `Thaum::Tabs::ActivatedEvent => :ignore_event`.
 

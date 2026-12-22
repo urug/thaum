@@ -74,6 +74,38 @@ class TestLogRouting < Minitest::Test
     assert_match(/unhandled exception in App#on_mount: RuntimeError: kaboom/, out)
   end
 
+  def test_safe_invoke_keeps_quoted_values_out_of_the_log
+    Thaum::Log.sink = (sink = RecordingSink.new)
+    Thaum.safe_invoke("App#on_event") { Integer("hunter2") }
+
+    expected = "unhandled exception in App#on_event: ArgumentError: invalid value for Integer(): String[7]\n"
+    assert_includes sink.lines.first, expected
+    refute_includes sink.lines.first, "hunter2"
+  end
+
+  def test_safe_invoke_keeps_quoted_values_off_stderr
+    Thaum::Log.sink = nil
+    err = capture_io { Thaum.safe_invoke("App#on_event") { {}.fetch("hunter2") } }.last
+
+    assert_match(/\A\[Thaum\] unhandled exception in App#on_event: KeyError: key not found: String\[7\]$/, err)
+    refute_includes err, "hunter2"
+  end
+
+  def test_safe_invoke_survives_a_message_with_invalid_utf8
+    Thaum::Log.sink = (sink = RecordingSink.new)
+    result = Thaum.safe_invoke("App#on_event") { raise String.new("bad \"\xFF\"", encoding: Encoding::UTF_8) }
+
+    assert_nil result
+    assert_includes sink.lines.first, "unhandled exception in App#on_event: RuntimeError: bad String[1]"
+  end
+
+  def test_an_app_logging_its_own_exception_gets_the_message_unchanged
+    Thaum::Log.sink = (sink = RecordingSink.new)
+    Thaum.log.error(ArgumentError.new('invalid value for Integer(): "hunter2"'))
+
+    assert_includes sink.lines.first, "hunter2"
+  end
+
   # --- emit-guard routing ---
 
   class TickSigil
@@ -144,6 +176,21 @@ class TestLogRouting < Minitest::Test
 
     assert_match(/WARN  unhandled event: TestLogRouting::UnheardEvent /, sink.lines.first)
     assert_empty err, "the warning goes to the log, not stderr over the alternate screen"
+  end
+
+  def test_unhandled_event_warning_keeps_typed_text_out_of_the_log
+    Thaum::Log.sink = (sink = RecordingSink.new)
+    PlainApp.new.on_event(Thaum::TextArea::SubmittedEvent.new(value: "dear diary"))
+
+    assert_match(/WARN  unhandled event: Thaum::TextArea::SubmittedEvent \(value: String\[10\]\)\z/, sink.lines.first)
+    refute_includes sink.lines.first, "dear diary"
+  end
+
+  def test_unhandled_event_warning_keeps_typed_text_off_stderr
+    Thaum::Log.sink = nil
+    err = capture_io { PlainApp.new.on_event(Thaum::TextArea::CopiedEvent.new(text: "dear diary")) }.last
+
+    assert_equal "[Thaum] unhandled event: Thaum::TextArea::CopiedEvent (text: String[10])\n", err
   end
 
   def test_unhandled_event_warning_falls_back_to_stderr_without_sink
