@@ -83,7 +83,10 @@ class TestFocusGroups < Minitest::Test
   class Field
     include Thaum::Sigil
 
+    attr_writer :focusable
+
     def initialize(name) = (@name = name)
+    def focusable? = @focusable != false
     def inspect = "#<Field #{@name}>"
     def render(canvas:, theme:); end
   end
@@ -267,5 +270,149 @@ class TestFocusGroups < Minitest::Test
     assert_match(/initial_focus/, sink.lines.first)
   ensure
     Thaum::Log.sink = nil
+  end
+
+  # --- Tab between groups ---
+
+  # A plain Octagram stacking its members (not a focus group).
+  class Stack
+    include Thaum::Octagram
+
+    def initialize(*items) = (@items = items)
+
+    def partition
+      list = @items
+      vertical { list.each { |item| region(height: :fill) { item } } }
+    end
+  end
+
+  class OnePanelOverlay
+    include Thaum::Overlay
+
+    def initialize(panel) = (@panel = panel)
+
+    def partition
+      panel = @panel
+      vertical { region(height: :fill) { panel } }
+    end
+  end
+
+  def panel(*items, **) = Thaum::Panel.new(child: Stack.new(*items), **)
+
+  def press_tab(app, shift: false)
+    app.focused_sigil.emit(Thaum::KeyEvent.new(key: :tab, shift:))
+    app.focused_sigil
+  end
+
+  def tab_walk(app, start, times, shift: false)
+    app.focus(start)
+    [start] + Array.new(times) { press_tab(app, shift:) }
+  end
+
+  def test_only_a_group_with_no_focusable_group_inside_is_a_leaf_group
+    a, b, c, dead = fields(:a, :b, :c, :dead)
+    dead.focusable = false
+    inner = panel(a)
+    outer = Thaum::Panel.new(child: Stack.new(inner))
+    around_dead = Thaum::Panel.new(child: Stack.new(c, panel(dead)))
+    empty = Column.new
+    overlay = OnePanelOverlay.new(panel(b))
+    app = mount(Host.new(outer, around_dead, empty))
+
+    assert_predicate inner, :thaum_leaf_focus_group?
+    refute_predicate outer, :thaum_leaf_focus_group?
+    assert_predicate around_dead, :thaum_leaf_focus_group?
+    refute_predicate empty, :thaum_leaf_focus_group?
+    refute_predicate outer.child, :thaum_leaf_focus_group?
+    refute_predicate app, :thaum_leaf_focus_group?
+    refute_predicate overlay, :thaum_leaf_focus_group?
+  end
+
+  def test_tab_crosses_a_panel_in_one_press
+    input, check1, check2, radio, save, table = fields(:input, :check1, :check2, :radio, :save, :table)
+    app = mount(Host.new(panel(input, check1, check2, radio, save), panel(table)))
+
+    assert_equal [input, table, input], tab_walk(app, input, 2)
+  end
+
+  def test_tab_reentering_a_group_lands_on_the_remembered_sigil
+    input, check, radio, save, table = fields(:input, :check, :radio, :save, :table)
+    app = mount(Host.new(panel(input, check, radio, save), panel(table)))
+
+    assert_equal [radio, table, radio], tab_walk(app, radio, 2)
+    assert_equal [table, radio], tab_walk(app, table, 1, shift: true)
+  end
+
+  def test_first_tab_entry_uses_initial_focus
+    b1, b2, b3, x = fields(:b1, :b2, :b3, :x)
+    group = Column.new(b1, b2, b3)
+    group.define_singleton_method(:initial_focus) { b2 }
+    app = mount(Host.new(group, x))
+
+    assert_equal [x, b2], tab_walk(app, x, 1)
+  end
+
+  def test_tab_skips_a_remembered_sigil_that_is_no_longer_focusable
+    b1, b2, b3, x = fields(:b1, :b2, :b3, :x)
+    group = Column.new(b1, b2, b3)
+    group.define_singleton_method(:initial_focus) { b3 }
+    app = mount(Host.new(group, x))
+    app.focus(b2)
+    app.focus(x)
+
+    b2.focusable = false
+
+    assert_equal [x, b3], tab_walk(app, x, 1)
+  end
+
+  def test_a_group_containing_groups_is_not_a_stop
+    a1, a2, b1, b2 = fields(:a1, :a2, :b1, :b2)
+    outer = Thaum::Panel.new(child: Stack.new(panel(a1, a2), panel(b1, b2)))
+    app = mount(Host.new(outer))
+
+    assert_equal [a1, b1, a1], tab_walk(app, a1, 2)
+    assert_equal [b1, a1, b1], tab_walk(app, b1, 2, shift: true)
+  end
+
+  def test_tab_in_a_layer_whose_only_stop_is_one_group_steps_inside_it
+    yes, maybe, no, o_yes, o_no = fields(:yes, :maybe, :no, :o_yes, :o_no)
+    app = Host.new(panel(yes, maybe, no))
+
+    Thaum::Test::Harness.run(app, cols: 20, rows: 20) do |h|
+      assert_equal [yes, maybe, no, yes], tab_walk(app, yes, 3)
+      assert_equal [yes, no, maybe, yes], tab_walk(app, yes, 3, shift: true)
+
+      app.summon(OnePanelOverlay.new(panel(o_yes, o_no)))
+      h.key(:tab)
+
+      assert_same o_no, h.focused
+      h.key(:tab)
+
+      assert_same o_yes, h.focused
+      h.key(:tab, shift: true)
+
+      assert_same o_no, h.focused
+    end
+  end
+
+  def test_opted_out_panel_keeps_todays_tab_order
+    a, b, c, x = fields(:a, :b, :c, :x)
+    app = mount(Host.new(panel(a, b, c, focus_group: false), x))
+
+    assert_equal [a, b, c, x, a], tab_walk(app, a, 4)
+  end
+
+  # Tab entering a plain Octagram lands on its edge, never on the Sigil
+  # focused there earlier, even beside a focus group.
+  def test_plain_octagrams_still_enter_at_their_edge
+    street, city, zip, save, table = fields(:street, :city, :zip, :save, :table)
+    app = mount(Host.new(Stack.new(street, city, zip), save, panel(table)))
+
+    app.focus(city)
+
+    assert_equal [save, zip], tab_walk(app, save, 1, shift: true)
+    app.focus(city)
+
+    assert_equal [table, street], tab_walk(app, table, 1)
   end
 end
