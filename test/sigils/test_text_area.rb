@@ -36,7 +36,7 @@ class TestTextArea < Minitest::Test
   def render(area, width: 10, height: 3)
     buffer = Thaum::Rendering::Buffer.new(width: width, height: height)
     canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width:, height:))
-    area.render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+    area.render(canvas: canvas, theme: Thaum::Themes[:catppuccin_mocha])
     [buffer, buffer.cursor]
   end
 
@@ -528,7 +528,7 @@ class TestTextArea < Minitest::Test
     [[0, 3], [3, 0]].each do |width, height|
       buffer = Thaum::Rendering::Buffer.new(width: 10, height: 3)
       canvas = Thaum::Rendering::Canvas.new(buffer:, rect: Thaum::Rect.new(x: 5, y: 1, width:, height:))
-      a.render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+      a.render(canvas: canvas, theme: Thaum::Themes[:catppuccin_mocha])
       assert_nil buffer.cursor, "#{width}x#{height} region must not place the cursor"
     end
   end

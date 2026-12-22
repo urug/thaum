@@ -7,7 +7,7 @@ require "test_helper"
 class TestScrollbar < Minitest::Test
   Extent = Thaum::Scrollbar::Extent
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   # A 3x10 canvas, the bar in its last column (x 2, y 0..9).
   def buffer = @buffer ||= Thaum::Rendering::Buffer.new(width: 3, height: 10)

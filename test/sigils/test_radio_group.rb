@@ -12,7 +12,7 @@ class TestRadioGroupWidget < Minitest::Test
                                              rect: Thaum::Rect.new(x: 0, y: 0, width: 14, height: 4))
   end
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   # What a terminal of this capability is sent for the rendered buffer.
   def terminal_output(capability)

@@ -11,7 +11,7 @@ class TestClusterWidth < Minitest::Test
   FAMILY = "\u{1F468}#{ZWJ}\u{1F469}#{ZWJ}\u{1F467}".freeze # 3 emoji joined: one 2-col glyph
   THUMBS = "\u{1F44D}\u{1F3FD}" # thumbs up + skin tone: one 2-col glyph
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def canvas_for(buf)
     Thaum::Rendering::Canvas.new(buffer: buf, rect: Thaum::Rect.new(x: 0, y: 0, width: buf.width, height: buf.height))

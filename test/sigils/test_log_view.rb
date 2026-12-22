@@ -8,7 +8,7 @@ require "thaum/minitest"
 class TestLogViewSigil < Minitest::Test
   Style = Thaum::Rendering::Style
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def render(view, width: 20, height: 3)
     @buffer = Thaum::Rendering::Buffer.new(width: width, height: height)

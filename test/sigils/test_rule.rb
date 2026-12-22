@@ -5,7 +5,7 @@ require "thaum/minitest"
 require "stringio"
 
 class TestRuleWidget < Minitest::Test
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def render(rule, w: 10, h: 1, with: theme)
     buf = Thaum::Rendering::Buffer.new(width: w, height: h)

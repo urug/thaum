@@ -242,7 +242,7 @@ class TestOctagram < Minitest::Test
     app = SingleOctagramApp.new(oct_class: BackgroundDrawer)
     mount(app)
     buffer = Thaum::Rendering::Buffer.new(width: 10, height: 3)
-    Thaum::Runtime::Painter.paint_node(node: app, buffer: buffer, theme: Thaum::Themes::DEFAULT)
+    Thaum::Runtime::Painter.paint_node(node: app, buffer: buffer, theme: Thaum::Themes[:catppuccin_mocha])
     # BackgroundDrawer writes "X" at (0,0); the child Leaf then fills row 0 with
     # input_bg and writes "L" at (0,0). The child draws ON TOP, so cell (0,0) is "L".
     assert_equal "L", buffer.cell(x: 0, y: 0).char

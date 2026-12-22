@@ -7,6 +7,12 @@ require "thaum/test"
 # gap:, padding: and alignment drawn through a running App: the cells they
 # leave belong to no Sigil, so nothing paints them.
 class TestLayoutSpacing < Minitest::Test
+  # A hex theme, whose selection stands apart from bg, so a painted cell
+  # and an unpainted one look different.
+  module HexTheme
+    def theme = Thaum::Themes[:catppuccin_mocha]
+  end
+
   def label(text) = Thaum::Text.new(content: text, bg: :selection)
 
   def test_gap_cells_are_left_unpainted
@@ -15,6 +21,7 @@ class TestLayoutSpacing < Minitest::Test
     c = label("ccc")
     app = Class.new do
       include Thaum::App
+      include HexTheme
 
       define_method(:partition) do
         horizontal(gap: 1) do
@@ -48,6 +55,7 @@ class TestLayoutSpacing < Minitest::Test
   def test_padding_shows_what_the_parent_painted
     app = Class.new do
       include Thaum::App
+      include HexTheme
 
       define_method(:partition) do
         vertical { region(height: :fill) { Backed.new(Thaum::Text.new(content: "hi", bg: :selection), padding: 1) } }
@@ -67,6 +75,7 @@ class TestLayoutSpacing < Minitest::Test
     text = Thaum::Text.new(content: "hi", bg: :selection)
     app = Class.new do
       include Thaum::App
+      include HexTheme
 
       define_method(:partition) do
         vertical { region(height: :fill, padding: { left: 2, top: 1 }) { text } }
@@ -83,6 +92,7 @@ class TestLayoutSpacing < Minitest::Test
     ok = label("ok")
     app = Class.new do
       include Thaum::App
+      include HexTheme
 
       define_method(:partition) do
         vertical(align: :bottom) do
@@ -103,6 +113,7 @@ class TestLayoutSpacing < Minitest::Test
     rest  = label("rest")
     app = Class.new do
       include Thaum::App
+      include HexTheme
 
       define_method(:partition) do
         vertical(gap: 1) do

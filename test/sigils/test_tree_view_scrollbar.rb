@@ -12,7 +12,7 @@ class TestTreeViewScrollbar < Minitest::Test
 
   LEAVES = (1..40).map { |n| "leaf #{n}" }.freeze
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
   def buffer = @buffer ||= Thaum::Rendering::Buffer.new(width: 12, height: 10)
 
   def canvas

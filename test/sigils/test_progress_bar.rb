@@ -12,7 +12,7 @@ class TestProgressBarWidget < Minitest::Test
                                  rect: Thaum::Rect.new(x: 0, y: 0, width: buf.width, height: buf.height))
   end
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def tick(delta) = Thaum::TickEvent.new(time: 0.0, delta: delta)
 

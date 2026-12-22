@@ -24,7 +24,7 @@ class TestScrollbarPointerReset < Minitest::Test
     buffer = Thaum::Rendering::Buffer.new(width: 10, height: 12)
     sigil.render(canvas: Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width: 10,
                                                                                             height: 12)),
-                 theme: Thaum::Themes::DEFAULT)
+                 theme: Thaum::Themes[:catppuccin_mocha])
     buffer.to_text_snapshot
   end
 

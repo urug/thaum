@@ -10,7 +10,7 @@ class TestStatusBarWidget < Minitest::Test
                                  rect: Thaum::Rect.new(x: 0, y: 0, width: buf.width, height: buf.height))
   end
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def mouse(x:, button: :left, action: :press)
     Thaum::MouseEvent.new(button: button, action: action, abs_x: x, abs_y: 0, x: x, y: 0)
