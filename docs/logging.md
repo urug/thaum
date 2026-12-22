@@ -36,9 +36,13 @@ Behavior:
   `tail -f` and no companion at all; the reader example just colorizes it.
 - **Internal warnings route here too.** While a sink is active, the framework's own
   warnings — exceptions from handlers and `Thaum::Action` methods caught by
-  `Thaum.safe_invoke` (ERROR) and emit-guard warnings (WARN) — go to the log file
+  `Thaum.safe_invoke` (ERROR), emit-guard warnings and the App's "unhandled
+  event" warning (WARN) — go to the log file
   instead of corrupting the screen via stderr. With no sink, stderr behavior is
-  unchanged.
+  unchanged. The "unhandled event" warning shows each field's shape
+  (`value: String[14]`), not its text, so user input stays out of the file. An
+  exception's message is logged as-is: keep user input out of messages you
+  raise if the log must not hold it.
 
 ## The console examples
 

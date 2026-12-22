@@ -146,6 +146,21 @@ class TestLogRouting < Minitest::Test
     assert_empty err, "the warning goes to the log, not stderr over the alternate screen"
   end
 
+  def test_unhandled_event_warning_keeps_typed_text_out_of_the_log
+    Thaum::Log.sink = (sink = RecordingSink.new)
+    PlainApp.new.on_event(Thaum::TextArea::SubmittedEvent.new(value: "dear diary"))
+
+    assert_match(/WARN  unhandled event: Thaum::TextArea::SubmittedEvent \(value: String\[10\]\)\z/, sink.lines.first)
+    refute_includes sink.lines.first, "dear diary"
+  end
+
+  def test_unhandled_event_warning_keeps_typed_text_off_stderr
+    Thaum::Log.sink = nil
+    err = capture_io { PlainApp.new.on_event(Thaum::TextArea::CopiedEvent.new(text: "dear diary")) }.last
+
+    assert_equal "[Thaum] unhandled event: Thaum::TextArea::CopiedEvent (text: String[10])\n", err
+  end
+
   def test_unhandled_event_warning_falls_back_to_stderr_without_sink
     Thaum::Log.sink = nil
     err = capture_io { PlainApp.new.on_event(UnheardEvent.new(value: 1)) }.last
