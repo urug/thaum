@@ -37,6 +37,18 @@ class TestInputReaderFailure < Minitest::Test
     end
   end
 
+  # A parse bug's message can quote the bytes the user typed.
+  def test_the_warning_redacts_quoted_values_in_the_message
+    @reader = Thaum::Input::Reader.new(input: FailingIO.new(RuntimeError.new('bad input "hunter2"')), queue: @queue)
+    _out, err = capture_io do
+      @reader.start
+      @reader.stop
+    end
+
+    assert_match(/input reader stopped: RuntimeError: bad input String\[7\]$/, err)
+    refute_includes err, "hunter2"
+  end
+
   # Fails the first write (the reader's warning) like a hung-up terminal, then
   # accepts the rest so a regression's thread-death report can't crash the run.
   class DyingStderr < StringIO

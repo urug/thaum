@@ -40,9 +40,14 @@ Behavior:
   event" warning (WARN) — go to the log file
   instead of corrupting the screen via stderr. With no sink, stderr behavior is
   unchanged. The "unhandled event" warning shows each field's shape
-  (`value: String[14]`), not its text, so user input stays out of the file. An
-  exception's message is logged as-is: keep user input out of messages you
-  raise if the log must not hold it.
+  (`value: String[14]`), not its text, so user input stays out of the file.
+  In an "unhandled exception" line each quoted literal in the message becomes
+  its length (`invalid value for Integer(): String[7]`), because Ruby's own
+  errors quote the value that failed. A `NameError` or `NoMethodError` keeps
+  its message, which names only a method and a class. Text you interpolate
+  without quotes (`raise "bad #{x}"`) is logged as written, so keep user input
+  out of messages you raise if the log must not hold it. `Thaum.log.error(e)`
+  logs your exception's message unchanged.
 
 ## The console examples
 

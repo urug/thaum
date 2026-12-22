@@ -131,7 +131,7 @@ module Thaum
   rescue MissingMappedMethodError
     raise
   rescue StandardError => e
-    warn_internal("unhandled exception in #{label}: #{Log.format_exception(e)}", level: :error)
+    warn_internal("unhandled exception in #{label}: #{Log.format_exception(e, redact: true)}", level: :error)
     nil
   end
 

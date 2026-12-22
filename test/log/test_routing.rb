@@ -74,6 +74,30 @@ class TestLogRouting < Minitest::Test
     assert_match(/unhandled exception in App#on_mount: RuntimeError: kaboom/, out)
   end
 
+  def test_safe_invoke_keeps_quoted_values_out_of_the_log
+    Thaum::Log.sink = (sink = RecordingSink.new)
+    Thaum.safe_invoke("App#on_event") { Integer("hunter2") }
+
+    expected = "unhandled exception in App#on_event: ArgumentError: invalid value for Integer(): String[7]\n"
+    assert_includes sink.lines.first, expected
+    refute_includes sink.lines.first, "hunter2"
+  end
+
+  def test_safe_invoke_keeps_quoted_values_off_stderr
+    Thaum::Log.sink = nil
+    err = capture_io { Thaum.safe_invoke("App#on_event") { {}.fetch("hunter2") } }.last
+
+    assert_match(/\A\[Thaum\] unhandled exception in App#on_event: KeyError: key not found: String\[7\]$/, err)
+    refute_includes err, "hunter2"
+  end
+
+  def test_an_app_logging_its_own_exception_gets_the_message_unchanged
+    Thaum::Log.sink = (sink = RecordingSink.new)
+    Thaum.log.error(ArgumentError.new('invalid value for Integer(): "hunter2"'))
+
+    assert_includes sink.lines.first, "hunter2"
+  end
+
   # --- emit-guard routing ---
 
   class TickSigil
