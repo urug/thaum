@@ -19,15 +19,15 @@ module Thaum
 
       # Framework-internal: call the key's mapped method, or `on_key`.
       def thaum_deliver_key(event)
-        action = thaum_key_table[Chord.from_event(event)]
-        action ? thaum_call_action(action, event) : on_key(event)
+        mapped_method = thaum_key_table[Chord.from_event(event)]
+        mapped_method ? thaum_call_mapped_method(mapped_method, event) : on_key(event)
       end
 
       # Framework-internal: call the mapped method of the first entry whose
       # class matches the event, or `on_event`.
       def thaum_deliver_event(event)
-        _klass, action = thaum_event_table.find { |klass, _| event.is_a?(klass) }
-        action ? thaum_call_action(action, event) : on_event(event)
+        _klass, mapped_method = thaum_event_table.find { |klass, _| event.is_a?(klass) }
+        mapped_method ? thaum_call_mapped_method(mapped_method, event) : on_event(event)
       end
 
       # Framework-internal: every Symbol in this class's key_mapping and
@@ -65,26 +65,26 @@ module Thaum
       # or a more general one, since that entry always matches first. A key
       # chord's is already replaced in the merged table.
       def thaum_missing_mapped_methods
-        bound = thaum_key_table.map { |chord, action| [chord.spelling, action] } +
-                thaum_reachable_event_entries.map { |klass, action| [klass.to_s, action] }
-        bound.filter_map do |what, action|
-          thaum_mapped_method_problem(action, "#{self.class} maps #{what} to :#{action}, but") if action.is_a?(Symbol)
+        bound = thaum_key_table.map { |chord, mapped_method| [chord.spelling, mapped_method] } +
+                thaum_reachable_event_entries.map { |klass, mapped_method| [klass.to_s, mapped_method] }
+        bound.filter_map do |what, name|
+          thaum_mapped_method_problem(name, "#{self.class} maps #{what} to :#{name}, but") if name.is_a?(Symbol)
         end
       end
 
       def thaum_reachable_event_entries
         table = thaum_event_table
-        table.each_with_index.filter_map do |(klass, action), i|
-          [klass, action] unless table.first(i).any? { |earlier, _| klass <= earlier }
+        table.each_with_index.filter_map do |(klass, mapped_method), i|
+          [klass, mapped_method] unless table.first(i).any? { |earlier, _| klass <= earlier }
         end
       end
 
-      # nil when thaum_call_action can call the method.
+      # nil when thaum_call_mapped_method can call the method.
       def thaum_mapped_method_problem(name, prefix)
         return "#{prefix} defines no ##{name} method" unless thaum_defines_method?(name)
 
         params = thaum_method(name).parameters
-        return if thaum_action_arguments(params)
+        return if thaum_mapped_method_arguments(params)
 
         "#{prefix} ##{name}(#{thaum_signature(params)}) can't be called that way: " \
           "#{thaum_uncallable_reason(params)}; a mapped method must be callable with no arguments " \
@@ -97,14 +97,14 @@ module Thaum
       # event as its one positional argument) when it takes a positional,
       # :none (no argument) when it takes none, or nil when it can be called
       # neither way: more than one required positional, or a required keyword.
-      def thaum_action_arguments(params)
+      def thaum_mapped_method_arguments(params)
         types = params.map(&:first)
         return if types.count(:req) > 1 || types.include?(:keyreq)
 
         types.intersect?(%i[req opt rest]) ? :event : :none
       end
 
-      # Why thaum_action_arguments returned nil for these parameters.
+      # Why thaum_mapped_method_arguments returned nil for these parameters.
       def thaum_uncallable_reason(params)
         keywords = params.filter_map { |type, name| "#{name}:" if type == :keyreq }
         reasons = []
@@ -144,10 +144,10 @@ module Thaum
       # map keys, those two included.
       def thaum_method(name) = Kernel.instance_method(:method).bind_call(self, name)
 
-      def thaum_call_action(action, event)
-        case thaum_action_arguments(thaum_method(action).parameters)
-        when :none then __send__(action)
-        else __send__(action, event)
+      def thaum_call_mapped_method(mapped_method, event)
+        case thaum_mapped_method_arguments(thaum_method(mapped_method).parameters)
+        when :none then __send__(mapped_method)
+        else __send__(mapped_method, event)
         end
       end
     end

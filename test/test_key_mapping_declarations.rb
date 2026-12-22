@@ -14,7 +14,7 @@ class TestKeyMappingDeclarations < Minitest::Test
 
   def sigil = Class.new { include Thaum::Sigil }
 
-  def test_array_keys_share_action
+  def test_array_keys_share_mapped_method
     klass = sigil
     klass.key_mapping %i[delete backspace] => :rm
     assert_equal({ chord(:delete) => :rm, chord(:backspace) => :rm }, klass.key_mapping)
@@ -155,7 +155,7 @@ class TestKeyMappingDeclarations < Minitest::Test
     assert_raises(Thaum::KeyMappingError) { sigil.event_mapping "SavedEvent" => :a }
   end
 
-  def test_event_mapping_rejects_bad_action
+  def test_event_mapping_rejects_bad_mapped_method
     assert_raises(Thaum::KeyMappingError) { sigil.event_mapping SavedEvent => "x" }
   end
 
