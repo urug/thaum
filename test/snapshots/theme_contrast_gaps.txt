@@ -15,6 +15,9 @@ ansi everforest_dark fg/bg 3.21 < 4.0
 ansi everforest_dark selection_fg/selection 3.21 < 4.3
 ansi gruvbox_dark selection_fg/selection 3.21 < 4.3
 ansi gruvbox_light selection_fg/selection 3.21 < 4.3
+ansi gruvbox_material_dark selection_fg/selection 3.21 < 4.3
+ansi gruvbox_material_light selection_fg/selection 3.21 < 4.3
+ansi iceberg_dark selection_fg/selection 3.21 < 4.3
 ansi kanagawa_dragon selection_fg/selection 3.21 < 4.3
 ansi kanagawa_lotus bar_fg/bar_bg 3.21 < 4.0
 ansi kanagawa_lotus selection_fg/selection 3.21 < 4.3
