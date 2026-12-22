@@ -324,7 +324,7 @@ class TestFocusRepair < Minitest::Test
 
     harness(app) do |h|
       app.focus(t3)
-      overlay = TestSupport::PlacedOverlay.new(Field.new(:modal), width: 4)
+      overlay = TestSupport::PlacedOverlay.new(Field.new(:in_overlay), width: 4)
       app.summon(overlay)
       tags.remove(t3)
       overlay.dismiss
@@ -381,7 +381,7 @@ class TestFocusRepair < Minitest::Test
 
     harness(app) do |h|
       app.focus(t2)
-      overlay = TestSupport::PlacedOverlay.new(Field.new(:modal), width: 4)
+      overlay = TestSupport::PlacedOverlay.new(Field.new(:in_overlay), width: 4)
       app.summon(overlay)
       t1.focusable = false
       assert_raises(Thaum::FocusOrderError) { tags.remove(t2) }

@@ -138,7 +138,7 @@ class TestFocusRemoval < Minitest::Test
     app = ListApp.new
 
     Thaum::Test::Harness.run(app, cols: 10, rows: 3) do |h|
-      overlay = TestSupport::PlacedOverlay.new(Probe.new(:modal, []), width: 4)
+      overlay = TestSupport::PlacedOverlay.new(Probe.new(:in_overlay, []), width: 4)
       app.summon(overlay)
       app.hide(:a)
       overlay.dismiss

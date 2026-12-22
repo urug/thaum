@@ -345,8 +345,8 @@ parent (`"25%"`, rounded down), or `:fill`, a share of what the others leave.
 Octagram, or lays out further with its own `vertical` or `horizontal`.
 To put several Sigils where one is expected, package them in an Octagram;
 grouping alone is enough, with no handlers or `render`. Placing anything
-else in a region raises `Thaum::LayoutError`: an Overlay (open it with
-`summon`), an App, or a class that includes `Thaum::Layout` without
+else in a region raises `Thaum::LayoutError`: an Overlay (`summon` it
+instead), an App, or a class that includes `Thaum::Layout` without
 `Thaum::Octagram`.
 
 ```ruby
@@ -957,7 +957,7 @@ end
 - **Ending.** The overlay ends itself with `conclude(value)`, which runs the
   `on.conclude` block with the value, or `dismiss`, which runs `on.dismiss`.
   Overlays stack: one summoned from inside another opens above it. Ending an
-  overlay first dismisses the overlays it and its Sigils opened, newest
+  overlay first dismisses the overlays it and its Sigils summoned, newest
   first, and leaves the others. An overlay whose opener (the Sigil or
   Octagram that summoned it) leaves the tree is dismissed too.
 - **Keys.** An overlay holding a focusable Sigil takes the keyboard when it
@@ -970,7 +970,7 @@ end
   stop at the overlay (its `key_mapping`, then its `on_key`), so the App's
   shortcuts don't fire under a dialog. To pass one on, `emit` it: it goes to
   the opener's `key_mapping`, then its `on_key`, then up the opener's chain.
-  Emitting Enter from a dialog a Button opened presses that Button again, so
+  Emitting Enter from a dialog a Button summoned presses that Button again, so
   pass on only the keys the opener should see. A plain Escape that reaches the
   overlay dismisses it, so a `key_mapping` that leaves Escape unmapped keeps
   that for free. **An `on_key` override must call `super` for the keys it
@@ -988,9 +988,9 @@ end
   | `:pass` | go to the layer below | goes to the layer below |
   | `:dismiss_and_pass` | go to the layer below | dismisses the overlay, then goes to whatever is underneath |
 
-  Dialogs want `:dismiss`, so a click beside the dialog closes it without
+  Dialogs want `:dismiss`, so a click beside the dialog dismisses it without
   also pressing what's underneath. Menus want `:dismiss_and_pass`, so one
-  click elsewhere closes a chain of submenus and lands where it was aimed. A
+  click elsewhere dismisses a chain of submenus and lands where it was aimed. A
   drag pressed through a passing backdrop stays with what it pressed.
   `style: :dim` shows the layer below a backdrop dimmed (the terminal's
   faint attribute), so a dialog stands out from what it covers; the default,

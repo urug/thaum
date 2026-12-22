@@ -146,7 +146,7 @@ class TestOverlayQueue < Minitest::Test
       end
 
       assert_equal [1], got
-      # The dismiss finds the overlay closed and touches nothing: its
+      # The dismiss finds the overlay already ended and touches nothing: its
       # Sigil is detached once.
       assert_equal 1, overlay.items.first.resets
     end

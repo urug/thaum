@@ -315,8 +315,8 @@ module Thaum
       # (or the App) until the release.
       def dispatch_mouse_event(app:, event:)
         root, passed = pointer_layer(app, event)
-        closing = event.action == :press && passed.find { |o| backdrop_press(o, event) == :dismiss_and_pass }
-        return dismiss_and_pass(app:, overlay: closing, event:) if closing
+        dismissed = event.action == :press && passed.find { |o| backdrop_press(o, event) == :dismiss_and_pass }
+        return dismiss_and_pass(app:, overlay: dismissed, event:) if dismissed
 
         hit = HitTest.hit(app: root, abs_x: event.abs_x, abs_y: event.abs_y)
         notify_mouse_leave(app: app, target: hit)

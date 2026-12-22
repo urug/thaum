@@ -75,7 +75,7 @@ class TestOverlayReentrancy < Minitest::Test
   def harness(app, &) = Thaum::Test::Harness.run(app, cols: 10, rows: 6, &)
   def field(app, name) = Field.new(name, app.log)
 
-  def assert_focus_from_closing_overlay_wins(hook)
+  def assert_focus_from_ending_overlay_wins(hook)
     app = BaseApp.new
     harness(app) do |h|
       app.summon(OneOverlay.new(field(app, :a).on(hook) { app.focus(app.other) }))
@@ -94,12 +94,12 @@ class TestOverlayReentrancy < Minitest::Test
     end
   end
 
-  def test_focus_from_a_closing_overlays_on_blur_wins_over_the_remembered_focus
-    assert_focus_from_closing_overlay_wins(:blur)
+  def test_focus_from_a_ending_overlays_on_blur_wins_over_the_remembered_focus
+    assert_focus_from_ending_overlay_wins(:blur)
   end
 
-  def test_focus_from_a_closing_overlays_on_unmount_wins_over_the_remembered_focus
-    assert_focus_from_closing_overlay_wins(:unmount)
+  def test_focus_from_a_ending_overlays_on_unmount_wins_over_the_remembered_focus
+    assert_focus_from_ending_overlay_wins(:unmount)
   end
 
   def test_focus_from_the_covered_sigils_on_blur_takes_effect_when_its_layer_gets_the_keyboard_back
