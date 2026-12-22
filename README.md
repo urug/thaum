@@ -230,10 +230,12 @@ def delete_item(_event) = @items.delete_at(@cursor) # or the event
 ### Events
 
 `event_mapping` is the same for events. The keys are event Classes or Modules,
-matched with `is_a?` in declaration order, with a class's own entries before its
-parent's. The first match wins, so put the specific class above a general one.
-That includes the parent's entries: a subclass's general entry
-(`Thaum::Event => :anything`) shadows a parent's specific one.
+matched with `is_a?`. When several match, the most specific wins: the key that
+comes first in the event's ancestors, whatever order the entries are declared
+in, and whether they're the class's own or its parent's. So a general entry
+(`Thaum::Event => :anything`) gets only what no more specific entry maps. A
+subclass overrides its parent's entry by mapping the same key, as with
+`key_mapping`.
 
 ```ruby
 event_mapping Thaum::TextInput::SubmittedEvent => :submit,
@@ -310,9 +312,9 @@ with no arguments or with just the event. A missing method, or one that needs
 more (`def act(a, b)`, `def act(event:)`), raises
 `Thaum::MissingMappedMethodError` when the App starts and under the test
 Harness. A node (Sigil, Octagram, overlay) first mounted mid-session in a
-running app logs a warning instead, so one typo can't take the app down. An
-event entry a subclass shadows is never called for it, so it isn't checked
-there.
+running app logs a warning instead, so one typo can't take the app down. A
+parent's event entry for a key its subclass maps too is never called for the
+subclass, so it isn't checked there.
 
 ### Including Thaum through your own module
 

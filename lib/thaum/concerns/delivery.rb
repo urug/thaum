@@ -23,10 +23,24 @@ module Thaum
         mapped_method ? thaum_call_mapped_method(mapped_method, event) : on_key(event)
       end
 
-      # Framework-internal: call the mapped method of the first entry whose
-      # class matches the event, or `on_event`.
+      # Framework-internal: call the mapped method of the most specific entry
+      # the event matches (`is_a?`), or `on_event`. Most specific is the key
+      # earliest in the event's ancestors; declaration order doesn't matter.
+      # For a key both a subclass and its parent map, the subclass's entry
+      # wins: the table lists it first, and only the first is kept.
+      #
+      # A Module extended onto the event answers is_a? but isn't in
+      # event.class.ancestors, only in its singleton class's. To keep the
+      # is_a? contract it still matches, ranked by the singleton chain (so
+      # ahead of the class's own ancestors). The singleton chain is read only
+      # then, so an ordinary event never gets a singleton class allocated.
+      # A key only an overridden is_a? claims is in neither chain: it ranks
+      # after every key that is.
       def thaum_deliver_event(event)
-        _klass, mapped_method = thaum_event_table.find { |klass, _| event.is_a?(klass) }
+        matches = thaum_reachable_event_entries.select { |klass, _| event.is_a?(klass) }
+        chain = thaum_event_ancestors(event, :class)
+        chain = thaum_event_ancestors(event, :singleton_class) if matches.any? { |klass, _| !chain.include?(klass) }
+        _klass, mapped_method = matches.min_by { |klass, _| chain.index(klass) || chain.size }
         mapped_method ? thaum_call_mapped_method(mapped_method, event) : on_event(event)
       end
 
@@ -60,10 +74,9 @@ module Thaum
         !!app&.thaum_starting?
       end
 
-      # Only entries delivery can reach: an event entry is skipped when an
-      # earlier one (a subclass's own, or the same class's) maps that class
-      # or a more general one, since that entry always matches first. A key
-      # chord's is already replaced in the merged table.
+      # Only entries delivery can reach: every event entry but a parent's for
+      # a key its subclass remaps. A key chord's is already replaced in the
+      # merged table.
       def thaum_missing_mapped_methods
         bound = thaum_key_table.map { |chord, mapped_method| [chord.spelling, mapped_method] } +
                 thaum_reachable_event_entries.map { |klass, mapped_method| [klass.to_s, mapped_method] }
@@ -72,12 +85,15 @@ module Thaum
         end
       end
 
-      def thaum_reachable_event_entries
-        table = thaum_event_table
-        table.each_with_index.filter_map do |(klass, mapped_method), i|
-          [klass, mapped_method] unless table.first(i).any? { |earlier, _| klass <= earlier }
-        end
-      end
+      # Ancestors of the event's class or singleton class, through Kernel's
+      # own method: an event's Data members (`Event.define(:class)`) can
+      # override #class and #singleton_class, and ranking mustn't call a
+      # payload accessor.
+      def thaum_event_ancestors(event, which) = Kernel.instance_method(which).bind_call(event).ancestors
+
+      # The event table with each key once: the first entry for it, which is
+      # the subclass's when a subclass remaps a parent's key.
+      def thaum_reachable_event_entries = thaum_event_table.uniq(&:first)
 
       # nil when thaum_call_mapped_method can call the method.
       def thaum_mapped_method_problem(name, prefix)

@@ -20,7 +20,9 @@ module Thaum
       end
 
       # With a hash, records `EventClass (or Module) => :method` entries. Returns this
-      # class's entries first, then the parent's.
+      # class's entries first, then the parent's. Delivery picks the most
+      # specific match, not the first, so the order only says whose entry wins
+      # when a subclass and its parent map the same key: the subclass's.
       def event_mapping(hash = nil)
         thaum_record_event_mapping(hash) if hash
         parent = superclass.respond_to?(:event_mapping) ? superclass.event_mapping : []

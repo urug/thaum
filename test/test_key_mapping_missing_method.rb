@@ -27,8 +27,8 @@ class TestKeyMappingMissingMethod < Minitest::Test
     event_mapping Ping => :nope_event
   end
 
-  # The parent's Ping entry names no method, but the child's own Ping entry
-  # shadows it, so it can never run for the child and isn't checked there.
+  # The parent's Ping entry names no method, but the child remaps Ping, so
+  # the parent's entry can never run for the child and isn't checked there.
   class ShadowedParent < Leaf
     event_mapping Ping => :missing_in_parent
   end
@@ -39,9 +39,15 @@ class TestKeyMappingMissingMethod < Minitest::Test
     def present; end
   end
 
-  # A child's general entry catches every Ping before the parent's.
-  class GenerallyShadowingChild < ShadowedParent
+  # A child's general entry doesn't cover the parent's more specific Ping
+  # entry: Ping still goes to the parent's, so it is checked.
+  class GeneralChild < ShadowedParent
     event_mapping Thaum::Event => :ignore_event
+  end
+
+  # Declared first, a general entry still loses to a specific one.
+  class GeneralFirstLeaf < Leaf
+    event_mapping Thaum::Event => :ignore_event, Ping => :missing_specific
   end
 
   # Kernel's private #open would answer respond_to?(:open, true).
@@ -236,7 +242,7 @@ class TestKeyMappingMissingMethod < Minitest::Test
     refute_includes error.message, "two or more"
   end
 
-  def test_an_event_entry_a_subclass_shadows_is_not_checked
+  def test_a_parent_event_entry_its_subclass_remaps_is_not_checked
     Thaum::Test::Harness.run(Host.new(ShadowingChild.new)) { |h| assert h.running? }
     error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(ShadowedParent.new)) }
     assert_includes error.message, ":missing_in_parent"
@@ -260,8 +266,14 @@ class TestKeyMappingMissingMethod < Minitest::Test
     end
   end
 
-  def test_a_parent_entry_a_childs_more_general_entry_covers_is_not_checked
-    Thaum::Test::Harness.run(Host.new(GenerallyShadowingChild.new)) { |h| assert h.running? }
+  def test_a_parent_entry_more_specific_than_a_childs_general_entry_is_checked
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(GeneralChild.new)) }
+    assert_includes error.message, "GeneralChild maps #{Ping} to :missing_in_parent"
+  end
+
+  def test_a_specific_entry_declared_after_a_general_one_is_checked
+    error = assert_raises(Thaum::MissingMappedMethodError) { start(Host.new(GeneralFirstLeaf.new)) }
+    assert_includes error.message, "GeneralFirstLeaf maps #{Ping} to :missing_specific"
   end
 
   def test_a_name_only_kernel_defines_counts_as_missing
