@@ -11,7 +11,8 @@ module Thaum
   # style: is :light, :heavy, :double or :rounded, named as in
   # Canvas#border. padding: is the number of blank cells between the
   # border and the child, on every side. focus_group: false opts the Panel
-  # out of being a focus group, which it is by default.
+  # out of being a focus group, which it is by default; omitted, a subclass's
+  # own `focus_group false` decides.
   #
   # Junctions: box-drawing glyphs merge only where two borders land on the
   # same cell, and Layout regions never overlap, so neighbors opt in on both
@@ -44,6 +45,8 @@ module Thaum
   class Panel
     include Octagram
 
+    focus_group
+
     # Canvas::BORDERS keys whose edges merge into tees. Dashed, dotted and
     # ascii edges are not box-drawing segments, so a seam would overwrite
     # their corners.
@@ -65,7 +68,7 @@ module Thaum
 
     attr_reader :child, :title, :style, :padding, :join
 
-    def initialize(child:, title: nil, style: nil, padding: 0, join: [], focus_group: true)
+    def initialize(child:, title: nil, style: nil, padding: 0, join: [], focus_group: nil)
       @child   = child
       @title   = title
       # nil means not given, so callers can forward an absent option.
@@ -76,8 +79,9 @@ module Thaum
       validate!
     end
 
-    # True unless built with focus_group: false.
-    def focus_group? = @focus_group
+    # The focus_group: it was built with; the class's own (a focus group
+    # unless a subclass declares focus_group false) when not given.
+    def focus_group? = @focus_group.nil? ? self.class.focus_group? : @focus_group
 
     def title=(value)
       return if value == @title
@@ -187,7 +191,7 @@ module Thaum
       end
       raise ArgumentError, "padding must be a non-negative Integer" unless @padding.is_a?(Integer) && @padding >= 0
 
-      raise ArgumentError, "focus_group must be true or false" unless [true, false].include?(@focus_group)
+      raise ArgumentError, "focus_group must be true or false" unless [nil, true, false].include?(@focus_group)
 
       bad = @join - JOIN_SIDES
       raise ArgumentError, "unknown join side #{bad.first.inspect} (use :left, :right, :top, :bottom)" unless bad.empty?

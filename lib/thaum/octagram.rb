@@ -23,6 +23,10 @@ module Thaum
 
     attr_accessor :thaum_app, :thaum_mounted
 
+    # The Sigil last focused inside this Octagram while it is a focus group;
+    # nil before any, and on a group built anew.
+    attr_accessor :thaum_remembered_focus
+
     # The next outer Octagram, or the App: where emit sends events.
     def thaum_handler_parent = @handler_parent
 

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "thaum/test"
 
 # The focus_group declaration: which Octagrams are one Tab stop with arrow
 # navigation inside. Panel is one unless opted out.
@@ -48,8 +49,23 @@ class TestFocusGroups < Minitest::Test
   end
 
   def test_panel_rejects_a_non_boolean_focus_group
-    assert_raises(ArgumentError) { Thaum::Panel.new(child: Box.new, focus_group: nil) }
     assert_raises(ArgumentError) { Thaum::Panel.new(child: Box.new, focus_group: :yes) }
+  end
+
+  class LoosePanel < Thaum::Panel
+    focus_group false
+  end
+
+  def test_a_panel_subclass_can_decline_focus_group_for_all_its_instances
+    box = Box.new
+
+    refute_predicate LoosePanel.new(child: box), :focus_group?
+    assert_predicate LoosePanel.new(child: box, focus_group: true), :focus_group?
+    assert_predicate Thaum::Panel.new(child: box, focus_group: nil), :focus_group?
+  end
+
+  def test_focus_group_rejects_a_non_boolean
+    assert_raises(ArgumentError) { Class.new { include Thaum::Octagram }.focus_group :yes }
   end
 
   def test_focus_group_on_a_sigil_or_overlay_class_raises
@@ -60,5 +76,185 @@ class TestFocusGroups < Minitest::Test
 
   def test_a_sigil_class_is_never_a_focus_group
     refute_predicate Box, :focus_group?
+  end
+
+  # --- Remembered focus ---
+
+  class Field
+    include Thaum::Sigil
+
+    def initialize(name) = (@name = name)
+    def inspect = "#<Field #{@name}>"
+    def render(canvas:, theme:); end
+  end
+
+  class Column
+    include Thaum::Octagram
+
+    focus_group
+
+    def initialize(*items) = (@items = items)
+
+    def partition
+      list = @items
+      vertical { list.each { |item| region(height: 1) { item } } }
+    end
+  end
+
+  # Members in a column; `builder` (when given) builds them on every partition.
+  class Host
+    include Thaum::App
+
+    attr_accessor :items
+
+    def initialize(*items, builder: nil)
+      @items = items
+      @builder = builder
+    end
+
+    def partition
+      list = @builder ? @builder.call : @items
+      vertical { list.each { |item| region(height: 4) { item } } }
+    end
+  end
+
+  class RecordingSink
+    attr_reader :lines
+
+    def initialize = @lines = []
+    def open = self
+    def write(line) = (@lines << line) && nil
+    def close = nil
+  end
+
+  def fields(*names) = names.map { |n| Field.new(n) }
+
+  def mount(app)
+    app.thaum_run_partition(rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 20))
+    app.thaum_wire_sigils
+    app
+  end
+
+  def test_focusing_a_sigil_inside_a_group_is_remembered_by_it_and_every_enclosing_group
+    a, b, x = fields(:a, :b, :x)
+    inner = Column.new(a, b)
+    outer = Column.new(inner)
+    app = mount(Host.new(outer, x))
+
+    app.focus(b)
+
+    assert_same b, inner.thaum_remembered_focus
+    assert_same b, outer.thaum_remembered_focus
+  end
+
+  def test_a_group_that_is_not_a_focus_group_remembers_nothing
+    a = Field.new(:a)
+    plain = Class.new { include Thaum::Octagram }.new
+    plain.define_singleton_method(:partition) { vertical { region(height: 1) { a } } }
+    app = mount(Host.new(plain))
+
+    app.focus(a)
+
+    assert_nil plain.thaum_remembered_focus
+  end
+
+  def test_initial_focus_at_startup_is_remembered
+    b1, b2 = fields(:b1, :b2)
+    panel = Thaum::Panel.new(child: Column.new(b1, b2))
+
+    Thaum::Test::Harness.run(Host.new(panel), cols: 20, rows: 20) do |h|
+      assert_same b1, h.focused
+      assert_same b1, panel.thaum_remembered_focus
+    end
+  end
+
+  def test_a_layer_getting_the_keyboard_back_remembers_the_restored_sigil
+    a, b, x = fields(:a, :b, :x)
+    group = Column.new(a, b)
+    app = Host.new(group, x)
+    overlay = Class.new do
+      include Thaum::Overlay
+
+      def initialize(item) = (@item = item)
+      def partition = (item = @item) && vertical { region(height: 1) { item } }
+    end.new(Field.new(:o))
+
+    Thaum::Test::Harness.run(app, cols: 20, rows: 20) do |h|
+      app.focus(b)
+      group.thaum_remembered_focus = nil
+      app.summon(overlay)
+      h.key(:escape)
+
+      assert_same b, h.focused
+      assert_same b, group.thaum_remembered_focus
+    end
+  end
+
+  def test_group_entry_prefers_the_remembered_sigil_then_initial_focus
+    b1, b2, b3, x = fields(:b1, :b2, :b3, :x)
+    group = Column.new(b1, b2, b3)
+    group.define_singleton_method(:initial_focus) { b3 }
+    app = mount(Host.new(group, x))
+
+    app.focus(b2)
+    app.focus(x)
+
+    assert_same b2, app.thaum_group_entry(group)
+
+    group.instance_variable_set(:@items, [b1, b3])
+    group.repartition
+
+    assert_same b3, app.thaum_group_entry(group)
+  end
+
+  def test_group_entry_ignores_a_remembered_sigil_that_moved_out_of_the_group
+    b1, b2, x = fields(:b1, :b2, :x)
+    group = Column.new(b1, b2)
+    app = mount(Host.new(group, x))
+    app.focus(b2)
+    app.focus(x)
+
+    group.instance_variable_set(:@items, [b1])
+    app.items = [group, x, b2]
+    app.repartition
+
+    assert_same b1, app.thaum_group_entry(group)
+  end
+
+  def test_a_rebuilt_group_has_no_memory_and_tab_uses_initial_focus
+    x = Field.new(:x)
+    built = nil
+    builder = lambda do
+      built = Thaum::Panel.new(child: Column.new(*fields(:p1, :p2)))
+      [built, x]
+    end
+    app = mount(Host.new(builder:))
+    old = built
+    app.focus(old.child.thaum_subtree_leaves.last)
+    app.focus(x)
+    Thaum::Log.sink = (sink = RecordingSink.new)
+
+    app.repartition
+
+    refute_same old, built
+    assert_nil built.thaum_remembered_focus
+    assert_same built.thaum_subtree_leaves.first, app.thaum_group_entry(built)
+    assert_empty sink.lines
+  ensure
+    Thaum::Log.sink = nil
+  end
+
+  def test_a_broken_initial_focus_on_entry_warns_and_uses_the_edge
+    a, b, outsider = fields(:a, :b, :outsider)
+    group = Column.new(a, b)
+    group.define_singleton_method(:initial_focus) { outsider }
+    app = mount(Host.new(group, outsider))
+    Thaum::Log.sink = (sink = RecordingSink.new)
+
+    assert_same a, app.thaum_group_entry(group)
+    assert_equal 1, sink.lines.size
+    assert_match(/initial_focus/, sink.lines.first)
+  ensure
+    Thaum::Log.sink = nil
   end
 end
