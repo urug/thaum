@@ -83,6 +83,126 @@ class TestRepartitionDetach < Minitest::Test
     end
   end
 
+  # --- dismiss handler of an overlay whose opener left ---------------------
+
+  # Summons a dialog whose dismiss handler emits through the opener itself.
+  module DialogOpener
+    def open_dialog(ran)
+      summon(TestSupport::PlacedOverlay.new(Thaum::Text.new(content: "dlg"))) do |on|
+        on.dismiss do
+          ran << :dismiss
+          emit(Ping.new(tag: :late))
+        end
+      end
+    end
+  end
+
+  class RowSigil
+    include Thaum::Sigil
+    include DialogOpener
+
+    def render(canvas:, theme:); end
+  end
+
+  class RowOctagram
+    include Thaum::Octagram
+    include DialogOpener
+
+    def partition
+      vertical { region(height: 1) { Thaum::Text.new(content: "row") } }
+    end
+  end
+
+  # Holds one row, rebuilt as a fresh object by `rebuild!`; Rows itself
+  # survives, so it is the opener's former chain.
+  class Rows
+    include Thaum::Octagram
+
+    attr_reader :row
+
+    def initialize(log, row_class)
+      @log = log
+      @row_class = row_class
+      @row = row_class.new
+    end
+
+    def rebuild!
+      @row = @row_class.new
+      repartition
+    end
+
+    def partition
+      row = @row
+      vertical { region(height: 1) { row } }
+    end
+
+    def on_event(event) = @log << [:rows, event.tag]
+  end
+
+  class RowsApp
+    include Thaum::App
+
+    event_mapping Ping => :pinged
+
+    attr_reader :log, :rows
+
+    def initialize(row_class)
+      @log = []
+      @rows = Rows.new(@log, row_class)
+    end
+
+    def partition
+      rows = @rows
+      vertical do
+        region(height: 1) { rows }
+        region(height: :fill) { nil }
+      end
+    end
+
+    def pinged(event) = @log << [:app_mapped, event.tag]
+    def on_event(event) = @log << [:app_event, event.tag]
+  end
+
+  class RecordingSink
+    attr_reader :lines
+
+    def initialize = @lines = []
+    def open = self
+    def write(line) = (@lines << line) && nil
+    def close = nil
+  end
+
+  def assert_dismiss_emit_through_left_behind_opener_is_dropped(row_class)
+    Thaum::Log.sink = (sink = RecordingSink.new)
+    app = RowsApp.new(row_class)
+    ran = []
+    _, err = capture_io do
+      harness(app) do
+        opener = app.rows.row
+        opener.open_dialog(ran)
+        app.rows.rebuild!
+
+        assert_nil opener.thaum_root
+        assert_empty app.thaum_overlays
+      end
+    end
+
+    assert_equal [:dismiss], ran
+    assert_empty app.log
+    assert_empty sink.lines
+    assert_empty err
+  ensure
+    Thaum::Log.sink = nil
+  end
+
+  def test_dismiss_handler_emitting_through_a_sigil_opener_that_left_the_tree_is_dropped_silently
+    assert_dismiss_emit_through_left_behind_opener_is_dropped(RowSigil)
+  end
+
+  def test_dismiss_handler_emitting_through_an_octagram_opener_that_left_the_tree_is_dropped_silently
+    assert_dismiss_emit_through_left_behind_opener_is_dropped(RowOctagram)
+  end
+
   # --- walks in flight ----------------------------------------------------
 
   def test_repartition_from_a_timer_skips_the_removed_sigil_in_that_tick
