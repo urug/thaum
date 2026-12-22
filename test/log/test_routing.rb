@@ -129,4 +129,27 @@ class TestLogRouting < Minitest::Test
     assert_match(/WARN  dropping Thaum::ResizeEvent from .*TickOctagram/, sink.lines.first)
     assert_empty err, "the warning goes to the log, not stderr behind the alternate screen"
   end
+
+  # --- unhandled-event routing ---
+
+  class PlainApp
+    include Thaum::App
+  end
+
+  UnheardEvent = Data.define(:value)
+
+  def test_unhandled_event_warning_routes_to_sink_at_warn
+    Thaum::Log.sink = (sink = RecordingSink.new)
+    _out, err = capture_io { PlainApp.new.on_event(UnheardEvent.new(value: 1)) }
+
+    assert_match(/WARN  unhandled event: TestLogRouting::UnheardEvent /, sink.lines.first)
+    assert_empty err, "the warning goes to the log, not stderr over the alternate screen"
+  end
+
+  def test_unhandled_event_warning_falls_back_to_stderr_without_sink
+    Thaum::Log.sink = nil
+    err = capture_io { PlainApp.new.on_event(UnheardEvent.new(value: 1)) }.last
+
+    assert_match(/\A\[Thaum\] unhandled event: TestLogRouting::UnheardEvent /, err)
+  end
 end
