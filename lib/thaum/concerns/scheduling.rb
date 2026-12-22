@@ -18,14 +18,31 @@ module Thaum
     # remounts. Schedule recurring timers in `on_mount`: one scheduled
     # elsewhere (e.g. `initialize`) is cancelled at the first unmount and
     # nothing recreates it.
+    #
+    # A timer runs only while its node is in the tree. A node that has left
+    # it (detached by a repartition or the end of its overlay, or inside its
+    # own `on_unmount`) schedules nothing: `after` / `every` warn and return
+    # a cancelled Timer, which would otherwise sit frozen and run if the node
+    # came back. A node that is not yet mounted may schedule, whether it has
+    # never mounted or is back in a tree and about to (as when a parent
+    # Octagram's `on_mount`, which runs first, schedules on it); its timers
+    # start when it mounts. An App never unmounts, so it always schedules.
     module Scheduling
       def scheduler = (@scheduler ||= Scheduler.new(owner: self))
 
       # Run the block once, `seconds` from now. Returns a {Timer}.
-      def after(seconds, &) = scheduler.after(seconds, &)
+      def after(seconds, &block)
+        return scheduler.after(seconds, &block) unless thaum_left_tree?
+
+        thaum_refuse_timer(:after, seconds, block)
+      end
 
       # Run the block every `seconds`. Returns a {Timer}; keep it to cancel.
-      def every(seconds, &) = scheduler.every(seconds, &)
+      def every(seconds, &block)
+        return scheduler.every(seconds, &block) unless thaum_left_tree?
+
+        thaum_refuse_timer(:every, seconds, block)
+      end
 
       # Framework-internal: called from tick dispatch, before this node's
       # `on_tick`, so overriding `on_tick` without `super` cannot stop a
@@ -37,6 +54,30 @@ module Thaum
       # `on_unmount`, so an `on_unmount` that skips `super` or raises cannot
       # leak a node's timers.
       def thaum_cancel_timers = @scheduler&.cancel_all
+
+      private
+
+      # Refused while the framework is unmounting the node (its on_unmount
+      # and reset_pointer_state included), and once it is detached. Detached
+      # is false, not nil: nil is a node that has not mounted yet (and an
+      # App, which never does). A node that unmounted but is attached again
+      # (thaum_app set) is back in a tree and waiting to mount. Read as ivars
+      # because App has no accessors.
+      def thaum_left_tree?
+        Lifecycle.unmounting?(self) || (@thaum_mounted == false && @thaum_app.nil?)
+      end
+
+      # Validates as a scheduled timer would, so a missing block or bad
+      # interval still raises, then warns and hands back a Timer that is
+      # already cancelled and never registered. The warning names only the
+      # class and the verb: no user text reaches the log.
+      def thaum_refuse_timer(verb, seconds, block)
+        timer = Scheduler.new(owner: self).public_send(verb, seconds, &block)
+        timer.cancel
+        Thaum.warn_internal("#{self.class}##{verb} scheduled nothing: the node has unmounted " \
+                            "(schedule timers in on_mount)", level: :warn)
+        timer
+      end
     end
   end
 end

@@ -28,7 +28,7 @@ Features:
 - Key and event mappings: `key_mapping` and `event_mapping` bind keys (chords such as `"ctrl+s"` included, matched exactly) and event classes to methods. The keys are checked when the class loads, and the methods when the app starts.
 - Hover support: an `on_mouse_leave` hook on every Sigil, called when the pointer moves onto another Sigil or empty space
 - Pointer capture: the Sigil that gets a mouse press keeps that press's drag and release events wherever the pointer goes, with coordinates relative to its own rect (`mouse_captured?` says whether it holds one)
-- Timers — `after(secs) { … }` / `every(secs) { … }` on any App, Sigil, or Octagram, cancelable and deterministic under test. A node's timers are cancelled when it unmounts, so schedule recurring ones in `on_mount`
+- Timers — `after(secs) { … }` / `every(secs) { … }` on any App, Sigil, or Octagram, cancelable and deterministic under test. A node's timers are cancelled when it unmounts, and a node out of the tree, or in its own `on_unmount`, schedules nothing (`after` / `every` warn and return a cancelled Timer), so schedule recurring ones in `on_mount`. A node not yet mounted may schedule, whether new or back in the tree and about to mount: its timers start when it mounts
 - Safe output — control characters in drawn content render as visible placeholders (`␛`, `␉`, `␊`), so untrusted text can't inject escape sequences
 - Focus with Tab/Shift-Tab cycling and overridable `focus_order`
 - Background work via `Thaum::Action` (concurrent-ruby thread pool)
@@ -840,7 +840,8 @@ end
 
 A page is built on its first visit and kept, so it is the same object every
 time it is shown and keeps its state. A page out of sight is unmounted: it gets
-`on_unmount`, its timers stop, and it gets `on_mount` again when it comes back.
+`on_unmount`, its timers stop, it can't schedule new ones while away, and it
+gets `on_mount` again when it comes back.
 Anything that must keep running belongs in the chrome or the App. The chrome
 stays mounted while pages swap. When focus was inside the page you leave, it
 moves into the page you arrive at, to the Sigil that last had focus there (or

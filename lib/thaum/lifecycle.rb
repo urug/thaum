@@ -20,8 +20,27 @@ module Thaum
 
     # Timers are cancelled and a Sigil's pointer state is reset even for a
     # node that never mounted: leaving the tree always ends them, even when
-    # on_unmount raises.
+    # on_unmount raises. The node counts as unmounting throughout, its
+    # on_unmount and reset_pointer_state included, so neither can schedule
+    # a timer that outlives the cancel.
     def unmount(node)
+      outermost = !unmounting.key?(node)
+      unmounting[node] = true
+      unmount_steps(node)
+    ensure
+      unmounting.delete(node) if outermost
+    end
+
+    # Whether the node is being unmounted. It is still attached then, as a
+    # node wired back into a tree but not yet mounted is, so this is how
+    # Concerns::Scheduling tells the two apart.
+    def unmounting?(node) = unmounting.key?(node)
+
+    # Nodes being unmounted, by identity: an on_unmount can unmount another
+    # node, so more than one may be in progress.
+    def unmounting = (@unmounting ||= {}.compare_by_identity)
+
+    def unmount_steps(node)
       if node.thaum_mounted
         node.thaum_mounted = false
         Thaum.safe_invoke("#{node.class}#on_unmount") { node.on_unmount }
@@ -32,6 +51,7 @@ module Thaum
       Runtime::Dispatch.forget_captor(node)
       Thaum.safe_invoke("#{node.class}#reset_pointer_state") { node.reset_pointer_state }
     end
+    private_class_method :unmounting, :unmount_steps
 
     # Unmount and cut the node off from the App: a node that has left the
     # tree (repartitioned away, or in an overlay that ended) can no longer
