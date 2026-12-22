@@ -6,7 +6,7 @@ require_relative "../examples/theme_picker"
 
 # Drives the shipped example through the harness so it can't rot.
 class TestThemePickerExample < Minitest::Test
-  def harness(&) = Thaum::Test::Harness.run(ThemePickerApp.new, cols: 70, rows: 12, &)
+  def harness(&) = Thaum::Test::Harness.run(ThemePickerApp.new, cols: 110, rows: 34, &)
 
   # The list has more themes than rows, so it has to scroll to reach them.
   def test_the_last_theme_is_reachable_and_on_screen
@@ -45,7 +45,43 @@ class TestThemePickerExample < Minitest::Test
       h.type(longest.to_s)
 
       # The query line repeats the name after "/", so look for the list row.
-      assert(h.text.lines.any? { |line| line.start_with?("#{longest} ") }, "#{longest} is cut off")
+      assert(h.text.lines.any? { |line| line.start_with?("│#{longest} ") }, "#{longest} is cut off")
     end
+  end
+
+  # The preview is there to show the theme: its widgets draw in the colors
+  # of whichever theme the list is on.
+  def test_the_preview_draws_in_the_chosen_themes_colors
+    harness do |h|
+      h.type("dracula")
+      dracula = Thaum::Themes[:dracula]
+
+      assert_equal dracula.error_fg, fg_of(h, "Deploy failed")
+      assert_equal dracula.success_fg, fg_of(h, "Build passed")
+      assert_equal dracula.bar_bg, bg_of(h, "esc: quit")
+    end
+  end
+
+  def test_every_token_is_in_the_swatches
+    harness do |h|
+      Thaum::Theme.tokens.each { |token| assert_includes h.text, token.to_s }
+    end
+  end
+
+  private
+
+  def position_of(harness, text)
+    harness.text.lines.each_with_index do |line, y|
+      x = line.index(text) and return [x, y]
+    end
+    flunk "#{text.inspect} is not on screen"
+  end
+
+  def fg_of(harness, text) = style_at(harness, text).fg
+  def bg_of(harness, text) = style_at(harness, text).bg
+
+  def style_at(harness, text)
+    x, y = position_of(harness, text)
+    harness.buffer.cell(x: x, y: y).style
   end
 end
