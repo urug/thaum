@@ -594,6 +594,60 @@ class TestRepartitionDetach < Minitest::Test
     end
   end
 
+  # A keyed notes Sigil that keeps what is typed into it, shown or hidden
+  # by `toggle!`.
+  class NotesProbe < Probe
+    attr_reader :typed
+
+    def on_key(event) = (@typed = "#{@typed}#{event.key}")
+  end
+
+  class ToggleApp
+    include Thaum::App
+
+    attr_reader :log
+
+    def initialize
+      @log = []
+      @shown = true
+    end
+
+    def notes = sigil(:notes)
+
+    def toggle!
+      @shown = !@shown
+      repartition
+    end
+
+    def partition
+      vertical do
+        region(height: 1) { sigil(:notes) { NotesProbe.new(:notes, @log) } } if @shown
+        region(height: 1) { Thaum::Text.new(content: "x") }
+      end
+    end
+  end
+
+  # Out of the tree it misses n: 2 and n: 3; back in, it is handed only
+  # the current context, once, after its on_mount, and keeps its own state.
+  def test_sigil_that_mounts_again_gets_only_the_current_context_and_keeps_its_state
+    app = ToggleApp.new
+    harness(app) do |h|
+      notes = app.notes
+      app.focus(notes)
+      h.type("hi")
+      app.update_context(n: 1)
+      app.log.clear
+      app.toggle!
+      app.update_context(n: 2)
+      app.update_context(n: 3)
+      app.toggle!
+
+      assert_same notes, app.notes
+      assert_equal [%i[unmount notes], %i[mount notes], [:update, :notes, 3]], app.log
+      assert_equal "hi", notes.typed
+    end
+  end
+
   # --- exactly once per context change, per node ----------------------------
 
   # A pushes a context from its own on_mount; B, mounted after it, doesn't.
