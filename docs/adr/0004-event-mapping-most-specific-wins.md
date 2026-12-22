@@ -16,5 +16,5 @@ Status: accepted
 
 ## Consequences
 - Easier: no ordering rule to document, no dead entries, one override story for `key_mapping` and `event_mapping`.
-- Harder: an app that wants a subclass to see every Event first has to override `on_event` and map nothing, or map each Event class. The README section "Events", the reachable-entry logic in `Concerns::Delivery`, and its tests have to change.
+- Harder: an app that wants a subclass to see every Event first has to map each Event class it wants to take over, the parent's included; overriding `on_event` doesn't help, since it sees only Events no entry maps, inherited entries included. The README section "Events", the reachable-entry logic in `Concerns::Delivery`, and its tests have to change.
 - Revisit if: users keep asking for a subclass catch-all over a parent's mappings, in which case add an explicit opt-in rather than bringing order back.
