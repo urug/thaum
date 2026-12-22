@@ -23,7 +23,7 @@ Features:
 
 - Buffer-diffing renderer with synchronized output (`\e[?2026h`)
 - Truecolor with automatic degradation to 256 / 16 / no-color based on `$COLORTERM` and `$TERM`
-- Themes (42 built-in palettes — Catppuccin, Tokyo Night, Rosé Pine, Gruvbox, Kanagawa, Nord, … — and your own, registered by name)
+- Themes (44 built-in palettes — Catppuccin, Tokyo Night, Rosé Pine, Gruvbox, Kanagawa, Nord, … — including `ansi_dark` and `ansi_light`, which draw in the terminal's own colors — and your own, registered by name)
 - Event dispatch: keys (including non-ASCII UTF-8 input), bracketed paste, mouse (press/release/drag/move/scroll), ticks, resize, suspend/resume
 - Key and event mappings: `key_mapping` and `event_mapping` bind keys (chords such as `"ctrl+s"` included, matched exactly) and event classes to methods. The keys are checked when the class loads, and the methods when the app starts.
 - Hover support: an `on_mouse_leave` hook on every Sigil, called when the pointer moves onto another Sigil or empty space
@@ -785,6 +785,27 @@ registers one to call in its teardown. Built-in themes can't be removed.
 
 Each built-in theme is a file under `lib/thaum/themes/` that makes the same
 `register` call.
+
+### Themes in the terminal's own colors
+
+`ansi_dark`, the default theme, and `ansi_light` use no hex. Their colors are
+the terminal's 16 named colors and `:default`, so an app matches however the
+user has themed their terminal. `fg` and `bg` are `:default`, the terminal's
+own text and background. `ansi_dark` uses the bright colors (`:bright_blue`
+accent), which read better on a dark background, and `ansi_light` the normal
+ones (`:blue` accent). An app that defines no `theme` gets `ansi_dark`; to keep
+a hex palette, define one: `def theme = Thaum::Themes[:catppuccin_mocha]`.
+
+The terminal picks the actual colors, so nothing can tell how far apart two of
+them are. Highlighted state (a selected row, the active tab, a hovered or
+focused Button, a focused Panel's border) is drawn as reverse video instead,
+at every color depth, as hex themes already are at 16 colors. A selected row is
+`selection_fg` on `selection`, both `:default`: the terminal's own colors,
+swapped. The renderer reverses any highlighted cell whose fg or bg is a named
+color, so a theme of your own in named colors gets the same treatment.
+
+`Themes::CONTRAST_RULES` only checks hex colors, so it never rejects a pair
+that has a named color in it.
 
 ## Filtering a Select
 

@@ -113,6 +113,6 @@ module Thaum
     end
     @built_in = names.freeze
 
-    DEFAULT = self[:catppuccin_mocha]
+    DEFAULT = self[:ansi_dark]
   end
 end

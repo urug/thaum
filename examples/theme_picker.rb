@@ -38,7 +38,7 @@ class ThemeList
       selected = i == @cursor
       bg = selected ? theme.selection : theme.bar_bg
       fg = selected ? theme.accent    : theme.fg
-      row.fill(bg: bg)
+      row.fill(fg: fg, bg: bg, highlight: selected)
       row.text(content: " #{item}", fg: fg, bg: bg)
     end
   end
@@ -61,9 +61,9 @@ class PreviewSigil
     SLOTS.each_with_index do |slot, i|
       row = canvas.row(i + 1) or break
 
-      hex = theme.send(slot)
-      row.fill(bg: hex, x: 2, width: 6)
-      row.text(content: "#{slot.to_s.ljust(14)} #{hex}", fg: theme.fg, x: 10)
+      color = theme.public_send(slot)
+      row.fill(bg: color, x: 2, width: 6)
+      row.text(content: "#{slot.to_s.ljust(14)} #{color}", fg: theme.fg, x: 10)
     end
   end
 end

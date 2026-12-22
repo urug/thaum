@@ -7,6 +7,22 @@ require "support/terminal_palette"
 class TestThemes < Minitest::Test
   include TerminalPalette
 
+  # Themes drawn in the terminal's own palette (:blue, :default). Their
+  # colors have no RGB, so the contrast and 256-color checks, which need
+  # hex, leave them out; test_ansi_themes and test_low_color_state cover
+  # them instead.
+  PALETTE_THEMES = %i[ansi_dark ansi_light].freeze
+
+  # Every built-in is all hex or all palette names, and the palette ones
+  # are exactly PALETTE_THEMES, so leaving them out of the hex checks
+  # can't hide a hex theme, or a hex color in a palette theme.
+  def test_palette_themes_are_exactly_the_ones_left_out_of_the_hex_checks
+    kinds = Thaum::Themes.to_h.transform_values { |theme| theme.to_h.values.map { |color| color_kind(color) }.uniq }
+
+    assert_empty kinds.reject { |_name, kind| kind.one? }.keys
+    assert_equal PALETTE_THEMES.sort, kinds.select { |_name, kind| kind == [:palette] }.keys.sort
+  end
+
   def test_default_theme_has_semantic_tokens
     t = Thaum::Themes::DEFAULT
 
@@ -73,7 +89,7 @@ class TestThemes < Minitest::Test
   end
 
   def test_match_fg_contrasts_with_bg
-    Thaum::Themes.to_h.each do |name, theme|
+    hex_themes.each do |name, theme|
       ratio = Thaum::Rendering::Color.contrast_ratio(hex_a: theme.match_fg, hex_b: theme.bg)
       assert_operator ratio, :>=, 2.5, name.to_s
     end
@@ -82,7 +98,7 @@ class TestThemes < Minitest::Test
   end
 
   def test_bar_fg_contrasts_with_bar_bg
-    Thaum::Themes.to_h.each do |name, theme|
+    hex_themes.each do |name, theme|
       ratio = Thaum::Rendering::Color.contrast_ratio(hex_a: theme.bar_fg, hex_b: theme.bar_bg)
       assert_operator ratio, :>=, 4.0, name.to_s
     end
@@ -156,7 +172,7 @@ class TestThemes < Minitest::Test
   # read the diff before accepting it.
   def test_contrast_gaps_at_reduced_colors
     lines = %i[256 ansi].flat_map do |capability|
-      Thaum::Themes.to_h.flat_map do |name, theme|
+      hex_themes.flat_map do |name, theme|
         missed_rules(theme, capability: capability).map { |gap| "#{capability} #{name} #{gap}" }
       end
     end
@@ -165,8 +181,16 @@ class TestThemes < Minitest::Test
 
   private
 
+  def color_kind(color)
+    return :hex if Thaum::Rendering::Color.hex?(color)
+
+    Thaum::Rendering::Color::ANSI_16.key?(color) || color == :default ? :palette : :other
+  end
+
+  def hex_themes = Thaum::Themes.to_h.except(*PALETTE_THEMES)
+
   def themes_where_same(one, other, capability:)
-    Thaum::Themes.to_h.select do |_name, theme|
+    hex_themes.select do |_name, theme|
       escapes = [one, other].map do |key|
         Thaum::Rendering::Color.to_escape(theme.public_send(key), capability: capability, base: 48)
       end
