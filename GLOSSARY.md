@@ -26,7 +26,7 @@ _Code:_ `Sigil#emit`, `Octagram#emit`, `Action#emit`; received by `#thaum_dispat
 _Avoid:_ propagate (code comments' word for the same hop), dispatch (`Runtime::Dispatch` routes from the queue, not one hop), pass on as a method name (it's prose for emitting what you were given)
 
 ## End
-What an Overlay does when it stops being open: it either **Conclude**s or is **Dismiss**ed, and the matching outcome block given to `summon` runs. An Overlay is open from `summon` until it ends.
+What an Overlay does when it stops being open: it either **Conclude**s or is **Dismiss**ed, and the matching outcome block given to `summon` runs, if one was given. An Overlay is open from when `summon` puts it on the stack (which can be after `summon` returns, when the App is busy) until it ends.
 _Code:_ `OverlayStack#thaum_end_overlay(overlay, kind, value)`, `#thaum_overlay_open?`
 _Avoid:_ close (says nothing about the outcome), open as a verb (an Overlay is summoned; open is its state)
 
