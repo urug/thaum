@@ -25,7 +25,7 @@ class TestThemeTokens < Minitest::Test
 
   def test_resolve_looks_up_a_token_in_this_theme
     assert_equal theme.error_fg, theme.resolve(:error_fg)
-    assert_equal Thaum::Themes::NORD.bar_bg, Thaum::Themes::NORD.resolve(:bar_bg)
+    assert_equal Thaum::Themes[:nord].bar_bg, Thaum::Themes[:nord].resolve(:bar_bg)
     assert_equal "#abcdef", theme.with(bar_fg: "#abcdef").resolve(:bar_fg)
   end
 

@@ -1,171 +1,14 @@
 # frozen_string_literal: true
 
 module Thaum
+  # The themes an app can pick by name: the built-ins, one file each under
+  # themes/, and any the app registers.
+  #
+  #   Thaum::Themes.register(
+  #     my_dark: { bg: "#101010", fg: "#e0e0e0", ... }
+  #   )
+  #   def theme = Thaum::Themes[:my_dark]
   module Themes
-    CATPPUCCIN_MOCHA = Theme.new(
-      bg:           "#1e1e2e",
-      fg:           "#cdd6f4",
-      accent:       "#89b4fa",
-      border:       "#45475a",
-      dim:          "#585b70",
-      selection:    "#313244",
-      selection_fg: "#cdd6f4",
-      pressed:      "#181825",
-      input_bg:     "#181825",
-      bar_bg:       "#11111b",
-      success_fg:   "#a6e3a1",
-      warning_fg:   "#f9e2af",
-      error_fg:     "#f38ba8",
-      info_fg:      "#89dceb",
-      muted_fg:     "#7f849c",
-      disabled_fg:  "#6c7086"
-    )
-
-    CATPPUCCIN_LATTE = Theme.new(
-      bg:           "#eff1f5",
-      fg:           "#4c4f69",
-      accent:       "#1e66f5",
-      border:       "#bcc0cc",
-      dim:          "#acb0be",
-      selection:    "#ccd0da",
-      selection_fg: "#4c4f69",
-      pressed:      "#dce0e8",
-      input_bg:     "#e6e9ef",
-      bar_bg:       "#dce0e8",
-      success_fg:   "#40a02b",
-      warning_fg:   "#df8e1d",
-      error_fg:     "#d20f39",
-      info_fg:      "#209fb5",
-      muted_fg:     "#8c8fa1",
-      disabled_fg:  "#9ca0b0"
-    )
-
-    GRUVBOX_DARK = Theme.new(
-      bg:           "#282828",
-      fg:           "#ebdbb2",
-      accent:       "#fabd2f",
-      border:       "#504945",
-      dim:          "#7c6f64",
-      selection:    "#3c3836",
-      selection_fg: "#ebdbb2",
-      pressed:      "#1d2021",
-      input_bg:     "#1d2021",
-      bar_bg:       "#1d2021",
-      success_fg:   "#b8bb26",
-      warning_fg:   "#fabd2f",
-      error_fg:     "#fb4934",
-      info_fg:      "#83a598",
-      muted_fg:     "#a89984",
-      disabled_fg:  "#7c6f64"
-    )
-
-    NORD = Theme.new(
-      bg:           "#2e3440",
-      fg:           "#d8dee9",
-      accent:       "#88c0d0",
-      border:       "#3b4252",
-      dim:          "#4c566a",
-      selection:    "#434c5e",
-      selection_fg: "#eceff4",
-      pressed:      "#242933",
-      input_bg:     "#3b4252",
-      bar_bg:       "#242933",
-      success_fg:   "#a3be8c",
-      warning_fg:   "#ebcb8b",
-      error_fg:     "#bf616a",
-      info_fg:      "#88c0d0",
-      muted_fg:     "#81a1c1",
-      disabled_fg:  "#616e88"
-    )
-
-    DRACULA = Theme.new(
-      bg:           "#282a36",
-      fg:           "#f8f8f2",
-      accent:       "#bd93f9",
-      border:       "#44475a",
-      dim:          "#6272a4",
-      selection:    "#44475a",
-      selection_fg: "#f8f8f2",
-      pressed:      "#21222c",
-      input_bg:     "#21222c",
-      bar_bg:       "#191a21",
-      success_fg:   "#50fa7b",
-      warning_fg:   "#f1fa8c",
-      error_fg:     "#ff5555",
-      info_fg:      "#8be9fd",
-      muted_fg:     "#6272a4",
-      disabled_fg:  "#6272a4"
-    )
-
-    SOLARIZED_DARK = Theme.new(
-      bg:           "#002b36",
-      fg:           "#839496",
-      accent:       "#268bd2",
-      border:       "#073642",
-      dim:          "#586e75",
-      selection:    "#073642",
-      selection_fg: "#93a1a1",
-      pressed:      "#001f27",
-      input_bg:     "#073642",
-      bar_bg:       "#001f27",
-      success_fg:   "#859900",
-      warning_fg:   "#b58900",
-      error_fg:     "#dc322f",
-      info_fg:      "#2aa198",
-      muted_fg:     "#657b83",
-      disabled_fg:  "#586e75"
-    )
-
-    SOLARIZED_LIGHT = Theme.new(
-      bg:           "#fdf6e3",
-      fg:           "#657b83",
-      accent:       "#268bd2",
-      border:       "#eee8d5",
-      dim:          "#93a1a1",
-      selection:    "#eee8d5",
-      selection_fg: "#586e75",
-      pressed:      "#ddd6c1",
-      input_bg:     "#eee8d5",
-      bar_bg:       "#ddd6c1",
-      bar_fg:       "#073642", # base02: fg (base00) is 3.07:1 on bar_bg
-      success_fg:   "#859900",
-      warning_fg:   "#b58900",
-      error_fg:     "#dc322f",
-      info_fg:      "#2aa198",
-      muted_fg:     "#93a1a1",
-      disabled_fg:  "#93a1a1"
-    )
-
-    MATERIAL = Theme.new(
-      bg:           "#263238",
-      fg:           "#eeffff",
-      accent:       "#82aaff",
-      border:       "#314549",
-      dim:          "#546e7a",
-      selection:    "#314549",
-      selection_fg: "#eeffff",
-      pressed:      "#1e272c",
-      input_bg:     "#1e272c",
-      bar_bg:       "#1e272c",
-      success_fg:   "#c3e88d",
-      warning_fg:   "#ffcb6b",
-      error_fg:     "#f07178",
-      info_fg:      "#89ddff",
-      muted_fg:     "#78909c",
-      disabled_fg:  "#607d8b"
-    )
-
-    BY_NAME = {
-      catppuccin_mocha: CATPPUCCIN_MOCHA,
-      catppuccin_latte: CATPPUCCIN_LATTE,
-      gruvbox_dark:     GRUVBOX_DARK,
-      nord:             NORD,
-      dracula:          DRACULA,
-      solarized_dark:   SOLARIZED_DARK,
-      solarized_light:  SOLARIZED_LIGHT,
-      material:         MATERIAL
-    }.freeze
-
     REQUIRED_KEYS = Theme.tokens.freeze
 
     CONTRAST_RULES = [
@@ -178,20 +21,61 @@ module Thaum
       [:disabled_fg, :bg, 1.5]
     ].freeze
 
-    DEFAULT = CATPPUCCIN_MOCHA
+    # Writers swap in a new frozen Hash under the lock, so readers never
+    # need it: each read sees one whole registry.
+    @registry = {}.freeze
+    @built_in = [].freeze
+    @lock = Mutex.new
 
-    def self.validate_all!
-      BY_NAME.each { |name, theme| validate_theme!(name: name, theme: theme) }
-      true
+    # Registers each name: value pair. A value is a Hash of colors, as
+    # Theme.new takes them (String keys are fine, for a palette read from
+    # YAML or JSON), or a built Theme. Every theme is checked against
+    # CONTRAST_RULES before any is registered, so a call that raises
+    # registers none of its themes. A name that is already registered,
+    # a built-in's included, raises ArgumentError.
+    #
+    # Returns the registered themes, by name.
+    def self.register(**themes)
+      built = themes.to_h { |name, value| [name.to_sym, build_theme(name.to_sym, value)] }
+      built.each { |name, theme| validate_theme!(name: name, theme: theme) }
+
+      @lock.synchronize do
+        taken = built.keys & @registry.keys
+        raise ArgumentError, "theme #{taken.first.inspect} is already registered" unless taken.empty?
+
+        @registry = @registry.merge(built).freeze
+      end
+      built
     end
 
     def self.[](name)
-      BY_NAME.fetch(name) do
-        raise ArgumentError, "unknown theme #{name.inspect} (known: #{BY_NAME.keys.join(", ")})"
+      @registry.fetch(name) do
+        raise ArgumentError, "unknown theme #{name.inspect} (known: #{names.join(", ")})"
       end
     end
 
-    def self.names = BY_NAME.keys
+    # Registered names: the built-ins alphabetically, then the app's in the
+    # order it registered them.
+    def self.names = @registry.keys
+
+    # Every registered theme, by name, as of this call: a frozen Hash that
+    # later registrations don't change.
+    def self.to_h = @registry
+
+    def self.build_theme(name, value)
+      case value
+      when Theme then value
+      when Hash
+        begin
+          Theme.new(**value.transform_keys(&:to_sym))
+        rescue ArgumentError => e
+          raise ArgumentError, "theme #{name.inspect}: #{e.message}"
+        end
+      else
+        raise ArgumentError,
+              "theme #{name.inspect} must be a Hash of colors or a Thaum::Theme, got #{value.inspect}"
+      end
+    end
 
     def self.validate_theme!(name:, theme:)
       missing = REQUIRED_KEYS.select { |key| theme.public_send(key).nil? }
@@ -212,8 +96,23 @@ module Thaum
       true
     end
 
-    private_class_method :validate_theme!
+    # Removes a theme the app registered, as a test that registers one does
+    # in its teardown. A name not registered is ignored; a built-in raises
+    # ArgumentError.
+    def self.unregister(name)
+      raise ArgumentError, "theme #{name.inspect} is built in" if @built_in.include?(name)
 
-    validate_all!
+      @lock.synchronize { @registry = @registry.except(name).freeze }
+      nil
+    end
+
+    private_class_method :build_theme, :validate_theme!
+
+    Dir.glob("*.rb", base: File.join(__dir__, "themes")).sort.each do |file|
+      require_relative "themes/#{file}"
+    end
+    @built_in = names.freeze
+
+    DEFAULT = self[:catppuccin_mocha]
   end
 end

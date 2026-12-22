@@ -23,7 +23,7 @@ Features:
 
 - Buffer-diffing renderer with synchronized output (`\e[?2026h`)
 - Truecolor with automatic degradation to 256 / 16 / no-color based on `$COLORTERM` and `$TERM`
-- Themes (8 built-in palettes — Solarized, Gruvbox, Catppuccin, …)
+- Themes (8 built-in palettes — Solarized, Gruvbox, Catppuccin, … — and your own, registered by name)
 - Event dispatch: keys (including non-ASCII UTF-8 input), bracketed paste, mouse (press/release/drag/move/scroll), ticks, resize, suspend/resume
 - Key and event mappings: `key_mapping` and `event_mapping` bind keys (chords such as `"ctrl+s"` included, matched exactly) and event classes to methods. The keys are checked when the class loads, and the methods when the app starts.
 - Hover support: an `on_mouse_leave` hook on every Sigil, called when the pointer moves onto another Sigil or empty space
@@ -717,9 +717,48 @@ changes only the tokens you name, so `theme.with(fg: "#ffffff")` keeps the
 old `bar_fg`. When you change a token, also pass the ones that should follow it:
 
 ```ruby
-theme = Thaum::Themes::NORD
+theme = Thaum::Themes[:nord]
 lighter = theme.with(fg: "#ffffff", bar_fg: "#ffffff")
 ```
+
+### Registering themes
+
+`Thaum::Themes.register` adds themes by name, next to the built-ins. Each
+value is a Hash of colors, as `Theme.new` takes them, or a built `Theme`:
+
+```ruby
+Thaum::Themes.register(
+  harbor: {
+    bg: "#0f1a24", fg: "#d6e2ec", accent: "#4fb3d9", border: "#2a3a48",
+    dim: "#5b6d7c", selection: "#1f3142", selection_fg: "#ffffff",
+    pressed: "#0a131b", input_bg: "#13212d", bar_bg: "#0a131b"
+  },
+  harbor_bright: Thaum::Themes[:nord].with(accent: "#ffb454", match_fg: "#ffb454")
+)
+
+class MyApp
+  include Thaum::App
+
+  def theme = Thaum::Themes[:harbor]
+end
+```
+
+`Themes[name]` returns a registered theme, `Themes.names` lists the built-ins
+alphabetically and then yours in the order you registered them, and
+`Themes.to_h` returns them all by name. A Hash with String keys works too, so
+a palette read from YAML or JSON can be passed as it is.
+
+Every theme is checked when it is registered: a missing or unknown token,
+text that doesn't contrast enough with its background (see
+`Themes::CONTRAST_RULES`), or a name that is already taken, a built-in's
+included, raises `ArgumentError` naming the theme. A call that raises
+registers none of its themes.
+
+`Themes.unregister(name)` removes a theme you registered, for a test that
+registers one to call in its teardown. Built-in themes can't be removed.
+
+Each built-in theme is a file under `lib/thaum/themes/` that makes the same
+`register` call.
 
 ## Filtering a Select
 

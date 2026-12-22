@@ -104,7 +104,7 @@ class LayoutDemoApp
   key_mapping escape: :quit
 
   def initialize
-    t = Thaum::Themes::SOLARIZED_LIGHT
+    t = Thaum::Themes[:solarized_light]
     @title    = HeaderItem.new(label: "Layout DSL — region settings demo", color: t.accent)
     @status   = HeaderItem.new(label: "h:3/h:fill/h:1 outer · w:12/w::fill/w:'20%' min:18 gap:1 middle",
                                color: t.selection)
@@ -115,7 +115,7 @@ class LayoutDemoApp
     @hint     = HeaderItem.new(label: " esc to quit — borders inside the grid merge into junctions", color: t.dim)
   end
 
-  def theme = Thaum::Themes::SOLARIZED_LIGHT
+  def theme = Thaum::Themes[:solarized_light]
 
   def partition
     vertical do

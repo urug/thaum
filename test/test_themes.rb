@@ -55,22 +55,22 @@ class TestThemes < Minitest::Test
   end
 
   def test_match_fg_can_be_set_apart_from_accent
-    t = Thaum::Themes::NORD.with(match_fg: "#abcdef")
+    t = Thaum::Themes[:nord].with(match_fg: "#abcdef")
 
     assert_equal "#abcdef", t.match_fg
-    assert_equal Thaum::Themes::NORD.accent, t.accent
+    assert_equal Thaum::Themes[:nord].accent, t.accent
   end
 
   # Built-ins leave match_fg to its default, so a filter match is drawn in
   # the theme's accent.
   def test_built_in_themes_draw_matches_in_accent
-    Thaum::Themes::BY_NAME.each do |name, theme|
+    Thaum::Themes.to_h.each do |name, theme|
       assert_equal theme.accent, theme.match_fg, name.to_s
     end
   end
 
   def test_bar_fg_can_be_set_apart_from_fg
-    t = Thaum::Themes::NORD.with(bar_fg: "#abcdef")
+    t = Thaum::Themes[:nord].with(bar_fg: "#abcdef")
 
     assert_equal "#abcdef", t.bar_fg
     refute_equal t.fg, t.bar_fg
@@ -79,29 +79,29 @@ class TestThemes < Minitest::Test
   # Built-ins leave bar_fg to its default, so bars render as they did
   # before the token existed, except where fg is too faint on bar_bg.
   def test_built_in_themes_draw_bar_text_in_fg_unless_it_is_too_faint
-    Thaum::Themes::BY_NAME.except(:solarized_light).each do |name, theme|
+    Thaum::Themes.to_h.except(:solarized_light).each do |name, theme|
       assert_equal theme.fg, theme.bar_fg, name.to_s
     end
   end
 
   def test_match_fg_contrasts_with_bg
-    Thaum::Themes::BY_NAME.each do |name, theme|
+    Thaum::Themes.to_h.each do |name, theme|
       ratio = Thaum::Rendering::Color.contrast_ratio(hex_a: theme.match_fg, hex_b: theme.bg)
       assert_operator ratio, :>=, 2.5, name.to_s
     end
-    faint = Thaum::Themes::NORD.with(match_fg: Thaum::Themes::NORD.bg)
+    faint = Thaum::Themes[:nord].with(match_fg: Thaum::Themes[:nord].bg)
     assert_raises(ArgumentError) { Thaum::Themes.send(:validate_theme!, name: :faint, theme: faint) }
   end
 
   def test_bar_fg_contrasts_with_bar_bg
-    Thaum::Themes::BY_NAME.each do |name, theme|
+    Thaum::Themes.to_h.each do |name, theme|
       ratio = Thaum::Rendering::Color.contrast_ratio(hex_a: theme.bar_fg, hex_b: theme.bar_bg)
       assert_operator ratio, :>=, 4.0, name.to_s
     end
   end
 
   def test_names_match_lookup_keys
-    assert_equal Thaum::Themes::BY_NAME.keys, Thaum::Themes.names
+    assert_equal Thaum::Themes.to_h.keys, Thaum::Themes.names
   end
 
   def test_lookup_raises_for_unknown_theme
@@ -173,7 +173,7 @@ class TestThemes < Minitest::Test
   private
 
   def themes_where_same(one, other, capability:)
-    Thaum::Themes::BY_NAME.select do |_name, theme|
+    Thaum::Themes.to_h.select do |_name, theme|
       escapes = [one, other].map do |key|
         Thaum::Rendering::Color.to_escape(theme.public_send(key), capability: capability, base: 48)
       end
@@ -182,8 +182,8 @@ class TestThemes < Minitest::Test
   end
 
   def contrast_gaps(capability)
-    Thaum::Themes::BY_NAME.transform_values { |theme| missed_rules(theme, capability: capability) }
-                          .reject { |_name, missed| missed.empty? }
+    Thaum::Themes.to_h.transform_values { |theme| missed_rules(theme, capability: capability) }
+                 .reject { |_name, missed| missed.empty? }
   end
 
   def missed_rules(theme, capability:)

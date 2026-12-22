@@ -89,7 +89,7 @@ class SchedulerApp
     @elapsed   = 0
   end
 
-  def theme = Thaum::Themes::CATPPUCCIN_MOCHA
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   # App-level timers — same API as on a Sigil. `after` fires once and
   # retires; `every` keeps running until the App quits.

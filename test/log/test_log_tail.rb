@@ -132,7 +132,7 @@ class TestLogTail < Minitest::Test
     canvas = Thaum::Rendering::Canvas.new(
       buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width: 40, height: 4)
     )
-    view.render(canvas: canvas, theme: Thaum::Themes::CATPPUCCIN_MOCHA)
+    view.render(canvas: canvas, theme: Thaum::Themes[:catppuccin_mocha])
 
     text = (0...4).map { |y| buffer.row_text(y:) }.join("\n")
     assert_includes text, "w-line"

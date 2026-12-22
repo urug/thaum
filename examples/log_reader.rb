@@ -194,7 +194,7 @@ class LogReaderApp
     @bar       = Thaum::StatusBar.new(segments: status_segments)
   end
 
-  def theme = Thaum::Themes::CATPPUCCIN_MOCHA
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def initial_focus = @view
 

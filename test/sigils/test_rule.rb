@@ -100,7 +100,7 @@ class TestRuleWidget < Minitest::Test
 
   # Resolved at render, so a theme switched at runtime takes effect.
   def test_fg_follows_the_theme
-    other = Thaum::Themes::NORD
+    other = Thaum::Themes[:nord]
     assert_equal other.border, render(Thaum::Rule.new, with: other).cell(x: 0, y: 0).style.fg
   end
 

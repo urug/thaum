@@ -38,7 +38,7 @@ class TestLowColorState < Minitest::Test
 
   # Theme/capability pairs where the two states reach the terminal identically.
   def invisible(**size)
-    CAPABILITIES.product(Thaum::Themes::BY_NAME.to_a).filter_map do |capability, (name, theme)|
+    CAPABILITIES.product(Thaum::Themes.to_h.to_a).filter_map do |capability, (name, theme)|
       states = [yield(false), yield(true)].map { |sigil| output(sigil, theme: theme, capability: capability, **size) }
       "#{name}@#{capability}" if states.uniq.one?
     end
@@ -86,7 +86,7 @@ class TestLowColorState < Minitest::Test
   # that swap shows a glyph on the fill light on dark, like one off it:
   # readable, but the fill doesn't show behind it.
   def test_progress_label_is_readable
-    result = CAPABILITIES.product(Thaum::Themes::BY_NAME.to_a).filter_map do |capability, (name, theme)|
+    result = CAPABILITIES.product(Thaum::Themes.to_h.to_a).filter_map do |capability, (name, theme)|
       bar   = Thaum::ProgressBar.new(value: 0.5, label: "abcd")
       cells = output(bar, theme: theme, capability: capability, width: 8, height: 1).reject { |cell| cell.first == " " }
       "#{name}@#{capability}" unless cells.size == 4 && cells.all? { |_, attrs| readable?(attrs) }
@@ -155,7 +155,7 @@ class TestLowColorState < Minitest::Test
   def test_panel_seam_focus_is_visible
     { vertical: [3, 0..2].then { |x, ys| ys.map { |y| [x, y] } },
       horizontal: (0..6).map { |x| [x, 2] } }.each do |direction, cells|
-      result = CAPABILITIES.product(Thaum::Themes::BY_NAME.to_a).filter_map do |capability, (name, theme)|
+      result = CAPABILITIES.product(Thaum::Themes.to_h.to_a).filter_map do |capability, (name, theme)|
         states = [false, true].map do |focused|
           seam_output(direction, focused: focused, cells: cells, theme: theme, capability: capability)
         end

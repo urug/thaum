@@ -36,7 +36,7 @@ class PickerApp
     @result = nil
   end
 
-  def theme = Thaum::Themes::CATPPUCCIN_MOCHA
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def on_mount
     focus(@list)
