@@ -27,6 +27,15 @@ class TestKeyMappingDelivery < Minitest::Test
     end
   end
 
+  # Members that override #class and #singleton_class.
+  MemberNamedEvent = Thaum::Event.define(:class, :singleton_class) do
+    def initialize(**)
+      extend(Extended)
+
+      super
+    end
+  end
+
   class Parent
     include Thaum::Sigil
 
@@ -242,6 +251,44 @@ class TestKeyMappingDelivery < Minitest::Test
     s.thaum_deliver_event(ExtendedPingEvent.new(n: 1))
 
     assert_equal [:extended], s.calls
+  end
+
+  # An event whose is_a? claims a key in neither ancestor chain still
+  # matches it, ranked after every key the chain does hold.
+  def test_a_key_is_a_claims_outside_the_ancestors_ranks_last
+    impostor = Class.new(OtherEvent) do
+      def is_a?(klass) = klass == Tagged || super
+    end
+    klass = Class.new(Parent) do
+      event_mapping Tagged => :claimed, Thaum::Event => :general
+
+      def claimed = @calls << :claimed
+      def general = @calls << :general
+    end
+    s = klass.new
+    s.thaum_deliver_event(impostor.new(n: 1))
+
+    assert_equal [:general], s.calls
+  end
+
+  # Data members named class and singleton_class override those methods:
+  # delivery's ranking mustn't call them.
+  def test_members_named_class_and_singleton_class_dont_break_ranking
+    klass = Class.new(Parent) do
+      event_mapping Thaum::Event => :general, Extended => :extended
+
+      def general = @calls << :general
+      def extended = @calls << :extended
+    end
+    unmapped = Class.new(Parent) { def on_event(_event) = @calls << :on_event }
+    event = MemberNamedEvent.new(class: "notice", singleton_class: "x")
+    s = klass.new
+    s.thaum_deliver_event(event)
+    u = unmapped.new
+    u.thaum_deliver_event(event)
+
+    assert_equal [:extended], s.calls
+    assert_equal [:on_event], u.calls
   end
 
   def test_unmapped_event_reaches_on_event

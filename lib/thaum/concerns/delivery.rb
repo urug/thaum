@@ -34,11 +34,13 @@ module Thaum
       # is_a? contract it still matches, ranked by the singleton chain (so
       # ahead of the class's own ancestors). The singleton chain is read only
       # then, so an ordinary event never gets a singleton class allocated.
+      # A key only an overridden is_a? claims is in neither chain: it ranks
+      # after every key that is.
       def thaum_deliver_event(event)
         matches = thaum_reachable_event_entries.select { |klass, _| event.is_a?(klass) }
-        chain = event.class.ancestors
-        chain = event.singleton_class.ancestors if matches.any? { |klass, _| !chain.include?(klass) }
-        _klass, mapped_method = matches.min_by { |klass, _| chain.index(klass) }
+        chain = thaum_event_ancestors(event, :class)
+        chain = thaum_event_ancestors(event, :singleton_class) if matches.any? { |klass, _| !chain.include?(klass) }
+        _klass, mapped_method = matches.min_by { |klass, _| chain.index(klass) || chain.size }
         mapped_method ? thaum_call_mapped_method(mapped_method, event) : on_event(event)
       end
 
@@ -82,6 +84,12 @@ module Thaum
           thaum_mapped_method_problem(name, "#{self.class} maps #{what} to :#{name}, but") if name.is_a?(Symbol)
         end
       end
+
+      # Ancestors of the event's class or singleton class, through Kernel's
+      # own method: an event's Data members (`Event.define(:class)`) can
+      # override #class and #singleton_class, and ranking mustn't call a
+      # payload accessor.
+      def thaum_event_ancestors(event, which) = Kernel.instance_method(which).bind_call(event).ancestors
 
       # The event table with each key once: the first entry for it, which is
       # the subclass's when a subclass remaps a parent's key.
