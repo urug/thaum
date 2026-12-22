@@ -62,10 +62,37 @@ class TestThemePickerExample < Minitest::Test
     end
   end
 
-  def test_every_token_is_in_the_swatches
+  # ←/→ switch pages from the theme list, which doesn't use them, so the
+  # pages are reachable without tabbing to the strip first.
+  def test_arrows_switch_between_the_widgets_and_colors_pages
     harness do |h|
+      h.type("dracula")
+
+      assert_includes h.text, "Deploy failed"
+      refute_includes h.text, Thaum::Themes[:dracula].bg
+
+      h.key(:right)
+
+      refute_includes h.text, "Deploy failed"
       Thaum::Theme.tokens.each { |token| assert_includes h.text, token.to_s }
+      assert_includes h.text, Thaum::Themes[:dracula].bg, "the Colors page shows each token's value"
+
+      h.key(:left)
+
+      assert_includes h.text, "Deploy failed"
     end
+  end
+
+  def test_the_colors_page_shows_every_token_on_an_80_by_24_terminal
+    Thaum::Test::Harness.run(ThemePickerApp.new, cols: 80, rows: 24) do |h|
+      h.key(:right)
+
+      Thaum::Theme.tokens.each { |token| assert_includes h.text, "#{token} ", token }
+    end
+  end
+
+  def test_the_status_bar_says_how_to_switch_pages
+    harness { |h| assert_includes h.text, "←/→: page" }
   end
 
   private

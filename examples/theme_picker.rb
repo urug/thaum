@@ -7,28 +7,36 @@
 # the preview at once — no events, no context, no on_update.
 #
 # Type to narrow the list; Escape clears what you typed, then quits.
-# Tab moves into the preview, so you can see each widget's focus color.
+# ←/→ switch between the Widgets and Colors pages. Tab moves into the
+# preview, so you can see each widget's focus color.
 
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"
 
-# Every token as a swatch and its name, in columns.
-class Swatches
+# Every token: a swatch, its name and its value, in as many columns as fit.
+class ColorsPage
   include Thaum::Sigil
 
-  CELL = 20
+  COLUMN = 34
 
   def focusable? = false
 
+  # As many columns as the width fits, and at least as many as the height
+  # needs; a column narrower than COLUMN cuts off the value, not the name.
   def render(canvas:, theme:)
     canvas.fill(bg: theme.bg)
-    columns = [canvas.width / CELL, 1].max
-    Thaum::Theme.tokens.each_with_index do |token, i|
-      row = canvas.row(i / columns) or break
+    tokens = Thaum::Theme.tokens
+    columns = [canvas.width / COLUMN, tokens.size.ceildiv([canvas.height, 1].max), 1].max
+    per_column = tokens.size.ceildiv(columns)
+    width = [canvas.width / columns, COLUMN].min
+    tokens.each_with_index do |token, i|
+      row = canvas.row(i % per_column) or next
 
-      x = (i % columns) * CELL
-      row.fill(bg: theme.public_send(token), x: x, width: 2)
-      row.text(content: token.to_s, fg: theme.fg, x: x + 3)
+      x = (i / per_column) * width
+      color = theme.public_send(token)
+      label = "#{token.to_s.ljust(13)} #{color.is_a?(String) ? color : color.inspect}"
+      row.fill(bg: color, x: x + 1, width: 4)
+      row.text(content: label[0, width - 7], fg: theme.fg, x: x + 6)
     end
   end
 end
@@ -87,18 +95,45 @@ class Activity
   end
 end
 
+# The account form and activity side by side, a table under them.
+class WidgetsPage
+  include Thaum::Octagram
+
+  def initialize(form, activity, table)
+    @form     = form
+    @activity = activity
+    @table    = table
+  end
+
+  def partition
+    vertical do
+      region(height: 11) do
+        horizontal do
+          region(width: :fill) { @form }
+          region(width: :fill) { @activity }
+        end
+      end
+      region(height: :fill) { @table }
+    end
+  end
+end
+
 class ThemePickerApp
   include Thaum::App
 
-  key_mapping escape: :quit
+  # The theme list doesn't use ←/→, so they reach the App wherever focus
+  # is on a widget that doesn't use them either.
+  key_mapping escape: :quit, left: :page_key, right: :page_key
+
   # The preview's widgets are only for show.
   SHOWCASE_EVENTS = [
-    Thaum::Select::SelectedEvent, Thaum::Tabs::ActivatedEvent,
+    Thaum::Select::SelectedEvent,
     Thaum::Checkbox::ChangedEvent, Thaum::RadioGroup::ChangedEvent,
     Thaum::Button::PressedEvent, Thaum::Table::SelectedEvent,
     Thaum::TextInput::SubmittedEvent
   ].freeze
-  event_mapping(SHOWCASE_EVENTS.to_h { |event| [event, :ignore_event] })
+  event_mapping(SHOWCASE_EVENTS.to_h { |event| [event, :ignore_event] }
+                  .merge(Thaum::Tabs::ActivatedEvent => :show_page))
 
   LIST_WIDTH = Thaum::Themes.names.map(&:length).max + 4
 
@@ -121,15 +156,8 @@ class ThemePickerApp
       region(width: :fill) do
         vertical do
           region(height: 1) { @tabs }
-          region(height: 11) do
-            horizontal do
-              region(width: :fill) { @form_panel }
-              region(width: :fill) { @activity_panel }
-            end
-          end
-          region(height: 8)     { @table_panel }
-          region(height: :fill) { @palette_panel }
-          region(height: 1)     { @status }
+          region(height: :fill) { @tabs.current == "Colors" ? @colors_panel : widgets_page }
+          region(height: 1) { @status }
         end
       end
     end
@@ -137,14 +165,24 @@ class ThemePickerApp
 
   private
 
+  # The strip owns which tab is active; hand it the key.
+  def page_key(event) = @tabs.on_key(event)
+
+  def show_page = repartition
+
+  def widgets_page
+    @widgets_page ||= WidgetsPage.new(
+      Thaum::Panel.new(child: Form.new, title: "Account", padding: 1),
+      Thaum::Panel.new(child: Activity.new, title: "Activity", padding: 1),
+      Thaum::Panel.new(child: table, title: "Services")
+    )
+  end
+
   def build_preview
-    @themes_panel   = Thaum::Panel.new(child: @list, title: "Themes")
-    @tabs           = Thaum::Tabs.new(labels: %w[Overview Activity Settings])
-    @form_panel     = Thaum::Panel.new(child: Form.new, title: "Account", padding: 1)
-    @activity_panel = Thaum::Panel.new(child: Activity.new, title: "Activity", padding: 1)
-    @table_panel    = Thaum::Panel.new(child: table, title: "Services")
-    @palette_panel  = Thaum::Panel.new(child: Swatches.new, title: "Tokens")
-    @status         = Thaum::StatusBar.new(segments: ["NORMAL", "main", "tab: focus", "esc: quit"])
+    @themes_panel = Thaum::Panel.new(child: @list, title: "Themes")
+    @tabs         = Thaum::Tabs.new(labels: %w[Widgets Colors])
+    @colors_panel = Thaum::Panel.new(child: ColorsPage.new, title: "Tokens", padding: 1)
+    @status       = Thaum::StatusBar.new(segments: ["←/→: page", "tab: focus", "type: filter", "esc: quit"])
   end
 
   def table
