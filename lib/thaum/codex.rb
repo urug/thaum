@@ -74,7 +74,7 @@ module Thaum
   private_constant :CodexInternals
 
   # A composite holding named pages in a fixed order, showing one at a time.
-  # Place it in a region like any Octagram. See the README's "Codex" section.
+  # Place it in a region like any Octagram. See docs/codex.md.
   #
   # Contributors: users `include` this module, so every constant nested in
   # it (or in a module it includes) is visible unqualified inside their class

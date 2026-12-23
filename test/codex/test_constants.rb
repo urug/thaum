@@ -38,7 +38,7 @@ class TestCodexConstants < Minitest::Test
   end
 end
 
-# The hazard the README documents: inside a class that includes Thaum::Codex,
+# The hazard docs/codex.md documents: inside a class that includes Thaum::Codex,
 # a Codex constant wins over the user's top-level constant of the same name,
 # because the class's ancestors are searched before Object.
 class TestCodexConstantShadowing < Minitest::Test
