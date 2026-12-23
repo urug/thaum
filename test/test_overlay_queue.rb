@@ -38,6 +38,8 @@ class TestOverlayQueue < Minitest::Test
   class QueueApp
     include Thaum::App
 
+    def change_context(hash) = update_context(hash)
+
     attr_reader :log, :a, :late
     attr_accessor :show_late
 
@@ -165,7 +167,7 @@ class TestOverlayQueue < Minitest::Test
         seen << app.summon(overlay)
         seen << app.thaum_overlays.size
       end
-      app.update_context(go: true)
+      app.change_context(go: true)
 
       assert_equal [overlay, 0], seen
       assert_equal [overlay], app.thaum_overlays

@@ -116,7 +116,7 @@ class TestCodexTurnFromUpdate < Minitest::Test
 
   def test_turn_from_on_update_shows_the_page_and_announces_it
     run_listener_app do |h|
-      h.app.update_context(page: :two)
+      h.app.change_context(page: :two)
       h.tick
 
       codex = h.app.codex
@@ -131,7 +131,7 @@ class TestCodexTurnFromUpdate < Minitest::Test
 
   def test_delivery_reaches_nodes_after_the_turning_codex
     run_listener_app do |h|
-      h.app.update_context(page: :two)
+      h.app.change_context(page: :two)
 
       assert_equal [{ page: :two }], h.app.after.contexts
     end
@@ -139,7 +139,7 @@ class TestCodexTurnFromUpdate < Minitest::Test
 
   def test_turn_is_announced_after_delivery_finishes
     run_listener_app do |h|
-      h.app.update_context(page: :two)
+      h.app.change_context(page: :two)
 
       assert_equal [:codex_update, :after_update, %i[on_turned one two], %i[event one two]],
                    h.app.log.grep_v(:one_update)
@@ -150,7 +150,7 @@ class TestCodexTurnFromUpdate < Minitest::Test
     run_listener_app do |h|
       listener = Listener.new("overlay", h.app.log)
       h.app.summon(TestSupport::PlacedOverlay.new(listener, width: 10, height: 3))
-      h.app.update_context(page: :two)
+      h.app.change_context(page: :two)
 
       assert_equal [{ page: :two }], listener.contexts
     end
@@ -158,7 +158,7 @@ class TestCodexTurnFromUpdate < Minitest::Test
 
   def test_a_later_turn_announces_only_itself
     run_listener_app do |h|
-      h.app.update_context(page: :two)
+      h.app.change_context(page: :two)
       h.app.codex.turn_to(page: :three)
 
       assert_equal [%i[one two], %i[two three]], turns_of(h.app)
@@ -167,7 +167,7 @@ class TestCodexTurnFromUpdate < Minitest::Test
 
   def test_turn_from_the_update_handed_over_at_mount_is_announced
     app = ListenerApp.new(UpdatedBook.new)
-    app.update_context(page: :two)
+    app.change_context(page: :two)
     Thaum::Test::Harness.run(app, cols: 30, rows: 8) do |h|
       h.tick
 
@@ -181,7 +181,7 @@ class TestCodexTurnFromUpdate < Minitest::Test
 
   def test_turns_of_two_codexes_are_announced_after_the_whole_delivery
     Thaum::Test::Harness.run(TwoBookApp.new(UpdatedBook.new), cols: 30, rows: 10) do |h|
-      h.app.update_context(page: :two)
+      h.app.change_context(page: :two)
 
       assert_equal [:codex_update, :codex_update, :after_update,
                     %i[on_turned one two], %i[event one two], %i[on_turned one two], %i[event one two]],
@@ -193,7 +193,7 @@ class TestCodexTurnFromUpdate < Minitest::Test
   # that nested hand-over must not run what an earlier node queued.
   def test_after_update_waits_out_a_page_mounted_mid_delivery
     Thaum::Test::Harness.run(DeferrerApp.new(UpdatedBook.new), cols: 30, rows: 8) do |h|
-      h.app.update_context(page: :two)
+      h.app.change_context(page: :two)
 
       assert_equal %i[codex_update after_update deferred], h.app.log.grep(Symbol) - [:one_update]
     end

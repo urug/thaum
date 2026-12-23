@@ -17,6 +17,8 @@ class TestEmitGuards < Minitest::Test
   class GuardApp
     include Thaum::App
 
+    def change_context(hash) = update_context(hash)
+
     attr_reader :sigil
 
     def initialize
@@ -38,7 +40,7 @@ class TestEmitGuards < Minitest::Test
 
   def test_emit_from_on_update_raises
     assert_raises(Thaum::EmitFromUpdateError) do
-      @app.update_context({})
+      @app.change_context({})
     end
   end
 

@@ -330,6 +330,8 @@ class TestOctagram < Minitest::Test
   class TickingApp
     include Thaum::App
 
+    def change_context(hash) = update_context(hash)
+
     attr_reader :leaf, :oct
 
     def initialize
@@ -352,7 +354,7 @@ class TestOctagram < Minitest::Test
 
   def test_octagram_receives_on_update_with_context
     app = mount(TickingApp.new)
-    app.update_context(foo: "bar")
+    app.change_context(foo: "bar")
     assert_equal 1, app.oct.updates.size
     assert_equal "bar", app.oct.updates.first[:foo]
     assert_equal 1, app.leaf.updates.size
@@ -365,7 +367,7 @@ class TestOctagram < Minitest::Test
     list   = [1, [2]]
     input  = { h: nested, l: list }
 
-    app.update_context(input)
+    app.change_context(input)
 
     refute_predicate input, :frozen?
     refute_predicate nested, :frozen?
@@ -378,7 +380,7 @@ class TestOctagram < Minitest::Test
     nested = { a: 1 }
     list   = [1, [2]]
 
-    app.update_context(h: nested, l: list)
+    app.change_context(h: nested, l: list)
     nested[:a] = 99
     list[1] << 3
 
@@ -412,6 +414,8 @@ class TestOctagram < Minitest::Test
     app_class = Class.new do
       include Thaum::App
 
+      def change_context(hash) = update_context(hash)
+
       define_method(:initialize) do |order_ref|
         @leaf = leaf_class.new(order_ref)
         @oct  = oct_class.new(@leaf, order_ref)
@@ -419,7 +423,7 @@ class TestOctagram < Minitest::Test
       define_method(:partition) { vertical { region(height: :fill) { @oct } } }
     end
     app = mount(app_class.new(order))
-    app.update_context({})
+    app.change_context({})
     assert_equal %i[octagram leaf], order
   end
 
@@ -429,6 +433,8 @@ class TestOctagram < Minitest::Test
     outer_oct  = TickingOctagram.new(child: inner_oct)
     app_class  = Class.new do
       include Thaum::App
+
+      def change_context(hash) = update_context(hash)
 
       attr_reader :outer, :inner, :leaf
 
@@ -447,7 +453,7 @@ class TestOctagram < Minitest::Test
     assert_equal [tick], app.inner.ticks
     assert_equal [tick], app.leaf.ticks
 
-    app.update_context(k: 1)
+    app.change_context(k: 1)
     assert_equal 1, app.outer.updates.size
     assert_equal 1, app.inner.updates.size
     assert_equal 1, app.leaf.updates.size

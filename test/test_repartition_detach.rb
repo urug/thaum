@@ -12,6 +12,8 @@ class TestRepartitionDetach < Minitest::Test
   include MountNesting
 
   Ping = Thaum::Event.define(:tag)
+  # A node asking the App for context n; the App answers with update_context.
+  ContextAsked = Thaum::Event.define(:n)
 
   # Logs every lifecycle callback it receives as [hook, name, ...].
   class Probe
@@ -33,6 +35,10 @@ class TestRepartitionDetach < Minitest::Test
   # Two slots, A then B; `swap!` replaces B with a fresh C.
   class SwapApp
     include Thaum::App
+
+    event_mapping ContextAsked => :context_asked
+
+    def change_context(hash) = update_context(hash)
 
     attr_reader :log, :a, :b, :c
     attr_accessor :on_a_tick, :on_a_update
@@ -58,6 +64,10 @@ class TestRepartitionDetach < Minitest::Test
     end
 
     def on_event(event) = @log << [:app_event, event]
+
+    private
+
+    def context_asked(event) = update_context(n: event.n)
   end
 
   def harness(app, &) = Thaum::Test::Harness.run(app, cols: 10, rows: 3, &)
@@ -234,7 +244,7 @@ class TestRepartitionDetach < Minitest::Test
         @thaum_app.swap!
       end
       app.log.clear
-      app.update_context(n: 1)
+      app.change_context(n: 1)
 
       assert_equal [[:update, :a, 1], %i[unmount b], %i[mount c], [:update, :c, 1]], app.log
     end
@@ -243,7 +253,7 @@ class TestRepartitionDetach < Minitest::Test
   def test_sigil_mounted_by_a_later_repartition_gets_the_current_context
     app = SwapApp.new
     harness(app) do
-      app.update_context(n: 1)
+      app.change_context(n: 1)
       app.log.clear
       app.swap!
 
@@ -509,9 +519,14 @@ class TestRepartitionDetach < Minitest::Test
 
   # --- second review round -------------------------------------------------
 
-  # swap! replaces B with C and D; C's on_mount pushes a new context.
+  # swap! replaces B with C and D; C's on_mount asks the App for a new
+  # context, which the App's mapping sets while C is still in on_mount.
   class PairApp
     include Thaum::App
+
+    event_mapping ContextAsked => :context_asked
+
+    def change_context(hash) = update_context(hash)
 
     attr_reader :log, :c, :d
 
@@ -525,10 +540,9 @@ class TestRepartitionDetach < Minitest::Test
       @swapped = true
       @c = Probe.new(:c, @log)
       @d = Probe.new(:d, @log)
-      app = self
       @c.define_singleton_method(:on_mount) do
         super()
-        app.update_context(n: 2)
+        emit(ContextAsked.new(n: 2))
       end
       repartition
     end
@@ -543,12 +557,16 @@ class TestRepartitionDetach < Minitest::Test
         end
       end
     end
+
+    private
+
+    def context_asked(event) = update_context(n: event.n)
   end
 
-  def test_update_context_from_on_mount_skips_nodes_not_yet_mounted
+  def test_context_asked_for_from_on_mount_skips_nodes_not_yet_mounted
     app = PairApp.new
     harness(app) do
-      app.update_context(n: 1)
+      app.change_context(n: 1)
       app.log.clear
       app.swap!
 
@@ -561,7 +579,7 @@ class TestRepartitionDetach < Minitest::Test
   def test_overlay_summoned_after_update_context_gets_it_after_on_mount
     app = SwapApp.new
     harness(app) do
-      app.update_context(n: 3)
+      app.change_context(n: 3)
       app.log.clear
       app.summon(TestSupport::PlacedOverlay.new(Probe.new(:m, app.log), width: 4))
 
@@ -605,6 +623,8 @@ class TestRepartitionDetach < Minitest::Test
   class ToggleApp
     include Thaum::App
 
+    def change_context(hash) = update_context(hash)
+
     attr_reader :log
 
     def initialize
@@ -635,11 +655,11 @@ class TestRepartitionDetach < Minitest::Test
       notes = app.notes
       app.focus(notes)
       h.type("hi")
-      app.update_context(n: 1)
+      app.change_context(n: 1)
       app.log.clear
       app.toggle!
-      app.update_context(n: 2)
-      app.update_context(n: 3)
+      app.change_context(n: 2)
+      app.change_context(n: 3)
       app.toggle!
 
       assert_same notes, app.notes
@@ -650,9 +670,15 @@ class TestRepartitionDetach < Minitest::Test
 
   # --- exactly once per context change, per node ----------------------------
 
-  # A pushes a context from its own on_mount; B, mounted after it, doesn't.
+  # A asks the App for a context from its own on_mount, and the App's
+  # mapping sets it while A is still in on_mount; B, mounted after it,
+  # asks for nothing.
   class SelfContextApp
     include Thaum::App
+
+    event_mapping ContextAsked => :context_asked
+
+    def change_context(hash) = update_context(hash)
 
     attr_reader :log, :a, :b
 
@@ -662,7 +688,7 @@ class TestRepartitionDetach < Minitest::Test
       @b = Probe.new(:b, @log)
       @a.define_singleton_method(:on_mount) do
         super()
-        @thaum_app.update_context(n: 1)
+        emit(ContextAsked.new(n: 1))
       end
     end
 
@@ -672,9 +698,13 @@ class TestRepartitionDetach < Minitest::Test
         region(height: 1) { @b }
       end
     end
+
+    private
+
+    def context_asked(event) = update_context(n: event.n)
   end
 
-  def test_sigil_updating_context_from_its_own_on_mount_gets_it_once
+  def test_sigil_asking_for_context_from_its_own_on_mount_gets_it_once
     app = SelfContextApp.new
     harness(app) do
       a_events = app.log.select { |e| e[1] == :a }
@@ -683,7 +713,7 @@ class TestRepartitionDetach < Minitest::Test
     end
   end
 
-  def test_sigil_mounted_after_another_pushed_a_context_gets_it_once
+  def test_sigil_mounted_after_another_asked_for_a_context_gets_it_once
     app = SelfContextApp.new
     harness(app) do
       b_events = app.log.select { |e| e[1] == :b }
@@ -696,20 +726,21 @@ class TestRepartitionDetach < Minitest::Test
     app = SelfContextApp.new
     harness(app) do
       app.log.clear
-      app.update_context(n: 2)
+      app.change_context(n: 2)
 
       assert_equal [[:update, :a, 2], [:update, :b, 2]], app.log
     end
   end
 
-  # E, before A, answers A's n: 1 with an update_context of its own, so
-  # A's delivery resumes and hands A the stale n: 1 after the newer n: 2.
-  def test_sigil_whose_push_is_superseded_mid_delivery_ends_on_the_current_context
+  # E, before A, answers A's n: 1 by calling an App method that updates
+  # the context again (E can't emit from on_update), so A's delivery
+  # resumes and hands A the stale n: 1 after the newer n: 2.
+  def test_sigil_whose_asked_context_is_superseded_mid_delivery_ends_on_the_current_context
     app = SelfContextApp.new
     bumper = Probe.new(:e, app.log)
     bumper.define_singleton_method(:on_update) do |context|
       super(context)
-      @thaum_app.update_context(n: 2) if context[:n] == 1
+      @thaum_app.change_context(n: 2) if context[:n] == 1
     end
     app.define_singleton_method(:partition) do
       vertical do
@@ -725,7 +756,7 @@ class TestRepartitionDetach < Minitest::Test
   end
 
   # E, before A, raises on A's n: 1, so that delivery never reaches A.
-  def test_sigil_whose_push_never_reached_it_gets_it_after_on_mount
+  def test_sigil_whose_asked_context_never_reached_it_gets_it_after_on_mount
     app = SelfContextApp.new
     broken = Probe.new(:e, app.log)
     broken.define_singleton_method(:on_update) { |_| raise "broken" }
@@ -744,10 +775,10 @@ class TestRepartitionDetach < Minitest::Test
     end
   end
 
-  def test_sigil_mounted_by_repartition_updating_context_from_on_mount_gets_it_once
+  def test_sigil_mounted_by_repartition_asking_for_context_from_on_mount_gets_it_once
     app = PairApp.new
     harness(app) do
-      app.update_context(n: 1)
+      app.change_context(n: 1)
       app.log.clear
       app.swap!
 
@@ -757,15 +788,15 @@ class TestRepartitionDetach < Minitest::Test
     end
   end
 
-  def test_overlay_sigil_updating_context_from_its_own_on_mount_gets_it_once
+  def test_overlay_sigil_asking_for_context_from_its_own_on_mount_gets_it_once
     app = SwapApp.new
     harness(app) do
-      app.update_context(n: 3)
+      app.change_context(n: 3)
       app.log.clear
       sigil = Probe.new(:m, app.log)
       sigil.define_singleton_method(:on_mount) do
         super()
-        @thaum_app.update_context(n: 4)
+        emit(ContextAsked.new(n: 4))
       end
       app.summon(TestSupport::PlacedOverlay.new(sigil, width: 4))
       m_events = app.log.select { |e| e[1] == :m }
@@ -774,7 +805,8 @@ class TestRepartitionDetach < Minitest::Test
     end
   end
 
-  # An Octagram that logs as Probe does and pushes a context from on_mount.
+  # An Octagram that logs as Probe does and asks the App for a context
+  # from on_mount.
   class ContextOctagram
     include Thaum::Octagram
 
@@ -782,7 +814,7 @@ class TestRepartitionDetach < Minitest::Test
 
     def on_mount
       @log << %i[mount oct]
-      @thaum_app.update_context(n: 5)
+      emit(ContextAsked.new(n: 5))
     end
 
     def on_update(context) = @log << [:update, :oct, context[:n]]
@@ -795,6 +827,8 @@ class TestRepartitionDetach < Minitest::Test
   class ContextOctagramApp
     include Thaum::App
 
+    event_mapping ContextAsked => :context_asked
+
     attr_reader :log
 
     def initialize
@@ -805,9 +839,13 @@ class TestRepartitionDetach < Minitest::Test
     def partition
       vertical { region(height: 1) { @oct } }
     end
+
+    private
+
+    def context_asked(event) = update_context(n: event.n)
   end
 
-  def test_octagram_updating_context_from_its_own_on_mount_gets_it_once
+  def test_octagram_asking_for_context_from_its_own_on_mount_gets_it_once
     app = ContextOctagramApp.new
     harness(app) do
       assert_equal [%i[mount oct], [:update, :oct, 5]], app.log

@@ -29,6 +29,8 @@ class TestOverlayContext < Minitest::Test
   class ContextApp
     include Thaum::App
 
+    def change_context(hash) = update_context(hash)
+
     attr_reader :log, :a
 
     def initialize
@@ -79,7 +81,7 @@ class TestOverlayContext < Minitest::Test
       app.summon(overlay(app, :o1, listener(app, :x)))
       app.summon(overlay(app, :o2, listener(app, :y)))
       app.log.clear
-      app.update_context(n: 1)
+      app.change_context(n: 1)
 
       assert_equal [[:a, 1], [:o1, 1], [:x, 1], [:o2, 1], [:y, 1]], app.log
     end
@@ -97,7 +99,7 @@ class TestOverlayContext < Minitest::Test
         o.repartition
       end
       app.log.clear
-      app.update_context(n: 1)
+      app.change_context(n: 1)
 
       assert_equal [[:a, 1], [:o, 1], [:x, 1]], app.log
     end
@@ -110,7 +112,7 @@ class TestOverlayContext < Minitest::Test
       app.summon(o)
       app.a.hook = -> { o.dismiss }
       app.log.clear
-      app.update_context(n: 1)
+      app.change_context(n: 1)
 
       assert_equal [[:a, 1], [:o, 1], [:x, 1]], app.log
       assert_empty app.thaum_overlays
@@ -123,7 +125,7 @@ class TestOverlayContext < Minitest::Test
       o = overlay(app, :o, listener(app, :x))
       app.a.hook = -> { app.summon(o) }
       app.log.clear
-      app.update_context(n: 1)
+      app.change_context(n: 1)
 
       assert_equal [[:a, 1], [:o, 1], [:x, 1]], app.log
       assert_equal [o], app.thaum_overlays

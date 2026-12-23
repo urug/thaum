@@ -23,7 +23,7 @@ class TestInternalMethodNames < Minitest::Test
     Thaum::Concerns::Summoner => %i[summon],
     Thaum::Concerns::TabNavigation => [],
     Thaum::Concerns::OverlayStack => %i[summon],
-    Thaum::Concerns::ContextUpdate => %i[update_context],
+    Thaum::Concerns::ContextUpdate => [],
     Thaum::Concerns::FocusHandoff => %i[focus focus_next focus_prev focused_sigil initial_focus move_focus],
     Thaum::Layout => %i[partition rect repartition],
     Thaum::Concerns::FocusTree => %i[focus_order],

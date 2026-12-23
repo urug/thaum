@@ -7,9 +7,11 @@ module Thaum
     # The App's context snapshot and the mount protocol around it.
     # update_context skips a node still awaiting its mount, and thaum_mount_node
     # hands the current context, if any, to each node right after its
-    # on_mount, so a node is not updated before it has mounted. A node
-    # whose own on_mount calls update_context is past that wait: it gets
-    # that update during on_mount, and thaum_mount_node does not repeat it.
+    # on_mount, so a node is not updated before it has mounted. Only App
+    # code calls update_context, but a node's on_mount can still cause one:
+    # it emits, and the App's mapping updates the context before on_mount
+    # returns. That node is past the wait: it gets the update during
+    # on_mount, and thaum_mount_node does not repeat it.
     #
     # Both halves share @context, @in_on_update, @awaiting_mount and
     # @mounting.
@@ -18,21 +20,6 @@ module Thaum
     # Concerns::FocusHandoff#focus also reads @awaiting_mount, to defer
     # on_focus until the Sigil has mounted.
     module ContextUpdate
-      # --- Context ---
-
-      def update_context(hash)
-        cloned = deep_frozen_copy(hash)
-        @context = cloned
-        @in_on_update = true
-        begin
-          deliver_update(cloned)
-        ensure
-          @in_on_update = false
-          run_after_update
-        end
-        request_render
-      end
-
       # Framework-internal, for Codex: run the block once the delivery under
       # way has finished, after every node (overlays' included) has had the
       # context. Inside a mount batch that is once the batch has finished,
@@ -48,7 +35,7 @@ module Thaum
 
       # Mount `nodes` inside the block, each through
       # thaum_mount_node. Until its turn a node is skipped by update_context, so an
-      # update pushed from an earlier on_mount reaches it after its own
+      # update made during an earlier node's on_mount reaches it after its own
       # on_mount, once, rather than before it and again after.
       def thaum_awaiting_mount(nodes)
         @mount_batches = @mount_batches.to_i + 1
@@ -65,7 +52,8 @@ module Thaum
       # Mount `node`, then hand it the current context, if any — so a node
       # mounted after update_context does not wait for the next update.
       # A node already handed the current context during its own on_mount
-      # (it pushed it, or answered with it) is not handed it again.
+      # (it emitted and the App's mapping updated the context) is not handed
+      # it again.
       def thaum_mount_node(node)
         @awaiting_mount&.delete(node)
         (@mounting ||= {}.compare_by_identity)[node] = nil
@@ -96,8 +84,27 @@ module Thaum
 
       private
 
+      # Replace the App's context with `hash` (no merge) and hand it to every
+      # mounted node, then request a render. Private: only the App's own code
+      # (its on_mount, event_mapping targets, on_event) updates the context.
+      # The snapshot is whole, and a node knows neither the App's other keys
+      # nor what another node last pushed, so a node that wants app-wide
+      # state changed emits an Event and the App builds the snapshot.
+      def update_context(hash)
+        cloned = deep_frozen_copy(hash)
+        @context = cloned
+        @in_on_update = true
+        begin
+          deliver_update(cloned)
+        ensure
+          @in_on_update = false
+          run_after_update
+        end
+        request_render
+      end
+
       # An on_update that repartitions must not reach the nodes it removed,
-      # and a node still awaiting its mount (an update pushed from another
+      # and a node still awaiting its mount (an update made during another
       # node's on_mount) waits for thaum_mount_node to deliver the context.
       #
       # Then each open overlay, bottom first, the overlay before its nodes.
