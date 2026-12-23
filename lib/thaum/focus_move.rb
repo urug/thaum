@@ -33,11 +33,22 @@ module Thaum
       # to from `from` inside `group`, or nil when `from` isn't in the group
       # or nothing focusable lies that way.
       def target(group:, from:, direction:)
-        axis, step = MOVES.fetch(direction) do
-          raise ArgumentError, "direction must be one of #{MOVES.keys.inspect}, got #{direction.inspect}"
-        end
+        axis, step = MOVES[validate_direction!(direction)]
         path = path_to(octagram_node(group, from), from)
         path && walk_up(path, axis, step)
+      end
+
+      # True for the plain arrows a focus group moves focus with: :up, :down,
+      # :left, :right with no Ctrl, Alt or Shift.
+      def arrow?(event)
+        MOVES.key?(event.key) && !event.ctrl? && !event.alt? && !event.shift?
+      end
+
+      # `direction`, or ArgumentError unless it is :up, :down, :left or :right.
+      def validate_direction!(direction)
+        return direction if MOVES.key?(direction)
+
+        raise ArgumentError, "direction must be one of #{MOVES.keys.inspect}, got #{direction.inspect}"
       end
 
       private

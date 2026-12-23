@@ -64,9 +64,32 @@ module Thaum
     # sides, return { top: 1, bottom: 1, left: 1, right: 1 }.
     def partition_inset = nil
 
+    # Moves focus from the focused Sigil in `direction` (:up, :down, :left
+    # or :right) the way an arrow key does, and returns true if it moved.
+    # Starts in this Octagram if it is a focus group, else in the nearest
+    # focus group around it; when that group can't move that way, tries
+    # each enclosing group outward, up to the layer root. false when focus
+    # is not inside this Octagram, or no group can move it. Raises
+    # ArgumentError for any other direction.
+    def move_focus(direction)
+      FocusMove.validate_direction!(direction)
+      app = @thaum_app or return false
+      app.thaum_move_focus(direction, within: self)
+    end
+
     # Handlers — same shape as Sigil. Defaults propagate to the handler
-    # parent (the next outer Octagram, or the App).
-    def on_key(event)   = emit(event)
+    # parent (the next outer Octagram, or the App). A focus group's on_key
+    # first moves focus on a plain arrow (no Ctrl, Alt or Shift), within this
+    # group only; an arrow it can't move with goes on to the handler parent,
+    # so an enclosing group or the App can use it. A focus group that
+    # overrides on_key calls super for the keys it doesn't handle, or loses
+    # arrow movement.
+    def on_key(event)
+      return if focus_group? && FocusMove.arrow?(event) && thaum_step_focus(event.key)
+
+      emit(event)
+    end
+
     def on_mouse(event) = emit(event)
     def on_paste(event) = emit(event)
     def on_event(event) = emit(event)
@@ -92,6 +115,17 @@ module Thaum
       end
 
       (@handler_parent || app).thaum_dispatch_from_child(event)
+    end
+
+    # Framework-internal: moves focus one arrow-step in `direction` within
+    # this focus group, never past it; true if focus moved.
+    def thaum_step_focus(direction)
+      app = @thaum_app or return false
+      from = app.focused_sigil or return false
+      target = FocusMove.target(group: self, from:, direction:) or return false
+
+      app.focus(target)
+      app.focused_sigil.equal?(target)
     end
 
     # Called by a child Sigil (or nested Octagram) when it emits.

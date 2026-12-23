@@ -56,6 +56,35 @@ module Thaum
 
       def focused_sigil = @focused_sigil
 
+      # Moves focus from the focused Sigil in `direction` (:up, :down, :left
+      # or :right) the way an arrow key does, and returns true if it moved:
+      # tries the innermost focus group around the focused Sigil, then each
+      # enclosing group outward, up to its layer root. false when nothing is
+      # focused or no group can move it. Raises ArgumentError for any other
+      # direction. Map a key to a method that calls it to remap arrows
+      # (`key_mapping "j" => :focus_down`).
+      def move_focus(direction)
+        FocusMove.validate_direction!(direction)
+        thaum_move_focus(direction)
+      end
+
+      # Framework-internal, for move_focus here and on an Octagram: the
+      # focus groups around the focused Sigil, innermost first and bounded
+      # at its layer root (an Overlay's handler parent is its opener, in
+      # another layer). With `within`, starts at that Octagram, and moves
+      # nothing when the focused Sigil is not inside it.
+      def thaum_move_focus(direction, within: nil)
+        sigil = @focused_sigil or return false
+        return false unless sigil.thaum_root
+
+        chain = enclosing_octagrams(sigil, root: sigil.thaum_root)
+        if within
+          start = chain.index { |octagram| octagram.equal?(within) } or return false
+          chain = chain.drop(start)
+        end
+        chain.select(&:focus_group?).any? { |group| group.thaum_step_focus(direction) }
+      end
+
       def initial_focus
         (@leaf_sigils || []).find(&:focusable?)
       end
