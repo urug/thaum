@@ -24,6 +24,8 @@ class TestApp < Minitest::Test
   class MyApp
     include Thaum::App
 
+    def change_context(hash) = update_context(hash)
+
     attr_reader :counter, :received_key
 
     def initialize
@@ -57,12 +59,12 @@ class TestApp < Minitest::Test
   end
 
   def test_update_context_fires_on_update
-    @app.update_context({ score: 42 })
+    @app.change_context({ score: 42 })
     assert_equal({ score: 42 }, @app.counter.received_context)
   end
 
   def test_update_context_deep_freezes
-    @app.update_context({ nested: { a: [1, 2] } })
+    @app.change_context({ nested: { a: [1, 2] } })
     ctx = @app.counter.received_context
     assert ctx.frozen?
     assert ctx[:nested].frozen?

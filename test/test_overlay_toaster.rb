@@ -30,6 +30,8 @@ class TestOverlayToaster < Minitest::Test
   class PadApp
     include Thaum::App
 
+    def change_context(hash) = update_context(hash)
+
     attr_reader :log, :a
 
     def initialize
@@ -145,7 +147,7 @@ class TestOverlayToaster < Minitest::Test
       top.after(0.1) { fired << :root }
       top.pad.after(0.1) { fired << :sigil }
       h.tick(delta: 0.1)
-      h.app.update_context(page: 2)
+      h.app.change_context(page: 2)
 
       assert_equal %i[root sigil], fired
       assert_equal [{ page: 2 }], top.pad.contexts

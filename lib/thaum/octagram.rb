@@ -108,7 +108,11 @@ module Thaum
     # emit-from-on_update guard.
     def emit(event)
       app = @thaum_app or return
-      raise Thaum::EmitFromUpdateError, "emit called from on_update" if app.thaum_in_on_update
+      if app.thaum_in_on_update
+        return app.thaum_defer_emit(self, event) if app.thaum_emit_waits?(self)
+
+        raise Thaum::EmitFromUpdateError, "emit called from on_update"
+      end
 
       if event.is_a?(Thaum::TickEvent) || event.is_a?(Thaum::ResizeEvent)
         Thaum.warn_internal("dropping #{event.class} from #{self.class}: " \

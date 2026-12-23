@@ -210,10 +210,10 @@ class TestCodexRequests < Minitest::Test
       reader = c.current_page
       h.app.focus(reader)
       h.type("hi")
-      h.app.update_context(n: 1)
+      h.app.change_context(n: 1)
       c.turn_to(page: :other)
-      h.app.update_context(n: 2)
-      h.app.update_context(n: 3)
+      h.app.change_context(n: 2)
+      h.app.change_context(n: 3)
 
       assert_equal [:mount, 1], reader.log
       reader.log.clear
