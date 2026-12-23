@@ -49,6 +49,11 @@ A region of Tab's cycle: the root of the layer holding the keyboard (the App or 
 _Code:_ `Concerns::TabNavigation`, `Concerns::FocusTree`, `#thaum_focus_scope_units`
 _Avoid:_ scope on its own (too generic; a `key_mapping` "fires" somewhere, it has no scope)
 
+## Keyed member
+A **Member** that a Layout node builds once under a key it chooses and gets back as the same object on every **Partition**, so it stays **Mount**ed, with its state, focus and timers, across passes instead of being replaced. Keys belong to the node that holds them, and a key a pass leaves out keeps its Member until the node forgets it.
+_Code:_ `Concerns::KeyedSigils#sigil(key) { ... }` (agreed rename: `member(key)`), `#forget(key)`, `@thaum_sigils`
+_Avoid:_ keyed sigil (it can be an Octagram), cached (a cache may drop or rebuild an entry on its own; a keyed member stays until it's forgotten)
+
 ## Layer
 A root drawn over the whole screen, stacked: the App is the bottom layer, and each open Overlay is a layer above it, the latest on top (the framework's Toaster, an Overlay opened at startup rather than summoned, sits on top for good, is one too). Wherever a layer places nothing, the layer below shows through.
 _Code:_ App, `Thaum::Overlay`, `OverlayStack`

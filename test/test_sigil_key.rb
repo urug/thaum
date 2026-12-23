@@ -191,6 +191,47 @@ class TestSigilKey < Minitest::Test
     end
   end
 
+  # Keys belong to the holder object, so an Octagram built anew each pass
+  # brings an empty key table and rebuilds what it keys.
+  class KeyingForm
+    include Thaum::Octagram
+
+    def partition = vertical { region(height: 1) { sigil(:name) { Thaum::TextInput.new } } }
+  end
+
+  class InlineHolderApp
+    include Thaum::App
+
+    def partition = vertical { region(height: 1) { KeyingForm.new } }
+  end
+
+  class KeyedHolderApp
+    include Thaum::App
+
+    def partition = vertical { region(height: 1) { sigil(:form) { KeyingForm.new } } }
+  end
+
+  def test_a_member_keyed_inside_an_inline_octagram_is_rebuilt_each_pass
+    Thaum::Test::Harness.run(InlineHolderApp.new, cols: 20, rows: 3) do |h|
+      before = h.app.thaum_leaf_sigils.first
+
+      h.resize(25, 4)
+
+      refute_same before, h.app.thaum_leaf_sigils.first
+      refute before.thaum_mounted
+    end
+  end
+
+  def test_keying_the_holder_keeps_the_members_it_keys
+    Thaum::Test::Harness.run(KeyedHolderApp.new, cols: 20, rows: 3) do |h|
+      before = h.app.thaum_leaf_sigils.first
+
+      h.resize(25, 4)
+
+      assert_same before, h.app.thaum_leaf_sigils.first
+    end
+  end
+
   def test_lookup_without_a_block_returns_the_built_instance
     Thaum::Test::Harness.run(KeyedApp.new, cols: 20, rows: 3) do |h|
       assert_same h.app.thaum_leaf_sigils.first, h.app.send(:sigil, :name)

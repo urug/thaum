@@ -1,7 +1,7 @@
 # 3. Focus repair goes to the innermost surviving Octagram's initial_focus
 
 Date: 2026-12-21
-Status: accepted
+Status: accepted; its repair order extended by [ADR 0010](0010-focus-follows-a-forgotten-keyed-member.md)
 
 ## Context
 When a repartition removes the focused Sigil, focus has to land somewhere the user didn't choose. Today it goes to the next surviving Sigil in the layer's flat Tab order, wrapping. Because an Octagram's Sigils are contiguous (ADR 0002), removing the last Sigil in a Panel sends focus out of the Panel even when it still holds others: with Panel "Tags" holding `t1 t2 t3` beside a Button `done`, deleting `t3` focuses `done`. App and Overlay already have an overridable `initial_focus`, used at app start and when a layer gets the keyboard back; Octagram has none.
