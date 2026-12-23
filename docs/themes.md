@@ -73,8 +73,9 @@ Every key but `:thaum` is the app's own. A bare `:theme`
 (`decree(theme: "dark")`) is the app's data like any other: Thaum doesn't
 check it or read it, so it sets no theme, and `on_decree` gets it as given.
 
-`on_decree` gets the decree as the App passed it, so `decree[:thaum][:theme]`
-holds the name (`:nord`) when the App gave a name. `App#theme` returns the
+`on_decree` gets the decree as the App passed it, so
+`decree.dig(:thaum, :theme)` holds the name (`:nord`) when the App gave a
+name; `dig`, because a decree may leave `:thaum` out. `App#theme` returns the
 resolved `Theme`, and `render(canvas:, theme:)` gets that same `Theme` on
 every paint.
 
