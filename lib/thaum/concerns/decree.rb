@@ -4,43 +4,43 @@ module Thaum
   module Concerns
     # Included by App.
     #
-    # The App's context snapshot and the mount protocol around it.
-    # update_context skips a node still awaiting its mount, and thaum_mount_node
-    # hands the current context, if any, to each node right after its
-    # on_mount, so a node is not updated before it has mounted. Only App
-    # code calls update_context, but a node's on_mount can still cause one:
-    # it emits, and the App's mapping updates the context before on_mount
-    # returns. That node is past the wait: it gets the update during
+    # The App's decree and the mount protocol around it.
+    # #decree skips a node still awaiting its mount, and thaum_mount_node
+    # hands the current decree, if any, to each node right after its
+    # on_mount, so a node is not handed a decree before it has mounted. Only App
+    # code calls decree, but a node's on_mount can still cause one:
+    # it emits, and the App's mapping issues a decree before on_mount
+    # returns. That node is past the wait: it gets that decree during
     # on_mount, and thaum_mount_node does not repeat it.
     #
-    # Both halves share @context, @in_on_update, @awaiting_mount and
+    # Both halves share @decree, @in_on_decree, @awaiting_mount and
     # @mounting.
     # Work that may not run during a delivery (a Codex's turn notices: their
-    # emit would raise) waits in thaum_after_update until the flag clears.
+    # emit would raise) waits in thaum_after_decree until the flag clears.
     # Concerns::FocusHandoff#focus also reads @awaiting_mount, to defer
     # on_focus until the Sigil has mounted.
-    module ContextUpdate
+    module Decree
       # Framework-internal, for Codex: run the block once the delivery under
       # way has finished, after every node (overlays' included) has had the
-      # context. Inside a mount batch that is once the batch has finished,
+      # decree. Inside a mount batch that is once the batch has finished,
       # so the nodes mounted after this one have had it too. One block per
       # owner; a second call keeps the first.
-      def thaum_after_update(owner, &block)
-        (@after_update ||= {}.compare_by_identity)[owner] ||= block
+      def thaum_after_decree(owner, &block)
+        (@after_decree ||= {}.compare_by_identity)[owner] ||= block
       end
 
       # Framework-internal, for Sigil#emit and Octagram#emit: true while a
       # delivery is under way and `node`'s own on_mount is the innermost
-      # callback running. A node mounted during a delivery (an on_update
+      # callback running. A node mounted during a delivery (an on_decree
       # repartitioned it in, or turned a Codex to it) may emit from on_mount;
-      # its Event waits for thaum_defer_emit. An emit from any on_update,
+      # its Event waits for thaum_defer_emit. An emit from any on_decree,
       # including one a node gets while still in its on_mount, still raises.
       def thaum_emit_waits?(node)
-        @in_on_update && @callbacks&.last.equal?(node)
+        @in_on_decree && @callbacks&.last.equal?(node)
       end
 
       # Framework-internal: `node` emits `event` once the delivery under way
-      # has finished, after the blocks thaum_after_update holds. Emits wait in
+      # has finished, after the blocks thaum_after_decree holds. Emits wait in
       # order; one from a node that has left the tree by then is dropped.
       def thaum_defer_emit(node, event)
         (@deferred_emits ||= []) << [node, event]
@@ -52,8 +52,8 @@ module Thaum
       # Called by Runtime#start, Layout#repartition_pass and Concerns::OverlayStack.
 
       # Mount `nodes` inside the block, each through
-      # thaum_mount_node. Until its turn a node is skipped by update_context, so an
-      # update made during an earlier node's on_mount reaches it after its own
+      # thaum_mount_node. Until its turn a node is skipped by #decree, so a
+      # decree issued during an earlier node's on_mount reaches it after its own
       # on_mount, once, rather than before it and again after.
       def thaum_awaiting_mount(nodes)
         @mount_batches = @mount_batches.to_i + 1
@@ -64,13 +64,13 @@ module Thaum
       ensure
         @awaiting_mount.subtract(added)
         @mount_batches -= 1
-        run_after_update
+        run_after_decree
       end
 
-      # Mount `node`, then hand it the current context, if any — so a node
-      # mounted after update_context does not wait for the next update.
-      # A node already handed the current context during its own on_mount
-      # (it emitted and the App's mapping updated the context) is not handed
+      # Mount `node`, then hand it the current decree, if any — so a node
+      # mounted after a decree does not wait for the next decree.
+      # A node already handed the current decree during its own on_mount
+      # (it emitted and the App's mapping issued a decree) is not handed
       # it again.
       def thaum_mount_node(node)
         @awaiting_mount&.delete(node)
@@ -84,116 +84,116 @@ module Thaum
         end
         return unless mounted
 
-        thaum_deliver_context(node) unless handed.equal?(@context)
+        thaum_deliver_decree(node) unless handed.equal?(@decree)
         thaum_focus_after_mount(node) if node.is_a?(Sigil)
       end
 
-      # No-op before the first update_context.
-      def thaum_deliver_context(node)
-        return unless @context
+      # No-op before the first decree is issued.
+      def thaum_deliver_decree(node)
+        return unless @decree
 
-        was_in_update = @in_on_update
-        @in_on_update = true
+        was_in_decree = @in_on_decree
+        @in_on_decree = true
         begin
-          Thaum.safe_invoke("#{node.class}#on_update") { in_on_update_of { node.on_update(@context) } }
+          Thaum.safe_invoke("#{node.class}#on_decree") { in_on_decree_of { node.on_decree(@decree) } }
         ensure
-          @in_on_update = was_in_update
-          run_after_update
+          @in_on_decree = was_in_decree
+          run_after_decree
         end
       end
 
       private
 
-      # Replace the App's context with `hash` (no merge) and hand it to every
+      # Replace the App's decree with `hash` (no merge) and hand it to every
       # mounted node, then request a render. Private: only the App's own code
-      # (its on_mount, event_mapping targets, on_event) updates the context.
+      # (its on_mount, event_mapping targets, on_event) issues a decree.
       # The snapshot is whole, and a node knows neither the App's other keys
       # nor what another node last pushed, so a node that wants app-wide
       # state changed emits an Event and the App builds the snapshot.
-      def update_context(hash)
+      def decree(hash)
         cloned = deep_frozen_copy(hash)
-        @context = cloned
-        @in_on_update = true
+        @decree = cloned
+        @in_on_decree = true
         begin
-          deliver_update(cloned)
+          deliver_decree(cloned)
         ensure
-          @in_on_update = false
-          run_after_update
+          @in_on_decree = false
+          run_after_decree
         end
         request_render
       end
 
-      # An on_update that repartitions must not reach the nodes it removed,
-      # and a node still awaiting its mount (an update made during another
-      # node's on_mount) waits for thaum_mount_node to deliver the context.
+      # An on_decree that repartitions must not reach the nodes it removed,
+      # and a node still awaiting its mount (a decree issued during another
+      # node's on_mount) waits for thaum_mount_node to deliver the decree.
       #
       # Then each open overlay, bottom first, the overlay before its nodes.
-      # A stack change made from an on_update waits for the delivery to end,
+      # A stack change made from an on_decree waits for the delivery to end,
       # so the list cannot change under it. The App counts repartitions
       # inside an overlay, so the walk takes the App's generation.
-      def deliver_update(context)
-        deliver_update_under(self, context)
+      def deliver_decree(decree)
+        deliver_decree_under(self, decree)
         thaum_layers.each do |overlay|
-          hand_update(overlay, context)
-          deliver_update_under(overlay, context)
+          hand_decree(overlay, decree)
+          deliver_decree_under(overlay, decree)
         end
       end
 
-      def deliver_update_under(root, context)
+      def deliver_decree_under(root, decree)
         Tree.walk_mounted(root, generation_of: self) do |node|
           next unless node.is_a?(Sigil) || node.is_a?(Octagram)
 
-          hand_update(node, context) unless @awaiting_mount&.include?(node)
+          hand_decree(node, decree) unless @awaiting_mount&.include?(node)
         end
       end
 
       # Notes what a node still in its on_mount was handed, for
       # thaum_mount_node.
-      def hand_update(node, context)
-        @mounting[node] = context if @mounting&.key?(node)
-        in_on_update_of { node.on_update(context) }
+      def hand_decree(node, decree)
+        @mounting[node] = decree if @mounting&.key?(node)
+        in_on_decree_of { node.on_decree(decree) }
       end
 
-      # Marks an on_update as the innermost callback, for thaum_emit_waits?.
-      def in_on_update_of
-        (@callbacks ||= []).push(:on_update)
+      # Marks an on_decree as the innermost callback, for thaum_emit_waits?.
+      def in_on_decree_of
+        (@callbacks ||= []).push(:on_decree)
         yield
       ensure
         @callbacks.pop
       end
 
       # Waits while a delivery or a mount batch is still under way. Taken
-      # before it runs, so a block that updates the context again queues for
+      # before it runs, so a block that issues a decree again queues for
       # that delivery rather than this one.
       #
       # Then the waiting emits, oldest first, each after every block queued
       # so far. Only the outermost call sends them: one made while handling
-      # another (a block or an emit that updates the context runs this again)
+      # another (a block or an emit that issues a decree runs this again)
       # runs the blocks it can and leaves the emits to it, so they go out in
       # the order they were made, never ahead of a block.
-      def run_after_update
-        return if @in_on_update || @mount_batches.to_i.positive?
+      def run_after_decree
+        return if @in_on_decree || @mount_batches.to_i.positive?
 
-        return run_after_update_blocks if @draining
+        return run_after_decree_blocks if @draining
 
         @draining = true
         begin
-          run_after_update_blocks
+          run_after_decree_blocks
           while (node, event = @deferred_emits&.shift)
             # An emit that raises is logged, as it would have been from on_mount.
             Thaum.safe_invoke("#{node.class}#on_mount") { node.emit(event) }
-            run_after_update_blocks
+            run_after_decree_blocks
           end
         ensure
           @draining = false
         end
       end
 
-      def run_after_update_blocks
-        pending = @after_update
+      def run_after_decree_blocks
+        pending = @after_decree
         return if pending.nil? || pending.empty?
 
-        @after_update = nil
+        @after_decree = nil
         pending.each_value(&:call)
       end
 

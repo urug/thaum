@@ -217,10 +217,10 @@ class TestOctagram < Minitest::Test
     assert_match(/dropping/, err)
   end
 
-  def test_emit_from_on_update_raises
+  def test_emit_from_on_decree_raises
     app = mount(SingleOctagramApp.new)
-    app.oct.instance_variable_get(:@thaum_app).instance_variable_set(:@in_on_update, true)
-    assert_raises(Thaum::EmitFromUpdateError) do
+    app.oct.instance_variable_get(:@thaum_app).instance_variable_set(:@in_on_decree, true)
+    assert_raises(Thaum::EmitFromDecreeError) do
       app.oct.emit(Thaum::KeyEvent.new(key: "a"))
     end
   end
@@ -291,46 +291,46 @@ class TestOctagram < Minitest::Test
     assert_equal app.oct.rect, app.leaf.rect, "no partition_inset → child uses same rect"
   end
 
-  # ----- on_tick / on_update auto-invocation ----------------------------
+  # ----- on_tick / on_decree auto-invocation ----------------------------
 
   class TickingLeaf
     include Thaum::Sigil
 
-    attr_reader :ticks, :updates
+    attr_reader :ticks, :decrees
 
     def initialize
       @ticks   = []
-      @updates = []
+      @decrees = []
     end
 
-    def on_tick(event)     = @ticks << event
-    def on_update(context) = @updates << context
+    def on_tick(event) = @ticks << event
+    def on_decree(decree) = @decrees << decree
     def render(canvas:, theme:); end
   end
 
   class TickingOctagram
     include Thaum::Octagram
 
-    attr_reader :ticks, :updates
+    attr_reader :ticks, :decrees
 
     def initialize(child:)
       @child   = child
       @ticks   = []
-      @updates = []
+      @decrees = []
     end
 
     def partition
       vertical { region(height: :fill) { @child } }
     end
 
-    def on_tick(event)     = @ticks << event
-    def on_update(context) = @updates << context
+    def on_tick(event) = @ticks << event
+    def on_decree(decree) = @decrees << decree
   end
 
   class TickingApp
     include Thaum::App
 
-    def change_context(hash) = update_context(hash)
+    def change_decree(hash) = decree(hash)
 
     attr_reader :leaf, :oct
 
@@ -352,22 +352,22 @@ class TestOctagram < Minitest::Test
     assert_equal [event], app.leaf.ticks
   end
 
-  def test_octagram_receives_on_update_with_context
+  def test_octagram_receives_on_decree_with_decree
     app = mount(TickingApp.new)
-    app.change_context(foo: "bar")
-    assert_equal 1, app.oct.updates.size
-    assert_equal "bar", app.oct.updates.first[:foo]
-    assert_equal 1, app.leaf.updates.size
-    assert_equal "bar", app.leaf.updates.first[:foo]
+    app.change_decree(foo: "bar")
+    assert_equal 1, app.oct.decrees.size
+    assert_equal "bar", app.oct.decrees.first[:foo]
+    assert_equal 1, app.leaf.decrees.size
+    assert_equal "bar", app.leaf.decrees.first[:foo]
   end
 
-  def test_update_context_does_not_freeze_callers_nested_objects
+  def test_decree_does_not_freeze_callers_nested_objects
     app    = mount(TickingApp.new)
     nested = { a: 1 }
     list   = [1, [2]]
     input  = { h: nested, l: list }
 
-    app.change_context(input)
+    app.change_decree(input)
 
     refute_predicate input, :frozen?
     refute_predicate nested, :frozen?
@@ -375,16 +375,16 @@ class TestOctagram < Minitest::Test
     refute_predicate list[1], :frozen?
   end
 
-  def test_update_context_hands_subscribers_a_deep_frozen_snapshot
+  def test_decree_hands_subscribers_a_deep_frozen_snapshot
     app    = mount(TickingApp.new)
     nested = { a: 1 }
     list   = [1, [2]]
 
-    app.change_context(h: nested, l: list)
+    app.change_decree(h: nested, l: list)
     nested[:a] = 99
     list[1] << 3
 
-    ctx = app.leaf.updates.first
+    ctx = app.leaf.decrees.first
     assert_predicate ctx, :frozen?
     assert_predicate ctx[:h], :frozen?
     assert_predicate ctx[:l], :frozen?
@@ -392,13 +392,13 @@ class TestOctagram < Minitest::Test
     assert_equal({ h: { a: 1 }, l: [1, [2]] }, ctx)
   end
 
-  def test_octagram_on_update_fires_before_child_sigil_on_update
+  def test_octagram_on_decree_fires_before_child_sigil_on_decree
     order = []
     leaf_class = Class.new do
       include Thaum::Sigil
 
       define_method(:initialize) { |order_ref| @order = order_ref }
-      define_method(:on_update) { |_ctx| @order << :leaf }
+      define_method(:on_decree) { |_ctx| @order << :leaf }
       # render inherits the default no-op from Thaum::Sigil
     end
     oct_class = Class.new do
@@ -409,12 +409,12 @@ class TestOctagram < Minitest::Test
         @order = order_ref
       end
       define_method(:partition) { vertical { region(height: :fill) { @child } } }
-      define_method(:on_update) { |_ctx| @order << :octagram }
+      define_method(:on_decree) { |_ctx| @order << :octagram }
     end
     app_class = Class.new do
       include Thaum::App
 
-      def change_context(hash) = update_context(hash)
+      def change_decree(hash) = decree(hash)
 
       define_method(:initialize) do |order_ref|
         @leaf = leaf_class.new(order_ref)
@@ -423,18 +423,18 @@ class TestOctagram < Minitest::Test
       define_method(:partition) { vertical { region(height: :fill) { @oct } } }
     end
     app = mount(app_class.new(order))
-    app.change_context({})
+    app.change_decree({})
     assert_equal %i[octagram leaf], order
   end
 
-  def test_nested_octagrams_both_receive_tick_and_update
+  def test_nested_octagrams_both_receive_tick_and_decree
     inner_leaf = TickingLeaf.new
     inner_oct  = TickingOctagram.new(child: inner_leaf)
     outer_oct  = TickingOctagram.new(child: inner_oct)
     app_class  = Class.new do
       include Thaum::App
 
-      def change_context(hash) = update_context(hash)
+      def change_decree(hash) = decree(hash)
 
       attr_reader :outer, :inner, :leaf
 
@@ -453,10 +453,10 @@ class TestOctagram < Minitest::Test
     assert_equal [tick], app.inner.ticks
     assert_equal [tick], app.leaf.ticks
 
-    app.change_context(k: 1)
-    assert_equal 1, app.outer.updates.size
-    assert_equal 1, app.inner.updates.size
-    assert_equal 1, app.leaf.updates.size
+    app.change_decree(k: 1)
+    assert_equal 1, app.outer.decrees.size
+    assert_equal 1, app.inner.decrees.size
+    assert_equal 1, app.leaf.decrees.size
   end
 
   # ----- repartition: dynamic Octagram add/remove ------------------------

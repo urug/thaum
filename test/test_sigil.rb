@@ -24,7 +24,7 @@ class TestSigil < Minitest::Test
   end
 
   def test_responds_to_lifecycle_handlers
-    %i[on_mount on_unmount on_focus on_blur on_update on_tick].each do |m|
+    %i[on_mount on_unmount on_focus on_blur on_decree on_tick].each do |m|
       assert_respond_to @sigil, m
     end
   end
@@ -49,7 +49,7 @@ class TestSigil < Minitest::Test
     fake_app = Object.new
     fake_app.define_singleton_method(:thaum_dispatch_from_child) { |e| dispatched << e }
     fake_app.define_singleton_method(:focused_sigil) { nil }
-    fake_app.define_singleton_method(:thaum_in_on_update) { false }
+    fake_app.define_singleton_method(:thaum_in_on_decree) { false }
 
     @sigil.thaum_app = fake_app
     event = Thaum::KeyEvent.new(key: "x")

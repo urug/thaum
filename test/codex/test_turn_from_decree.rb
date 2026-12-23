@@ -2,13 +2,13 @@
 
 require_relative "codex_fixtures"
 
-# A Codex that turns from its own on_update: the turn is announced once the
-# context has reached every node, and delivery is not cut short.
-class TestCodexTurnFromUpdate < Minitest::Test
+# A Codex that turns from its own on_decree: the turn is announced once the
+# decree has reached every node, and delivery is not cut short.
+class TestCodexTurnFromDecree < Minitest::Test
   include CodexFixtures
 
-  # Turns to the page the context names.
-  class UpdatedBook < CodexFixtures::Book
+  # Turns to the page the decree names.
+  class DecreedBook < CodexFixtures::Book
     attr_reader :log
 
     def initialize(log = [])
@@ -16,9 +16,9 @@ class TestCodexTurnFromUpdate < Minitest::Test
       @log = log
     end
 
-    def on_update(context)
-      @log << :codex_update
-      turn_to(page: context[:page]) if context[:page]
+    def on_decree(decree)
+      @log << :codex_decree
+      turn_to(page: decree[:page]) if decree[:page]
     end
 
     def on_turned(from:, to:)
@@ -27,19 +27,19 @@ class TestCodexTurnFromUpdate < Minitest::Test
     end
   end
 
-  # Records the contexts it receives.
+  # Records the decrees it receives.
   class Listener < CodexFixtures::Label
-    attr_reader :contexts
+    attr_reader :decrees
 
     def initialize(label, log)
       super(label)
-      @log      = log
-      @contexts = []
+      @log = log
+      @decrees = []
     end
 
-    def on_update(context)
-      @log << :"#{label}_update"
-      @contexts << context
+    def on_decree(decree)
+      @log << :"#{label}_decree"
+      @decrees << decree
     end
   end
 
@@ -72,7 +72,7 @@ class TestCodexTurnFromUpdate < Minitest::Test
   class TwoBookApp < ListenerApp
     def initialize(codex)
       super
-      @second = UpdatedBook.new(@log)
+      @second = DecreedBook.new(@log)
     end
 
     def partition
@@ -85,15 +85,15 @@ class TestCodexTurnFromUpdate < Minitest::Test
     end
   end
 
-  # Queues a block with thaum_after_update from its on_update.
+  # Queues a block with thaum_after_decree from its on_decree.
   class Deferrer < CodexFixtures::Label
     def initialize(log)
       super("deferrer")
       @log = log
     end
 
-    def on_update(_context)
-      @thaum_app.thaum_after_update(self) { @log << :deferred }
+    def on_decree(_decree)
+      @thaum_app.thaum_after_decree(self) { @log << :deferred }
     end
   end
 
@@ -110,13 +110,13 @@ class TestCodexTurnFromUpdate < Minitest::Test
 
   def turns_of(app) = app.turned_events.map { |e| [e.from, e.to] }
 
-  def run_listener_app(codex = UpdatedBook.new, &)
+  def run_listener_app(codex = DecreedBook.new, &)
     Thaum::Test::Harness.run(ListenerApp.new(codex), cols: 30, rows: 8, &)
   end
 
-  def test_turn_from_on_update_shows_the_page_and_announces_it
+  def test_turn_from_on_decree_shows_the_page_and_announces_it
     run_listener_app do |h|
-      h.app.change_context(page: :two)
+      h.app.change_decree(page: :two)
       h.tick
 
       codex = h.app.codex
@@ -131,71 +131,71 @@ class TestCodexTurnFromUpdate < Minitest::Test
 
   def test_delivery_reaches_nodes_after_the_turning_codex
     run_listener_app do |h|
-      h.app.change_context(page: :two)
+      h.app.change_decree(page: :two)
 
-      assert_equal [{ page: :two }], h.app.after.contexts
+      assert_equal [{ page: :two }], h.app.after.decrees
     end
   end
 
   def test_turn_is_announced_after_delivery_finishes
     run_listener_app do |h|
-      h.app.change_context(page: :two)
+      h.app.change_decree(page: :two)
 
-      assert_equal [:codex_update, :after_update, %i[on_turned one two], %i[event one two]],
-                   h.app.log.grep_v(:one_update)
+      assert_equal [:codex_decree, :after_decree, %i[on_turned one two], %i[event one two]],
+                   h.app.log.grep_v(:one_decree)
     end
   end
 
-  def test_an_overlay_still_gets_the_update
+  def test_an_overlay_still_gets_the_decree
     run_listener_app do |h|
       listener = Listener.new("overlay", h.app.log)
       h.app.summon(TestSupport::PlacedOverlay.new(listener, width: 10, height: 3))
-      h.app.change_context(page: :two)
+      h.app.change_decree(page: :two)
 
-      assert_equal [{ page: :two }], listener.contexts
+      assert_equal [{ page: :two }], listener.decrees
     end
   end
 
   def test_a_later_turn_announces_only_itself
     run_listener_app do |h|
-      h.app.change_context(page: :two)
+      h.app.change_decree(page: :two)
       h.app.codex.turn_to(page: :three)
 
       assert_equal [%i[one two], %i[two three]], turns_of(h.app)
     end
   end
 
-  def test_turn_from_the_update_handed_over_at_mount_is_announced
-    app = ListenerApp.new(UpdatedBook.new)
-    app.change_context(page: :two)
+  def test_turn_from_the_decree_handed_over_at_mount_is_announced
+    app = ListenerApp.new(DecreedBook.new)
+    app.change_decree(page: :two)
     Thaum::Test::Harness.run(app, cols: 30, rows: 8) do |h|
       h.tick
 
       assert_equal :two, app.codex.current_page_name
       assert_includes h.text, "page:two"
       assert_equal [%i[one two]], turns_of(app)
-      assert_equal [:codex_update, :after_update, %i[on_turned one two], %i[event one two]],
-                   app.log.grep_v(:one_update)
+      assert_equal [:codex_decree, :after_decree, %i[on_turned one two], %i[event one two]],
+                   app.log.grep_v(:one_decree)
     end
   end
 
   def test_turns_of_two_codexes_are_announced_after_the_whole_delivery
-    Thaum::Test::Harness.run(TwoBookApp.new(UpdatedBook.new), cols: 30, rows: 10) do |h|
-      h.app.change_context(page: :two)
+    Thaum::Test::Harness.run(TwoBookApp.new(DecreedBook.new), cols: 30, rows: 10) do |h|
+      h.app.change_decree(page: :two)
 
-      assert_equal [:codex_update, :codex_update, :after_update,
+      assert_equal [:codex_decree, :codex_decree, :after_decree,
                     %i[on_turned one two], %i[event one two], %i[on_turned one two], %i[event one two]],
-                   h.app.log.grep_v(:one_update)
+                   h.app.log.grep_v(:one_decree)
     end
   end
 
-  # A page mounted mid-delivery gets the context through thaum_deliver_context;
+  # A page mounted mid-delivery gets the decree through thaum_deliver_decree;
   # that nested hand-over must not run what an earlier node queued.
-  def test_after_update_waits_out_a_page_mounted_mid_delivery
-    Thaum::Test::Harness.run(DeferrerApp.new(UpdatedBook.new), cols: 30, rows: 8) do |h|
-      h.app.change_context(page: :two)
+  def test_after_decree_waits_out_a_page_mounted_mid_delivery
+    Thaum::Test::Harness.run(DeferrerApp.new(DecreedBook.new), cols: 30, rows: 8) do |h|
+      h.app.change_decree(page: :two)
 
-      assert_equal %i[codex_update after_update deferred], h.app.log.grep(Symbol) - [:one_update]
+      assert_equal %i[codex_decree after_decree deferred], h.app.log.grep(Symbol) - [:one_decree]
     end
   end
 end

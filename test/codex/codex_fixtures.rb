@@ -50,7 +50,7 @@ module CodexFixtures
   class BookApp
     include Thaum::App
 
-    def change_context(hash) = update_context(hash)
+    def change_decree(hash) = decree(hash)
 
     attr_reader :codex, :events, :chrome
 

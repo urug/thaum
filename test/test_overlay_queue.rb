@@ -4,7 +4,7 @@ require "test_helper"
 require "thaum/test"
 
 # summon, conclude and dismiss called while the App is busy (another stack
-# change under way, a repartition pass running, a context delivery under
+# change under way, a repartition pass running, a decree delivery under
 # way) wait their turn, in order, and are checked again when they run.
 class TestOverlayQueue < Minitest::Test
   # A focusable Sigil that logs its callbacks and runs optional hooks.
@@ -28,7 +28,7 @@ class TestOverlayQueue < Minitest::Test
       end
     end
 
-    def on_update(context) = hooks[:on_update]&.call(context)
+    def on_decree(decree) = hooks[:on_decree]&.call(decree)
 
     def resets = @resets.to_i
     def reset_pointer_state = @resets = resets + 1
@@ -38,7 +38,7 @@ class TestOverlayQueue < Minitest::Test
   class QueueApp
     include Thaum::App
 
-    def change_context(hash) = update_context(hash)
+    def change_decree(hash) = decree(hash)
 
     attr_reader :log, :a, :late
     attr_accessor :show_late
@@ -158,16 +158,16 @@ class TestOverlayQueue < Minitest::Test
     end
   end
 
-  def test_a_summon_during_a_context_delivery_waits_until_the_delivery_ends
+  def test_a_summon_during_a_decree_delivery_waits_until_the_delivery_ends
     app = QueueApp.new
     harness(app) do |h|
       overlay = ListOverlay.new(field(app, :x))
       seen = []
-      app.a.hooks[:on_update] = lambda do |_context|
+      app.a.hooks[:on_decree] = lambda do |_decree|
         seen << app.summon(overlay)
         seen << app.thaum_overlays.size
       end
-      app.change_context(go: true)
+      app.change_decree(go: true)
 
       assert_equal [overlay, 0], seen
       assert_equal [overlay], app.thaum_overlays

@@ -6,7 +6,7 @@ class TestApp < Minitest::Test
   class Counter
     include Thaum::Sigil
 
-    attr_reader :count, :received_context
+    attr_reader :count, :received_decree
 
     def initialize = (@count = 0)
 
@@ -18,13 +18,13 @@ class TestApp < Minitest::Test
       end
     end
 
-    def on_update(context) = (@received_context = context)
+    def on_decree(decree) = (@received_decree = decree)
   end
 
   class MyApp
     include Thaum::App
 
-    def change_context(hash) = update_context(hash)
+    def change_decree(hash) = decree(hash)
 
     attr_reader :counter, :received_key
 
@@ -58,14 +58,14 @@ class TestApp < Minitest::Test
     assert_same @app.counter, @app.initial_focus
   end
 
-  def test_update_context_fires_on_update
-    @app.change_context({ score: 42 })
-    assert_equal({ score: 42 }, @app.counter.received_context)
+  def test_decree_fires_on_decree
+    @app.change_decree({ score: 42 })
+    assert_equal({ score: 42 }, @app.counter.received_decree)
   end
 
-  def test_update_context_deep_freezes
-    @app.change_context({ nested: { a: [1, 2] } })
-    ctx = @app.counter.received_context
+  def test_decree_deep_freezes
+    @app.change_decree({ nested: { a: [1, 2] } })
+    ctx = @app.counter.received_decree
     assert ctx.frozen?
     assert ctx[:nested].frozen?
     assert ctx[:nested][:a].frozen?

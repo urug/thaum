@@ -23,7 +23,7 @@ class TestInternalMethodNames < Minitest::Test
     Thaum::Concerns::Summoner => %i[summon],
     Thaum::Concerns::TabNavigation => [],
     Thaum::Concerns::OverlayStack => %i[summon],
-    Thaum::Concerns::ContextUpdate => [],
+    Thaum::Concerns::Decree => [],
     Thaum::Concerns::FocusHandoff => %i[focus focus_next focus_prev focused_sigil initial_focus move_focus],
     Thaum::Layout => %i[partition rect repartition],
     Thaum::Concerns::FocusTree => %i[focus_order],
@@ -32,11 +32,11 @@ class TestInternalMethodNames < Minitest::Test
     Thaum::Concerns::TreeIndex => [],
     Thaum::Octagram => %i[
       emit focus_group? initial_focus move_focus on_event on_key on_mount on_mouse on_paste on_tick on_unmount
-      on_update partition_inset render
+      on_decree partition_inset render
     ],
     Thaum::Sigil => %i[
       emit focusable? focused? mouse_captured? on_blur on_event on_focus on_key on_mount on_mouse
-      on_mouse_leave on_paste on_tick on_unmount on_update rect rect= render request_render reset_pointer_state
+      on_mouse_leave on_paste on_tick on_unmount on_decree rect rect= render request_render reset_pointer_state
     ],
     Thaum::Overlay => %i[dismiss focusable? initial_focus on_key on_mouse on_paste],
     Thaum::Codex => %i[

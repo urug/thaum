@@ -100,18 +100,18 @@ module Thaum
     # Lifecycle — overridable.
     def on_mount; end
     def on_unmount; end
-    def on_update(context); end
+    def on_decree(decree); end
     def on_tick(event); end
 
     # Propagate an event to this Octagram's handler parent. Mirrors
     # Sigil#emit: drops framework-internal events and respects the
-    # emit-from-on_update guard.
+    # emit-from-on_decree guard.
     def emit(event)
       app = @thaum_app or return
-      if app.thaum_in_on_update
+      if app.thaum_in_on_decree
         return app.thaum_defer_emit(self, event) if app.thaum_emit_waits?(self)
 
-        raise Thaum::EmitFromUpdateError, "emit called from on_update"
+        raise Thaum::EmitFromDecreeError, "emit called from on_decree"
       end
 
       if event.is_a?(Thaum::TickEvent) || event.is_a?(Thaum::ResizeEvent)
