@@ -66,11 +66,13 @@ module Thaum
       # The App's on_unmount, once, if start got as far as mounting it.
       # Called when the run is over, however it ended (Session.run's ensure,
       # Harness#close). Only the App's hook runs: the tree and any open
-      # Overlays stay mounted, since quitting ends nothing in them.
+      # Overlays stay mounted, since quitting ends nothing in them. A summon
+      # from then on opens nothing.
       def shutdown
         return unless @mounted && !@shut_down
 
         @shut_down = true
+        @app.thaum_begin_shutdown
         Thaum.safe_invoke("App#on_unmount") { @app.on_unmount }
       end
 

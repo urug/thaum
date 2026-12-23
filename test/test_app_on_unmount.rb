@@ -52,6 +52,33 @@ class TestAppOnUnmount < Minitest::Test
     def theme = Thaum::Themes[:nord]
   end
 
+  class EmptyOverlay
+    include Thaum::Overlay
+
+    def partition
+      vertical { region(height: :fill) { nil } }
+    end
+  end
+
+  # Summons from its on_unmount, from the App itself (by: :app) or through
+  # its child Sigil (by: :child), and records what came of it.
+  class SummoningApp < CountingApp
+    attr_reader :overlay, :summon_result, :block_ran
+
+    def initialize(by:)
+      super()
+      @by = by
+      @overlay = EmptyOverlay.new
+      @block_ran = false
+    end
+
+    def on_unmount
+      super
+      summoner = @by == :app ? self : child
+      @summon_result = summoner.summon(@overlay) { |_on| @block_ran = true }
+    end
+  end
+
   class CountingTerminal < Thaum::Test::FakeTerminal
     def initialize(log)
       super(cols: 20, rows: 5)
@@ -113,6 +140,31 @@ class TestAppOnUnmount < Minitest::Test
 
     assert_equal 1, app.unmounts
     assert_match(/App#on_unmount/, err)
+  end
+
+  def test_a_summon_from_the_apps_on_unmount_opens_nothing_and_warns
+    app = SummoningApp.new(by: :app)
+    _, err = capture_io do
+      Thaum::Test::Harness.run(app, cols: 20, rows: 5) { |h| h.key(:escape) }
+    end
+
+    assert_same app.overlay, app.summon_result
+    assert_equal [], app.thaum_overlays.map(&:class)
+    refute app.block_ran
+    assert_nil app.overlay.thaum_app
+    assert_match(/EmptyOverlay was not opened: the app is shutting down/, err)
+  end
+
+  def test_a_summon_from_a_sigil_during_the_apps_on_unmount_opens_nothing_and_warns
+    app = SummoningApp.new(by: :child)
+    _, err = capture_io do
+      Thaum::Test::Harness.run(app, cols: 20, rows: 5) { |h| h.key(:escape) }
+    end
+
+    assert_same app.overlay, app.summon_result
+    assert_equal [], app.thaum_overlays.map(&:class)
+    refute app.block_ran
+    assert_match(/EmptyOverlay was not opened: the app is shutting down/, err)
   end
 
   def test_an_app_that_never_mounted_does_not_unmount
