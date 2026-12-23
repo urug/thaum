@@ -124,6 +124,18 @@ class TestThemeInDecree < Minitest::Test
     end
   end
 
+  # nil is neither a name nor a Theme: leaving the theme out means
+  # leaving the key out.
+  def test_an_explicit_nil_theme_raises_and_keeps_the_last_decree
+    harness do |h|
+      h.app.issue(theme: :dracula)
+
+      assert_raises(ArgumentError) { h.app.issue(theme: nil) }
+      assert_equal Thaum::Themes[:dracula], h.app.theme
+      assert_equal 1, h.app.swatch.decrees.size
+    end
+  end
+
   # App#theme is a reader now. An App that still defines its own, in the
   # class or in a module it includes, would silently stop setting the
   # theme, so it raises when it starts.

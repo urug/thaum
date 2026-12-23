@@ -132,8 +132,9 @@ module Thaum
       end
 
       def thaum_decreed_theme(hash)
+        return unless hash.key?(:theme)
+
         case (value = hash[:theme])
-        when nil then nil
         when Theme then value
         when Symbol then Themes[value]
         else

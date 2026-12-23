@@ -63,7 +63,7 @@ its theme in an instance variable passes it each time:
 `decree(theme: @theme, user: u)`.
 
 A name that isn't registered (`decree(theme: :draculla)`), or any value that
-is neither a Symbol nor a `Theme` (a String included), raises
+is neither a Symbol nor a `Theme` (a String or `nil` included), raises
 `ArgumentError` at the `decree` call, and the last decree stays.
 
 `on_decree` gets the decree as the App passed it, so `:theme` holds the name
