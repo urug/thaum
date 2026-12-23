@@ -482,6 +482,8 @@ class TestFocusGroups < Minitest::Test
   class MemoApp
     include Thaum::App
 
+    event_mapping Thaum::Button::PressedEvent => :ignore_event
+
     attr_reader :a1, :a2, :a3, :b
 
     def initialize
@@ -489,6 +491,8 @@ class TestFocusGroups < Minitest::Test
       @panel_a = Thaum::Panel.new(child: Col.new(@a1, @a2, @a3), title: "A")
       @panel_b = Thaum::Panel.new(child: @b, title: "B")
     end
+
+    def ignore_event(_event); end
 
     def partition
       a = @panel_a
@@ -555,6 +559,8 @@ class TestFocusGroups < Minitest::Test
   class PagesApp
     include Thaum::App
 
+    event_mapping Thaum::Codex::TurnedEvent => :ignore_event
+
     attr_reader :codex, :x
 
     def initialize
@@ -562,6 +568,8 @@ class TestFocusGroups < Minitest::Test
       @x     = Thaum::Button.new(label: "x")
       @x_panel = Thaum::Panel.new(child: @x)
     end
+
+    def ignore_event(_event); end
 
     def partition
       codex = @codex

@@ -258,6 +258,7 @@ module Thaum
       move_to(target.clamp(0, [node_rows.length - 1, 0].max))
     end
 
+    # An unmodified arrow with nowhere further to go is passed on.
     def edge?(event, at_edge) = at_edge && FocusMove.arrow?(event)
 
     def move_to(index)

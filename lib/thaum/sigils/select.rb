@@ -103,6 +103,7 @@ module Thaum
       @cursor = item_index(row.clamp(0, count - 1))
     end
 
+    # An unmodified arrow with nowhere further to go is passed on.
     def edge?(event, at_edge) = at_edge && FocusMove.arrow?(event)
 
     # The cursor's row among the rows shown.
