@@ -115,7 +115,7 @@ Thaum handles both itself. Neither can be intercepted. Without job control
 - [Timers](docs/timers.md)
 - [Colors and themes](docs/themes.md): tokens, built-in themes, registering your own
 - [Filtering a Select](docs/select-filtering.md)
-- [Keeping a Sigil across partitions](docs/keyed-sigils.md)
+- [Keeping a Member across partitions](docs/keyed-members.md)
 - [Undo in a TextArea](docs/text-area-undo.md)
 - [Text fields: placeholder, password and validation](docs/text-fields.md)
 - [Copying to the clipboard](docs/clipboard.md)

@@ -632,7 +632,7 @@ class TestRepartitionDetach < Minitest::Test
       @shown = true
     end
 
-    def notes = sigil(:notes)
+    def notes = member(:notes)
 
     def toggle!
       @shown = !@shown
@@ -641,7 +641,7 @@ class TestRepartitionDetach < Minitest::Test
 
     def partition
       vertical do
-        region(height: 1) { sigil(:notes) { NotesProbe.new(:notes, @log) } } if @shown
+        region(height: 1) { member(:notes) { NotesProbe.new(:notes, @log) } } if @shown
         region(height: 1) { Thaum::Text.new(content: "x") }
       end
     end

@@ -4,7 +4,7 @@ module Thaum
   module Layout
     include Concerns::TreeIndex
     include Concerns::RepartitionGuard
-    include Concerns::KeyedSigils
+    include Concerns::KeyedMembers
     include Concerns::FocusTree
 
     attr_reader :rect
