@@ -26,7 +26,9 @@ module Thaum
     # came back. A node that is not yet mounted may schedule, whether it has
     # never mounted or is back in a tree and about to (as when a parent
     # Octagram's `on_mount`, which runs first, schedules on it); its timers
-    # start when it mounts. An App never unmounts, so it always schedules.
+    # start when it mounts. An App always schedules: it unmounts only at
+    # shutdown (Runtime::Loop#shutdown), and a timer it schedules from its
+    # own `on_unmount` then never runs, since nothing ticks again.
     module Scheduling
       def scheduler = (@scheduler ||= Scheduler.new(owner: self))
 
@@ -60,7 +62,7 @@ module Thaum
       # Refused while the framework is unmounting the node (its on_unmount
       # and reset_pointer_state included), and once it is detached. Detached
       # is false, not nil: nil is a node that has not mounted yet (and an
-      # App, which never does). A node that unmounted but is attached again
+      # App, which Lifecycle never mounts). A node that unmounted but is attached again
       # (thaum_app set) is back in a tree and waiting to mount. Read as ivars
       # because App has no accessors.
       def thaum_left_tree?

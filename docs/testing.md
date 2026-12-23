@@ -58,9 +58,11 @@ and `resize(cols, rows)`. Inspect with `text` (the screen as plain text), `buffe
 `clipboard_writes` (the texts passed to `copy_to_clipboard`, oldest first) and
 `suspensions` (how many suspends, such as a Ctrl-Z press, were simulated; each
 resumes at once, so the test process is never stopped). Timers
-(`after`/`every`) advance only on `tick`, so they're deterministic under test. The
-block form restores the global `Thaum::Action` queue and pool when it exits. If
-you use `Harness.new` instead, call `close` yourself.
+(`after`/`every`) advance only on `tick`, so they're deterministic under test. When the
+block exits, the harness closes: as `Thaum.run` does when it returns, it runs the
+App's `on_unmount` once (whether or not the app quit), then restores the global
+`Thaum::Action` queue and pool. So assert on what `on_unmount` did after
+`Harness.run` returns. If you use `Harness.new` instead, call `close` yourself.
 
 When an assertion fails inside `Harness.run`, the failure message lists the
 inputs sent so far (the latest 50) and the screen at that moment:

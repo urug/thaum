@@ -30,6 +30,7 @@ module Thaum
         nodes = []
         Tree.walk(@app) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
         @app.thaum_first_mount { mount_app(nodes) }
+        @mounted = true
         @app.thaum_after_first_mount
         seed_focus
         # The first paint draws everything, so a render requested during
@@ -60,6 +61,17 @@ module Thaum
       # Production blocking loop: block on the queue until the app quits.
       def run
         process(@queue.pop) until @app.quit?
+      end
+
+      # The App's on_unmount, once, if start got as far as mounting it.
+      # Called when the run is over, however it ended (Session.run's ensure,
+      # Harness#close). Only the App's hook runs: the tree and any open
+      # Overlays stay mounted, since quitting ends nothing in them.
+      def shutdown
+        return unless @mounted && !@shut_down
+
+        @shut_down = true
+        Thaum.safe_invoke("App#on_unmount") { @app.on_unmount }
       end
 
       private

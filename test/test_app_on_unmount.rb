@@ -1,0 +1,168 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "minitest/mock"
+require "timeout"
+require "thaum/test"
+
+# App#on_unmount runs once at shutdown: when Thaum.run is leaving (after a
+# quit, a lost input reader, or an exception escaping the loop), before the
+# terminal is restored. Only the App's hook runs; the tree is not unmounted.
+class TestAppOnUnmount < Minitest::Test
+  class CountingApp
+    include Thaum::App
+
+    key_mapping escape: :quit
+
+    attr_reader :unmounts, :child
+
+    def initialize(log: [])
+      @log = log
+      @unmounts = 0
+      @child = ChildSigil.new(log:)
+    end
+
+    def partition
+      vertical { region(height: :fill) { @child } }
+    end
+
+    def on_unmount
+      @unmounts += 1
+      @log << :app_on_unmount
+    end
+  end
+
+  class ChildSigil
+    include Thaum::Sigil
+
+    def initialize(log:) = (@log = log)
+
+    def render(canvas:, theme:); end
+    def on_unmount = @log << :child_on_unmount
+  end
+
+  class RaisingApp < CountingApp
+    def on_unmount
+      super
+      raise "on_unmount boom"
+    end
+  end
+
+  class ThemedApp < CountingApp
+    def theme = Thaum::Themes[:nord]
+  end
+
+  class CountingTerminal < Thaum::Test::FakeTerminal
+    def initialize(log)
+      super(cols: 20, rows: 5)
+      @log = log
+    end
+
+    def teardown = @log << :terminal_teardown
+  end
+
+  class EIOInput
+    def readpartial(_n) = raise(Errno::EIO)
+    def wait_readable(_timeout) = true
+  end
+
+  class IdleInput
+    def readpartial(_n) = sleep
+    def wait_readable(_timeout) = false
+  end
+
+  def teardown
+    Thaum::Action.queue = nil
+    Thaum::Action.pool  = nil
+  end
+
+  def test_on_unmount_runs_once_when_the_app_quits
+    app = CountingApp.new
+    Thaum::Test::Harness.run(app, cols: 20, rows: 5) do |h|
+      h.key(:escape)
+      refute h.running?
+    end
+
+    assert_equal 1, app.unmounts
+  end
+
+  def test_closing_the_harness_again_does_not_run_on_unmount_again
+    app = CountingApp.new
+    h = Thaum::Test::Harness.new(app, cols: 20, rows: 5)
+    h.key(:escape)
+    h.close
+    h.close
+
+    assert_equal 1, app.unmounts
+  end
+
+  def test_only_the_app_hook_runs_and_the_tree_stays_mounted
+    log = []
+    app = CountingApp.new(log:)
+    Thaum::Test::Harness.run(app, cols: 20, rows: 5) { |h| h.key(:escape) }
+
+    assert_equal [:app_on_unmount], log
+    assert app.child.thaum_mounted
+  end
+
+  def test_an_on_unmount_that_raises_is_logged_not_raised
+    app = RaisingApp.new
+    _, err = capture_io do
+      Thaum::Test::Harness.run(app, cols: 20, rows: 5) { |h| h.key(:escape) }
+    end
+
+    assert_equal 1, app.unmounts
+    assert_match(/App#on_unmount/, err)
+  end
+
+  def test_an_app_that_never_mounted_does_not_unmount
+    app = ThemedApp.new
+    assert_raises(Thaum::ThemeOverrideError) { Thaum::Test::Harness.new(app, cols: 20, rows: 5) }
+
+    assert_equal 0, app.unmounts
+  end
+
+  def test_session_runs_on_unmount_once_before_restoring_the_terminal_when_input_is_lost
+    log = []
+    app = CountingApp.new(log:)
+    run_session(app:, log:, input: EIOInput.new)
+
+    assert_equal 1, app.unmounts
+    assert_equal %i[app_on_unmount terminal_teardown], log
+  end
+
+  def test_session_runs_on_unmount_once_when_an_exception_escapes_the_loop
+    log = []
+    app = CountingApp.new(log:)
+    new_loop = Thaum::Runtime::Loop.method(:new)
+    raising_loop = lambda do |**kw|
+      new_loop.call(**kw).tap { |rt| rt.define_singleton_method(:run) { raise "loop boom" } }
+    end
+
+    error = assert_raises(RuntimeError) do
+      Thaum::Runtime::Loop.stub(:new, raising_loop) { run_session(app:, log:, input: IdleInput.new) }
+    end
+
+    assert_equal "loop boom", error.message
+    assert_equal 1, app.unmounts
+    assert_equal %i[app_on_unmount terminal_teardown], log
+  end
+
+  private
+
+  def run_session(app:, log:, input:)
+    terminal = CountingTerminal.new(log)
+    new_reader = Thaum::Input::Reader.method(:new)
+    make_reader = ->(queue:, **) { new_reader.call(input:, queue:) }
+
+    capture_io do
+      Thaum::Terminal.stub(:new, terminal) do
+        Thaum::Rendering::Renderer.stub(:new, Thaum::Test::CapturingRenderer.new) do
+          Thaum::Input::Reader.stub(:new, make_reader) do
+            Timeout.timeout(2) { Thaum::Runtime::Session.run(app:, tick: 60) }
+          end
+        end
+      end
+    end
+  end
+end

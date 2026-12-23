@@ -36,6 +36,10 @@ module Thaum
 
         runtime.run
       ensure
+        # Before teardown, so App#on_unmount still has the terminal (and the
+        # Action queue). A raise there is logged; a hang there delays the
+        # restore, the one step teardown otherwise puts ahead of everything.
+        runtime&.shutdown
         teardown(terminal:, prev_traps:, tick_task:, input_reader:, pool:)
         close_log_sink(sink)
       end

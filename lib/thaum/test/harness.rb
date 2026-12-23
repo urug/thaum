@@ -65,7 +65,11 @@ module Thaum
       end
       private :start_or_close
 
+      # Ends the run as Thaum.run does when it returns: the App's on_unmount
+      # runs once (if it mounted), then the globals the harness set are put
+      # back. Closing again does nothing more.
       def close
+        @runtime&.shutdown
         Thaum.thaum_strict_mappings = @prev_strict_mappings
         Thaum::Action.queue = @prev_action_queue
         Thaum::Action.pool  = @prev_action_pool
