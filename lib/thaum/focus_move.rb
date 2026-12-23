@@ -9,7 +9,10 @@ module Thaum
   # :cols node, with one child per region. A plain Octagram is transparent:
   # it is replaced by its own shape. An Octagram that defines focus_order
   # (the group itself included) is a :rows node over that order, so ↑/↓ step
-  # through the list and ←/→ pass through it to the splits around it. A
+  # through the list and ←/→ pass through it to the splits around it; but
+  # when the focused Sigil is inside that Octagram and not in its order (a
+  # Sigil disabled while focused, which validation drops from the order), the
+  # Octagram is transparent instead, so arrows still move from there. A
   # nested focus group is walked like a plain Octagram: the inner group saw
   # the arrow first and found nothing in that direction. A focus_order on an
   # ancestor of the group is never read.
@@ -33,7 +36,7 @@ module Thaum
         axis, step = MOVES.fetch(direction) do
           raise ArgumentError, "direction must be one of #{MOVES.keys.inspect}, got #{direction.inspect}"
         end
-        path = path_to(octagram_node(group), from)
+        path = path_to(octagram_node(group, from), from)
         path && walk_up(path, axis, step)
       end
 
@@ -51,27 +54,36 @@ module Thaum
         nil
       end
 
-      def octagram_node(octagram)
+      def octagram_node(octagram, from)
         order = octagram.focus_order
-        return Node.new(axis: :rows, children: order) if order
+        return Node.new(axis: :rows, children: order) if order && !stranded?(octagram, order, from)
 
-        items = octagram.thaum_partition_shape.map { |item| item_node(item) }
+        items = octagram.thaum_partition_shape.map { |item| item_node(item, from) }
         items.one? ? items.first : Node.new(axis: :rows, children: items)
       end
 
-      def item_node(item)
+      # `from` is inside `octagram` but missing from its focus_order.
+      def stranded?(octagram, order, from)
+        order.none? { |sigil| sigil.equal?(from) } &&
+          (octagram.thaum_subtree_leaves || []).any? { |leaf| leaf.equal?(from) }
+      end
+
+      def item_node(item, from)
         case item
         when PartitionShape
-          regions = item.regions.map { |region| region_node(region) }
+          regions = item.regions.map { |region| region_node(region, from) }
           Node.new(axis: item.axis, children: regions)
-        when Octagram then octagram_node(item)
+        when Octagram then octagram_node(item, from)
         else item
         end
       end
 
-      # A region usually holds one item; several (or none) are a :rows run.
-      def region_node(items)
-        nodes = items.map { |item| item_node(item) }
+      # A region holds one item, or none when its block returns nil (an
+      # empty :rows node, which nothing enters). Several is defensive: no
+      # layout the DSL builds today records that, and they would read as a
+      # :rows run.
+      def region_node(items, from)
+        nodes = items.map { |item| item_node(item, from) }
         nodes.one? ? nodes.first : Node.new(axis: :rows, children: nodes)
       end
 

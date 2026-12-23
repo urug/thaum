@@ -11,6 +11,8 @@ class TestFocusMove < Minitest::Test
   class Box
     include Thaum::Sigil
 
+    attr_writer :focusable
+
     def initialize(label, focusable: true)
       @label = label
       @focusable = focusable
@@ -216,7 +218,10 @@ class TestFocusMove < Minitest::Test
     assert_same form.cancel, target(panel, below, :up)
   end
 
-  def test_a_linear_octagram_skips_entries_that_are_not_focusable
+  # Defensive: ADR 0002 validation rejects a focus_order that lists a Sigil
+  # that isn't focusable, so a mounted tree never holds this one. FocusMove
+  # still steps over the entry rather than landing on it.
+  def test_an_invalid_focus_order_listing_a_sigil_that_is_not_focusable_is_stepped_over
     form = Form.new
     disabled = Box.new(:disabled, focusable: false)
     form.order = [form.name, disabled, form.notify]
@@ -225,6 +230,31 @@ class TestFocusMove < Minitest::Test
 
     assert_same form.notify, target(group, form.name, :down)
     assert_same form.name, target(group, form.notify, :up)
+  end
+
+  # A Sigil disabled while focused drops out of its Octagram's focus_order
+  # (validation requires the order to cover exactly the focusable leaves).
+  # Arrows from it follow that Octagram's partition instead.
+  def test_from_a_sigil_that_left_its_octagrams_focus_order_arrows_follow_the_partition
+    form = Form.new
+    form.beta.focusable = false
+    form.order = [form.save, form.name, form.notify, form.plan, form.cancel]
+    panel = Thaum::Panel.new(child: form)
+    mount(panel)
+
+    assert_same form.plan, target(panel, form.beta, :down)
+    assert_same form.notify, target(panel, form.beta, :up)
+    assert_nil target(panel, form.beta, :right)
+  end
+
+  def test_a_linear_octagram_holding_the_focus_is_still_linear_from_its_listed_sigils
+    form = Form.new
+    form.beta.focusable = false
+    form.order = [form.save, form.name, form.notify, form.plan, form.cancel]
+    mount(Thaum::Panel.new(child: form))
+
+    assert_same form.name, target(form, form.save, :down)
+    assert_same form.plan, target(form, form.notify, :down)
   end
 
   def test_a_focus_order_outside_the_group_does_not_change_arrows
@@ -257,6 +287,47 @@ class TestFocusMove < Minitest::Test
     assert_same a, target(host, side, :left)
     assert_same b, target(host, a, :down)
     assert_same below, target(host, c, :down)
+  end
+
+  def test_up_from_below_a_row_enters_the_row_at_its_first_region
+    x, y, z = %i[x y z].map { |n| Box.new(n) }
+    host = Host.new do
+      vertical do
+        region(height: 1) do
+          horizontal do
+            region(width: 10) { x }
+            region(width: 10) { y }
+          end
+        end
+        region(height: 1) { z }
+      end
+    end
+    mount(host)
+
+    assert_same x, target(host, z, :up)
+    assert_same z, target(host, y, :down)
+  end
+
+  # A Codex's shape holds only the page it shows, so arrows never reach a
+  # Sigil on a page that isn't shown.
+  def test_a_codex_inside_the_group_offers_only_its_current_page
+    above, on_first, on_second = %i[above on_first on_second].map { |n| Box.new(n) }
+    codex = Class.new do
+      include Thaum::Codex
+
+      page(:first) { on_first }
+      page(:second) { on_second }
+    end.new
+    host = Host.new do
+      vertical do
+        region(height: 1) { above }
+        region(height: 3) { codex }
+      end
+    end
+    mount(host)
+
+    assert_same on_first, target(host, above, :down)
+    assert_nil target(host, on_second, :up)
   end
 
   def test_a_nested_focus_group_is_walked_like_a_plain_octagram
