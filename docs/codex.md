@@ -6,6 +6,7 @@ any other Octagram; it can be the App's only region, one region among others, or
 a page of another Codex. A class cannot be both a Codex and an App
 (`Thaum::CodexInAppError`).
 
+<!-- doc-test: codex-shop -->
 ```ruby
 class Shop
   include Thaum::Codex
@@ -67,6 +68,7 @@ reports anything else, such as a pick, with an ordinary event of its own, which
 the Codex's `event_mapping` handles if it maps it; otherwise its `on_event`
 passes it up to the App:
 
+<!-- doc-test: codex-picker -->
 ```ruby
 CustomerPicked = Thaum::Event.define(:name)
 
