@@ -478,7 +478,7 @@ class TestFocusGroups < Minitest::Test
     end
   end
 
-  # Panels built once, in initialize, as the README says to.
+  # Panels built once, in initialize, as docs/focus.md says to.
   class MemoApp
     include Thaum::App
 

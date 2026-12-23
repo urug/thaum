@@ -71,7 +71,7 @@ module Thaum
     # travels in-band, so it works over SSH; whether it lands is up to the
     # terminal, which sends no reply. Inside tmux it goes out plain or in
     # DCS passthrough, whichever tmux is set up to forward (never both).
-    # See "Copying to the clipboard" in the README.
+    # See docs/clipboard.md.
     def copy_to_clipboard(text)
       osc = Seq.clipboard(text)
       write(tmux_passthrough? ? Seq.tmux_passthrough(osc) : osc)

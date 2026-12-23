@@ -80,7 +80,7 @@ module Thaum
     # Returns false, sending nothing, before the app is running, and true
     # once the sequence is written. OSC 52 has no reply, so true doesn't
     # mean the terminal took it. A payload over CLIPBOARD_WARN_BYTES is
-    # still sent, with a warning. See the README for which terminals honor it.
+    # still sent, with a warning. See docs/clipboard.md for which terminals honor it.
     def copy_to_clipboard(text)
       return false unless @thaum_terminal
 

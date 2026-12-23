@@ -51,7 +51,7 @@ class TestMappingsIndirectInclude < Minitest::Test
     def render(canvas:, theme:); end
   end
 
-  # Forwards the declarations itself, as the README tells module authors to.
+  # Forwards the declarations itself, as docs/mappings.md tells module authors to.
   module ForwardingBase
     include Thaum::Sigil
 

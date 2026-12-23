@@ -167,7 +167,7 @@ class TestSummonOpener < Minitest::Test
     end
   end
 
-  # As the README warns: a Button opener would be pressed again.
+  # As docs/overlays.md warns: a Button opener would be pressed again.
   def test_a_key_the_overlay_passes_on_reaches_the_opener_sigils_own_on_key
     app = OpenerApp.new
     harness(app) do |h|

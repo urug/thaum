@@ -15,6 +15,6 @@ A focus group moves focus on an arrow only when the arrow reaches it (ADR 0005),
 `ChoiceList` (RadioGroup, MultiSelect), `Select`, `Table`, `TreeView`, `LogView`, `ScrollView`, `TextArea` and `TextInput` emit an arrow with no Ctrl, Alt or Shift when it can't move their cursor, caret or scroll, without changing their state; `Tabs` is unchanged. TextArea's edge is the visual row, as `move_vertical` counts rows, and with a selection no arrow is at an edge, since it collapses the selection. ScrollView's ↓ edge is the last page once it has rendered, and the last row before.
 
 ## Consequences
-- Easier: arrow navigation crosses lists, tables, trees and text fields inside a group with no per-widget opt-in, and an app's own widget can join in by emitting an arrow it can't use, as the README's `TodoList` (in "What isn't mapped, and falling through") does.
+- Easier: arrow navigation crosses lists, tables, trees and text fields inside a group with no per-widget opt-in, and an app's own widget can join in by emitting an arrow it can't use, as the `TodoList` in docs/mappings.md ("What isn't mapped, and falling through") does.
 - Harder: an App or Octagram `:up`/`:down`/`:left`/`:right` mapping above a built-in widget fires at the widget's edge (an "Upgrading" entry); key repeat can overshoot a list's end into the next widget.
 - Revisit if: overshoot from key repeat turns out to be the common complaint (tell repeats from fresh presses before passing on), or apps keep wrapping widgets to swallow edge arrows (add a per-widget option).

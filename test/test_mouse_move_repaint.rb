@@ -157,7 +157,7 @@ class TestMouseMoveRepaint < Minitest::Test
     end
   end
 
-  # The way the README tells a custom Sigil to react to :move.
+  # The way docs/reactive-attributes.md tells a custom Sigil to react to :move.
   def test_a_rerenders_on_attribute_set_on_move_repaints
     harness(PointerApp.new) do |h|
       assert_new_frames(1, h) { move(h, x: 7, y: 0) }

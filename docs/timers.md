@@ -1,0 +1,24 @@
+# Timers
+
+An App, Sigil or Octagram can schedule work with `after(seconds) { … }` (once)
+or `every(seconds) { … }` (repeating). Both return a `Timer`; keep it to
+`cancel` it.
+
+```ruby
+def on_mount
+  @clock = every(1) { @time.content = Time.now.strftime("%T") }
+end
+```
+
+Timers advance on ticks, so they run only while the app is running, and the
+tick interval bounds their resolution. Under `Thaum::Test::Harness` they are
+deterministic: they advance only on `h.tick`. See [Testing](testing.md).
+
+A timer runs only while its node is in the tree. Unmounting a node cancels
+its timers right after its `on_unmount`, so schedule recurring timers in
+`on_mount`: one scheduled in `initialize` is cancelled at the first unmount
+and nothing recreates it. A node that has left the tree, or is inside its
+own `on_unmount`, schedules nothing: `after` and `every` warn and return a
+cancelled Timer. A node not yet mounted may schedule, whether it is new or
+back in the tree and about to mount; its timers start when it mounts. An App
+never unmounts, so it can always schedule.

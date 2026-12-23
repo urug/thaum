@@ -3,14 +3,14 @@
 require "test_helper"
 require "thaum/test"
 
-# The Counter in the README's "Key and event mappings" section is run as it is
+# The Counter in docs/mappings.md is run as it is
 # printed there: the block after the marker comment is evaluated.
-class TestMappingsReadme < Minitest::Test
-  README = File.read(File.expand_path("../README.md", __dir__))
-  SNIPPET = README[/<!-- readme-test: mappings -->\n```ruby\n(.*?)```/m, 1]
+class TestMappingsDoc < Minitest::Test
+  DOC = File.read(File.expand_path("../docs/mappings.md", __dir__))
+  SNIPPET = DOC[/<!-- readme-test: mappings -->\n```ruby\n(.*?)```/m, 1]
 
   def setup
-    refute_nil SNIPPET, "README marker or code block moved"
+    refute_nil SNIPPET, "docs/mappings.md marker or code block moved"
     @scope = Module.new
     @scope.module_eval(SNIPPET)
   end

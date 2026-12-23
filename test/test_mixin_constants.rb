@@ -15,9 +15,9 @@ class TestMixinConstants < Minitest::Test
   ALLOWED = {
     # Public and documented as Thaum::App::CLIPBOARD_WARN_BYTES. Any constant
     # that name reaches is in an App class's ancestors, so it stays visible
-    # there by choice; the README's "Name clashes" note says so.
+    # there by choice; the "Name clashes" note in docs/codex.md says so.
     "Thaum::App" => %i[CLIPBOARD_WARN_BYTES],
-    # Public events, documented with the shadowing hazard in the README's
+    # Public events, documented with the shadowing hazard in docs/codex.md's
     # "Name clashes".
     "Thaum::Codex" => %i[
       Back Navigation TurnFirst TurnLast TurnNext TurnPrev TurnTo TurnedEvent

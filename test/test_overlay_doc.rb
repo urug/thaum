@@ -3,9 +3,9 @@
 require "test_helper"
 require "thaum/test"
 
-# The confirm dialog from the README's "Overlays" section, copied as it is
+# The confirm dialog from docs/overlays.md, copied as it is
 # there, answers the keys it documents.
-class TestOverlayReadme < Minitest::Test
+class TestOverlayDoc < Minitest::Test
   class ConfirmOverlay
     include Thaum::Overlay
 
