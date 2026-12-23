@@ -10,7 +10,7 @@ class TestThemeRegistry < Minitest::Test
   }.freeze
 
   def teardown
-    %i[app_dark app_light app_prebuilt app_strings].each do |name|
+    %i[app_dark app_light app_prebuilt app_strings app_named].each do |name|
       Thaum::Themes.unregister(name)
     end
   end
@@ -98,8 +98,53 @@ class TestThemeRegistry < Minitest::Test
     assert_includes Thaum::Themes.to_h.keys, :app_dark
   end
 
+  # A value the renderer can't draw would otherwise register and paint as
+  # nothing: a name read from YAML arrives as a String, not a Symbol.
+  def test_register_rejects_a_color_the_renderer_cannot_draw
+    ["bright_blue", "#fff", :bleu, ["#00aaff", :bleu], 42].each do |bad|
+      error = assert_raises(ArgumentError, bad.inspect) { Thaum::Themes.register(app_dark: PALETTE.merge(accent: bad)) }
+
+      assert_includes error.message, "app_dark"
+      assert_includes error.message, "accent"
+    end
+    refute_includes Thaum::Themes.names, :app_dark
+  end
+
+  # A pair's hex is what truecolor and 256 colors draw, so it is checked.
+  def test_register_checks_the_contrast_of_a_pairs_hex
+    assert_raises(ArgumentError) { Thaum::Themes.register(app_dark: PALETTE.merge(fg: ["#000000", :white])) }
+  end
+
+  # "app_dark" and :app_dark are one name, so one would silently replace
+  # the other, unchecked.
+  def test_register_raises_for_the_same_name_given_as_a_string_and_a_symbol
+    error = assert_raises(ArgumentError) do
+      Thaum::Themes.register("app_dark" => PALETTE.merge(fg: "#000000"), app_dark: PALETTE)
+    end
+
+    assert_includes error.message, "app_dark"
+    refute_includes Thaum::Themes.names, :app_dark
+  end
+
+  def test_register_takes_ansi_names_and_pairs
+    Thaum::Themes.register(app_dark: PALETTE.merge(accent: :bright_blue, border: :default, dim: ["#777777", :white]))
+
+    assert_equal :bright_blue, Thaum::Themes[:app_dark].accent
+  end
+
+  # register turns a String name into a Symbol, so the String finds it too.
+  def test_a_theme_registered_by_a_string_name_is_found_and_removed_by_it
+    Thaum::Themes.register("app_named" => PALETTE)
+
+    assert_equal Thaum::Themes[:app_named], Thaum::Themes["app_named"]
+    Thaum::Themes.unregister("app_named")
+
+    refute_includes Thaum::Themes.names, :app_named
+  end
+
   def test_built_in_themes_cannot_be_unregistered
     assert_raises(ArgumentError) { Thaum::Themes.unregister(:nord) }
+    assert_raises(ArgumentError) { Thaum::Themes.unregister("nord") }
     assert_includes Thaum::Themes.names, :nord
   end
 end

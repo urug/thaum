@@ -36,6 +36,9 @@ module Thaum
     #
     # Returns the registered themes, by name.
     def self.register(**themes)
+      twice = themes.keys.map(&:to_sym).tally.find { |_name, count| count > 1 }
+      raise ArgumentError, "theme #{twice.first.inspect} is given twice" if twice
+
       built = themes.to_h { |name, value| [name.to_sym, build_theme(name.to_sym, value)] }
       built.each { |name, theme| validate_theme!(name: name, theme: theme) }
 
@@ -49,7 +52,7 @@ module Thaum
     end
 
     def self.[](name)
-      @registry.fetch(name) do
+      @registry.fetch(name.to_sym) do
         raise ArgumentError, "unknown theme #{name.inspect} (known: #{names.join(", ")})"
       end
     end
@@ -81,9 +84,25 @@ module Thaum
       missing = REQUIRED_KEYS.select { |key| theme.public_send(key).nil? }
       raise ArgumentError, "theme #{name} is missing keys: #{missing.join(', ')}" unless missing.empty?
 
+      validate_colors!(name:, theme:)
+      validate_contrast!(name:, theme:)
+      true
+    end
+
+    def self.validate_colors!(name:, theme:)
+      REQUIRED_KEYS.each do |key|
+        color = theme.public_send(key)
+        next if drawable?(color)
+
+        raise ArgumentError, "theme #{name}: #{key} is #{color.inspect}, not a color (a \"#rrggbb\" String, " \
+                             'an ANSI name such as :blue or :default, or a ["#rrggbb", :name] pair)'
+      end
+    end
+
+    def self.validate_contrast!(name:, theme:)
       CONTRAST_RULES.each do |fg_key, bg_key, min|
-        fg = theme.public_send(fg_key)
-        bg = theme.public_send(bg_key)
+        # A [hex, name] pair draws its hex at truecolor and 256 colors.
+        fg, bg = [fg_key, bg_key].map { |key| Array(theme.public_send(key)).first }
         next unless Rendering::Color.hex?(fg) && Rendering::Color.hex?(bg)
 
         ratio = Rendering::Color.contrast_ratio(hex_a: fg, hex_b: bg)
@@ -92,21 +111,32 @@ module Thaum
         raise ArgumentError,
               format("theme %s contrast too low for %s/%s: %.2f < %.1f", name, fg_key, bg_key, ratio, min)
       end
-
-      true
     end
 
     # Removes a theme the app registered, as a test that registers one does
     # in its teardown. A name not registered is ignored; a built-in raises
     # ArgumentError.
     def self.unregister(name)
+      name = name.to_sym
       raise ArgumentError, "theme #{name.inspect} is built in" if @built_in.include?(name)
 
       @lock.synchronize { @registry = @registry.except(name).freeze }
       nil
     end
 
-    private_class_method :build_theme, :validate_theme!
+    # What the renderer can draw: a "#rrggbb" String, one of the 16 ANSI
+    # names or :default, or a [hex, name] pair for 16 colors.
+    def self.drawable?(color)
+      return color.size == 2 && Rendering::Color.hex?(color[0]) && palette_name?(color[1]) if color.is_a?(Array)
+
+      Rendering::Color.hex?(color) || palette_name?(color)
+    end
+
+    # One of the 16 ANSI names or :default, as a Symbol: "blue" is not one.
+    def self.palette_name?(color) = color == :default || Rendering::Color::ANSI_16.key?(color)
+
+    private_class_method :build_theme, :validate_theme!, :validate_colors!, :validate_contrast!,
+                         :drawable?, :palette_name?
 
     Dir.glob("*.rb", base: File.join(__dir__, "themes")).sort.each do |file|
       require_relative "themes/#{file}"

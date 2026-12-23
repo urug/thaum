@@ -773,9 +773,12 @@ end
 `Themes[name]` returns a registered theme, `Themes.names` lists the built-ins
 alphabetically and then yours in the order you registered them, and
 `Themes.to_h` returns them all by name. A Hash with String keys works too, so
-a palette read from YAML or JSON can be passed as it is.
+a palette of hex colors read from YAML or JSON can be passed as it is. A
+named color arrives from there as a String (`"blue"`) and raises: turn it
+into a Symbol (`:blue`) first.
 
-Every theme is checked when it is registered: a missing or unknown token,
+Every theme is checked when it is registered: a missing or unknown token, a
+value that isn't a color the renderer can draw,
 text that doesn't contrast enough with its background (see
 `Themes::CONTRAST_RULES`), or a name that is already taken, a built-in's
 included, raises `ArgumentError` naming the theme. A call that raises
@@ -804,6 +807,10 @@ at every color depth, as hex themes already are at 16 colors. A selected row is
 `selection_fg` on `selection`, both `:default`: the terminal's own colors,
 swapped. The renderer reverses any highlighted cell whose fg or bg is a named
 color, so a theme of your own in named colors gets the same treatment.
+Because `selection` and `hover` are `:default`, the same as `bg`, they show
+only through that reverse video: a `Text` or `Spacer` with `bg: :selection`
+or `bg: :hover`, which draws no highlight, looks like plain background in
+these themes.
 
 `Themes::CONTRAST_RULES` only checks hex colors, so it never rejects a pair
 that has a named color in it.
