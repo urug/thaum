@@ -198,6 +198,13 @@ class TestTreeView < Minitest::Test
     assert_equal %w[lazy kid], lazy.visible_nodes.map(&:label)
   end
 
+  def test_a_ctrl_right_on_a_leaf_is_not_passed_on
+    press(:end)
+    emitted = capture
+    tree.on_key(key(:right, ctrl: true))
+    assert_empty passed_on(emitted)
+  end
+
   def test_page_down_at_the_end_still_clamps
     press(:end)
     emitted = capture

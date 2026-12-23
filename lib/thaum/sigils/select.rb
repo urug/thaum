@@ -98,7 +98,7 @@ module Thaum
       row    = cursor_row + delta
       at_end = count.zero? || !row.between?(0, count - 1)
       return emit(event) if at_end && plain?(event)
-      return if at_end && count.zero?
+      return if count.zero?
 
       @cursor = item_index(row.clamp(0, count - 1))
     end

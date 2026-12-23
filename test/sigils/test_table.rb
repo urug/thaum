@@ -126,6 +126,21 @@ class TestTableWidget < Minitest::Test
     assert_equal 0, t.cursor
   end
 
+  def test_a_modified_arrow_at_the_last_row_leaves_the_cursor_there_when_rows_are_appended
+    t = Thaum::Table.new(headers: headers, rows: rows.dup)
+    t.on_key(Thaum::KeyEvent.new(key: :end))
+    t.on_key(Thaum::KeyEvent.new(key: :down, shift: true))
+    t.rows << %w[Dee 22 TX]
+    assert_equal 2, t.cursor
+  end
+
+  def test_a_modified_arrow_on_an_empty_table_leaves_the_cursor_at_zero_when_rows_are_added
+    t = Thaum::Table.new(headers: headers, rows: [])
+    t.on_key(Thaum::KeyEvent.new(key: :down, shift: true))
+    t.rows.concat(rows)
+    assert_equal 0, t.cursor
+  end
+
   def test_home_jumps_to_first
     t = make
     t.on_key(Thaum::KeyEvent.new(key: :down))
