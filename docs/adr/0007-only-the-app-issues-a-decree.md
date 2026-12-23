@@ -1,0 +1,21 @@
+# 7. Only the App issues a decree
+
+Date: 2026-12-22
+Status: accepted
+
+## Context
+`App#decree(hash)` replaces the whole decree and hands the new snapshot to every mounted Sigil, Octagram and Overlay. It does not merge. It was public (as `update_context`, before the decree was named), so any node holding `@thaum_app` could call it, and the code supported that: the Unreleased CHANGELOG fixes a node whose own `on_mount` called it so that the node got `on_decree` once, not twice. But a node that calls it has to rebuild the whole snapshot, and it can't do that reliably. It doesn't know the App's other keys, nothing public reads the current decree, and two nodes that each rebuild the snapshot from the last one they saw drop each other's change with no error. A SettingsSigil calling `@thaum_app.decree(theme: :dark)` silently drops `user`.
+
+## Options
+- **Only the App calls `decree`. A node that wants app-wide state changed emits an Event, and the App's `event_mapping` target or `on_event` builds the whole snapshot** (chosen). The App holds every key, so nothing gets dropped. This works the same way as Actions, which report through Events, and as `Overlay#conclude`, which only the Overlay can call. Costs: a breaking change for any node that called it, and an Event class plus an App mapping for each change a node used to make directly.
+- **Any node may call it, as the code allowed.** It needs no Event and no mapping, and the Unreleased fix for calls from `on_mount` already made it behave. Rejected because the snapshot is the whole decree. Any caller other than the App is guessing at keys it doesn't own, and the lost change shows up later, somewhere else.
+- **Make `decree` merge into the current decree, so nodes can send just their own keys.** This would fix the dropped keys without restricting who calls it. Rejected because the decision keeps replace-not-merge: with replace, the App can remove a key by leaving it out, and every snapshot is complete. The App would also no longer be the one place the decree is decided.
+
+## Decision
+`Concerns::Decree#decree` is defined under `private`, so it is private in every App. That follows `Overlay#conclude` (#139). App code calls it implicitly from `on_mount`, `on_event` and `event_mapping` targets (which may be private). A Sigil, Octagram or Overlay calling `@thaum_app.decree(...)`, or code outside the App calling `app.decree(...)`, raises `NoMethodError`. `test/test_internal_method_names.rb` pins `Concerns::Decree`'s public surface as empty. An App may still expose a public method of its own that calls `decree`. The test suite does this: its test Apps define `change_decree`. The test Harness deliberately has no entry point for issuing a decree, so that the test kit doesn't contradict the rule. A node mounted during a decree delivery (an `on_decree` repartitioned it in, or turned a Codex to it) used to be able to call `update_context` from `on_mount`, but `emit` raises during a delivery. So that it can still ask, an emit from a node's own `on_mount` during a delivery waits (`Decree#thaum_emit_waits?`, `#thaum_defer_emit`) until the delivery ends, then goes on up. An emit from `on_decree` still raises, even from one a node gets while in its own `on_mount`.
+
+## Consequences
+- Easier: the App is the only place to look for what the decree holds and why it changed. Two nodes can't drop each other's keys. A node's request is an Event the App can map, ignore or combine with its own state.
+- Harder: every node that issued a decree needs an Event and an App mapping (there is an "Upgrading" entry). A node can't ask for a new decree from `on_decree`, since `emit` raises there. It has to go through an App method or do the work later.
+- The `@mounting` / `hand_decree` bookkeeping in `Decree#thaum_mount_node` stays. An Event emitted from a node's `on_mount` reaches the App's mapping synchronously, so `decree` still runs while that node is mounting. Without the `handed.equal?(@decree)` guard, that node would get `on_decree` twice. The emit-from-`on_mount` tests in `test/test_repartition_detach.rb` fail that way when the guard is removed.
+- Revisit if: apps keep adding public App methods that only forward to `decree`. That would mean nodes need a sanctioned way to ask, such as a framework-provided request Event.

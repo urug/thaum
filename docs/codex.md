@@ -95,9 +95,9 @@ to:)`, then emits `Thaum::Codex::TurnedEvent(from:, to:)`; a turn before the
 first mount only sets the start page. Map the event in your App (to
 `:ignore_event` if you don't need it), or the App warns about an unhandled
 event.
-A turn made from `on_update`, such as `turn_to(page: context[:page])`, is
-announced once the context has reached every node, since nothing may emit
-during an update.
+A turn made from `on_decree`, such as `turn_to(page: decree[:page])`, is
+announced once the decree has reached every node, since nothing may emit
+while a decree is being delivered.
 
 Requests to the Codex are imperatives (`TurnTo`, `Back`); notifications are
 past tense with an `Event` suffix (`TurnedEvent`).
