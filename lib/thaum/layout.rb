@@ -167,6 +167,11 @@ module Thaum
         app&.thaum_refocus(lost:, removed: removed_leaves, order_before:, enclosing:, root:)
       end
 
+      # Every Layout in this subtree has partitioned, and focus repair has
+      # read what each forgot (ADR 0010): those keys count no more.
+      thaum_clear_forgotten_members
+      Tree.walk(self) { |node| node.thaum_clear_forgotten_members if node.respond_to?(:thaum_clear_forgotten_members) }
+
       # Re-validate focus_order after structural change, from the root when
       # known: an ancestor's focus_order covers this subtree too.
       (root || self).thaum_validate_focus_order_tree

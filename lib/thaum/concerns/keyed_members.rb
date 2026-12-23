@@ -37,8 +37,34 @@ module Thaum
       # Drop the Member kept under `key`, so the next pass builds a fresh
       # one. Returns the dropped instance, or nil. It does not repartition:
       # the old Member stays mounted until the next `repartition`, which
-      # unmounts it.
-      def forget(key) = @thaum_members&.delete(key)
+      # unmounts it. If the dropped Member is a Sigil holding focus then, and
+      # this node's pass builds a focusable Sigil under the same key, focus
+      # goes to the new one (ADR 0010).
+      def forget(key)
+        dropped = @thaum_members&.delete(key)
+        thaum_forgotten_members[dropped] = key if dropped
+        dropped
+      end
+
+      public
+
+      # Framework-internal, for focus repair (ADR 0010): the instance now
+      # kept under the key `dropped` was forgotten from, or nil when
+      # `dropped` wasn't forgotten by this node since its last partition
+      # pass, or the key isn't built again.
+      def thaum_rebuilt_member(dropped)
+        return unless @thaum_forgotten_members&.key?(dropped)
+
+        @thaum_members&.[](@thaum_forgotten_members[dropped])
+      end
+
+      # Framework-internal: called once this node's partition pass, and the
+      # focus repair after it, are done; what it forgot before counts no more.
+      def thaum_clear_forgotten_members = @thaum_forgotten_members = nil
+
+      private
+
+      def thaum_forgotten_members = (@thaum_forgotten_members ||= {}.compare_by_identity)
 
       # One node can't fill two regions: the second placement would take its
       # rect and leave the first region blank. Reusing a key in the same

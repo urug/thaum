@@ -32,7 +32,11 @@ Regions shown at the same time need distinct keys: one instance can't fill two
 regions, so placing it twice raises `Thaum::LayoutError`. A
 key a pass leaves out keeps its instance, so `:name` above comes back with its
 text when `editing` is true again. Call `forget(key)` and then `repartition`
-to drop it and build a fresh one, for example to reset a form. Keys are never
+to drop it and build a fresh one, for example to reset a form. If the
+forgotten Member is a Sigil that had focus, and that pass builds a focusable
+Sigil under the same key, focus moves to the new one, and no other Sigil gets
+`on_focus` or `on_blur` on the way (ADR 0010); forgetting a keyed Octagram
+doesn't do this. Keys are never
 pruned automatically, so per-record keys like `member([:row, id])` need a
 `forget` when that record goes away.
 

@@ -99,6 +99,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Forgetting the focused keyed Sigil with `forget(key)`, then a `repartition` (or resize) that builds a focusable Sigil under the same key, now leaves focus on the new Sigil. It used to move to the enclosing Octagram's `initial_focus` or the next Sigil in Tab order, which got `on_focus` and then `on_blur` when the app focused the field again: with keyed `:name` and `:email` TextInputs, resetting `:name` while typing in it moved the cursor to `:email`. A key the pass doesn't build again, or builds as something that can't take focus, and a forgotten keyed Octagram, keep the old rules (ADR 0010).
 - `examples/theme_picker.rb` lists the themes in a `Select`, so the list scrolls to every theme and narrows as you type, and its preview has two pages, switched with ←/→ on the tab strip (Tab reaches it from the list): Widgets, real widgets in panels (a form with an input, checkboxes, radio buttons and buttons; a progress bar, spinner and log in the status colors; a table), and Colors, every token with its swatch and value. Each panel is a focus group: Tab moves panel to panel and ↑/↓ move between the widgets inside one. It used to draw one row per theme and stop at the bottom of the screen.
 - The examples use `key_mapping` and `event_mapping` in place of `on_key` / `on_event`.
 - `examples/todo.rb`: Tab now cycles the input, the list and Quit. The old key handler undid the App's tab cycle, and handled `:backtab`, which never arrives.
