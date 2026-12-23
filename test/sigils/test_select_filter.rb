@@ -145,6 +145,43 @@ class TestSelectFilter < Minitest::Test
     assert_equal "Rust", s.current, "up stops at the first match"
   end
 
+  def test_up_at_the_first_match_and_down_at_the_last_are_passed_on
+    s = filtering(%w[trusty Ruby Rust crust])
+    type(s, "rus")
+    emitted = capture_emits(s)
+    up = key(:up)
+    s.on_key(up)
+    assert_same up, emitted.last
+    assert_equal "Rust", s.current
+    s.on_key(key(:down))
+    s.on_key(key(:down))
+    assert_equal 1, emitted.size, "arrows that moved the cursor are not passed on"
+    down = key(:down)
+    s.on_key(down)
+    assert_equal "crust", s.current
+    assert_equal 2, emitted.size
+    assert_same down, emitted.last
+  end
+
+  def test_the_last_row_is_the_last_match_not_the_last_item
+    s = filtering(%w[Ruby Rust Go Crystal])
+    type(s, "ru")
+    emitted = capture_emits(s)
+    s.on_key(key(:down))
+    assert_empty emitted
+    s.on_key(key(:down))
+    assert_equal 1, emitted.size
+  end
+
+  def test_arrows_with_no_matches_are_passed_on
+    s = filtering
+    type(s, "zzz")
+    emitted = capture_emits(s)
+    s.on_key(key(:up))
+    s.on_key(key(:down))
+    assert_equal %i[up down], emitted.map(&:key)
+  end
+
   def test_the_cursor_row_is_the_one_highlighted
     s = filtering(%w[trusty Ruby Rust crust])
     type(s, "rus")
@@ -288,9 +325,10 @@ class TestSelectFilter < Minitest::Test
     emitted = capture_emits(s)
     assert_nil s.current
     s.on_key(key(:enter))
+    assert_empty emitted
     s.on_key(key(:down))
     s.on_key(key(:up))
-    assert_empty emitted
+    assert_equal %i[down up], emitted.map(&:key), "arrows have nowhere to go, so they are passed on"
     assert_includes 0...s.items.length, s.cursor, "the cursor still names a real item"
   end
 

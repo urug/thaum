@@ -46,8 +46,8 @@ module Thaum
       return query_changed if @filter&.on_key(event)
 
       case event.key
-      when :down  then step(1)
-      when :up    then step(-1)
+      when :down  then step(event, 1)
+      when :up    then step(event, -1)
       when :enter then emit_selected
       else emit(event)
       end
@@ -90,13 +90,20 @@ module Thaum
       draw_no_matches(canvas: canvas, theme: theme)
     end
 
-    # Moves the cursor delta rows through the rows shown, stopping at the ends.
-    def step(delta)
-      count = matches&.size || items.length
-      return if count.zero?
+    # Moves the cursor delta rows through the rows shown. An unmodified
+    # arrow that can't move (at either end, or with no rows) is passed on;
+    # a modified one stops at the ends.
+    def step(event, delta)
+      count  = matches&.size || items.length
+      row    = cursor_row + delta
+      at_end = count.zero? || !row.between?(0, count - 1)
+      return emit(event) if at_end && plain?(event)
+      return if at_end && count.zero?
 
-      @cursor = item_index((cursor_row + delta).clamp(0, count - 1))
+      @cursor = item_index(row.clamp(0, count - 1))
     end
+
+    def plain?(event) = !(event.ctrl? || event.alt? || event.shift?)
 
     # The cursor's row among the rows shown.
     def cursor_row

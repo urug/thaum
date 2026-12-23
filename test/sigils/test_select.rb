@@ -57,6 +57,50 @@ class TestSelectWidget < Minitest::Test
     assert_equal 0, s.cursor
   end
 
+  def test_up_at_the_first_item_is_passed_on
+    s = Thaum::Select.new(items: %w[a b c])
+    emitted = capture_emits(s)
+    up = Thaum::KeyEvent.new(key: :up)
+    s.on_key(up)
+    assert_equal 1, emitted.size
+    assert_same up, emitted.first
+    assert_equal 0, s.cursor
+  end
+
+  def test_down_at_the_last_item_is_passed_on
+    s = Thaum::Select.new(items: %w[a b c], cursor: 2)
+    emitted = capture_emits(s)
+    down = Thaum::KeyEvent.new(key: :down)
+    s.on_key(down)
+    assert_equal 1, emitted.size
+    assert_same down, emitted.first
+    assert_equal 2, s.cursor
+  end
+
+  def test_an_arrow_that_can_move_is_not_passed_on
+    s = Thaum::Select.new(items: %w[a b c], cursor: 1)
+    emitted = capture_emits(s)
+    s.on_key(Thaum::KeyEvent.new(key: :down))
+    s.on_key(Thaum::KeyEvent.new(key: :up))
+    assert_empty emitted
+  end
+
+  def test_arrows_with_no_items_are_passed_on
+    s = Thaum::Select.new(items: [])
+    emitted = capture_emits(s)
+    s.on_key(Thaum::KeyEvent.new(key: :up))
+    s.on_key(Thaum::KeyEvent.new(key: :down))
+    assert_equal %i[up down], emitted.map(&:key)
+  end
+
+  def test_a_modified_arrow_at_an_edge_still_clamps
+    s = Thaum::Select.new(items: %w[a b c])
+    emitted = capture_emits(s)
+    s.on_key(Thaum::KeyEvent.new(key: :up, shift: true))
+    assert_empty emitted
+    assert_equal 0, s.cursor
+  end
+
   # --- Selection ---
 
   def test_enter_emits_selected_with_index_and_item

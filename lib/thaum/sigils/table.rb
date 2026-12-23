@@ -40,8 +40,8 @@ module Thaum
     def on_key(event)
       @follow = true
       case event.key
-      when :up        then @cursor = [cursor - 1, 0].max
-      when :down      then @cursor = [cursor + 1, rows.length - 1].min if rows.any?
+      when :up        then edge?(event, cursor.zero?) ? emit(event) : @cursor = cursor - 1
+      when :down      then edge?(event, cursor >= rows.length - 1) ? emit(event) : @cursor = cursor + 1
       when :home      then @cursor = 0
       when :end       then @cursor = rows.length - 1 if rows.any?
       when :page_up   then @cursor = [cursor - PAGE_STEP, 0].max
@@ -73,6 +73,9 @@ module Thaum
     end
 
     private
+
+    # An unmodified arrow with nowhere further to go is passed on.
+    def edge?(event, at_edge) = at_edge && !(event.ctrl? || event.alt? || event.shift?)
 
     def data_area(canvas) = Rect.new(x: 0, y: 2, width: canvas.width, height: [canvas.height - 2, 0].max)
 
