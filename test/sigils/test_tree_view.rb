@@ -895,4 +895,14 @@ class TestTreeView < Minitest::Test
     t.render(canvas: canvas(height: 5), theme: theme)
     assert_equal "  n1", buffer.row_text(y: 0).rstrip
   end
+
+  def test_an_arrow_passed_on_at_the_edge_keeps_the_wheel_scroll
+    t = deep_tree
+    t.render(canvas: canvas(height: 5), theme: theme)
+    click(x: 0, y: 0, view: t, button: :wheel_down, action: :scroll)
+    t.on_key(Thaum::KeyEvent.new(key: :up))
+    t.render(canvas: canvas(height: 5), theme: theme)
+    assert_equal "  n3", buffer.row_text(y: 0).rstrip
+    assert_equal "n0", t.current.label
+  end
 end

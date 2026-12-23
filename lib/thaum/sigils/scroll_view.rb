@@ -43,7 +43,7 @@ module Thaum
       when :home      then @offset_y = 0
       when :end       then @offset_y = max_offset_y_estimate
       when :left      then edge?(event, @offset_x.zero?) ? emit(event) : @offset_x = [@offset_x - 1, 0].max
-      when :right     then edge?(event, @offset_x >= max_x) ? emit(event) : @offset_x = [@offset_x + 1, max_x].min
+      when :right     then edge?(event, @offset_x >= right_edge) ? emit(event) : @offset_x = [@offset_x + 1, max_x].min
       else                 emit event
       end
     end
@@ -76,6 +76,14 @@ module Thaum
     # The offset of the last page once drawn (render clamps to it); before
     # the first render, the last row.
     def bottom_offset = @view_height ? [rows.length - @view_height, 0].max : max_offset_y_estimate
+
+    # With a horizontal bar, render stops at the last full view, so that is
+    # the right edge; without one, the last column.
+    def right_edge
+      return max_x unless @view_width && @bars.key?(:horizontal)
+
+      [widest - @view_width, 0].max
+    end
 
     def render_rows(canvas:, theme:)
       @view_width  = canvas.width

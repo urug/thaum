@@ -78,7 +78,8 @@ module Thaum
         return false unless sigil.thaum_root
 
         chain = enclosing_octagrams(sigil, root: sigil.thaum_root)
-        if within
+        # The layer root (an Overlay) isn't in the chain; from there, use it all.
+        if within && !within.equal?(sigil.thaum_root)
           start = chain.index { |octagram| octagram.equal?(within) } or return false
           chain = chain.drop(start)
         end

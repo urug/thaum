@@ -257,6 +257,34 @@ class TestArrowNavigation < Minitest::Test
     end
   end
 
+  # The outer order reverses the inner group's Sigils: an arrow at the inner
+  # group's edge must still leave it, not bounce back into it.
+  class ReorderedOuter < Thaum::Panel
+    attr_writer :order
+
+    def focus_order = @order
+  end
+
+  def test_an_outer_focus_order_moves_past_a_nested_group_as_one_unit
+    app = Nested.new(outer_class: ReorderedOuter)
+    app.outer.order = [app.b, app.a, app.c]
+    Thaum::Test::Harness.run(app, cols: 20, rows: 10) do |h|
+      app.focus(app.a)
+      h.key(:down)
+
+      assert_same app.b, h.focused
+      h.key(:down)
+
+      assert_same app.c, h.focused
+      h.key(:up)
+
+      assert_same app.b, h.focused
+      h.key(:up)
+
+      assert_same app.a, h.focused
+    end
+  end
+
   class CustomOuter < Thaum::Panel
     key_mapping down: :custom
 
@@ -424,6 +452,38 @@ class TestArrowNavigation < Minitest::Test
     def partition
       panel = @panel
       vertical { region(height: :fill) { panel } }
+    end
+  end
+
+  # An Overlay mapping j to its own move_focus walks the Panel inside it.
+  class RemapOverlay
+    include Thaum::Overlay
+
+    key_mapping "j" => :focus_down
+
+    attr_reader :moved
+
+    def initialize(*items) = (@items = items)
+    def focus_down = (@moved = move_focus(:down))
+
+    def partition
+      items = @items
+      centered(width: 10, height: 4) { Thaum::Panel.new(child: Column.new(*items)) }
+    end
+  end
+
+  def test_an_overlays_move_focus_moves_inside_the_panel_it_holds
+    app = OverlayHost.new
+    Thaum::Test::Harness.run(app, cols: 30, rows: 12) do |h|
+      app.focus(app.p1)
+      overlay = RemapOverlay.new(app.yes, app.no)
+      app.p1.summon(overlay)
+
+      assert_same app.yes, h.focused
+      h.key("j")
+
+      assert_same app.no, h.focused
+      assert overlay.moved
     end
   end
 

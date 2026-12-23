@@ -38,10 +38,11 @@ module Thaum
     def cursor = @cursor.clamp(0, [rows.length - 1, 0].max)
 
     def on_key(event)
+      @follow_was = @follow
       @follow = true
       case event.key
-      when :up        then edge?(event, cursor.zero?) ? emit(event) : @cursor = [cursor - 1, 0].max
-      when :down      then edge?(event, cursor >= rows.length - 1) ? emit(event) : step_down
+      when :up        then edge?(event, cursor.zero?) ? pass_on(event) : @cursor = [cursor - 1, 0].max
+      when :down      then edge?(event, cursor >= rows.length - 1) ? pass_on(event) : step_down
       when :home      then @cursor = 0
       when :end       then @cursor = rows.length - 1 if rows.any?
       when :page_up   then @cursor = [cursor - PAGE_STEP, 0].max
@@ -76,6 +77,12 @@ module Thaum
 
     # An unmodified arrow with nowhere further to go is passed on.
     def edge?(event, at_edge) = at_edge && FocusMove.arrow?(event)
+
+    # Passes an edge arrow on, leaving the view where a bar scroll put it.
+    def pass_on(event)
+      @follow = @follow_was
+      emit(event)
+    end
 
     # One row down, stopping at the last (and not moving with no rows).
     def step_down = (@cursor = [cursor + 1, rows.length - 1].min if rows.any?)

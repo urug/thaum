@@ -13,8 +13,9 @@ module Thaum
   # through the list and ←/→ pass through it to the splits around it; but
   # when the focused Sigil is inside that Octagram and not in its order (a
   # Sigil disabled while focused, which validation drops from the order), the
-  # Octagram is transparent instead, so arrows still move from there. A
-  # nested focus group is walked like a plain Octagram: the inner group saw
+  # Octagram is transparent instead, so arrows still move from there. In
+  # such an order a nested focus group's Sigils count as that one group, at
+  # its first place. A nested focus group is walked like a plain Octagram: the inner group saw
   # the arrow first and found nothing in that direction. A focus_order on an
   # ancestor of the group is never read.
   #
@@ -68,10 +69,33 @@ module Thaum
 
       def octagram_node(octagram, from)
         order = octagram.focus_order
-        return Node.new(axis: :rows, children: order) if order && !stranded?(octagram, order, from)
+        if order && !stranded?(octagram, order, from)
+          return Node.new(axis: :rows, children: units(octagram, order, from))
+        end
 
         items = octagram.thaum_partition_shape.map { |item| item_node(item, from) }
         items.one? ? items.first : Node.new(axis: :rows, children: items)
+      end
+
+      # The order with each nested focus group's Sigils as that one group,
+      # in its own navigation, where it first appears: an arrow at the inner
+      # group's edge then leaves it instead of re-entering it.
+      def units(octagram, order, from)
+        order.map { |sigil| unit_of(sigil, octagram) }.uniq(&:object_id).map do |unit|
+          unit.is_a?(Octagram) ? octagram_node(unit, from) : unit
+        end
+      end
+
+      # The outermost focus group strictly inside `octagram` holding `sigil`,
+      # else `sigil`.
+      def unit_of(sigil, octagram)
+        unit = sigil
+        node = sigil.thaum_handler_parent
+        while node.is_a?(Octagram) && !node.equal?(octagram)
+          unit = node if node.focus_group?
+          node = node.thaum_handler_parent
+        end
+        node.equal?(octagram) ? unit : sigil
       end
 
       # `from` is inside `octagram` but missing from its focus_order.

@@ -112,4 +112,15 @@ class TestTableScrollbar < Minitest::Test
       assert_equal 1, h.app.table.offset
     end
   end
+
+  # Up at the first row passes the arrow on; it must not also undo the
+  # scroll the bar made.
+  def test_an_arrow_passed_on_at_the_edge_keeps_a_scroll_the_bar_made
+    run_app do |h|
+      h.mouse(action: :press, button: :left, x: 13, y: 10).mouse(action: :release, x: 13, y: 10)
+      h.key(:up)
+      assert_equal 0, h.app.table.cursor
+      assert_equal 10, h.app.table.offset
+    end
+  end
 end

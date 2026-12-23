@@ -50,8 +50,9 @@ module Thaum
     end
 
     # True when this Octagram is a focus group, declared with the class
-    # macro `focus_group`.
-    def focus_group? = self.class.focus_group?
+    # macro `focus_group`. False for a class that includes Octagram through
+    # its own module without forwarding the class macros (see Mappings).
+    def focus_group? = self.class.respond_to?(:focus_group?) && self.class.focus_group?
 
     # Optional background — drawn before the Octagram's child sigils.
     # Override to paint a frame, border, or fill behind the children.

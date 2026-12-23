@@ -128,6 +128,41 @@ class TestMappingsIndirectInclude < Minitest::Test
     assert_equal [[:on_key, "x"]], leaf.log
   end
 
+  class IndirectForm
+    include OctagramBase
+
+    attr_reader :a, :b
+
+    def initialize
+      @a = Thaum::Button.new(label: "a")
+      @b = Thaum::Button.new(label: "b")
+    end
+
+    def partition
+      a = @a
+      b = @b
+      vertical do
+        region(height: 1) { a }
+        region(height: 1) { b }
+      end
+    end
+  end
+
+  def test_an_octagram_including_thaum_through_a_module_takes_focus_and_passes_keys
+    form = IndirectForm.new
+    app = PlainApp.new(form)
+    harness(app) do |h|
+      app.focus(form.b)
+      h.key(:down)
+      h.key("x")
+
+      assert_same form.b, h.focused
+      refute form.focus_group?
+    end
+
+    assert_equal [%i[on_key down], [:on_key, "x"]], app.log
+  end
+
   def test_a_module_that_forwards_mappings_gives_its_includers_working_mappings
     leaf = ForwardedLeaf.new
     harness(PlainApp.new(leaf)) do |h|

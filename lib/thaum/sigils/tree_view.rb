@@ -178,6 +178,7 @@ module Thaum
     end
 
     def on_key(event)
+      @follow_was = @follow
       @follow = true
       case event.key
       when :up        then move(-1, event)
@@ -253,7 +254,7 @@ module Thaum
     # or an empty tree) is passed on instead.
     def move(delta, arrow = nil)
       target = (row_cache.node_index(current) || 0) + delta
-      return emit(arrow) if arrow && edge?(arrow, !target.between?(0, node_rows.length - 1))
+      return pass_on(arrow) if arrow && edge?(arrow, !target.between?(0, node_rows.length - 1))
 
       move_to(target.clamp(0, [node_rows.length - 1, 0].max))
     end
@@ -294,7 +295,8 @@ module Thaum
       parent ? @current = parent : pass_on(event)
     end
 
-    def pass_on(event) = (emit(event) if edge?(event, true))
+    # Passes an edge arrow on, leaving the view where the wheel or bar put it.
+    def pass_on(event) = (emit(event).tap { @follow = @follow_was } if edge?(event, true))
 
     def activate
       path = path_of(current) or return # none, or removed in place and not yet invalidated

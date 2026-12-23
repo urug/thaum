@@ -182,6 +182,22 @@ class TestScrollViewWidget < Minitest::Test
     assert_equal 2, sv.offset_x
   end
 
+  def test_right_at_the_last_full_view_of_a_horizontal_bar_is_passed_on
+    sv = Thaum::ScrollView.new(rows: ["x" * 30], scrollbar: :both)
+    sv.render(canvas: canvas, theme: theme)
+    20.times do
+      sv.on_key(Thaum::KeyEvent.new(key: :right))
+      sv.render(canvas: canvas, theme: theme)
+    end
+    assert_passed_on(sv, :right)
+  end
+
+  def test_right_is_passed_on_when_content_fits_a_horizontal_bar
+    sv = Thaum::ScrollView.new(rows: ["abc"], scrollbar: :both)
+    sv.render(canvas: canvas, theme: theme)
+    assert_passed_on(sv, :right)
+  end
+
   def test_arrows_that_can_still_scroll_are_consumed
     sv = Thaum::ScrollView.new(rows: %w[abc def ghi])
     emitted = capture_emits(sv)
