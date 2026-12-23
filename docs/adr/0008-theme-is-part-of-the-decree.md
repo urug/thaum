@@ -13,6 +13,9 @@ An app had two app-wide channels. The theme was pulled: `App#theme` was a method
 - **Theme in the decree, and a decree without `:theme` raises**: makes the hazard loud. It lost because every decree in every app, those that never change theme included, would have to name one.
 
 ## Decision
+
+_The key shape below is superseded: the theme is now `decree(thaum: { theme: :name }, ...)`, a bare `:theme` is the app's own data, and `ThemeOverrideError` names the `thaum:` form. See [ADR 0009](0009-thaum-reserves-one-decree-key.md)._
+
 `Concerns::Decree#decree` checks `:theme` when the Hash has it and resolves it to a `Theme`; `App#theme` returns that theme, or `Themes::DEFAULT` when the current decree has no `:theme` or there is none yet, and `Runtime::Painter` paints with `App#theme`. `App#theme` is no longer a hook: an App, or a module it includes or prepends, that defines its own `theme` raises `Thaum::ThemeOverrideError` when it starts (`Runtime::Loop#start`, and so the test Harness), naming the `decree(theme: ...)` that replaces it. `render(canvas:, theme:)` is unchanged, so no Sigil changes.
 
 ## Consequences

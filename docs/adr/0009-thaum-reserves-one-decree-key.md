@@ -4,7 +4,7 @@ Date: 2026-12-23
 Status: accepted
 
 ## Context
-ADR 0008 put the theme in the decree under a bare `:theme` key, beside the app's own keys, and `decree` raises `ArgumentError` on a `:theme` that isn't a registered name or a `Theme`. That took a name away from apps: one whose decree already carried a `:theme` of its own (`decree(theme: "dark")`, read in `on_decree`) now raises, and each framework key added later would break apps the same way. ADR 0008 never weighed the collision.
+ADR 0008 put the theme in the decree under a bare `:theme` key, beside the app's own keys, and `decree` raised `ArgumentError` on a `:theme` that isn't a registered name or a `Theme`. That took a name away from apps: one whose decree already carried a `:theme` of its own (`decree(theme: "dark")`, read in `on_decree`) then raised, and each framework key added later would break apps the same way. ADR 0008 never weighed the collision.
 
 ## Options
 - **One reserved key, `:thaum`, holding a Hash of the framework's settings** (chosen): `decree(user: u, thaum: { theme: :dracula })`. Thaum takes exactly one name from apps for good, and future framework settings go inside it. The Hash may hold only the keys Thaum knows (today `:theme`), so `thaum: { them: :nord }` and `thaum: :nord` raise `ArgumentError` at the `decree` call, the way a bad theme does. Every other key is the app's, a bare `:theme` included: Thaum neither checks nor reads it. It costs a level of nesting at every call site and in readers (`decree.dig(:thaum, :theme)`), and replacement still covers the nested Hash: a decree without `:thaum`, or with `thaum: {}`, falls back to `Themes::DEFAULT`.

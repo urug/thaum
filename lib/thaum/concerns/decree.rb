@@ -23,7 +23,7 @@ module Thaum
     # on_mount, and thaum_mount_node does not repeat it.
     #
     # Both halves share @decree, @in_on_decree, @awaiting_mount and
-    # @mounting.
+    # @mounting. #decree also sets @decree_theme, which App#theme reads.
     # Work that may not run during a delivery (a Codex's turn notices: their
     # emit would raise) waits in thaum_after_decree until the flag clears.
     # Concerns::FocusHandoff#focus also reads @awaiting_mount, to defer

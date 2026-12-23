@@ -17,7 +17,7 @@ _Avoid:_ submit, confirm (one dialog's meaning; a concluded value can be anythin
 
 ## Decree
 The single, deep-frozen Hash the App issues to say how things stand app-wide. Each new decree wholly replaces the last (nothing is merged) and is delivered to every mounted Sigil, Octagram and Overlay, bottom **Layer** first; the App itself never receives one. A node that **Mount**s later gets the current decree right after its `on_mount`; before the App's first decree there is none. A node may not **Emit** from `on_decree`; one mounted while a decree is being delivered may emit from its `on_mount`, and the Event waits until the delivery ends. One key is Thaum's, `:thaum`: a Hash of the framework's own settings, today only `:theme` (a registered name or a `Theme`); every other key, a bare `:theme` included, is the App's. A decree that names no theme means `Themes::DEFAULT`, since nothing carries over from the last.
-_Code:_ `App#decree` (private), `#on_decree`, `Concerns::Decree`, `Thaum::EmitFromDecreeError`, `App#theme`, `Thaum::ThemeOverrideError`, `Concerns::DecreeInternals::THAUM_KEYS`
+_Code:_ `App#decree` (private), `#on_decree`, `Concerns::Decree`, `Thaum::EmitFromDecreeError`, `App#theme`, `Thaum::ThemeOverrideError`, `Concerns::DecreeInternals::THAUM_KEYS` (internal; today `[:theme]`)
 _Avoid:_ context (reads as subtree- or call-scoped, as in React or Go), state (a node's own state is something else), snapshot (Tree.snapshot and test snapshots), broadcast (momentary; a late-mounting node still gets the current decree)
 
 ## Dismiss
@@ -89,7 +89,7 @@ To divide a rect into non-overlapping regions, and the hook an entity with a lay
 _Code:_ `#partition`, `#repartition`, `thaum_run_partition`
 
 ## Token
-One of a Theme's named, purpose-based colors (`fg`, `bar_bg`, `error_fg`, …), and the Symbol that names it (`:bar_bg`). A Sigil color option takes a token or a raw color; a token is looked up at render time in the theme the current **Decree** names (`Themes::DEFAULT` when it names none).
+One of a Theme's named, purpose-based colors (`fg`, `bar_bg`, `error_fg`, …), and the Symbol that names it (`:bar_bg`). A Sigil color option takes a token or a raw color; a token is looked up at render time in the theme the current **Decree** names (`Themes::DEFAULT` before the first decree or when it names none).
 _Code:_ `Thaum::Theme`, `Theme.tokens`, `Theme.token?`, `Theme#resolve`
 _Avoid:_ member (now means what a region holds; `Theme.members` is Ruby's `Data` API), color (can't tell the name from the value)
 
