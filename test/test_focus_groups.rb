@@ -464,4 +464,131 @@ class TestFocusGroups < Minitest::Test
 
     assert_equal [table, street], tab_walk(app, table, 1)
   end
+
+  # --- Harness-driven: memory across repartition, Codex pages, the mouse ---
+
+  class Col
+    include Thaum::Octagram
+
+    def initialize(*items) = (@items = items)
+
+    def partition
+      list = @items
+      vertical { list.each { |item| region(height: 1) { item } } }
+    end
+  end
+
+  # Panels built once, in initialize, as the README says to.
+  class MemoApp
+    include Thaum::App
+
+    attr_reader :a1, :a2, :a3, :b
+
+    def initialize
+      @a1, @a2, @a3, @b = %w[a1 a2 a3 b].map { |label| Thaum::Button.new(label:) }
+      @panel_a = Thaum::Panel.new(child: Col.new(@a1, @a2, @a3), title: "A")
+      @panel_b = Thaum::Panel.new(child: @b, title: "B")
+    end
+
+    def partition
+      a = @panel_a
+      b = @panel_b
+      horizontal do
+        region(width: 20) { a }
+        region(width: :fill) { b }
+      end
+    end
+  end
+
+  def test_a_panel_built_once_keeps_its_remembered_sigil_across_repartition
+    app = MemoApp.new
+    Thaum::Test::Harness.run(app, cols: 40, rows: 8) do |h|
+      h.key(:down)
+      h.key(:down)
+
+      assert_same app.a3, h.focused
+      app.repartition
+      h.key(:tab)
+
+      assert_same app.b, h.focused
+      app.repartition
+      h.key(:tab)
+
+      assert_same app.a3, h.focused
+    end
+  end
+
+  def test_a_mouse_click_on_a_sigil_inside_a_group_updates_its_memory
+    app = MemoApp.new
+    Thaum::Test::Harness.run(app, cols: 40, rows: 8) do |h|
+      assert_same app.a1, h.focused
+      h.mouse(action: :press, button: :left, x: 2, y: 3) # a3, one row in from the border per side
+      h.mouse(action: :release, button: :left, x: 2, y: 3)
+
+      assert_same app.a3, h.focused
+      h.key(:tab)
+
+      assert_same app.b, h.focused
+      h.key(:tab)
+
+      assert_same app.a3, h.focused
+    end
+  end
+
+  class FormPage < Thaum::Panel
+    attr_reader :first, :second
+
+    def initialize(name)
+      @first  = Thaum::Button.new(label: "#{name}1")
+      @second = Thaum::Button.new(label: "#{name}2")
+      super(child: Col.new(@first, @second))
+    end
+  end
+
+  class Pages
+    include Thaum::Codex
+
+    page(:a) { FormPage.new("a") }
+    page(:b) { FormPage.new("b") }
+  end
+
+  class PagesApp
+    include Thaum::App
+
+    attr_reader :codex, :x
+
+    def initialize
+      @codex = Pages.new
+      @x     = Thaum::Button.new(label: "x")
+      @x_panel = Thaum::Panel.new(child: @x)
+    end
+
+    def partition
+      codex = @codex
+      x_panel = @x_panel
+      horizontal do
+        region(width: 20) { codex }
+        region(width: :fill) { x_panel }
+      end
+    end
+  end
+
+  # The remembered Sigil leaves the tree with its Codex page and comes back
+  # with it: it counts again, where initial_focus would have been used.
+  def test_a_sigil_back_with_its_codex_page_counts_again_for_tab_entry
+    app = PagesApp.new
+    Thaum::Test::Harness.run(app, cols: 40, rows: 6) do |h|
+      h.key(:down)
+      h.key(:tab)
+
+      assert_same app.x, h.focused
+      app.codex.turn_to(page: :b)
+      app.codex.turn_to(page: :a)
+
+      assert_same app.x, h.focused
+      h.key(:tab)
+
+      assert_equal "a2", h.focused.label
+    end
+  end
 end

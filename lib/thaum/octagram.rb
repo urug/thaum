@@ -68,11 +68,11 @@ module Thaum
     # or :right) the way an arrow key does, and returns true if it moved.
     # Starts in this Octagram if it is a focus group, else in the nearest
     # focus group around it; when that group can't move that way, tries
-    # each enclosing group outward, up to the layer root. It never starts in
-    # a focus group nested inside this Octagram, even the one holding the
-    # focused Sigil: to start there, call that group's move_focus, or
-    # App#move_focus. false when focus is not inside this Octagram, or no
-    # group can move it. Raises ArgumentError for any other direction.
+    # each enclosing group outward, up to the layer root. The groups nested
+    # inside this Octagram are walked as if they were plain Octagrams, so it
+    # moves inside a nested group, even the one holding the focused Sigil,
+    # when there is room. false when focus is not inside this Octagram, or
+    # no group can move it. Raises ArgumentError for any other direction.
     def move_focus(direction)
       FocusMove.validate_direction!(direction)
       app = @thaum_app or return false

@@ -463,13 +463,23 @@ moving focus among the Sigils inside it. Every `Panel` is one by default, so
 Tab moves between Panels the way it does in lazygit or k9s:
 
 ```ruby
+def initialize
+  @themes_panel  = Thaum::Panel.new(child: @themes, title: "Themes")
+  @account_panel = Thaum::Panel.new(child: @account_form, title: "Account")
+end
+
 def partition
+  themes, account = @themes_panel, @account_panel
   horizontal do
-    region(width: 20)    { Thaum::Panel.new(child: @themes, title: "Themes") }
-    region(width: :fill) { Thaum::Panel.new(child: @account_form, title: "Account") }
+    region(width: 20)    { themes }
+    region(width: :fill) { account }
   end
 end
 ```
+
+Build a focus group once, in `initialize` or memoized (`@themes_panel ||=`),
+not inside `partition`: a group built anew is a new object with no memory,
+so it forgets its focus on every repartition and terminal resize.
 
 - **Tab** leaves a group in one press, and entering it again lands on the
   Sigil last focused inside it, by Tab and Shift-Tab alike. Before the first
@@ -520,8 +530,9 @@ end
 ```
 
 An Octagram's `move_focus` starts at that Octagram if it is a group, or at
-the nearest group around it, never at a group nested inside it, and returns
-false when focus isn't inside it. A key the focused Sigil takes (`j` in a
+the nearest group around it. From there it walks the groups nested inside it
+as if they were plain Octagrams, so it moves inside a nested group when
+there is room, and it returns false when focus isn't inside it. A key the focused Sigil takes (`j` in a
 TextInput) never reaches the App's mapping, as with any mapping.
 
 Built-in widgets pass an arrow on when they can't move further, wherever

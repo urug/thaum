@@ -378,4 +378,71 @@ class TestArrowNavigation < Minitest::Test
       assert_same form.beta, h.focused
     end
   end
+
+  # An outer group's move_focus walks the groups nested in it as if they
+  # were plain Octagrams, so it moves inside the nested one when it can.
+  def test_an_outer_groups_move_focus_moves_inside_a_nested_group
+    app = Nested.new
+    Thaum::Test::Harness.run(app, cols: 20, rows: 10) do |h|
+      app.focus(app.a)
+
+      assert app.outer.move_focus(:down)
+      assert_same app.b, h.focused
+    end
+  end
+
+  # An Overlay that emits keys passes an arrow to its opener chain. The
+  # Panel around the opener must not move focus across layers: the arrow
+  # reaches the App's `down:` mapping.
+  class PassingOverlay
+    include Thaum::Overlay
+
+    def initialize(*items) = (@items = items)
+    def on_key(event) = event.key == :escape ? super : emit(event)
+
+    def partition
+      items = @items
+      centered(width: 10, height: 4) { Thaum::Panel.new(child: Column.new(*items)) }
+    end
+  end
+
+  class OverlayHost
+    include Thaum::App
+
+    key_mapping down: :hit
+
+    attr_reader :p1, :p2, :yes, :no, :hits, :panel
+
+    def initialize
+      @p1, @p2, @yes, @no = %w[p1 p2 yes no].map { |label| Thaum::Button.new(label:) }
+      @hits  = 0
+      @panel = Thaum::Panel.new(child: Column.new(@p1, @p2))
+    end
+
+    def hit = @hits += 1
+
+    def partition
+      panel = @panel
+      vertical { region(height: :fill) { panel } }
+    end
+  end
+
+  def test_an_arrow_passed_from_an_overlay_through_a_panel_reaches_the_app_mapping
+    app = OverlayHost.new
+    Thaum::Test::Harness.run(app, cols: 30, rows: 12) do |h|
+      app.focus(app.p1)
+      app.p1.summon(PassingOverlay.new(app.yes, app.no))
+
+      assert_same app.yes, h.focused
+      h.key(:down)
+
+      assert_same app.no, h.focused
+      assert_equal 0, app.hits
+      h.key(:down)
+
+      assert_same app.no, h.focused
+      assert_equal 1, app.hits
+      assert_same app.p1, app.panel.thaum_remembered_focus
+    end
+  end
 end
