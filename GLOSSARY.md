@@ -34,8 +34,13 @@ _Avoid:_ close (says nothing about the outcome), open as a verb (an Overlay is s
 Something emitted to say what happened, by a Sigil, Octagram or Overlay (bubbling from there) or by an Action (straight to the App): `Button::PressedEvent`, `TextInput::SubmittedEvent`, or an app's own made with `Event.define`. It is handled by `event_mapping` or `on_event`. Keys, mouse input, pastes, ticks and resizes also include `Thaum::Event` but are called by their own names (`KeyEvent`, `MouseEvent`, `PasteEvent`, `TickEvent`, `ResizeEvent`) and never reach `event_mapping`.
 _Code:_ `Thaum::Event`, `Event.define`, `#emit`, `event_mapping`, `#on_event`
 
+## Focus group
+An **Octagram** that is one stop in Tab's cycle and inside which the arrow keys move focus, following its **Partition**. It remembers the Sigil last focused inside it, where Tab enters it next. A Panel is one unless built with `focus_group: false`; only a leaf focus group, one with no focus group inside it, is a stop, and one holding others is walked like any **Focus scope**.
+_Code:_ `focus_group` (class macro, `Concerns::Mappings`), `Octagram#focus_group?`, `Panel.new(focus_group:)`, `Octagram#thaum_remembered_focus`, `FocusTree#thaum_leaf_focus_group?`, `FocusHandoff#thaum_group_entry`, `Octagram#move_focus`, `App#move_focus`, `Thaum::FocusMove`
+_Avoid:_ panel for the concept (Panel is one class that is a focus group by default and can opt out), pane (the scrollbar example's word for a Panel), tab stop (a Sigil outside every group is one too)
+
 ## Focus scope
-A region of Tab's cycle: the root of the layer holding the keyboard (the App or an Overlay), or any Octagram. Tab steps through a focus scope's units, each a focusable Sigil or a nested Octagram counted as one unit; at an Octagram's boundary it leaves for the enclosing scope, and only the layer's root wraps around.
+A region of Tab's cycle: the root of the layer holding the keyboard (the App or an Overlay), or any Octagram. Tab steps through a focus scope's units, each a focusable Sigil or a nested Octagram counted as one unit; at an Octagram's boundary it leaves for the enclosing scope, and only the layer's root wraps around. A leaf **Focus group** is a unit Tab doesn't step inside unless it is the layer's only stop.
 _Code:_ `Concerns::TabNavigation`, `Concerns::FocusTree`, `#thaum_focus_scope_units`
 _Avoid:_ scope on its own (too generic; a `key_mapping` "fires" somewhere, it has no scope)
 
