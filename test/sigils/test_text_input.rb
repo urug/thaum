@@ -96,6 +96,76 @@ class TestTextInputWidget < Minitest::Test
     assert_equal 3, i.cursor
   end
 
+  def capture_emits(sigil)
+    emitted = []
+    sigil.define_singleton_method(:emit) { |e| emitted << e }
+    emitted
+  end
+
+  def test_left_at_the_start_is_passed_on
+    i = Thaum::TextInput.new(value: "abc")
+    i.on_key(Thaum::KeyEvent.new(key: :home))
+    emitted = capture_emits(i)
+    event = Thaum::KeyEvent.new(key: :left)
+    i.on_key(event)
+    assert_equal 1, emitted.length
+    assert_same event, emitted.first
+    assert_equal 0, i.cursor
+  end
+
+  def test_right_at_the_end_is_passed_on
+    i = Thaum::TextInput.new(value: "abc")
+    emitted = capture_emits(i)
+    event = Thaum::KeyEvent.new(key: :right)
+    i.on_key(event)
+    assert_equal 1, emitted.length
+    assert_same event, emitted.first
+    assert_equal 3, i.cursor
+  end
+
+  def test_arrows_in_the_middle_are_consumed
+    i = Thaum::TextInput.new(value: "abc")
+    i.on_key(Thaum::KeyEvent.new(key: :left))
+    emitted = capture_emits(i)
+    i.on_key(Thaum::KeyEvent.new(key: :left))
+    i.on_key(Thaum::KeyEvent.new(key: :right))
+    assert_empty emitted
+  end
+
+  def test_empty_input_passes_both_arrows_on
+    i = Thaum::TextInput.new
+    emitted = capture_emits(i)
+    i.on_key(Thaum::KeyEvent.new(key: :left))
+    i.on_key(Thaum::KeyEvent.new(key: :right))
+    assert_equal %i[left right], emitted.map(&:key)
+  end
+
+  def test_masked_and_filtered_inputs_pass_arrows_on_the_same
+    i = Thaum::TextInput.new(value: "ab", mask: "*", accept: /\d/)
+    emitted = capture_emits(i)
+    i.on_key(Thaum::KeyEvent.new(key: :right))
+    i.on_key(Thaum::KeyEvent.new(key: :home))
+    i.on_key(Thaum::KeyEvent.new(key: :left))
+    assert_equal %i[right left], emitted.map(&:key)
+  end
+
+  def test_shift_left_at_the_start_is_not_passed_on
+    i = Thaum::TextInput.new(value: "abc")
+    i.on_key(Thaum::KeyEvent.new(key: :home))
+    emitted = capture_emits(i)
+    i.on_key(Thaum::KeyEvent.new(key: :left, shift: true))
+    assert_empty emitted
+    assert_equal 0, i.cursor
+  end
+
+  def test_shift_right_at_the_end_is_not_passed_on
+    i = Thaum::TextInput.new(value: "abc")
+    emitted = capture_emits(i)
+    i.on_key(Thaum::KeyEvent.new(key: :right, shift: true))
+    assert_empty emitted
+    assert_equal 3, i.cursor
+  end
+
   def test_home_moves_to_start
     i = Thaum::TextInput.new(value: "abc")
     i.on_key(Thaum::KeyEvent.new(key: :home))

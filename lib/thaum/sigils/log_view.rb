@@ -94,8 +94,8 @@ module Thaum
 
     def on_key(event)
       case event.key
-      when :up        then scroll_by(-1)
-      when :down      then scroll_by(1)
+      when :up        then edge?(event, first_visible.zero?) ? emit(event) : scroll_by(-1)
+      when :down      then edge?(event, first_visible >= max_top) ? emit(event) : scroll_by(1)
       when :page_up   then scroll_by(-page)
       when :page_down then scroll_by(page)
       when :home      then scroll_to_top
@@ -133,6 +133,9 @@ module Thaum
     end
 
     private
+
+    # An unmodified arrow with nowhere further to scroll is passed on.
+    def edge?(event, at_edge) = at_edge && !(event.ctrl? || event.alt? || event.shift?)
 
     def viewport_height = @viewport_height || rect&.height || 0
     def page            = [viewport_height, 1].max

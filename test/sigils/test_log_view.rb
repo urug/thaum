@@ -168,6 +168,90 @@ class TestLogViewSigil < Minitest::Test
     assert_equal "line 4", row(0)
   end
 
+  # --- passing arrows on at the edges ---
+
+  def capture_emits(view)
+    emitted = []
+    view.define_singleton_method(:emit) { |e| emitted << e }
+    emitted
+  end
+
+  def test_up_at_the_top_is_passed_on
+    view = Thaum::LogView.new
+    view.append(numbered(5))
+    render(view)
+    key(view, :up)
+    key(view, :up)
+    key(view, :up)
+    emitted = capture_emits(view)
+    event = Thaum::KeyEvent.new(key: :up)
+    view.on_key(event)
+
+    assert_equal 1, emitted.length
+    assert_same event, emitted.first
+    refute_predicate view, :follow?
+    assert_equal "line 1", (render(view) && row(0))
+  end
+
+  def test_down_at_the_end_is_passed_on_and_keeps_following
+    view = Thaum::LogView.new
+    view.append(numbered(5))
+    render(view)
+    emitted = capture_emits(view)
+    event = Thaum::KeyEvent.new(key: :down)
+    view.on_key(event)
+
+    assert_equal 1, emitted.length
+    assert_same event, emitted.first
+    assert_predicate view, :follow?
+  end
+
+  def test_up_and_down_pass_on_when_everything_fits
+    view = Thaum::LogView.new
+    view.append("only")
+    render(view)
+    emitted = capture_emits(view)
+    key(view, :up)
+    key(view, :down)
+
+    assert_equal %i[up down], emitted.map(&:key)
+    assert_predicate view, :follow?
+  end
+
+  def test_arrows_that_can_still_scroll_are_consumed
+    view = Thaum::LogView.new
+    view.append(numbered(5))
+    render(view)
+    emitted = capture_emits(view)
+    key(view, :up)
+    key(view, :down)
+
+    assert_empty emitted
+  end
+
+  def test_shift_up_at_the_top_is_not_passed_on
+    view = Thaum::LogView.new
+    view.append(numbered(5))
+    render(view)
+    3.times { key(view, :up) }
+    emitted = capture_emits(view)
+    view.on_key(Thaum::KeyEvent.new(key: :up, shift: true))
+
+    assert_empty emitted
+    assert_equal "line 1", (render(view) && row(0))
+  end
+
+  def test_shift_down_at_the_end_is_not_passed_on
+    view = Thaum::LogView.new
+    view.append(numbered(5))
+    render(view)
+    emitted = capture_emits(view)
+    view.on_key(Thaum::KeyEvent.new(key: :down, shift: true))
+
+    assert_empty emitted
+    assert_predicate view, :follow?
+  end
+
   # --- following ---
 
   def test_follows_the_tail

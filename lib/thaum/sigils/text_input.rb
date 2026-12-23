@@ -105,8 +105,8 @@ module Thaum
       when String        then event.ctrl? || event.alt? ? emit(event) : insert(key) # Ctrl/Alt+char is a shortcut
       when :backspace    then backspace
       when :delete       then delete_forward
-      when :left         then @cursor = [@cursor - 1, 0].max
-      when :right        then @cursor = [@cursor + 1, clusters.length].min
+      when :left         then edge?(event, @cursor.zero?) ? emit(event) : @cursor = [@cursor - 1, 0].max
+      when :right        then edge?(event, @cursor >= clusters.length) ? emit(event) : step_right
       when :home         then @cursor = 0
       when :end          then @cursor = clusters.length
       when :enter        then emit SubmittedEvent.new(value: @value, masked: !@mask.nil?)
@@ -136,6 +136,11 @@ module Thaum
     end
 
     private
+
+    # An unmodified arrow with nowhere further to go is passed on.
+    def edge?(event, at_edge) = at_edge && !(event.ctrl? || event.alt? || event.shift?)
+
+    def step_right = @cursor = [@cursor + 1, clusters.length].min
 
     def clusters = @value.grapheme_clusters
 

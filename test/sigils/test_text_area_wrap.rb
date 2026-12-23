@@ -35,6 +35,51 @@ class TestTextAreaWrap < Minitest::Test
     area.on_mouse(Thaum::MouseEvent.new(button: :left, action: :press, x: x, y: y, abs_x: x, abs_y: y))
   end
 
+  def recording_emits(area)
+    emitted = []
+    area.define_singleton_method(:emit) { |e| emitted << e }
+    emitted
+  end
+
+  def test_up_on_a_wrapped_first_line_moves_within_it_before_passing_on
+    a = area(value: "abcdefghij")
+    render(a, width: 4)
+    emitted = recording_emits(a)
+    press(a, :up, :up) # row 3 -> row 2 -> row 1
+    assert_equal [0, 2], a.cursor
+    assert_empty emitted
+    event = key(:up)
+    a.on_key(event)
+    assert_equal 1, emitted.length
+    assert_same event, emitted.first
+    assert_equal [0, 2], a.cursor
+  end
+
+  def test_down_on_a_wrapped_last_line_moves_within_it_before_passing_on
+    a = area(value: "abcdefghij")
+    render(a, width: 4)
+    press(a, key(:home, ctrl: true))
+    emitted = recording_emits(a)
+    press(a, :down, :down)
+    assert_equal [0, 8], a.cursor
+    assert_empty emitted
+    event = key(:down)
+    a.on_key(event)
+    assert_equal 1, emitted.length
+    assert_same event, emitted.first
+    assert_equal [0, 8], a.cursor
+  end
+
+  def test_down_on_the_first_row_of_a_wrapped_line_with_a_line_after_is_consumed
+    a = area(value: "abcdefgh\nz")
+    render(a, width: 4)
+    press(a, key(:home, ctrl: true))
+    emitted = recording_emits(a)
+    press(a, :down, :down, :down)
+    assert_empty emitted
+    assert_equal [1, 0], a.cursor
+  end
+
   def test_rejects_an_unknown_wrap_mode
     assert_raises(ArgumentError) { Thaum::TextArea.new(wrap: :soft) }
   end

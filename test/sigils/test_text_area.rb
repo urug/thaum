@@ -177,14 +177,20 @@ class TestTextArea < Minitest::Test
     assert_equal [2, 1], a.cursor
   end
 
-  def test_up_on_first_line_goes_to_line_start
-    a = press(area(value: "abc\nd"), :up, :up)
-    assert_equal [0, 0], a.cursor
+  def test_up_on_first_line_stays_put_and_is_passed_on
+    a = press(area(value: "abc\nd"), :up)
+    emitted = recording_emits(a)
+    press(a, :up)
+    assert_equal [0, 1], a.cursor
+    assert_equal [:up], emitted.map(&:key)
   end
 
-  def test_down_on_last_line_goes_to_line_end
-    a = press(area(value: "abc"), :home, :down)
-    assert_equal [0, 3], a.cursor
+  def test_down_on_last_line_stays_put_and_is_passed_on
+    a = press(area(value: "abc"), :home)
+    emitted = recording_emits(a)
+    press(a, :down)
+    assert_equal [0, 0], a.cursor
+    assert_equal [:down], emitted.map(&:key)
   end
 
   def test_goal_column_is_measured_in_display_columns
@@ -212,6 +218,126 @@ class TestTextArea < Minitest::Test
   end
 
   # --- Submit and bubbling ---
+
+  # --- passing arrows on at the edges ---
+
+  def assert_passed_on(area, event)
+    emitted = recording_emits(area)
+    before = [area.cursor, area.value]
+    area.on_key(event)
+    assert_equal 1, emitted.length
+    assert_same event, emitted.first
+    assert_equal before, [area.cursor, area.value]
+  end
+
+  def test_up_on_the_first_line_is_passed_on
+    a = area(value: "ab\ncd")
+    press(a, :up, :left) # cursor on the first line, column 0
+    press(a, :right)
+    assert_passed_on(a, key(:up))
+  end
+
+  def test_down_on_the_last_line_is_passed_on
+    assert_passed_on(area(value: "ab\ncd"), key(:down))
+  end
+
+  def test_left_at_the_very_start_is_passed_on
+    a = area(value: "ab\ncd")
+    press(a, key(:home, ctrl: true))
+    assert_passed_on(a, key(:left))
+  end
+
+  def test_right_at_the_very_end_is_passed_on
+    assert_passed_on(area(value: "ab\ncd"), key(:right))
+  end
+
+  def test_up_and_down_with_room_to_move_are_consumed
+    a = area(value: "ab\ncd\nef")
+    press(a, :up)
+    emitted = recording_emits(a)
+    press(a, :up, :down)
+    assert_empty emitted
+    assert_equal [1, 2], a.cursor
+  end
+
+  def test_left_and_right_across_a_line_break_are_consumed
+    a = area(value: "ab\ncd")
+    press(a, :up, :home, :left, :right)
+    emitted = recording_emits(a)
+    press(a, :left, :right)
+    assert_empty emitted
+  end
+
+  def test_left_with_a_selection_at_the_start_collapses_it_and_is_not_passed_on
+    a = area(value: "abc")
+    press(a, key(:home, ctrl: true), key(:right, shift: true), key(:right, shift: true))
+    emitted = recording_emits(a)
+    press(a, :left)
+    assert_empty emitted
+    assert_nil a.selection
+    assert_equal [0, 0], a.cursor
+  end
+
+  def test_right_with_a_selection_at_the_end_collapses_it_and_is_not_passed_on
+    a = area(value: "abc")
+    press(a, :left, key(:right, shift: true))
+    emitted = recording_emits(a)
+    press(a, :right)
+    assert_empty emitted
+    assert_nil a.selection
+    assert_equal [0, 3], a.cursor
+  end
+
+  def test_shift_arrows_at_the_edges_are_not_passed_on
+    a = area(value: "ab")
+    emitted = recording_emits(a)
+    press(a, key(:right, shift: true), key(:down, shift: true))
+    assert_empty emitted
+    assert_equal [0, 2], a.cursor
+    press(a, key(:home, ctrl: true))
+    press(a, key(:left, shift: true), key(:up, shift: true))
+    assert_empty emitted
+    assert_equal [0, 0], a.cursor
+  end
+
+  def test_shift_down_on_the_last_line_still_goes_to_the_end_of_the_text
+    a = area(value: "abc")
+    press(a, key(:home, ctrl: true))
+    emitted = recording_emits(a)
+    press(a, key(:down, shift: true))
+    assert_empty emitted
+    assert_equal [0, 3], a.cursor
+  end
+
+  def test_shift_up_on_the_first_line_still_goes_to_the_start_of_the_text
+    a = area(value: "abc")
+    emitted = recording_emits(a)
+    press(a, key(:up, shift: true))
+    assert_empty emitted
+    assert_equal [0, 0], a.cursor
+  end
+
+  def test_ctrl_and_alt_arrows_at_the_edges_are_not_passed_on
+    a = area(value: "ab")
+    emitted = recording_emits(a)
+    press(a, key(:right, ctrl: true), key(:right, alt: true), key(:down, ctrl: true))
+    assert_empty emitted
+    press(a, key(:home, ctrl: true))
+    press(a, key(:left, ctrl: true), key(:left, alt: true), key("b", alt: true), key(:up, alt: true))
+    assert_empty emitted
+  end
+
+  def test_a_passed_on_arrow_neither_seals_the_typing_run_nor_scrolls
+    a = area(value: "")
+    type(a, "a")
+    a.instance_variable_set(:@follow, false) # as the wheel leaves it
+    recording_emits(a)
+    press(a, :down)
+    refute a.instance_variable_get(:@follow)
+    type(a, "b")
+    assert a.undo
+    assert_equal "", a.value
+  end
 
   def test_ctrl_s_emits_submitted_event_with_value
     a = area(value: "a\nb")
