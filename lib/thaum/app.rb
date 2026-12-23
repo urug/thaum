@@ -143,9 +143,27 @@ module Thaum
       Runtime::Dispatch.invoke_handler(target: self, event:, label: "App##{handler_name_for(event)}")
     end
 
-    # --- Theme (override to choose a non-default theme for this app) ---
+    # --- Theme ---
 
-    def theme = Themes::DEFAULT
+    # The theme the current decree names under :theme (see Concerns::Decree),
+    # or Themes::DEFAULT before the first decree and when the current one
+    # leaves :theme out. The Painter passes it to every render. A reader,
+    # not a hook: to choose a theme, decree(theme: :nord, ...). An App that
+    # defines its own theme raises ThemeOverrideError when it starts.
+    def theme = @decree_theme || Themes::DEFAULT
+
+    # Called by Runtime::Loop#start. Checks ownership rather than hooking
+    # method_added, so a theme from an included or prepended module is
+    # caught too.
+    def thaum_check_theme_not_overridden!
+      owner = method(:theme).owner
+      return if owner.equal?(App)
+
+      raise ThemeOverrideError,
+            "#{owner} defines #{self.class}#theme, which no longer sets the theme: App#theme only " \
+            "reads the current decree. Remove it and issue decree(theme: :name, ...) from the App, " \
+            "for a fixed theme in on_mount (see docs/themes.md)"
+    end
 
     # --- Default App handlers (no-ops — App is top of dispatch chain) ---
 

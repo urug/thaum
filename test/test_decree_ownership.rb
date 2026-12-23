@@ -49,7 +49,7 @@ class TestDecreeOwnership < Minitest::Test
     private
 
     def theme_chosen(event) = decree(user: @user, theme: event.theme)
-    def signed_out = decree(theme: :light)
+    def signed_out = decree(theme: :ansi_light)
   end
 
   class SettingsOverlay
@@ -63,7 +63,7 @@ class TestDecreeOwnership < Minitest::Test
 
   def test_a_sigil_calling_decree_raises_no_method_error
     harness do |h|
-      assert_raises(NoMethodError) { h.app.settings.choose_by_hand(:dark) }
+      assert_raises(NoMethodError) { h.app.settings.choose_by_hand(:dracula) }
       assert_empty h.app.settings.decrees
     end
   end
@@ -73,31 +73,31 @@ class TestDecreeOwnership < Minitest::Test
       overlay = SettingsOverlay.new
       h.app.summon(overlay)
 
-      assert_raises(NoMethodError) { overlay.choose_by_hand(:dark) }
+      assert_raises(NoMethodError) { overlay.choose_by_hand(:dracula) }
     end
   end
 
   def test_decree_from_outside_the_app_raises_no_method_error
     harness do |h|
-      assert_raises(NoMethodError) { h.app.decree(theme: :dark) }
+      assert_raises(NoMethodError) { h.app.decree(theme: :dracula) }
     end
   end
 
   def test_a_sigil_emits_and_the_apps_mapping_issues_the_whole_decree
     harness do |h|
-      h.app.settings.choose(:dark)
+      h.app.settings.choose(:dracula)
 
-      assert_equal [{ user: "ada", theme: :dark }], h.app.settings.decrees
+      assert_equal [{ user: "ada", theme: :dracula }], h.app.settings.decrees
     end
   end
 
   # The new snapshot is the whole decree: a key it leaves out is gone.
   def test_a_new_decree_replaces_the_last_rather_than_merging
     harness do |h|
-      h.app.settings.choose(:dark)
+      h.app.settings.choose(:dracula)
       h.app.settings.sign_out
 
-      assert_equal({ theme: :light }, h.app.settings.decrees.last)
+      assert_equal({ theme: :ansi_light }, h.app.settings.decrees.last)
     end
   end
 

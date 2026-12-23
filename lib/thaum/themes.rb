@@ -7,7 +7,7 @@ module Thaum
   #   Thaum::Themes.register(
   #     my_dark: { bg: "#101010", fg: "#e0e0e0", ... }
   #   )
-  #   def theme = Thaum::Themes[:my_dark]
+  #   decree(theme: :my_dark) # from the App, e.g. in on_mount
   module Themes
     REQUIRED_KEYS = Theme.tokens.freeze
 

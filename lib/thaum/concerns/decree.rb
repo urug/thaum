@@ -110,9 +110,17 @@ module Thaum
       # The snapshot is whole, and a node knows neither the App's other keys
       # nor what another node last pushed, so a node that wants app-wide
       # state changed emits an Event and the App builds the snapshot.
+      #
+      # The :theme key is reserved for the app's theme (ADR 0008): a
+      # registered name or a Theme, checked before anything changes, so a
+      # bad one raises ArgumentError here and the last decree stays. A
+      # decree without it puts the app back on Themes::DEFAULT. The
+      # snapshot keeps the value as given; App#theme returns the Theme.
       def decree(hash)
+        theme = thaum_decreed_theme(hash)
         cloned = deep_frozen_copy(hash)
         @decree = cloned
+        @decree_theme = theme
         @in_on_decree = true
         begin
           deliver_decree(cloned)
@@ -121,6 +129,17 @@ module Thaum
           run_after_decree
         end
         request_render
+      end
+
+      def thaum_decreed_theme(hash)
+        case (value = hash[:theme])
+        when nil then nil
+        when Theme then value
+        when Symbol then Themes[value]
+        else
+          raise ArgumentError, "decree :theme must be a registered theme name (Symbol) or a Thaum::Theme, " \
+                               "got #{value.class}"
+        end
       end
 
       # An on_decree that repartitions must not reach the nodes it removed,

@@ -2,9 +2,11 @@
 
 # Usage: bundle exec ruby examples/theme_picker.rb
 #
-# The App's theme is whatever the list cursor is on. Thaum resolves
-# app.theme fresh each frame, so a cursor move restyles every widget in
-# the preview at once — no events, no decree, no on_decree.
+# The App's theme is whatever the list cursor is on. The list tells the
+# App with an Event each time the cursor lands on another theme, and the
+# App issues a decree naming it, so every widget in the preview restyles
+# at once. The theme is the decree's :theme key, which the App's
+# other keys would sit beside.
 #
 # Type to narrow the list; Escape clears what you typed, then quits.
 # Each Panel is a focus group, so Tab moves panel to panel (Themes, the
@@ -15,6 +17,29 @@
 
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"
+
+# A Select of theme names that emits HighlightedEvent whenever the cursor
+# lands on a different theme, by arrow key or by typing a filter. While
+# the filter matches nothing there's no theme under the cursor, so it
+# emits nothing and the last theme stays.
+class ThemeList < Thaum::Select
+  HighlightedEvent = Thaum::Event.define(:name)
+
+  def initialize(names)
+    super(items: names.map(&:to_s), filter: true)
+  end
+
+  def on_key(event) = announcing { super }
+  def on_paste(event) = announcing { super }
+
+  private
+
+  def announcing
+    before = current
+    yield
+    emit(HighlightedEvent.new(name: current.to_sym)) if current && current != before
+  end
+end
 
 # Every token: a swatch, its name and its value, in as many columns as fit.
 class ColorsPage
@@ -134,24 +159,19 @@ class ThemePickerApp
     Thaum::TextInput::SubmittedEvent
   ].freeze
   event_mapping(SHOWCASE_EVENTS.to_h { |event| [event, :ignore_event] }
-                  .merge(Thaum::Tabs::ActivatedEvent => :show_page))
+                  .merge(Thaum::Tabs::ActivatedEvent => :show_page,
+                         ThemeList::HighlightedEvent => :show_theme))
 
   STATUS_HINTS = ["tab: next panel", "↑/↓: move", "←/→ on tabs: page", "type: filter", "esc: quit"].freeze
 
   LIST_WIDTH = Thaum::Themes.names.map(&:length).max + 4
 
   def initialize
-    @list  = Thaum::Select.new(items: Thaum::Themes.names.map(&:to_s), filter: true)
-    @shown = Thaum::Themes.names.first
+    @list = ThemeList.new(Thaum::Themes.names)
     build_preview
   end
 
-  # While the filter matches nothing there's no theme under the cursor, so
-  # the last one shown stays.
-  def theme
-    @shown = @list.current&.to_sym || @shown
-    Thaum::Themes[@shown]
-  end
+  def on_mount = show_theme(ThemeList::HighlightedEvent.new(name: Thaum::Themes.names.first))
 
   # The status bar runs the full width, so its hints fit at 80 columns.
   def partition
@@ -175,6 +195,9 @@ class ThemePickerApp
 
   # The tab strip handles ←/→ itself and tells the App which page is active.
   def show_page = repartition
+
+  # The decree replaces the last whole, so it names the theme every time.
+  def show_theme(event) = decree(theme: event.name)
 
   def widgets_page
     @widgets_page ||= WidgetsPage.new(

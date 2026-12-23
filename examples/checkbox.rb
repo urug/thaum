@@ -57,7 +57,7 @@ class CheckboxApp
     @hint     = Thaum::Text.new(content: " tab next   space/enter toggles   esc quits", bg: :bar_bg, fg: :dim)
   end
 
-  def theme = Thaum::Themes[:catppuccin_mocha]
+  def on_mount = decree(theme: :catppuccin_mocha)
 
   def partition
     vertical do

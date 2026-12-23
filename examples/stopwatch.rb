@@ -56,9 +56,9 @@ class StopwatchApp
     @theme_index = 0
   end
 
-  # Thaum.run reads this fresh every frame; swapping the index and requesting
-  # a render is all that's needed to retheme the whole app.
-  def theme = Thaum::Themes[THEME_CYCLE[@theme_index]]
+  # The theme is part of the decree: issuing a new one rethemes the whole
+  # app, and requests the render itself.
+  def on_mount = decree(theme: THEME_CYCLE[@theme_index])
 
   def partition
     vertical do
@@ -70,7 +70,7 @@ class StopwatchApp
 
   def cycle_theme
     @theme_index = (@theme_index + 1) % THEME_CYCLE.length
-    request_render
+    decree(theme: THEME_CYCLE[@theme_index])
   end
 end
 
