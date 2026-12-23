@@ -1057,4 +1057,153 @@ class TestRepartitionDetach < Minitest::Test
       assert_equal [%i[shell box], %i[app box]], box_events
     end
   end
+
+  # --- emitting from on_unmount during a decree delivery ------------------
+
+  ChipGoneEvent = Thaum::Event.define(:tag)
+
+  # Logs its unmount, then emits ChipGoneEvent. The log entry comes first,
+  # since the emit raises during a decree delivery and ends on_unmount.
+  class TagChip
+    include Thaum::Sigil
+
+    def initialize(tag, log)
+      @tag = tag
+      @log = log
+    end
+
+    def on_unmount
+      @log << [:unmount, @tag]
+      emit(ChipGoneEvent.new(tag: @tag))
+    end
+
+    def render(canvas:, theme:); end
+  end
+
+  # An Octagram around one TagChip that also emits ChipGoneEvent from its
+  # own on_unmount.
+  class TagBox
+    include Thaum::Octagram
+
+    def initialize(tag, log)
+      @tag  = tag
+      @log  = log
+      @chip = TagChip.new(:"#{tag}_chip", log)
+    end
+
+    def on_unmount
+      @log << [:unmount, @tag]
+      emit(ChipGoneEvent.new(tag: @tag))
+    end
+
+    def partition
+      chip = @chip
+      vertical { region(height: 1) { chip } }
+    end
+  end
+
+  # Shows a member for each tag in the decree, built once per tag, so a
+  # decree that drops a tag repartitions that member out of the tree.
+  # `build` makes the member for a tag: a TagChip or a TagBox.
+  class TagsPanel
+    include Thaum::Octagram
+
+    def initialize(log, &build)
+      @log     = log
+      @build   = build
+      @members = {}
+      @tags    = %i[ruby rust]
+    end
+
+    def on_decree(decree)
+      @log << %i[decree panel]
+      @tags = decree[:tags]
+      repartition
+    end
+
+    def on_event(event)
+      @log << [:panel, event]
+      emit(event)
+    end
+
+    def partition
+      members = @tags.map { |tag| @members[tag] ||= @build.call(tag, @log) }
+      vertical { members.each { |member| region(height: 1) { member } } }
+    end
+  end
+
+  # Logs the decrees it is handed.
+  class DecreeProbe
+    include Thaum::Sigil
+
+    def initialize(name, log)
+      @name = name
+      @log  = log
+    end
+
+    def on_decree(_decree) = @log << [:decree, @name]
+    def render(canvas:, theme:); end
+  end
+
+  # A TagsPanel, then a DecreeProbe after it. `refresh` issues the decree
+  # from App code.
+  class TagsApp
+    include Thaum::App
+
+    attr_reader :log
+
+    def initialize(&)
+      @log   = []
+      @panel = TagsPanel.new(@log, &)
+      @tail  = DecreeProbe.new(:tail, @log)
+    end
+
+    def refresh(tags) = decree(tags:)
+
+    def partition
+      panel = @panel
+      tail  = @tail
+      vertical do
+        region(height: 2) { panel }
+        region(height: 1) { tail }
+      end
+    end
+
+    def on_event(event) = @log << [:app, event]
+  end
+
+  # The App drops :rust, so the TagsPanel's on_decree repartitions it out.
+  # The emit from `leaving`'s on_unmount is logged and reaches neither the
+  # TagsPanel nor the App, and the delivery goes on: the DecreeProbe after
+  # the TagsPanel and the one in the open Overlay still get the decree.
+  def assert_emit_from_unmount_during_decree_is_logged_not_delivered(app, leaving:, unmounted:)
+    Thaum::Test::Harness.run(app, cols: 10, rows: 4) do |h|
+      app.summon(TestSupport::PlacedOverlay.new(DecreeProbe.new(:overlaid, app.log), y: 3))
+      app.log.clear
+
+      _out, err = capture_io do
+        app.refresh(%i[ruby])
+        h.tick
+      end
+
+      assert_match(/unhandled exception in .*#{leaving}#on_unmount: Thaum::EmitFromDecreeError/, err)
+      refute(app.log.any? { |entry| entry.last.is_a?(ChipGoneEvent) }, "ChipGoneEvent was delivered: #{app.log}")
+      assert_equal [%i[decree panel], *unmounted, %i[decree tail], %i[decree overlaid]], app.log
+    end
+  end
+
+  def test_an_event_emitted_from_on_unmount_caused_by_an_on_decree_is_logged_not_delivered
+    app = TagsApp.new { |tag, log| TagChip.new(tag, log) }
+
+    assert_emit_from_unmount_during_decree_is_logged_not_delivered(app, leaving: "TagChip",
+                                                                        unmounted: [%i[unmount rust]])
+  end
+
+  def test_an_event_an_octagram_emits_from_its_own_on_unmount_caused_by_an_on_decree_is_logged_not_delivered
+    app = TagsApp.new { |tag, log| TagBox.new(tag, log) }
+
+    assert_emit_from_unmount_during_decree_is_logged_not_delivered(app, leaving: "TagBox",
+                                                                        unmounted: [%i[unmount rust_chip],
+                                                                                    %i[unmount rust]])
+  end
 end
