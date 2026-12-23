@@ -260,10 +260,17 @@ module Thaum
     # the configurable copy, cut and select-all keys); the rest bubble.
     def insert_or_bubble(event) = plain?(event) ? insert(event.key, :type) : move_by_word(event) || emit(event)
 
+    # An arrow with nowhere to go moves nothing, so it neither seals the
+    # typing run for undo nor brings the view back to the cursor.
+    def pass_on(event)
+      emit(event)
+      true
+    end
+
     # Returns nil for keys TextArea does not handle, so they bubble. A
     # handled key brings the view back to the cursor after the wheel.
     def handle_named_key(event)
-      return move(event) if MOVEMENT_KEYS.include?(event.key)
+      return edge_arrow?(event) ? pass_on(event) : move(event) if MOVEMENT_KEYS.include?(event.key)
 
       case event.key
       when :enter     then plain?(event) ? insert("\n", :newline) : return

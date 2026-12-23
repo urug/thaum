@@ -78,6 +78,61 @@ class TestRadioGroupWidget < Minitest::Test
     assert_equal 0, r.cursor
   end
 
+  def test_up_at_the_first_item_is_passed_on
+    r = Thaum::RadioGroup.new(items: %w[a b c])
+    emitted = capture_emits(r)
+    up = key(:up)
+    r.on_key(up)
+    assert_equal [up], emitted
+    assert_same up, emitted.first
+    assert_equal 0, r.cursor
+  end
+
+  def test_down_at_the_last_item_is_passed_on
+    r = Thaum::RadioGroup.new(items: %w[a b c], cursor: 2)
+    emitted = capture_emits(r)
+    down = key(:down)
+    r.on_key(down)
+    assert_same down, emitted.first
+    assert_equal 1, emitted.size
+    assert_equal 2, r.cursor
+  end
+
+  def test_an_arrow_that_can_move_is_not_passed_on
+    r = Thaum::RadioGroup.new(items: %w[a b c], cursor: 1)
+    emitted = capture_emits(r)
+    r.on_key(key(:down))
+    r.on_key(key(:up))
+    r.on_key(key(:up))
+    assert_empty emitted
+    assert_equal 0, r.cursor
+  end
+
+  def test_arrows_on_an_empty_list_are_passed_on
+    r = Thaum::RadioGroup.new(items: [])
+    emitted = capture_emits(r)
+    r.on_key(key(:up))
+    r.on_key(key(:down))
+    assert_equal %i[up down], emitted.map(&:key)
+  end
+
+  def test_page_down_at_the_end_still_clamps
+    r = Thaum::RadioGroup.new(items: %w[a b c], cursor: 2)
+    emitted = capture_emits(r)
+    r.on_key(key(:page_down))
+    r.on_key(key(:end))
+    assert_empty emitted
+    assert_equal 2, r.cursor
+  end
+
+  def test_shift_arrow_at_an_edge_still_clamps
+    r = Thaum::RadioGroup.new(items: %w[a b c])
+    emitted = capture_emits(r)
+    r.on_key(key(:up, shift: true))
+    assert_empty emitted
+    assert_equal 0, r.cursor
+  end
+
   def test_home_end_and_page_keys_move_the_cursor
     r = Thaum::RadioGroup.new(items: (0..24).map(&:to_s))
     r.on_key(key(:end))

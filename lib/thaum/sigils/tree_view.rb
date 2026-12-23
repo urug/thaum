@@ -178,16 +178,17 @@ module Thaum
     end
 
     def on_key(event)
+      @follow_was = @follow
       @follow = true
       case event.key
-      when :up        then move(-1)
-      when :down      then move(1)
+      when :up        then move(-1, event)
+      when :down      then move(1, event)
       when :page_up   then move(-PAGE_STEP)
       when :page_down then move(PAGE_STEP)
       when :home      then move_to(0)
       when :end       then move_to(node_rows.length - 1)
-      when :right     then expand_or_step_in
-      when :left      then collapse_or_step_out
+      when :right     then expand_or_step_in(event)
+      when :left      then collapse_or_step_out(event)
       when :enter     then activate
       else                 emit event
       end
@@ -248,31 +249,54 @@ module Thaum
       nil
     end
 
-    def move(delta)
-      index = row_cache.node_index(current) || 0
-      move_to((index + delta).clamp(0, [node_rows.length - 1, 0].max))
+    # Moves delta rows, stopping at the first and last. Given the arrow
+    # key's event, an unmodified arrow that can't move (first or last row,
+    # or an empty tree) is passed on instead.
+    def move(delta, arrow = nil)
+      target = (row_cache.node_index(current) || 0) + delta
+      return pass_on(arrow) if arrow && edge?(arrow, !target.between?(0, node_rows.length - 1))
+
+      move_to(target.clamp(0, [node_rows.length - 1, 0].max))
     end
+
+    # An unmodified arrow with nowhere further to go is passed on.
+    def edge?(event, at_edge) = at_edge && FocusMove.arrow?(event)
 
     def move_to(index)
       row = node_rows[index] or return
       @current = row.node
     end
 
-    def expand_or_step_in
-      node = current or return
+    # Right expands, or steps into the first child of an open node. On a
+    # node that isn't expandable (a leaf) there's nothing to do, so an
+    # unmodified Right is passed on. A node whose children are still to be
+    # loaded is expandable, not a leaf.
+    def expand_or_step_in(event)
+      node = current or return pass_on(event)
       if expanded?(node)
         @current = node.children.first if node.children # nil while loading
-      else
+      elsif expandable?(node)
         user_toggle(node)
+      else
+        pass_on(event)
       end
     end
 
-    def collapse_or_step_out
-      path = path_of(current) or return # none, or removed in place and not yet invalidated
+    # Left collapses an open node, or steps out to the parent. On a
+    # collapsed top-level node there's nowhere to go, so an unmodified Left
+    # is passed on.
+    def collapse_or_step_out(event)
+      return pass_on(event) unless current
+
+      path = path_of(current) or return # removed in place and not yet invalidated
       return user_toggle(path.last) if expanded?(path.last)
 
-      @current = path[-2] || path.last
+      parent = path[-2]
+      parent ? @current = parent : pass_on(event)
     end
+
+    # Passes an edge arrow on, leaving the view where the wheel or bar put it.
+    def pass_on(event) = (emit(event).tap { @follow = @follow_was } if edge?(event, true))
 
     def activate
       path = path_of(current) or return # none, or removed in place and not yet invalidated

@@ -66,13 +66,16 @@ module Thaum
     private
 
     # Handles a plain Space or Enter (activate) or a movement key, and
-    # passes anything else on, Ctrl- and Alt-Space included.
+    # passes anything else on, Ctrl- and Alt-Space included. An unmodified
+    # Up or Down that can't move further is passed on too, so arrow
+    # navigation can carry on past the list; Page Up/Down, Home and End
+    # clamp.
     def handle_list_key(event)
       return emit(event) if event.ctrl? || event.alt? # Ctrl/Alt-Space are not activation
 
       case event.key
-      when :up         then move_to(cursor - 1)
-      when :down       then move_to(cursor + 1)
+      when :up         then edge?(event, cursor.zero?) ? emit(event) : move_to(cursor - 1)
+      when :down       then edge?(event, cursor >= items.length - 1) ? emit(event) : move_to(cursor + 1)
       when :page_up    then move_to(cursor - page_step)
       when :page_down  then move_to(cursor + page_step)
       when :home       then move_to(0)
@@ -83,6 +86,10 @@ module Thaum
     end
 
     def page_step = 10
+
+    # An arrow with nowhere further to go, unshifted (Ctrl and Alt have
+    # been passed on already).
+    def edge?(event, at_edge) = at_edge && FocusMove.arrow?(event)
 
     def scroll_top = @scroll_top || 0
 

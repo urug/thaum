@@ -136,6 +136,112 @@ class TestScrollViewWidget < Minitest::Test
     assert_equal 0, sv.offset_x
   end
 
+  # --- Arrows pass on at the edges ---
+
+  def capture_emits(sigil)
+    emitted = []
+    sigil.define_singleton_method(:emit) { |e| emitted << e }
+    emitted
+  end
+
+  def assert_passed_on(sv, name, **mods)
+    emitted = capture_emits(sv)
+    event = Thaum::KeyEvent.new(key: name, **mods)
+    sv.on_key(event)
+    assert_equal 1, emitted.length
+    assert_same event, emitted.first
+  end
+
+  def test_up_at_the_top_is_passed_on
+    assert_passed_on(Thaum::ScrollView.new(rows: %w[a b c]), :up)
+  end
+
+  def test_down_at_the_last_row_is_passed_on
+    sv = Thaum::ScrollView.new(rows: %w[a b c])
+    2.times { sv.on_key(Thaum::KeyEvent.new(key: :down)) }
+    assert_passed_on(sv, :down)
+    assert_equal 2, sv.offset_y
+  end
+
+  def test_down_at_the_bottom_of_a_rendered_view_is_passed_on
+    sv = Thaum::ScrollView.new(rows: (0..9).map(&:to_s))
+    sv.render(canvas: canvas, theme: theme) # 5 rows high: the last page starts at 5
+    5.times { sv.on_key(Thaum::KeyEvent.new(key: :down)) }
+    assert_passed_on(sv, :down)
+    assert_equal 5, sv.offset_y
+  end
+
+  def test_left_at_the_start_is_passed_on
+    assert_passed_on(Thaum::ScrollView.new(rows: ["hello"]), :left)
+  end
+
+  def test_right_at_the_last_column_is_passed_on
+    sv = Thaum::ScrollView.new(rows: ["abc"])
+    2.times { sv.on_key(Thaum::KeyEvent.new(key: :right)) }
+    assert_passed_on(sv, :right)
+    assert_equal 2, sv.offset_x
+  end
+
+  def test_right_at_the_last_full_view_of_a_horizontal_bar_is_passed_on
+    sv = Thaum::ScrollView.new(rows: ["x" * 30], scrollbar: :both)
+    sv.render(canvas: canvas, theme: theme)
+    20.times do
+      sv.on_key(Thaum::KeyEvent.new(key: :right))
+      sv.render(canvas: canvas, theme: theme)
+    end
+    assert_passed_on(sv, :right)
+  end
+
+  def test_right_is_passed_on_when_content_fits_a_horizontal_bar
+    sv = Thaum::ScrollView.new(rows: ["abc"], scrollbar: :both)
+    sv.render(canvas: canvas, theme: theme)
+    assert_passed_on(sv, :right)
+  end
+
+  def test_arrows_that_can_still_scroll_are_consumed
+    sv = Thaum::ScrollView.new(rows: %w[abc def ghi])
+    emitted = capture_emits(sv)
+    sv.on_key(Thaum::KeyEvent.new(key: :down))
+    sv.on_key(Thaum::KeyEvent.new(key: :right))
+    sv.on_key(Thaum::KeyEvent.new(key: :up))
+    sv.on_key(Thaum::KeyEvent.new(key: :left))
+    assert_empty emitted
+  end
+
+  def test_shift_up_at_the_top_is_not_passed_on
+    sv = Thaum::ScrollView.new(rows: %w[a b c])
+    emitted = capture_emits(sv)
+    sv.on_key(Thaum::KeyEvent.new(key: :up, shift: true))
+    assert_empty emitted
+    assert_equal 0, sv.offset_y
+  end
+
+  def test_shift_down_at_the_last_row_is_not_passed_on_and_stays_clamped
+    sv = Thaum::ScrollView.new(rows: %w[a b c])
+    2.times { sv.on_key(Thaum::KeyEvent.new(key: :down)) }
+    emitted = capture_emits(sv)
+    sv.on_key(Thaum::KeyEvent.new(key: :down, shift: true))
+    assert_empty emitted
+    assert_equal 2, sv.offset_y
+  end
+
+  def test_shift_left_at_the_start_is_not_passed_on
+    sv = Thaum::ScrollView.new(rows: ["hello"])
+    emitted = capture_emits(sv)
+    sv.on_key(Thaum::KeyEvent.new(key: :left, shift: true))
+    assert_empty emitted
+    assert_equal 0, sv.offset_x
+  end
+
+  def test_shift_right_at_the_last_column_is_not_passed_on_and_stays_clamped
+    sv = Thaum::ScrollView.new(rows: ["abc"])
+    2.times { sv.on_key(Thaum::KeyEvent.new(key: :right)) }
+    emitted = capture_emits(sv)
+    sv.on_key(Thaum::KeyEvent.new(key: :right, shift: true))
+    assert_empty emitted
+    assert_equal 2, sv.offset_x
+  end
+
   # --- Unhandled key ---
 
   def test_unhandled_key_propagates

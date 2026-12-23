@@ -104,6 +104,121 @@ class TestTreeView < Minitest::Test
     assert_same node("src"), tree.current
   end
 
+  def key(name, **) = Thaum::KeyEvent.new(key: name, **)
+
+  # The keys a widget handed on, leaving out its own events.
+  def passed_on(emitted) = emitted.grep(Thaum::KeyEvent)
+
+  def test_up_on_the_first_node_is_passed_on
+    emitted = capture
+    up = key(:up)
+    tree.on_key(up)
+    assert_equal 1, passed_on(emitted).size
+    assert_same up, passed_on(emitted).first
+    assert_same node("src"), tree.current
+  end
+
+  def test_down_on_the_last_node_is_passed_on
+    press(:end)
+    emitted = capture
+    down = key(:down)
+    tree.on_key(down)
+    assert_equal 1, passed_on(emitted).size
+    assert_same down, passed_on(emitted).first
+    assert_same node("README"), tree.current
+  end
+
+  def test_up_and_down_are_judged_by_visible_rows
+    press(:right)
+    press(:down)
+    emitted = capture
+    press(:down)
+    press(:up)
+    assert_empty passed_on(emitted)
+    press(:end)
+    tree.on_key(key(:down))
+    assert_equal 1, passed_on(emitted).size
+  end
+
+  def test_arrows_on_an_empty_tree_are_passed_on
+    empty = Thaum::TreeView.new(roots: [])
+    emitted = capture(empty)
+    press(:up, empty)
+    press(:down, empty)
+    assert_equal %i[up down], emitted.map(&:key)
+  end
+
+  def test_left_on_a_collapsed_top_level_node_is_passed_on
+    emitted = capture
+    left = key(:left)
+    tree.on_key(left)
+    assert_equal 1, passed_on(emitted).size
+    assert_same left, passed_on(emitted).first
+  end
+
+  def test_left_on_an_expanded_top_level_node_collapses_it
+    press(:right)
+    emitted = capture
+    press(:left)
+    assert_empty passed_on(emitted)
+    refute tree.expanded?(node("src"))
+  end
+
+  def test_left_on_a_nested_node_steps_out_and_is_not_passed_on
+    press(:right)
+    press(:right)
+    emitted = capture
+    press(:left)
+    assert_empty passed_on(emitted)
+    assert_same node("src"), tree.current
+  end
+
+  def test_right_on_a_leaf_is_passed_on
+    press(:end)
+    emitted = capture
+    right = key(:right)
+    tree.on_key(right)
+    assert_equal 1, passed_on(emitted).size
+    assert_same right, passed_on(emitted).first
+  end
+
+  def test_right_on_a_branch_is_not_passed_on
+    emitted = capture
+    press(:right)
+    press(:right)
+    assert_empty passed_on(emitted)
+  end
+
+  def test_right_on_a_node_still_to_load_is_not_passed_on
+    lazy = Thaum::TreeView.new(roots: [Node.new(label: "lazy", children: nil)],
+                               children_for: ->(_) { [Node.new(label: "kid", children: [])] })
+    emitted = capture(lazy)
+    press(:right, lazy)
+    assert_empty passed_on(emitted)
+    assert_equal %w[lazy kid], lazy.visible_nodes.map(&:label)
+  end
+
+  def test_a_ctrl_right_on_a_leaf_is_not_passed_on
+    press(:end)
+    emitted = capture
+    tree.on_key(key(:right, ctrl: true))
+    assert_empty passed_on(emitted)
+  end
+
+  def test_page_down_at_the_end_still_clamps
+    press(:end)
+    emitted = capture
+    press(:page_down)
+    assert_empty passed_on(emitted)
+    assert_same node("README"), tree.current
+  end
+
+  def test_a_modified_arrow_at_an_edge_still_clamps
+    emitted = capture
+    tree.on_key(key(:up, shift: true))
+    assert_empty passed_on(emitted)
+  end
+
   def test_home_and_end
     press(:end)
     assert_same node("README"), tree.current
@@ -779,5 +894,15 @@ class TestTreeView < Minitest::Test
     t.on_key(Thaum::KeyEvent.new(key: :down))
     t.render(canvas: canvas(height: 5), theme: theme)
     assert_equal "  n1", buffer.row_text(y: 0).rstrip
+  end
+
+  def test_an_arrow_passed_on_at_the_edge_keeps_the_wheel_scroll
+    t = deep_tree
+    t.render(canvas: canvas(height: 5), theme: theme)
+    click(x: 0, y: 0, view: t, button: :wheel_down, action: :scroll)
+    t.on_key(Thaum::KeyEvent.new(key: :up))
+    t.render(canvas: canvas(height: 5), theme: theme)
+    assert_equal "  n3", buffer.row_text(y: 0).rstrip
+    assert_equal "n0", t.current.label
   end
 end

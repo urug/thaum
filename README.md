@@ -30,7 +30,7 @@ Features:
 - Pointer capture: the Sigil that gets a mouse press keeps that press's drag and release events wherever the pointer goes, with coordinates relative to its own rect (`mouse_captured?` says whether it holds one)
 - Timers — `after(secs) { … }` / `every(secs) { … }` on any App, Sigil, or Octagram, cancelable and deterministic under test. A node's timers are cancelled when it unmounts, and a node out of the tree, or in its own `on_unmount`, schedules nothing (`after` / `every` warn and return a cancelled Timer), so schedule recurring ones in `on_mount`. A node not yet mounted may schedule, whether new or back in the tree and about to mount: its timers start when it mounts
 - Safe output — control characters in drawn content render as visible placeholders (`␛`, `␉`, `␊`), so untrusted text can't inject escape sequences
-- Focus with Tab/Shift-Tab cycling and overridable `focus_order`
+- Focus with Tab/Shift-Tab cycling and overridable `focus_order`; focus groups (every Panel, by default) are one Tab stop each, with the arrow keys moving focus inside
 - Background work via `Thaum::Action` (concurrent-ruby thread pool)
 - Box-drawing junction merging — adjacent borders resolve to the correct corner/tee glyph automatically, across light/heavy/double weights
 - Headless end-to-end testing via `thaum/test` — drive a real app with keys, mouse, ticks and resizes, no TTY
@@ -122,7 +122,7 @@ bundle exec ruby examples/layout_demo.rb     # nested Layout DSL + border juncti
 bundle exec ruby examples/octagram_picker.rb # picker packaged as an Octagram
 bundle exec ruby examples/keyed_sigils.rb    # sigil(key) keeps state across repartitions
 bundle exec ruby examples/codex.rb           # pages, history, navigating by events
-bundle exec ruby examples/panel.rb           # Panel borders, joined junctions, focus accent
+bundle exec ruby examples/panel.rb           # Panel borders, joined junctions, Tab between Panels, arrows inside
 bundle exec ruby examples/tree_view_async.rb # TreeView children listed by a background Action
 bundle exec ruby examples/scrollbar.rb       # scrollbars on ScrollView, Table, TreeView, LogView
 bundle exec ruby examples/directory_tree.rb  # filesystem tree: icons, dotfiles, unreadable dirs and broken links
@@ -302,6 +302,16 @@ unless that's what you want. A Member that maps `tab:` should leave Shift-Tab un
 so keyboard users can still leave it: `tab:` doesn't match Shift-Tab, which
 bubbles and moves focus back.
 
+Arrow keys reach a focus group (see [Focus](#focus)) after the focused Sigil
+and any plain Octagram between them have passed them up. An arrow the group
+uses to move focus stops there, so an App or Octagram mapping for `:up`,
+`:down`, `:left` or `:right` above a group fires only when the group can't
+move that way. Built-in widgets pass an arrow on when they can't move
+further, so a mapping above one fires when it is at its edge. A group class
+that maps an arrow itself takes it, as any closer mapping does. **A group
+that overrides `on_key` must call `super` for the keys it doesn't handle**,
+or its arrows stop moving focus.
+
 ### Mapping or `on_key`
 
 If you can list the keys, map them. If you can only describe them (any
@@ -435,6 +445,113 @@ row (a vertical `Rule` one column). A `Rule`'s own `align:` places its title
 on the line and has nothing to do with a region's `align:`. A node without `content_size`,
 or one that answers `nil` for the axis, is sized as a `:fill` there, and on
 the other axis spans the parent.
+
+## Focus
+
+One Sigil has the keyboard at a time. Tab and Shift-Tab move focus, a click
+focuses the Sigil it lands on, and `focus(sigil)` on the App moves it from
+code. Tab follows the `focus_order` of the App, an Overlay or an Octagram
+(an Array of its Sigils; without one, the order they are placed in) and
+moves one Octagram at a time, so a `focus_order` keeps each Octagram's
+Sigils together. `focus_next` and `focus_prev` walk the same order, one
+Sigil at a time.
+
+### Focus groups: Tab between panels, arrows inside
+
+A **focus group** is an Octagram that is one Tab stop, with the arrow keys
+moving focus among the Sigils inside it. Every `Panel` is one by default, so
+Tab moves between Panels the way it does in lazygit or k9s:
+
+```ruby
+def initialize
+  @themes_panel  = Thaum::Panel.new(child: @themes, title: "Themes")
+  @account_panel = Thaum::Panel.new(child: @account_form, title: "Account")
+end
+
+def partition
+  themes, account = @themes_panel, @account_panel
+  horizontal do
+    region(width: 20)    { themes }
+    region(width: :fill) { account }
+  end
+end
+```
+
+Build a focus group once, in `initialize` or memoized (`@themes_panel ||=`),
+not inside `partition`: a group built anew is a new object with no memory,
+so it forgets its focus on every repartition and terminal resize.
+
+- **Tab** leaves a group in one press, and entering it again lands on the
+  Sigil last focused inside it, by Tab and Shift-Tab alike. Before the first
+  visit, or once that Sigil has left the group or can't take focus, it lands
+  on the group's `initial_focus`, which defaults to its first Sigil. A layer
+  whose only stop is one group, such as a dialog that is one Panel, still
+  Tabs through the group's Sigils.
+- **Arrows follow the group's `partition`**: ↑/↓ move between the regions of
+  a `vertical`, ←/→ between the regions of a `horizontal`, skipping regions
+  with nothing focusable. A plain Octagram inside the group, such as
+  `@account_form` above, is transparent: its own splits count. They don't
+  depend on sizes, so a resize never changes where an arrow goes. There is
+  no wrap: at the group's edge the arrow goes on up, to an enclosing group or
+  to your mappings. Arrows with Ctrl, Alt or Shift never move focus.
+- **Nesting.** Only a group with no group inside it is a Tab stop; a group
+  holding groups is walked like a plain Octagram. An arrow goes to the
+  innermost group first, and from its edge to the next group out.
+- **Opting in and out.** `Panel.new(child: c, focus_group: false)` keeps a
+  Panel as a border only, with each Sigil inside it a Tab stop of its own.
+  Any Octagram class declares itself a group with `focus_group`, and a
+  subclass opts back out with `focus_group false`. Like `key_mapping`, the
+  declaration comes from including the Thaum module in the class itself (see
+  "Including Thaum through your own module").
+
+When the splits don't give the order you want, define `focus_order` on the
+group or on an Octagram inside it: ↑/↓ then step through that list, and ←/→
+pass through it to the splits around it. A `focus_order` on the App, an
+Overlay or an Octagram holding groups only ranks the Tab stops. It never
+changes the arrows inside a group, so reordering your panels doesn't turn
+each one into a list.
+
+To move focus with other keys, map them to methods that call
+`move_focus(:up)`, `:down`, `:left` or `:right`. It moves focus the way that
+arrow would and returns true if focus moved. When the innermost group can't
+move that way it tries the next group out, up to the layer's root. On the
+App it starts at the group around the focused Sigil, so one mapping covers
+every stock Panel:
+
+```ruby
+class BrowserApp
+  include Thaum::App
+
+  key_mapping "j" => :focus_down, "k" => :focus_up
+
+  def focus_down = move_focus(:down)
+  def focus_up = move_focus(:up)
+end
+```
+
+An Octagram's `move_focus` starts at that Octagram if it is a group, or at
+the nearest group around it. From there it walks the groups nested inside it
+as if they were plain Octagrams, so it moves inside a nested group when
+there is room, and it returns false when focus isn't inside it. A key the focused Sigil takes (`j` in a
+TextInput) never reaches the App's mapping, as with any mapping.
+
+Built-in widgets pass an arrow on when they can't move further, wherever
+they sit, so inside a group ↓ on the last item of a RadioGroup moves focus to
+whatever is below it:
+
+| Widget | Passes on |
+|---|---|
+| `Select`, `RadioGroup`, `MultiSelect`, `Table` | ↑/↓ on the first / last row, or with no rows |
+| `TreeView` | ↑/↓ on the first / last visible node; ← on a collapsed top-level node, → on a leaf (otherwise ←/→ collapse, expand and step out or in) |
+| `LogView`, `ScrollView` | an arrow when already scrolled to that edge |
+| `TextArea` | ↑/↓ on the first / last visual row; ←/→ at the very start / end of the text |
+| `TextInput` | ←/→ with the cursor at the start / end |
+
+`Tabs` keeps its wrap. Page Up/Down, Home/End and arrows with Ctrl, Alt or
+Shift still stop at the ends. Your own Sigil can do the same by emitting an
+arrow it can't use, as `TodoList` does in "What isn't mapped, and falling
+through". Holding an arrow down past the end of a list carries focus out of
+it.
 
 ## Reactive attributes
 

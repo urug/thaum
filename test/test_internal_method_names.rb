@@ -24,15 +24,15 @@ class TestInternalMethodNames < Minitest::Test
     Thaum::Concerns::TabNavigation => [],
     Thaum::Concerns::OverlayStack => %i[summon],
     Thaum::Concerns::ContextUpdate => %i[update_context],
-    Thaum::Concerns::FocusHandoff => %i[focus focus_next focus_prev focused_sigil initial_focus],
+    Thaum::Concerns::FocusHandoff => %i[focus focus_next focus_prev focused_sigil initial_focus move_focus],
     Thaum::Layout => %i[partition rect repartition],
     Thaum::Concerns::FocusTree => %i[focus_order],
     Thaum::Concerns::KeyedSigils => [],
     Thaum::Concerns::RepartitionGuard => [],
     Thaum::Concerns::TreeIndex => [],
     Thaum::Octagram => %i[
-      emit initial_focus on_event on_key on_mount on_mouse on_paste on_tick on_unmount on_update partition_inset
-      render
+      emit focus_group? initial_focus move_focus on_event on_key on_mount on_mouse on_paste on_tick on_unmount
+      on_update partition_inset render
     ],
     Thaum::Sigil => %i[
       emit focusable? focused? mouse_captured? on_blur on_event on_focus on_key on_mount on_mouse

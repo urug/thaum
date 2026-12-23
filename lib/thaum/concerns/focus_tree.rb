@@ -108,6 +108,17 @@ module Thaum
         !thaum_first_focusable_leaf.nil?
       end
 
+      # True for a focus group that Tab treats as one stop: it has something
+      # focusable and no focus group inside it does. A group holding other
+      # groups is walked like a plain Octagram. Never true for the App (not
+      # an Octagram) or an Overlay (an Octagram, but `focus_group` refuses
+      # Overlay classes, so focus_group? is false): layer roots, not groups.
+      def thaum_leaf_focus_group?
+        return false unless is_a?(Octagram) && focus_group? && thaum_focusable_descendant?
+
+        nested_octagrams.none? { |node| node.focus_group? && node.thaum_focusable_descendant? }
+      end
+
       protected
 
       # thaum_focus_scope_units in declaration order.

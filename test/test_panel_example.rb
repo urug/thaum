@@ -33,6 +33,28 @@ class TestPanelExample < Minitest::Test
     end
   end
 
+  # Options is one Tab stop: ↓ reaches Numbers inside it, Tab leaves it in
+  # one press, and Tab back lands on Numbers, the checkbox left there.
+  def test_arrows_move_inside_a_panel_and_tab_moves_between_panels
+    run_app do |h|
+      h.key(:tab)
+
+      assert_same h.app.wrap, h.focused
+      h.key(:down)
+
+      assert_same h.app.numbers, h.focused
+      h.key(:down)
+
+      assert_same h.app.numbers, h.focused, "↓ at the bottom of Options goes nowhere"
+      h.key(:tab)
+
+      assert_same h.app.languages, h.focused
+      h.key(:tab)
+
+      assert_same h.app.numbers, h.focused
+    end
+  end
+
   def test_choosing_a_language_updates_the_detail_panel_title
     run_app do |h|
       h.key(:down).key(:enter)

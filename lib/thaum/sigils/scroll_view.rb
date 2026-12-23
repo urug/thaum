@@ -36,14 +36,14 @@ module Thaum
 
     def on_key(event)
       case event.key
-      when :up        then @offset_y = [@offset_y - 1, 0].max
-      when :down      then @offset_y = [@offset_y + 1, max_offset_y_estimate].min
+      when :up        then edge?(event, @offset_y.zero?) ? emit(event) : @offset_y = [@offset_y - 1, 0].max
+      when :down      then edge?(event, @offset_y >= bottom_offset) ? emit(event) : step_down
       when :page_up   then @offset_y = [@offset_y - 10, 0].max
       when :page_down then @offset_y = [@offset_y + 10, max_offset_y_estimate].min
       when :home      then @offset_y = 0
       when :end       then @offset_y = max_offset_y_estimate
-      when :left      then @offset_x = [@offset_x - 1, 0].max
-      when :right     then @offset_x = [@offset_x + 1, max_x].min
+      when :left      then edge?(event, @offset_x.zero?) ? emit(event) : @offset_x = [@offset_x - 1, 0].max
+      when :right     then edge?(event, @offset_x >= right_edge) ? emit(event) : @offset_x = [@offset_x + 1, max_x].min
       else                 emit event
       end
     end
@@ -67,6 +67,23 @@ module Thaum
     end
 
     private
+
+    # An unmodified arrow with nowhere further to scroll is passed on.
+    def edge?(event, at_edge) = at_edge && FocusMove.arrow?(event)
+
+    def step_down = @offset_y = [@offset_y + 1, max_offset_y_estimate].min
+
+    # The offset of the last page once drawn (render clamps to it); before
+    # the first render, the last row.
+    def bottom_offset = @view_height ? [rows.length - @view_height, 0].max : max_offset_y_estimate
+
+    # With a horizontal bar, render stops at the last full view, so that is
+    # the right edge; without one, the last column.
+    def right_edge
+      return max_x unless @view_width && @bars.key?(:horizontal)
+
+      [widest - @view_width, 0].max
+    end
 
     def render_rows(canvas:, theme:)
       @view_width  = canvas.width

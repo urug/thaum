@@ -71,6 +71,76 @@ class TestTableWidget < Minitest::Test
     assert_equal 0, t.cursor
   end
 
+  def test_up_at_the_first_row_is_passed_on
+    t = make
+    emitted = capture_emits(t)
+    up = Thaum::KeyEvent.new(key: :up)
+    t.on_key(up)
+    assert_equal 1, emitted.size
+    assert_same up, emitted.first
+    assert_equal 0, t.cursor
+  end
+
+  def test_down_at_the_last_row_is_passed_on
+    t = make
+    t.on_key(Thaum::KeyEvent.new(key: :end))
+    emitted = capture_emits(t)
+    down = Thaum::KeyEvent.new(key: :down)
+    t.on_key(down)
+    assert_equal 1, emitted.size
+    assert_same down, emitted.first
+    assert_equal 2, t.cursor
+  end
+
+  def test_an_arrow_that_can_move_is_not_passed_on
+    t = make
+    emitted = capture_emits(t)
+    t.on_key(Thaum::KeyEvent.new(key: :down))
+    t.on_key(Thaum::KeyEvent.new(key: :up))
+    assert_empty emitted
+  end
+
+  def test_arrows_with_no_rows_are_passed_on
+    t = Thaum::Table.new(headers: headers, rows: [])
+    emitted = capture_emits(t)
+    t.on_key(Thaum::KeyEvent.new(key: :up))
+    t.on_key(Thaum::KeyEvent.new(key: :down))
+    assert_equal %i[up down], emitted.map(&:key)
+  end
+
+  def test_page_down_at_the_end_still_clamps
+    t = make
+    t.on_key(Thaum::KeyEvent.new(key: :end))
+    emitted = capture_emits(t)
+    t.on_key(Thaum::KeyEvent.new(key: :page_down))
+    t.on_key(Thaum::KeyEvent.new(key: :end))
+    assert_empty emitted
+    assert_equal 2, t.cursor
+  end
+
+  def test_a_modified_arrow_at_an_edge_still_clamps
+    t = make
+    emitted = capture_emits(t)
+    t.on_key(Thaum::KeyEvent.new(key: :up, shift: true))
+    assert_empty emitted
+    assert_equal 0, t.cursor
+  end
+
+  def test_a_modified_arrow_at_the_last_row_leaves_the_cursor_there_when_rows_are_appended
+    t = Thaum::Table.new(headers: headers, rows: rows.dup)
+    t.on_key(Thaum::KeyEvent.new(key: :end))
+    t.on_key(Thaum::KeyEvent.new(key: :down, shift: true))
+    t.rows << %w[Dee 22 TX]
+    assert_equal 2, t.cursor
+  end
+
+  def test_a_modified_arrow_on_an_empty_table_leaves_the_cursor_at_zero_when_rows_are_added
+    t = Thaum::Table.new(headers: headers, rows: [])
+    t.on_key(Thaum::KeyEvent.new(key: :down, shift: true))
+    t.rows.concat(rows)
+    assert_equal 0, t.cursor
+  end
+
   def test_home_jumps_to_first
     t = make
     t.on_key(Thaum::KeyEvent.new(key: :down))

@@ -16,8 +16,10 @@
 # upper Panel passes join: :bottom and the lower one join: :top. The
 # shared lines meet in ┬ ├ ┼ ┤ ┴, mid-edge too when they don't line up.
 #
-# Tab moves focus between the list and the checkboxes; the Panel holding
-# the focused Sigil draws its border in the theme's accent color.
+# Each Panel is a focus group: one Tab stop. Tab moves focus between the
+# Languages and Options Panels, and lands back on the checkbox you left;
+# ↑/↓ move inside a Panel, between Wrap and Numbers in Options. The Panel
+# holding the focused Sigil draws its border in the theme's accent color.
 # ↑/↓ and Enter pick a language, which retitles the Detail Panel.
 # Press esc to quit.
 
@@ -41,14 +43,14 @@ class PanelApp
                 # acknowledging a change silences the unhandled-event warning.
                 Thaum::Checkbox::ChangedEvent => :ignore_event
 
-  attr_reader :languages, :wrap, :detail
+  attr_reader :languages, :wrap, :numbers, :detail
 
   def initialize
     @languages = Thaum::Select.new(items: LANGUAGE_NOTES.keys)
     @wrap      = Thaum::Checkbox.new(label: "Wrap", checked: true)
     @numbers   = Thaum::Checkbox.new(label: "Numbers")
     @note      = Thaum::Text.new(content: "Pick a language.", wrap: :word)
-    @keys      = Thaum::Text.new(content: "tab: focus\n↑/↓: move\nenter: pick\nesc: quit", wrap: :word)
+    @keys      = Thaum::Text.new(content: "tab: panel\n↑/↓: in panel\nenter: pick\nesc: quit", wrap: :word)
     @detail    = Thaum::Panel.new(child: @note, title: "Detail", join: %i[top right], padding: 1)
   end
 

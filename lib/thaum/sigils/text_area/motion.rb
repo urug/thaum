@@ -35,6 +35,28 @@ module Thaum
         end
       end
 
+      # An unmodified arrow that can't move the cursor: Up on the first
+      # visual row, Down on the last, Left at the very start of the text,
+      # Right at its very end. With a selection it is not an edge: the
+      # arrow collapses the selection.
+      def edge_arrow?(event)
+        return false if event.ctrl? || event.alt? || event.shift? || selection
+
+        case event.key
+        when :up, :down then vertical_edge?(event.key)
+        when :left      then @row.zero? && @col.zero?
+        when :right     then at_text_end?
+        else false
+        end
+      end
+
+      def at_text_end? = @row == @lines.length - 1 && @col >= clusters(@row).length
+
+      def vertical_edge?(key)
+        index = visual_position(@row, @col).first
+        key == :up ? index.zero? : index >= visual_rows.length - 1
+      end
+
       def word_key?(event) = event.ctrl? || event.alt?
 
       # Alt-B/Alt-F with no other modifier, moved as the Alt-arrow they stand

@@ -2,12 +2,13 @@
 
 module Thaum
   module Concerns
-    # Class-level `key_mapping` / `event_mapping` declarations. Extended onto
+    # Class-level `key_mapping` / `event_mapping` / `focus_group` declarations. Extended onto
     # each class that includes Sigil, Octagram, App, Overlay or Codex directly,
     # by that mixin's `included` (never included, so it adds no instance
     # methods). A user module that includes a Thaum mixin passes it on itself:
     # `def self.included(base) = base.extend(Thaum::Concerns::Mappings)`.
-    # It only records and returns tables; delivery lives elsewhere.
+    # It only records declarations and returns them; delivery and focus
+    # navigation live elsewhere.
     # Public: extend it from your own module to forward key_mapping; its
     # name is stable.
     module Mappings
@@ -27,6 +28,28 @@ module Thaum
         thaum_record_event_mapping(hash) if hash
         parent = superclass.respond_to?(:event_mapping) ? superclass.event_mapping : []
         (thaum_own_event_mapping + parent).freeze
+      end
+
+      # Declares this Octagram class a focus group (one Tab stop, arrow keys
+      # inside); `focus_group false` opts a subclass back out. Only an
+      # Octagram can be one: an Overlay is its own focus layer.
+      def focus_group(enabled = true) # rubocop:disable Style/OptionalBooleanParameter -- the declaration reads `focus_group`
+        unless self <= Thaum::Octagram && !(self <= Thaum::Overlay)
+          raise ArgumentError, "only an Octagram can be a focus group (#{self} is not one)"
+        end
+        unless [true, false].include?(enabled)
+          raise ArgumentError, "focus_group expects true or false, got #{enabled.inspect}"
+        end
+
+        @thaum_focus_group = enabled
+      end
+
+      # True when this class, or the nearest superclass that declared,
+      # is a focus group; false when none did.
+      def focus_group?
+        return @thaum_focus_group unless @thaum_focus_group.nil?
+
+        superclass.respond_to?(:focus_group?) ? superclass.focus_group? : false
       end
 
       private

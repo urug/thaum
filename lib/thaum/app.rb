@@ -122,7 +122,10 @@ module Thaum
     # Used by the run loop to seed the initially-focused Sigil before
     # entering the main loop. Bypasses FocusHandoff#focus's mount check because
     # the mount pass has already run.
-    def thaum_set_initial_focus(sigil) = (@focused_sigil = sigil)
+    def thaum_set_initial_focus(sigil)
+      @focused_sigil = sigil
+      thaum_remember_focus(sigil) if sigil
+    end
 
     # --- Dispatch from child (synchronous, main thread) ---
 

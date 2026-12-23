@@ -23,6 +23,13 @@ module Thaum
 
     attr_accessor :thaum_app, :thaum_mounted
 
+    # The Sigil last focused inside this Octagram while it is a focus group;
+    # nil before any, and on a group built anew. Ignored, not cleared, when
+    # that Sigil leaves the tree: a Codex page turned back to brings the same
+    # Sigil back, and it counts again. App#thaum_group_entry checks it is
+    # still inside the group and can take focus on every read.
+    attr_accessor :thaum_remembered_focus
+
     # The next outer Octagram, or the App: where emit sends events.
     def thaum_handler_parent = @handler_parent
 
@@ -42,6 +49,11 @@ module Thaum
       thaum_edge_leaf(direction: :next, order: (thaum_root || self).thaum_effective_focus_order)
     end
 
+    # True when this Octagram is a focus group, declared with the class
+    # macro `focus_group`. False for a class that includes Octagram through
+    # its own module without forwarding the class macros (see Mappings).
+    def focus_group? = self.class.respond_to?(:focus_group?) && self.class.focus_group?
+
     # Optional background — drawn before the Octagram's child sigils.
     # Override to paint a frame, border, or fill behind the children.
     def render(canvas:, theme:); end
@@ -53,9 +65,34 @@ module Thaum
     # sides, return { top: 1, bottom: 1, left: 1, right: 1 }.
     def partition_inset = nil
 
+    # Moves focus from the focused Sigil in `direction` (:up, :down, :left
+    # or :right) the way an arrow key does, and returns true if it moved.
+    # Starts in this Octagram if it is a focus group, else in the nearest
+    # focus group around it; when that group can't move that way, tries
+    # each enclosing group outward, up to the layer root. The groups nested
+    # inside this Octagram are walked as if they were plain Octagrams, so it
+    # moves inside a nested group, even the one holding the focused Sigil,
+    # when there is room. false when focus is not inside this Octagram, or
+    # no group can move it. Raises ArgumentError for any other direction.
+    def move_focus(direction)
+      FocusMove.validate_direction!(direction)
+      app = @thaum_app or return false
+      app.thaum_move_focus(direction, within: self)
+    end
+
     # Handlers — same shape as Sigil. Defaults propagate to the handler
-    # parent (the next outer Octagram, or the App).
-    def on_key(event)   = emit(event)
+    # parent (the next outer Octagram, or the App). A focus group's on_key
+    # first moves focus on a plain arrow (no Ctrl, Alt or Shift), within this
+    # group only; an arrow it can't move with goes on to the handler parent,
+    # so an enclosing group or the App can use it. A focus group that
+    # overrides on_key calls super for the keys it doesn't handle, or loses
+    # arrow movement.
+    def on_key(event)
+      return if focus_group? && FocusMove.arrow?(event) && thaum_step_focus(event.key)
+
+      emit(event)
+    end
+
     def on_mouse(event) = emit(event)
     def on_paste(event) = emit(event)
     def on_event(event) = emit(event)
@@ -81,6 +118,17 @@ module Thaum
       end
 
       (@handler_parent || app).thaum_dispatch_from_child(event)
+    end
+
+    # Framework-internal: moves focus one arrow-step in `direction` within
+    # this focus group, never past it; true if focus moved.
+    def thaum_step_focus(direction)
+      app = @thaum_app or return false
+      from = app.focused_sigil or return false
+      target = FocusMove.target(group: self, from:, direction:) or return false
+
+      app.focus(target)
+      app.focused_sigil.equal?(target)
     end
 
     # Called by a child Sigil (or nested Octagram) when it emits.
