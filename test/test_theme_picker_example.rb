@@ -96,6 +96,45 @@ class TestThemePickerExample < Minitest::Test
     end
   end
 
+  # Each Panel is one Tab stop, and the tab strip is one more.
+  def test_tab_moves_panel_to_panel
+    harness do |h|
+      stops = 6.times.map { focused_label(h).tap { h.key(:tab) } }
+
+      assert_equal %w[Select Tabs TextInput LogView Table Select], stops
+    end
+  end
+
+  # Inside the Account panel ↑/↓ move between its widgets; the RadioGroup
+  # passes ↓ on once its last item is chosen.
+  def test_arrows_move_between_the_widgets_inside_a_panel
+    harness do |h|
+      2.times { h.key(:tab) }
+
+      assert_instance_of Thaum::TextInput, h.focused
+      h.key(:down)
+
+      assert_equal "Email me", h.focused.label
+      3.times { h.key(:down) }
+
+      assert_instance_of Thaum::RadioGroup, h.focused
+      h.key(:down)
+
+      assert_equal "Save", h.focused.label
+    end
+  end
+
+  # Tab away from a panel and back, and focus lands where it was.
+  def test_tabbing_back_into_a_panel_returns_to_the_widget_last_focused
+    harness do |h|
+      2.times { h.key(:tab) }
+      h.key(:down)
+      5.times { h.key(:tab) }
+
+      assert_equal "Email me", h.focused.label
+    end
+  end
+
   def test_the_colors_page_shows_every_token_on_an_80_by_24_terminal
     Thaum::Test::Harness.run(ThemePickerApp.new, cols: 80, rows: 24) do |h|
       h.key(:tab)
@@ -105,11 +144,21 @@ class TestThemePickerExample < Minitest::Test
     end
   end
 
-  def test_the_status_bar_says_how_to_switch_pages
-    harness { |h| assert_includes h.text, "←/→ on tabs: page" }
+  def test_the_status_bar_says_how_to_move_focus_and_switch_pages
+    harness do |h|
+      ["tab: next panel", "↑/↓: move", "←/→ on tabs: page"].each { |hint| assert_includes h.text, hint }
+    end
+  end
+
+  def test_every_status_hint_fits_on_an_80_column_terminal
+    Thaum::Test::Harness.run(ThemePickerApp.new, cols: 80, rows: 24) do |h|
+      ThemePickerApp::STATUS_HINTS.each { |hint| assert_includes h.text, hint }
+    end
   end
 
   private
+
+  def focused_label(harness) = harness.focused.class.name.split("::").last
 
   def position_of(harness, text)
     harness.text.lines.each_with_index do |line, y|

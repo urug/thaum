@@ -7,9 +7,11 @@
 # the preview at once — no events, no context, no on_update.
 #
 # Type to narrow the list; Escape clears what you typed, then quits.
-# Tab moves to the tab strip, where ←/→ switch between the Widgets and
-# Colors pages, and on into the preview, so you can see each widget's
-# focus color.
+# Each Panel is a focus group, so Tab moves panel to panel (Themes, the
+# tab strip, Account, Activity, Services) and the arrows move inside one:
+# ↑/↓ from the name field down to the buttons in Account, the last widget
+# focused there coming back when Tab returns. On the tab strip ←/→ switch
+# between the Widgets and Colors pages.
 
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"
@@ -134,6 +136,8 @@ class ThemePickerApp
   event_mapping(SHOWCASE_EVENTS.to_h { |event| [event, :ignore_event] }
                   .merge(Thaum::Tabs::ActivatedEvent => :show_page))
 
+  STATUS_HINTS = ["tab: next panel", "↑/↓: move", "←/→ on tabs: page", "type: filter", "esc: quit"].freeze
+
   LIST_WIDTH = Thaum::Themes.names.map(&:length).max + 4
 
   def initialize
@@ -149,16 +153,21 @@ class ThemePickerApp
     Thaum::Themes[@shown]
   end
 
+  # The status bar runs the full width, so its hints fit at 80 columns.
   def partition
-    horizontal do
-      region(width: LIST_WIDTH) { @themes_panel }
-      region(width: :fill) do
-        vertical do
-          region(height: 1) { @tabs }
-          region(height: :fill) { @tabs.current == "Colors" ? @colors_panel : widgets_page }
-          region(height: 1) { @status }
+    vertical do
+      region(height: :fill) do
+        horizontal do
+          region(width: LIST_WIDTH) { @themes_panel }
+          region(width: :fill) do
+            vertical do
+              region(height: 1) { @tabs }
+              region(height: :fill) { @tabs.current == "Colors" ? @colors_panel : widgets_page }
+            end
+          end
         end
       end
+      region(height: 1) { @status }
     end
   end
 
@@ -179,7 +188,7 @@ class ThemePickerApp
     @themes_panel = Thaum::Panel.new(child: @list, title: "Themes")
     @tabs         = Thaum::Tabs.new(labels: %w[Widgets Colors])
     @colors_panel = Thaum::Panel.new(child: ColorsPage.new, title: "Tokens", padding: 1)
-    @status       = Thaum::StatusBar.new(segments: ["tab: focus", "←/→ on tabs: page", "type: filter", "esc: quit"])
+    @status       = Thaum::StatusBar.new(segments: STATUS_HINTS)
   end
 
   def table
