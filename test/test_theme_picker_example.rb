@@ -18,6 +18,18 @@ class TestThemePickerExample < Minitest::Test
     end
   end
 
+  # The list emits an Event, and the App answers with a decree naming the
+  # theme; nothing reads the cursor while painting.
+  def test_moving_the_cursor_issues_a_decree_naming_the_theme
+    harness do |h|
+      assert_equal Thaum::Themes[Thaum::Themes.names.first], h.app.theme
+
+      h.key(:down)
+
+      assert_equal Thaum::Themes[Thaum::Themes.names[1]], h.app.theme
+    end
+  end
+
   def test_typing_filters_the_list_and_previews_the_match
     harness do |h|
       h.type("dracula")
@@ -101,7 +113,7 @@ class TestThemePickerExample < Minitest::Test
     harness do |h|
       stops = 6.times.map { focused_label(h).tap { h.key(:tab) } }
 
-      assert_equal %w[Select Tabs TextInput LogView Table Select], stops
+      assert_equal %w[ThemeList Tabs TextInput LogView Table ThemeList], stops
     end
   end
 

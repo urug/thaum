@@ -19,6 +19,7 @@ module Thaum
 
       # Mount pass + initial paint. Does not touch the terminal device or traps.
       def start
+        @app.thaum_check_theme_not_overridden!
         @app.thaum_terminal = @terminal
         @app.thaum_run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
         @app.thaum_wire_sigils

@@ -191,9 +191,8 @@ class OctagramPickerApp
     @result = nil
   end
 
-  def theme = Thaum::Themes[:catppuccin_mocha]
-
   def on_mount
+    decree(theme: :catppuccin_mocha)
     focus(@picker.input)
   end
 

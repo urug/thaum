@@ -115,7 +115,7 @@ class LayoutDemoApp
     @hint     = HeaderItem.new(label: " esc to quit — borders inside the grid merge into junctions", color: t.dim)
   end
 
-  def theme = Thaum::Themes[:solarized_light]
+  def on_mount = decree(theme: :solarized_light)
 
   def partition
     vertical do

@@ -194,11 +194,10 @@ class LogReaderApp
     @bar       = Thaum::StatusBar.new(segments: status_segments)
   end
 
-  def theme = Thaum::Themes[:catppuccin_mocha]
-
   def initial_focus = @view
 
   def on_mount
+    decree(theme: :catppuccin_mocha)
     @view.poll
   end
 

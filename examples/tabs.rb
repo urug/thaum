@@ -75,9 +75,8 @@ class TabsApp
     @hint = Thaum::Text.new(content: " ←/→ switch tabs   esc quits", bg: :bar_bg, fg: :dim)
   end
 
-  def theme = Thaum::Themes[:catppuccin_mocha]
-
   def on_mount
+    decree(theme: :catppuccin_mocha)
     focus(@tabs)
   end
 
