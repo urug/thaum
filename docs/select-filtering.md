@@ -22,7 +22,8 @@ end
 `SelectedEvent#index` and `Select#cursor` are always indexes into the items
 you passed, never into the filtered rows. While a Select with `filter: true`
 has focus, plain characters go into the query, so an App shortcut on a bare
-letter won't fire; Ctrl and Alt chords still bubble. When nothing matches, the
+letter won't fire; Ctrl and Alt chords on a
+character still bubble. When nothing matches, the
 list shows "no matches", `current` is `nil` and Enter emits nothing.
 `Select#query` returns what was typed.
 

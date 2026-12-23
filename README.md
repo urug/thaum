@@ -29,7 +29,7 @@ holds a Sigil or an Octagram. See [Layout](docs/layout.md).
 - Truecolor with automatic degradation to 256 / 16 / no-color based on `$COLORTERM` and `$TERM`
 - Themes: 48 built in (Catppuccin, Tokyo Night, Rosé Pine, Gruvbox, Nord, …), two of them in the terminal's own colors, and your own, registered by name
 - Event dispatch: keys (including non-ASCII UTF-8 input), bracketed paste, mouse (press/release/drag/move/scroll), ticks, resize, suspend/resume
-- Key and event mappings: `key_mapping` and `event_mapping` bind keys, chords (`"ctrl+s"`) and event classes to methods, checked when the class loads
+- Key and event mappings: `key_mapping` and `event_mapping` bind keys, chords (`"ctrl+s"`) and event classes to methods; the keys are checked when the class loads, the methods when the app starts
 - Hover support: an `on_mouse_leave` hook on every Sigil, called when the pointer moves onto another Sigil or empty space
 - Pointer capture: the Sigil that gets a mouse press keeps that press's drag and release events wherever the pointer goes, with coordinates relative to its own rect (`mouse_captured?` says whether it holds one)
 - Timers: `after(secs) { … }` and `every(secs) { … }` on any App, Sigil or Octagram, cancelled when the node unmounts and deterministic under test
