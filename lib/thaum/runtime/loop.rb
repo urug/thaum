@@ -67,13 +67,17 @@ module Thaum
       # Called when the run is over, however it ended (Session.run's ensure,
       # Harness#close). Only the App's hook runs: the tree and any open
       # Overlays stay mounted, since quitting ends nothing in them. A summon,
-      # or the App's after / every, from then on schedules or opens nothing.
+      # or the App's after / every, from then on schedules or opens nothing,
+      # and the App's timers are cancelled once on_unmount returns.
       def shutdown
         return unless @mounted && !@shut_down
 
         @shut_down = true
         @app.thaum_begin_shutdown
         Thaum.safe_invoke("App#on_unmount") { @app.on_unmount }
+        # After on_unmount, as Lifecycle.unmount does for a node, so one that
+        # skips super or raises still leaves no live timer behind.
+        @app.thaum_cancel_timers
       end
 
       private

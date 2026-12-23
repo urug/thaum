@@ -28,7 +28,8 @@ module Thaum
     # Octagram's `on_mount`, which runs first, schedules on it); its timers
     # start when it mounts. An App schedules until it shuts down: from its
     # own `on_unmount` on (Runtime::Loop#shutdown), nothing ticks again, so
-    # `after` / `every` warn and return a cancelled Timer there too.
+    # `after` / `every` warn and return a cancelled Timer there too, and its
+    # timers are cancelled once that `on_unmount` returns.
     module Scheduling
       def scheduler = (@scheduler ||= Scheduler.new(owner: self))
 

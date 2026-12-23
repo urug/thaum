@@ -89,6 +89,26 @@ class TestAppOnUnmount < Minitest::Test
     end
   end
 
+  # Keeps a timer from on_mount and notes, in on_unmount, whether it was
+  # still live then.
+  class TimedApp < CountingApp
+    attr_reader :clock, :live_in_on_unmount
+
+    def on_mount = @clock = every(1) { nil }
+
+    def on_unmount
+      super
+      @live_in_on_unmount = !clock.cancelled?
+    end
+  end
+
+  class TimedRaisingApp < TimedApp
+    def on_unmount
+      super
+      raise "on_unmount boom"
+    end
+  end
+
   class CountingTerminal < Thaum::Test::FakeTerminal
     def initialize(log)
       super(cols: 20, rows: 5)
@@ -200,6 +220,24 @@ class TestAppOnUnmount < Minitest::Test
     end
 
     refute_match(/scheduled nothing/, err)
+  end
+
+  def test_the_apps_timers_are_cancelled_after_its_on_unmount
+    app = TimedApp.new
+    Thaum::Test::Harness.run(app, cols: 20, rows: 5) do |h|
+      h.key(:escape)
+      refute_predicate app.clock, :cancelled?
+    end
+
+    assert app.live_in_on_unmount, "the App's timer was cancelled before its on_unmount ran"
+    assert_predicate app.clock, :cancelled?
+  end
+
+  def test_the_apps_timers_are_cancelled_even_when_its_on_unmount_raises
+    app = TimedRaisingApp.new
+    capture_io { Thaum::Test::Harness.run(app, cols: 20, rows: 5) { |h| h.key(:escape) } }
+
+    assert_predicate app.clock, :cancelled?
   end
 
   def test_an_app_that_never_mounted_does_not_unmount
