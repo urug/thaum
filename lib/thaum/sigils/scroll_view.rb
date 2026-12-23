@@ -69,7 +69,7 @@ module Thaum
     private
 
     # An unmodified arrow with nowhere further to scroll is passed on.
-    def edge?(event, at_edge) = at_edge && !(event.ctrl? || event.alt? || event.shift?)
+    def edge?(event, at_edge) = at_edge && FocusMove.arrow?(event)
 
     def step_down = @offset_y = [@offset_y + 1, max_offset_y_estimate].min
 

@@ -89,7 +89,7 @@ module Thaum
 
     # An arrow with nowhere further to go, unshifted (Ctrl and Alt have
     # been passed on already).
-    def edge?(event, at_edge) = at_edge && !event.shift?
+    def edge?(event, at_edge) = at_edge && FocusMove.arrow?(event)
 
     def scroll_top = @scroll_top || 0
 

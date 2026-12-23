@@ -97,13 +97,13 @@ module Thaum
       count  = matches&.size || items.length
       row    = cursor_row + delta
       at_end = count.zero? || !row.between?(0, count - 1)
-      return emit(event) if at_end && plain?(event)
+      return emit(event) if edge?(event, at_end)
       return if count.zero?
 
       @cursor = item_index(row.clamp(0, count - 1))
     end
 
-    def plain?(event) = !(event.ctrl? || event.alt? || event.shift?)
+    def edge?(event, at_edge) = at_edge && FocusMove.arrow?(event)
 
     # The cursor's row among the rows shown.
     def cursor_row

@@ -253,12 +253,12 @@ module Thaum
     # or an empty tree) is passed on instead.
     def move(delta, arrow = nil)
       target = (row_cache.node_index(current) || 0) + delta
-      return emit(arrow) if arrow && plain?(arrow) && !target.between?(0, node_rows.length - 1)
+      return emit(arrow) if arrow && edge?(arrow, !target.between?(0, node_rows.length - 1))
 
       move_to(target.clamp(0, [node_rows.length - 1, 0].max))
     end
 
-    def plain?(event) = !(event.ctrl? || event.alt? || event.shift?)
+    def edge?(event, at_edge) = at_edge && FocusMove.arrow?(event)
 
     def move_to(index)
       row = node_rows[index] or return
@@ -293,7 +293,7 @@ module Thaum
       parent ? @current = parent : pass_on(event)
     end
 
-    def pass_on(event) = (emit(event) if plain?(event))
+    def pass_on(event) = (emit(event) if edge?(event, true))
 
     def activate
       path = path_of(current) or return # none, or removed in place and not yet invalidated

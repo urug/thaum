@@ -135,7 +135,7 @@ module Thaum
     private
 
     # An unmodified arrow with nowhere further to scroll is passed on.
-    def edge?(event, at_edge) = at_edge && !(event.ctrl? || event.alt? || event.shift?)
+    def edge?(event, at_edge) = at_edge && FocusMove.arrow?(event)
 
     def viewport_height = @viewport_height || rect&.height || 0
     def page            = [viewport_height, 1].max

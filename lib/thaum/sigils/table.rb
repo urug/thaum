@@ -75,7 +75,7 @@ module Thaum
     private
 
     # An unmodified arrow with nowhere further to go is passed on.
-    def edge?(event, at_edge) = at_edge && !(event.ctrl? || event.alt? || event.shift?)
+    def edge?(event, at_edge) = at_edge && FocusMove.arrow?(event)
 
     # One row down, stopping at the last (and not moving with no rows).
     def step_down = (@cursor = [cursor + 1, rows.length - 1].min if rows.any?)

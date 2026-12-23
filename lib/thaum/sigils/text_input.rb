@@ -138,7 +138,7 @@ module Thaum
     private
 
     # An unmodified arrow with nowhere further to go is passed on.
-    def edge?(event, at_edge) = at_edge && !(event.ctrl? || event.alt? || event.shift?)
+    def edge?(event, at_edge) = at_edge && FocusMove.arrow?(event)
 
     def step_right = @cursor = [@cursor + 1, clusters.length].min
 
