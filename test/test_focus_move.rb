@@ -75,9 +75,10 @@ class TestFocusMove < Minitest::Test
   def target(group, from, direction) = Thaum::FocusMove.target(group:, from:, direction:)
 
   # Every arrow-step from `from` in `direction`, until the move answers nil.
+  # Stops after 20 steps, so a move that wraps fails the test, not hangs it.
   def walk(group, from, direction)
     path = [from]
-    while (step = target(group, path.last, direction))
+    while path.size <= 20 && (step = target(group, path.last, direction))
       path << step
     end
     path
@@ -268,10 +269,16 @@ class TestFocusMove < Minitest::Test
 
   def test_from_outside_the_group_answers_nil
     form = Form.new
-    stray = Box.new(:stray)
-    mount(form)
+    above = Box.new(:above)
+    mount(Host.new do
+      vertical do
+        region(height: 1) { above }
+        region(height: 6) { form }
+      end
+    end)
 
-    assert_nil target(form, stray, :down)
+    assert_nil target(form, above, :down)
+    assert_nil target(form, Box.new(:stray), :down)
   end
 
   def test_an_unknown_direction_raises
