@@ -9,7 +9,7 @@ require "thaum/minitest"
 class TestLogViewScrollbar < Minitest::Test
   include Thaum::Test::SnapshotMatcher
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
   def buffer = @buffer ||= Thaum::Rendering::Buffer.new(width: 10, height: 10)
 
   def canvas

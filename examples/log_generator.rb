@@ -80,7 +80,7 @@ class LogGeneratorApp
     @panel = GeneratorPanel.new
   end
 
-  def theme = Thaum::Themes::CATPPUCCIN_MOCHA
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def partition
     vertical { region(height: :fill) { @panel } }

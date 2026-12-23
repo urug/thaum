@@ -208,10 +208,10 @@ class TestRenderer < Minitest::Test
 
   # --- Style: highlight ---
 
-  def highlighted_output(capability)
+  def highlighted_output(capability, fg: "#cdd6f4", bg: "#313244")
     out = StringIO.new
     b = buf(width: 1, height: 1)
-    b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(fg: "#cdd6f4", bg: "#313244", highlight: true))
+    b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(fg: fg, bg: bg, highlight: true))
     Thaum::Rendering::Renderer.new(output: out, capability: capability).render(b)
     out.string
   end
@@ -224,6 +224,21 @@ class TestRenderer < Minitest::Test
   def test_highlight_changes_nothing_at_truecolor_and_256_colors
     refute_includes highlighted_output(:truecolor), "\e[7m"
     refute_includes highlighted_output(:"256"), "\e[7m"
+  end
+
+  # The terminal's palette picks a named color at every tier, so a
+  # highlighted cell drawn in one may look like its neighbors anywhere.
+  def test_highlight_reverses_video_at_every_tier_when_a_color_is_a_palette_name
+    %i[truecolor 256 ansi none].each do |capability|
+      assert_includes highlighted_output(capability, fg: :default, bg: :default), "\e[7m", capability
+      assert_includes highlighted_output(capability, fg: :blue, bg: nil), "\e[7m", capability
+      assert_includes highlighted_output(capability, fg: "#cdd6f4", bg: :black), "\e[7m", capability
+    end
+  end
+
+  # A [hex, name] pair is drawn by its hex above 16 colors.
+  def test_highlight_on_a_color_pair_changes_nothing_at_truecolor
+    refute_includes highlighted_output(:truecolor, fg: ["#cdd6f4", :white], bg: ["#313244", :black]), "\e[7m"
   end
 
   # --- Style: colors at 16 colors ---

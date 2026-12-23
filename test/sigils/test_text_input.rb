@@ -10,7 +10,7 @@ class TestTextInputWidget < Minitest::Test
                                              rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 1))
   end
 
-  def theme = @theme ||= Thaum::Themes::DEFAULT
+  def theme = @theme ||= Thaum::Themes[:catppuccin_mocha]
 
   def input(**)
     @input ||= Thaum::TextInput.new(**)

@@ -25,7 +25,7 @@ class TestTextAreaWrap < Minitest::Test
   def render(area, width:, height: 4)
     buffer = Thaum::Rendering::Buffer.new(width: width, height: height)
     canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width:, height:))
-    area.render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+    area.render(canvas: canvas, theme: Thaum::Themes[:catppuccin_mocha])
     [buffer, buffer.cursor]
   end
 

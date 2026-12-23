@@ -160,7 +160,7 @@ class TodoApp
     @pad_b = Thaum::Spacer.new(bg: :bar_bg)
   end
 
-  def theme = Thaum::Themes::GRUVBOX_DARK
+  def theme = Thaum::Themes[:gruvbox_dark]
 
   def partition
     horizontal do

@@ -5,7 +5,10 @@ module Thaum
   module Rendering
     class Renderer
       # Capabilities whose palette can make a highlighted cell look like its
-      # neighbors, so highlight is drawn as reverse video.
+      # neighbors, so highlight is drawn as reverse video. A cell in a
+      # palette name (:blue, :default; an ANSI theme's colors) is reversed
+      # at every capability, since the terminal's palette picks its color
+      # there too.
       REVERSE_HIGHLIGHT = %i[ansi none].freeze
 
       def initialize(output: $stdout, capability: :truecolor)
@@ -94,6 +97,10 @@ module Thaum
         end
       end
 
+      def reverse_highlight?(style)
+        REVERSE_HIGHLIGHT.include?(@capability) || style.fg.is_a?(Symbol) || style.bg.is_a?(Symbol)
+      end
+
       def emit_style(style:, prev:)
         return if prev && style == prev
 
@@ -103,7 +110,7 @@ module Thaum
         @out << Seq::DIM       if style.dim
         @out << Seq::ITALIC    if style.italic
         @out << Seq::UNDERLINE if style.underline
-        @out << Seq::REVERSE   if style.highlight && REVERSE_HIGHLIGHT.include?(@capability)
+        @out << Seq::REVERSE   if style.highlight && reverse_highlight?(style)
         # A cell whose fg is its bg (a solid block) keeps that color.
         against = style.bg unless style.fg == style.bg
         @out << Color.to_escape(style.fg, capability: @capability, base: 38, against: against) if style.fg

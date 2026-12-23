@@ -11,7 +11,7 @@ require "thaum/minitest"
 class TestTextInputMask < Minitest::Test
   SECRET = "hunter2"
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def render(input, width: 10, focused: false)
     buffer = Thaum::Rendering::Buffer.new(width: width, height: 1)

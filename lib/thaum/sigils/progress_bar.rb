@@ -92,7 +92,10 @@ module Thaum
     # left out instead, since a clipped number reads as another number, and
     # on an indeterminate bar, which has no value to show. Each cluster is
     # styled by the column it starts on; on the fill it keeps the fill's
-    # highlight, so at 16 colors and none it is reversed along with it.
+    # highlight, so at 16 colors and none it is reversed along with it. A
+    # cell in a palette name (an ANSI theme's) is reversed at every color
+    # depth, so its colors go in swapped and come out as the label on the
+    # fill, not a hole in the bar.
     def draw_label(canvas:, theme:, filled:)
       text  = Rendering::Glyphs.sanitize(label_text)
       width = Rendering::Glyphs.string_width(text)
@@ -103,10 +106,16 @@ module Thaum
       on_fill = on_fill_fg(theme)
       Rendering::Glyphs.each_cluster(text) do |cluster, w|
         on = filled.cover?(x)
-        canvas.text(content: cluster, x: x, y: y, fg: on ? on_fill : theme.fg,
-                    bg: on ? theme.accent : theme.bg, highlight: on)
+        fg, bg = on ? label_on_fill(on_fill, theme.accent) : [theme.fg, theme.bg]
+        canvas.text(content: cluster, x: x, y: y, fg: fg, bg: bg, highlight: on)
         x += w
       end
+    end
+
+    # [fg, bg] for a label cell on the fill, swapped when the renderer will
+    # reverse it whatever the color depth (see Renderer#reverse_highlight?).
+    def label_on_fill(fg, fill)
+      [fg, fill].any?(Symbol) ? [fill, fg] : [fg, fill]
     end
 
     # :percent rounds down, so 100% means done. Rounding to 9 places

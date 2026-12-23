@@ -8,7 +8,7 @@ require "thaum/minitest"
 class TestLogViewSigil < Minitest::Test
   Style = Thaum::Rendering::Style
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def render(view, width: 20, height: 3)
     @buffer = Thaum::Rendering::Buffer.new(width: width, height: height)
@@ -489,7 +489,7 @@ class TestLogViewSigil < Minitest::Test
     assert_equal theme.fg, @buffer.cell(x: 1, y: 0).style.fg
     assert_equal theme.bg, @buffer.cell(x: 1, y: 0).style.bg
 
-    other = Thaum::Themes::NORD
+    other = Thaum::Themes[:nord]
     @buffer = Thaum::Rendering::Buffer.new(width: 20, height: 3)
     view.render(canvas: Thaum::Rendering::Canvas.new(buffer: @buffer,
                                                      rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 3)),

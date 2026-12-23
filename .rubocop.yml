@@ -31,8 +31,6 @@ Metrics/ClassLength:
 
 Metrics/ModuleLength:
   Max: 250
-  Exclude:
-    - "lib/thaum/themes.rb"
 
 Layout/HashAlignment:
   Enabled: false

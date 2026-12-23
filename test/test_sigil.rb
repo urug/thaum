@@ -36,7 +36,7 @@ class TestSigil < Minitest::Test
   def test_render_is_noop_by_default
     buffer = Thaum::Rendering::Buffer.new(width: 10, height: 5)
     canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width: 10, height: 5))
-    assert_nil @sigil.render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+    assert_nil @sigil.render(canvas: canvas, theme: Thaum::Themes[:catppuccin_mocha])
   end
 
   def test_emit_without_app_is_noop

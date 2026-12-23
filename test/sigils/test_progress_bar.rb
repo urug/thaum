@@ -12,7 +12,7 @@ class TestProgressBarWidget < Minitest::Test
                                  rect: Thaum::Rect.new(x: 0, y: 0, width: buf.width, height: buf.height))
   end
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def tick(delta) = Thaum::TickEvent.new(time: 0.0, delta: delta)
 
@@ -125,6 +125,13 @@ class TestProgressBarWidget < Minitest::Test
 
   # ----- Label ---------------------------------------------------------
 
+  # [fg, bg] as a truecolor terminal shows them: the renderer reverses a
+  # highlighted cell whose fg or bg is a palette name.
+  def shown(style)
+    pair = [style.fg, style.bg]
+    style.highlight && pair.any?(Symbol) ? pair.reverse : pair
+  end
+
   def render_bar(bar, w: 10, h: 1, with: theme)
     buf = buffer(w: w, h: h)
     bar.render(canvas: canvas(buf), theme: with)
@@ -160,7 +167,20 @@ class TestProgressBarWidget < Minitest::Test
     named = theme.with(bg: :black, fg: :white, accent: :blue)
     buf   = render_bar(Thaum::ProgressBar.new(value: 1.0, label: "ab"), with: named)
 
-    assert_equal :white, buf.cell(x: 4, y: 0).style.fg
+    assert_equal %i[white blue], shown(buf.cell(x: 4, y: 0).style)
+  end
+
+  # The renderer draws a highlighted cell in a palette name reversed at
+  # every color depth, so in an ANSI theme the label on the fill must still
+  # show on the fill's color, not cut a hole in the bar.
+  def test_label_on_the_fill_shows_on_the_fill_in_an_ansi_theme
+    %i[ansi_dark ansi_light].each do |name|
+      ansi = Thaum::Themes[name]
+      buf  = render_bar(Thaum::ProgressBar.new(value: 0.5, label: "abcd"), with: ansi)
+
+      assert_equal [ansi.bg, ansi.accent], shown(buf.cell(x: 3, y: 0).style), "#{name} label on the fill"
+      assert_equal [ansi.fg, ansi.bg], shown(buf.cell(x: 6, y: 0).style), "#{name} label off the fill"
+    end
   end
 
   def test_percent_label_shows_the_value

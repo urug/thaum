@@ -5,7 +5,7 @@ require "test_helper"
 class TestThemeTokens < Minitest::Test
   Theme = Thaum::Theme
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def test_token_is_a_symbol_naming_a_theme_color
     assert Theme.token?(:error_fg)
@@ -25,7 +25,7 @@ class TestThemeTokens < Minitest::Test
 
   def test_resolve_looks_up_a_token_in_this_theme
     assert_equal theme.error_fg, theme.resolve(:error_fg)
-    assert_equal Thaum::Themes::NORD.bar_bg, Thaum::Themes::NORD.resolve(:bar_bg)
+    assert_equal Thaum::Themes[:nord].bar_bg, Thaum::Themes[:nord].resolve(:bar_bg)
     assert_equal "#abcdef", theme.with(bar_fg: "#abcdef").resolve(:bar_fg)
   end
 

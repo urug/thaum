@@ -5,7 +5,7 @@ require "thaum/minitest"
 require "stringio"
 
 class TestRuleWidget < Minitest::Test
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def render(rule, w: 10, h: 1, with: theme)
     buf = Thaum::Rendering::Buffer.new(width: w, height: h)
@@ -100,7 +100,7 @@ class TestRuleWidget < Minitest::Test
 
   # Resolved at render, so a theme switched at runtime takes effect.
   def test_fg_follows_the_theme
-    other = Thaum::Themes::NORD
+    other = Thaum::Themes[:nord]
     assert_equal other.border, render(Thaum::Rule.new, with: other).cell(x: 0, y: 0).style.fg
   end
 

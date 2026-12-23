@@ -1,23 +1,27 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "thaum/minitest"
 require "support/terminal_palette"
 
 class TestThemes < Minitest::Test
   include TerminalPalette
 
-  # CONTRAST_RULES each built-in theme misses once its colors are reduced to
-  # the tier's palette. Matched exactly, so a new miss fails the test and so
-  # does an entry that no longer applies.
-  CONTRAST_GAPS = {
-    "256": {
-      solarized_light: %i[fg/bg selection_fg/selection] # 3.87 < 4.0 and 4.13 < 4.3
-    },
-    ansi: {
-      catppuccin_latte: %i[selection_fg/selection], # white on bright_black: 3.21 < 4.3
-      gruvbox_dark:     %i[selection_fg/selection]  # white on bright_black: 3.21 < 4.3
-    }
-  }.freeze
+  # Themes drawn in the terminal's own palette (:blue, :default). Their
+  # colors have no RGB, so the contrast and 256-color checks, which need
+  # hex, leave them out; test_ansi_themes and test_low_color_state cover
+  # them instead.
+  PALETTE_THEMES = %i[ansi_dark ansi_light].freeze
+
+  # Every built-in is all hex or all palette names, and the palette ones
+  # are exactly PALETTE_THEMES, so leaving them out of the hex checks
+  # can't hide a hex theme, or a hex color in a palette theme.
+  def test_palette_themes_are_exactly_the_ones_left_out_of_the_hex_checks
+    kinds = Thaum::Themes.to_h.transform_values { |theme| theme.to_h.values.map { |color| color_kind(color) }.uniq }
+
+    assert_empty kinds.reject { |_name, kind| kind.one? }.keys
+    assert_equal PALETTE_THEMES.sort, kinds.select { |_name, kind| kind == [:palette] }.keys.sort
+  end
 
   def test_default_theme_has_semantic_tokens
     t = Thaum::Themes::DEFAULT
@@ -55,22 +59,22 @@ class TestThemes < Minitest::Test
   end
 
   def test_match_fg_can_be_set_apart_from_accent
-    t = Thaum::Themes::NORD.with(match_fg: "#abcdef")
+    t = Thaum::Themes[:nord].with(match_fg: "#abcdef")
 
     assert_equal "#abcdef", t.match_fg
-    assert_equal Thaum::Themes::NORD.accent, t.accent
+    assert_equal Thaum::Themes[:nord].accent, t.accent
   end
 
   # Built-ins leave match_fg to its default, so a filter match is drawn in
   # the theme's accent.
   def test_built_in_themes_draw_matches_in_accent
-    Thaum::Themes::BY_NAME.each do |name, theme|
+    Thaum::Themes.to_h.each do |name, theme|
       assert_equal theme.accent, theme.match_fg, name.to_s
     end
   end
 
   def test_bar_fg_can_be_set_apart_from_fg
-    t = Thaum::Themes::NORD.with(bar_fg: "#abcdef")
+    t = Thaum::Themes[:nord].with(bar_fg: "#abcdef")
 
     assert_equal "#abcdef", t.bar_fg
     refute_equal t.fg, t.bar_fg
@@ -79,29 +83,29 @@ class TestThemes < Minitest::Test
   # Built-ins leave bar_fg to its default, so bars render as they did
   # before the token existed, except where fg is too faint on bar_bg.
   def test_built_in_themes_draw_bar_text_in_fg_unless_it_is_too_faint
-    Thaum::Themes::BY_NAME.except(:solarized_light).each do |name, theme|
+    Thaum::Themes.to_h.except(:solarized_light, :tokyo_night_day).each do |name, theme|
       assert_equal theme.fg, theme.bar_fg, name.to_s
     end
   end
 
   def test_match_fg_contrasts_with_bg
-    Thaum::Themes::BY_NAME.each do |name, theme|
+    hex_themes.each do |name, theme|
       ratio = Thaum::Rendering::Color.contrast_ratio(hex_a: theme.match_fg, hex_b: theme.bg)
       assert_operator ratio, :>=, 2.5, name.to_s
     end
-    faint = Thaum::Themes::NORD.with(match_fg: Thaum::Themes::NORD.bg)
+    faint = Thaum::Themes[:nord].with(match_fg: Thaum::Themes[:nord].bg)
     assert_raises(ArgumentError) { Thaum::Themes.send(:validate_theme!, name: :faint, theme: faint) }
   end
 
   def test_bar_fg_contrasts_with_bar_bg
-    Thaum::Themes::BY_NAME.each do |name, theme|
+    hex_themes.each do |name, theme|
       ratio = Thaum::Rendering::Color.contrast_ratio(hex_a: theme.bar_fg, hex_b: theme.bar_bg)
       assert_operator ratio, :>=, 4.0, name.to_s
     end
   end
 
   def test_names_match_lookup_keys
-    assert_equal Thaum::Themes::BY_NAME.keys, Thaum::Themes.names
+    assert_equal Thaum::Themes.to_h.keys, Thaum::Themes.names
   end
 
   def test_lookup_raises_for_unknown_theme
@@ -162,18 +166,31 @@ class TestThemes < Minitest::Test
     assert_empty themes_where_same(:hover, :pressed, capability: :"256")
   end
 
-  def test_contrast_rules_hold_at_256_colors_outside_the_known_gaps
-    assert_equal CONTRAST_GAPS.fetch(:"256"), contrast_gaps(:"256")
-  end
-
-  def test_contrast_rules_hold_at_16_colors_outside_the_known_gaps
-    assert_equal CONTRAST_GAPS.fetch(:ansi), contrast_gaps(:ansi)
+  # The CONTRAST_RULES each theme misses once a terminal reduces its colors
+  # to 256 or 16, with the ratio it reaches. A new theme, or a change to one,
+  # rewrites test/snapshots/theme_contrast_gaps.txt under UPDATE_SNAPSHOTS=1:
+  # read the diff before accepting it.
+  def test_contrast_gaps_at_reduced_colors
+    lines = %i[256 ansi].flat_map do |capability|
+      hex_themes.flat_map do |name, theme|
+        missed_rules(theme, capability: capability).map { |gap| "#{capability} #{name} #{gap}" }
+      end
+    end
+    assert_snapshot(actual: "#{lines.join("\n")}\n", name: "theme_contrast_gaps")
   end
 
   private
 
+  def color_kind(color)
+    return :hex if Thaum::Rendering::Color.hex?(color)
+
+    Thaum::Rendering::Color::ANSI_16.key?(color) || color == :default ? :palette : :other
+  end
+
+  def hex_themes = Thaum::Themes.to_h.except(*PALETTE_THEMES)
+
   def themes_where_same(one, other, capability:)
-    Thaum::Themes::BY_NAME.select do |_name, theme|
+    hex_themes.select do |_name, theme|
       escapes = [one, other].map do |key|
         Thaum::Rendering::Color.to_escape(theme.public_send(key), capability: capability, base: 48)
       end
@@ -181,17 +198,12 @@ class TestThemes < Minitest::Test
     end.keys
   end
 
-  def contrast_gaps(capability)
-    Thaum::Themes::BY_NAME.transform_values { |theme| missed_rules(theme, capability: capability) }
-                          .reject { |_name, missed| missed.empty? }
-  end
-
   def missed_rules(theme, capability:)
-    missed = Thaum::Themes::CONTRAST_RULES.reject do |fg_key, bg_key, min|
+    Thaum::Themes::CONTRAST_RULES.filter_map do |fg_key, bg_key, min|
       bg = displayed_hex(theme.public_send(bg_key), capability: capability)
       fg = displayed_hex(theme.public_send(fg_key), capability: capability, against: theme.public_send(bg_key))
-      Thaum::Rendering::Color.contrast_ratio(hex_a: fg, hex_b: bg) >= min
+      ratio = Thaum::Rendering::Color.contrast_ratio(hex_a: fg, hex_b: bg)
+      format("%<fg>s/%<bg>s %<ratio>.2f < %<min>.1f", fg: fg_key, bg: bg_key, ratio: ratio, min: min) if ratio < min
     end
-    missed.map { |fg_key, bg_key, _min| :"#{fg_key}/#{bg_key}" }
   end
 end

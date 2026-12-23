@@ -54,7 +54,7 @@ class ButtonMouseApp
     @hint    = Thaum::Text.new(content: " click or Tab+Enter · esc quits")
   end
 
-  def theme = Thaum::Themes::CATPPUCCIN_MOCHA
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def initial_focus = @save
 

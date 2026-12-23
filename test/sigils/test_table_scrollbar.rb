@@ -13,7 +13,7 @@ class TestTableScrollbar < Minitest::Test
 
   ROWS = (1..40).map { |n| [n.to_s, "item #{n}"] }.freeze
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
   def buffer = @buffer ||= Thaum::Rendering::Buffer.new(width: 14, height: 12)
 
   def canvas

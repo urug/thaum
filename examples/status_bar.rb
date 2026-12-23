@@ -35,7 +35,7 @@ class StatusBarApp
     @bar  = Thaum::StatusBar.new(segments: segments)
   end
 
-  def theme = Thaum::Themes::CATPPUCCIN_MOCHA
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def on_tick(_event)
     new_segments = segments

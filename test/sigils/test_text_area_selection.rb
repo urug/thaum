@@ -20,7 +20,7 @@ class TestTextAreaSelection < Minitest::Test
   def render(area, width: 10, height: 3)
     buffer = Thaum::Rendering::Buffer.new(width: width, height: height)
     canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width:, height:))
-    area.render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+    area.render(canvas: canvas, theme: Thaum::Themes[:catppuccin_mocha])
     buffer
   end
 
@@ -275,8 +275,8 @@ class TestTextAreaSelection < Minitest::Test
     buffer = render(a)
     assert_equal [1, 2], selected_columns(buffer, y: 0)
     style = buffer.cell(x: 1, y: 0).style
-    assert_equal Thaum::Themes::DEFAULT.selection, style.bg
-    assert_equal Thaum::Themes::DEFAULT.selection_fg, style.fg
+    assert_equal Thaum::Themes[:catppuccin_mocha].selection, style.bg
+    assert_equal Thaum::Themes[:catppuccin_mocha].selection_fg, style.fg
   end
 
   def test_selected_line_break_draws_one_cell_past_the_line

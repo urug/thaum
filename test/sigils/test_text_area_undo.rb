@@ -39,7 +39,7 @@ class TestTextAreaUndo < Minitest::Test
     # Defined once: round_trip renders one area many times, and redefining
     # it each call warns under -w.
     area.define_singleton_method(:focused?) { true } unless area.singleton_class.method_defined?(:focused?, false)
-    area.render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+    area.render(canvas: canvas, theme: Thaum::Themes[:catppuccin_mocha])
     buffer
   end
 

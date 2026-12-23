@@ -477,7 +477,7 @@ class TestPanel < Minitest::Test
   def test_an_unmounted_joined_panel_draws_plain_corners
     buffer = Thaum::Rendering::Buffer.new(width: 4, height: 3)
     canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width: 4, height: 3))
-    Thaum::Panel.new(child: text(""), join: %i[top right]).render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+    Thaum::Panel.new(child: text(""), join: %i[top right]).render(canvas: canvas, theme: Thaum::Themes[:catppuccin_mocha])
     assert_equal "┌──┐", buffer.to_text_snapshot.split("\n").first
   end
 
@@ -659,7 +659,7 @@ class TestPanel < Minitest::Test
     rect   = Thaum::Rect.new(x: 2, y: 1, width: 5, height: 3)
     canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: rect)
     panel  = Thaum::Panel.new(child: text(""), title: "a very long title", join: %i[left top right bottom])
-    panel.render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+    panel.render(canvas: canvas, theme: Thaum::Themes[:catppuccin_mocha])
 
     5.times do |y|
       9.times do |x|
@@ -674,7 +674,7 @@ class TestPanel < Minitest::Test
     buffer = Thaum::Rendering::Buffer.new(width: 5, height: 3)
     buffer.set(x: 0, y: 1, char: "│")
     canvas = Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width: 5, height: 3))
-    Thaum::Panel.new(child: text(""), join: :left).render(canvas: canvas, theme: Thaum::Themes::DEFAULT)
+    Thaum::Panel.new(child: text(""), join: :left).render(canvas: canvas, theme: Thaum::Themes[:catppuccin_mocha])
 
     assert_equal " ", buffer.cell(x: 0, y: 1).char
   end

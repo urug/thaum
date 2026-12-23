@@ -26,7 +26,7 @@ class SpinnerApp
     @hint    = Thaum::Text.new(content: " esc to quit", fg: :dim)
   end
 
-  def theme = Thaum::Themes::CATPPUCCIN_MOCHA
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def partition
     vertical do

@@ -15,7 +15,7 @@ class TestSelectFilter < Minitest::Test
                                              rect: Thaum::Rect.new(x: 0, y: 0, width: 20, height: 5))
   end
 
-  def theme = @theme ||= Thaum::Themes::DEFAULT
+  def theme = @theme ||= Thaum::Themes[:catppuccin_mocha]
 
   def key(name, **) = Thaum::KeyEvent.new(key: name, **)
 

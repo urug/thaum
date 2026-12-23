@@ -12,7 +12,7 @@ class TestSpacerWidget < Minitest::Test
                                              rect: Thaum::Rect.new(x: 0, y: 0, width: 4, height: 2))
   end
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def all_cells = (0...2).flat_map { |y| (0...4).map { |x| buffer.cell(x: x, y: y) } }
 

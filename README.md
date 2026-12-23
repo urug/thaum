@@ -23,7 +23,7 @@ Features:
 
 - Buffer-diffing renderer with synchronized output (`\e[?2026h`)
 - Truecolor with automatic degradation to 256 / 16 / no-color based on `$COLORTERM` and `$TERM`
-- Themes (8 built-in palettes — Solarized, Gruvbox, Catppuccin, …)
+- Themes (48 built-in palettes — Catppuccin, Tokyo Night, Rosé Pine, Gruvbox, Kanagawa, Nord, … — including `ansi_dark` and `ansi_light`, which draw in the terminal's own colors — and your own, registered by name)
 - Event dispatch: keys (including non-ASCII UTF-8 input), bracketed paste, mouse (press/release/drag/move/scroll), ticks, resize, suspend/resume
 - Key and event mappings: `key_mapping` and `event_mapping` bind keys (chords such as `"ctrl+s"` included, matched exactly) and event classes to methods. The keys are checked when the class loads, and the methods when the app starts.
 - Hover support: an `on_mouse_leave` hook on every Sigil, called when the pointer moves onto another Sigil or empty space
@@ -717,9 +717,103 @@ changes only the tokens you name, so `theme.with(fg: "#ffffff")` keeps the
 old `bar_fg`. When you change a token, also pass the ones that should follow it:
 
 ```ruby
-theme = Thaum::Themes::NORD
+theme = Thaum::Themes[:nord]
 lighter = theme.with(fg: "#ffffff", bar_fg: "#ffffff")
 ```
+
+### Built-in themes
+
+Each is picked by name, as in `Thaum::Themes[:tokyo_night]`:
+
+| Family | Names |
+| --- | --- |
+| Catppuccin | `catppuccin_mocha`, `catppuccin_macchiato`, `catppuccin_frappe`, `catppuccin_latte` |
+| Tokyo Night | `tokyo_night`, `tokyo_night_moon`, `tokyo_night_day` |
+| Rosé Pine | `rose_pine`, `rose_pine_moon`, `rose_pine_dawn` |
+| Kanagawa | `kanagawa_wave`, `kanagawa_dragon`, `kanagawa_lotus` |
+| Nightfox | `nightfox`, `dayfox`, `dawnfox`, `duskfox`, `nordfox`, `terafox`, `carbonfox` |
+| Ayu | `ayu_dark`, `ayu_mirage`, `ayu_light` |
+| Gruvbox | `gruvbox_dark`, `gruvbox_light`, `gruvbox_material_dark`, `gruvbox_material_light` |
+| Solarized | `solarized_dark`, `solarized_light` |
+| Everforest | `everforest_dark`, `everforest_light` |
+| One | `one_dark`, `one_light` |
+| GitHub | `github_dark`, `github_light` |
+| Night Owl | `night_owl`, `light_owl` |
+| Flexoki | `flexoki_dark`, `flexoki_light` |
+| ANSI | `ansi_dark` (the default), `ansi_light`: the terminal's own colors |
+| Others | `dracula`, `iceberg_dark`, `material`, `monokai`, `nord`, `oxocarbon`, `palenight` |
+
+Each theme's colors come from its official palette, credited in its file
+under `lib/thaum/themes/`. Where a color failed Thaum's contrast rules it was
+replaced by another of the palette's colors or lifted in lightness, keeping
+its hue, with a comment saying so.
+
+### Registering themes
+
+`Thaum::Themes.register` adds themes by name, next to the built-ins. Each
+value is a Hash of colors, as `Theme.new` takes them, or a built `Theme`:
+
+```ruby
+Thaum::Themes.register(
+  harbor: {
+    bg: "#0f1a24", fg: "#d6e2ec", accent: "#4fb3d9", border: "#2a3a48",
+    dim: "#5b6d7c", selection: "#1f3142", selection_fg: "#ffffff",
+    pressed: "#0a131b", input_bg: "#13212d", bar_bg: "#0a131b"
+  },
+  harbor_bright: Thaum::Themes[:nord].with(accent: "#ffb454", match_fg: "#ffb454")
+)
+
+class MyApp
+  include Thaum::App
+
+  def theme = Thaum::Themes[:harbor]
+end
+```
+
+`Themes[name]` returns a registered theme, `Themes.names` lists the built-ins
+alphabetically and then yours in the order you registered them, and
+`Themes.to_h` returns them all by name. A Hash with String keys works too, so
+a palette of hex colors read from YAML or JSON can be passed as it is. A
+named color arrives from there as a String (`"blue"`) and raises: turn it
+into a Symbol (`:blue`) first.
+
+Every theme is checked when it is registered: a missing or unknown token, a
+value that isn't a color the renderer can draw,
+text that doesn't contrast enough with its background (see
+`Themes::CONTRAST_RULES`), or a name that is already taken, a built-in's
+included, raises `ArgumentError` naming the theme. A call that raises
+registers none of its themes.
+
+`Themes.unregister(name)` removes a theme you registered, for a test that
+registers one to call in its teardown. Built-in themes can't be removed.
+
+Each built-in theme is a file under `lib/thaum/themes/` that makes the same
+`register` call.
+
+### Themes in the terminal's own colors
+
+`ansi_dark`, the default theme, and `ansi_light` use no hex. Their colors are
+the terminal's 16 named colors and `:default`, so an app matches however the
+user has themed their terminal. `fg` and `bg` are `:default`, the terminal's
+own text and background. `ansi_dark` uses the bright colors (`:bright_blue`
+accent), which read better on a dark background, and `ansi_light` the normal
+ones (`:blue` accent). An app that defines no `theme` gets `ansi_dark`; to keep
+a hex palette, define one: `def theme = Thaum::Themes[:catppuccin_mocha]`.
+
+The terminal picks the actual colors, so nothing can tell how far apart two of
+them are. Highlighted state (a selected row, the active tab, a hovered or
+focused Button, a focused Panel's border) is drawn as reverse video instead,
+at every color depth, as hex themes already are at 16 colors. A selected row is
+`selection_fg` on `selection`, both `:default`: the terminal's own colors,
+swapped. The renderer reverses any highlighted cell whose fg or bg is a named
+color, so a theme of your own in named colors gets the same treatment.
+Because `selection` and `hover` are `:default`, the same as `bg`, they show
+only through that reverse video: a `Text` or `Spacer` with `bg: :selection`
+or `bg: :hover`, which draws no highlight, looks like plain background in
+these themes.
+
+`Themes::CONTRAST_RULES` only checks hex colors, so it never rejects a pair
+that has a named color in it.
 
 ## Filtering a Select
 

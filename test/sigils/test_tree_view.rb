@@ -17,7 +17,7 @@ class TestTreeView < Minitest::Test
     Thaum::Rendering::Canvas.new(buffer: buffer, rect: Thaum::Rect.new(x: 0, y: 0, width: WIDTH, height: height))
   end
 
-  def theme = @theme ||= Thaum::Themes::DEFAULT
+  def theme = @theme ||= Thaum::Themes[:catppuccin_mocha]
 
   # src/
   #   lib/

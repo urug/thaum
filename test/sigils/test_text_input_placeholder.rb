@@ -6,7 +6,7 @@ require "thaum/minitest"
 class TestTextInputPlaceholder < Minitest::Test
   WIDTH = 12
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   # Renders +input+ into a fresh one-row buffer; returns [buffer, cursor_x],
   # cursor_x nil unless +focused+.

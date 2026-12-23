@@ -10,7 +10,7 @@ require "thaum/minitest"
 class TestTextInputValidate < Minitest::Test
   EMAIL = ->(v) { "must contain @" unless v.include?("@") }
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
 
   def render(input, width: 10)
     buffer = Thaum::Rendering::Buffer.new(width: width, height: 1)

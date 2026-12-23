@@ -12,7 +12,7 @@ class TestScrollViewScrollbar < Minitest::Test
 
   ROWS = (1..40).map { |n| "row #{n.to_s.rjust(2)} #{'.' * 20}" }.freeze
 
-  def theme = Thaum::Themes::DEFAULT
+  def theme = Thaum::Themes[:catppuccin_mocha]
   def buffer = @buffer ||= Thaum::Rendering::Buffer.new(width: 12, height: 10)
 
   def canvas
