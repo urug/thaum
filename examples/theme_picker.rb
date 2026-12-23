@@ -5,8 +5,9 @@
 # The App's theme is whatever the list cursor is on. The list tells the
 # App with an Event each time the cursor lands on another theme, and the
 # App issues a decree naming it, so every widget in the preview restyles
-# at once. The theme is the decree's :theme key, which the App's
-# other keys would sit beside.
+# at once. The theme goes under the decree's one reserved key,
+# thaum: { theme: }, so the App's own keys, a :theme of its own included,
+# would sit beside it.
 #
 # Type to narrow the list; Escape clears what you typed, then quits.
 # Each Panel is a focus group, so Tab moves panel to panel (Themes, the
@@ -197,7 +198,7 @@ class ThemePickerApp
   def show_page = repartition
 
   # The decree replaces the last whole, so it names the theme every time.
-  def show_theme(event) = decree(theme: event.name)
+  def show_theme(event) = decree(thaum: { theme: event.name })
 
   def widgets_page
     @widgets_page ||= WidgetsPage.new(

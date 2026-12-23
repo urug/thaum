@@ -58,7 +58,7 @@ class StopwatchApp
 
   # The theme is part of the decree: issuing a new one rethemes the whole
   # app, and requests the render itself.
-  def on_mount = decree(theme: THEME_CYCLE[@theme_index])
+  def on_mount = decree(thaum: { theme: THEME_CYCLE[@theme_index] })
 
   def partition
     vertical do
@@ -70,7 +70,7 @@ class StopwatchApp
 
   def cycle_theme
     @theme_index = (@theme_index + 1) % THEME_CYCLE.length
-    decree(theme: THEME_CYCLE[@theme_index])
+    decree(thaum: { theme: THEME_CYCLE[@theme_index] })
   end
 end
 

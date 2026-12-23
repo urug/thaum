@@ -197,7 +197,7 @@ class LogReaderApp
   def initial_focus = @view
 
   def on_mount
-    decree(theme: :catppuccin_mocha)
+    decree(thaum: { theme: :catppuccin_mocha })
     @view.poll
   end
 

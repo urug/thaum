@@ -192,7 +192,7 @@ class OctagramPickerApp
   end
 
   def on_mount
-    decree(theme: :catppuccin_mocha)
+    decree(thaum: { theme: :catppuccin_mocha })
     focus(@picker.input)
   end
 

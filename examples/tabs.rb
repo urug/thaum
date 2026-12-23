@@ -76,7 +76,7 @@ class TabsApp
   end
 
   def on_mount
-    decree(theme: :catppuccin_mocha)
+    decree(thaum: { theme: :catppuccin_mocha })
     focus(@tabs)
   end
 

@@ -32,14 +32,15 @@ end
 
 ## Choosing the app's theme
 
-The theme is part of the App's decree, under the reserved key `:theme`
-(ADR 0008). It takes a registered name or a `Thaum::Theme`:
+The theme is part of the App's decree (ADR 0008). It goes under `:theme` in
+the Hash at the decree's one reserved key, `:thaum` (ADR 0009), and takes a
+registered name or a `Thaum::Theme`:
 
 ```ruby
 class MyApp
   include Thaum::App
 
-  def on_mount = decree(theme: :nord, user: nil)
+  def on_mount = decree(thaum: { theme: :nord }, user: nil)
 end
 ```
 
@@ -53,22 +54,29 @@ as for any other app-wide state (see `examples/theme_picker.rb`):
 ```ruby
 event_mapping ThemeChosenEvent => :theme_chosen
 
-def theme_chosen(event) = decree(theme: event.theme, user: @user)
+def theme_chosen(event) = decree(thaum: { theme: event.theme }, user: @user)
 ```
 
 A decree replaces the last whole, so **every decree must name the theme**.
-`decree(user: u)` with no `:theme` key puts the app back on
-`Themes::DEFAULT`, not on the theme the last decree named. An app that keeps
-its theme in an instance variable passes it each time:
-`decree(theme: @theme, user: u)`.
+`decree(user: u)` with no `:thaum` key, or `thaum: {}` with no `:theme` in
+it, puts the app back on `Themes::DEFAULT`, not on the theme the last decree
+named. An app that keeps its theme in an instance variable passes it each
+time: `decree(thaum: { theme: @theme }, user: u)`.
 
-A name that isn't registered (`decree(theme: :draculla)`), or any value that
-is neither a Symbol nor a `Theme` (a String or `nil` included), raises
-`ArgumentError` at the `decree` call, and the last decree stays.
+A name that isn't registered (`decree(thaum: { theme: :draculla })`), or any
+value that is neither a Symbol nor a `Theme` (a String or `nil` included),
+raises `ArgumentError` at the `decree` call, and the last decree stays. So
+does a `:thaum` value that isn't a Hash, or a key in it Thaum doesn't know
+(`thaum: { them: :nord }`).
 
-`on_decree` gets the decree as the App passed it, so `:theme` holds the name
-(`:nord`) when the App gave a name. `App#theme` returns the resolved `Theme`,
-and `render(canvas:, theme:)` gets that same `Theme` on every paint.
+Every key but `:thaum` is the app's own. A bare `:theme`
+(`decree(theme: "dark")`) is the app's data like any other: Thaum doesn't
+check it or read it, so it sets no theme, and `on_decree` gets it as given.
+
+`on_decree` gets the decree as the App passed it, so `decree[:thaum][:theme]`
+holds the name (`:nord`) when the App gave a name. `App#theme` returns the
+resolved `Theme`, and `render(canvas:, theme:)` gets that same `Theme` on
+every paint.
 
 `App#theme` is a reader, not a hook. An App that defines its own `theme`, in
 the class or in a module it includes or prepends, raises
@@ -143,7 +151,7 @@ Thaum::Themes.register(
 class MyApp
   include Thaum::App
 
-  def on_mount = decree(theme: :harbor)
+  def on_mount = decree(thaum: { theme: :harbor })
 end
 ```
 
@@ -175,7 +183,7 @@ user has themed their terminal. `fg` and `bg` are `:default`, the terminal's
 own text and background. `ansi_dark` uses the bright colors (`:bright_blue`
 accent), which read better on a dark background, and `ansi_light` the normal
 ones (`:blue` accent). An app whose decree names no theme gets `ansi_dark`; to
-keep a hex palette, name one: `decree(theme: :catppuccin_mocha)`.
+keep a hex palette, name one: `decree(thaum: { theme: :catppuccin_mocha })`.
 
 The terminal picks the actual colors, so nothing can tell how far apart two of
 them are. Highlighted state (a selected row, the active tab, a hovered or

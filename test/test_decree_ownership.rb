@@ -22,7 +22,7 @@ class TestDecreeOwnership < Minitest::Test
     def render(canvas:, theme:) = nil
 
     # What the framework forbids: pushing a decree from a node.
-    def choose_by_hand(theme) = @thaum_app.decree(theme:)
+    def choose_by_hand(theme) = @thaum_app.decree(thaum: { theme: })
 
     # What it asks for instead.
     def choose(theme) = emit(ThemeChosenEvent.new(theme:))
@@ -48,15 +48,15 @@ class TestDecreeOwnership < Minitest::Test
 
     private
 
-    def theme_chosen(event) = decree(user: @user, theme: event.theme)
-    def signed_out = decree(theme: :ansi_light)
+    def theme_chosen(event) = decree(user: @user, thaum: { theme: event.theme })
+    def signed_out = decree(thaum: { theme: :ansi_light })
   end
 
   class SettingsOverlay
     include Thaum::Overlay
 
     def partition = vertical { region(height: 1) { nil } }
-    def choose_by_hand(theme) = thaum_app.decree(theme:)
+    def choose_by_hand(theme) = thaum_app.decree(thaum: { theme: })
   end
 
   def harness(&) = Thaum::Test::Harness.run(SettingsApp.new, cols: 20, rows: 3, &)
@@ -79,7 +79,7 @@ class TestDecreeOwnership < Minitest::Test
 
   def test_decree_from_outside_the_app_raises_no_method_error
     harness do |h|
-      assert_raises(NoMethodError) { h.app.decree(theme: :dracula) }
+      assert_raises(NoMethodError) { h.app.decree(thaum: { theme: :dracula }) }
     end
   end
 
@@ -87,7 +87,7 @@ class TestDecreeOwnership < Minitest::Test
     harness do |h|
       h.app.settings.choose(:dracula)
 
-      assert_equal [{ user: "ada", theme: :dracula }], h.app.settings.decrees
+      assert_equal [{ user: "ada", thaum: { theme: :dracula } }], h.app.settings.decrees
     end
   end
 
@@ -97,7 +97,7 @@ class TestDecreeOwnership < Minitest::Test
       h.app.settings.choose(:dracula)
       h.app.settings.sign_out
 
-      assert_equal({ theme: :ansi_light }, h.app.settings.decrees.last)
+      assert_equal({ thaum: { theme: :ansi_light } }, h.app.settings.decrees.last)
     end
   end
 

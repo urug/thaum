@@ -2,6 +2,15 @@
 
 module Thaum
   module Concerns
+    # Decree's constants, kept out of it: it is included in every App, so a
+    # constant inside it would hide a user's top-level constant of the same
+    # name there. See test/test_mixin_constants.rb.
+    module DecreeInternals
+      # The keys the decree's :thaum Hash may hold (ADR 0009).
+      THAUM_KEYS = %i[theme].freeze
+    end
+    private_constant :DecreeInternals
+
     # Included by App.
     #
     # The App's decree and the mount protocol around it.
@@ -111,11 +120,14 @@ module Thaum
       # nor what another node last pushed, so a node that wants app-wide
       # state changed emits an Event and the App builds the snapshot.
       #
-      # The :theme key is reserved for the app's theme (ADR 0008): a
-      # registered name or a Theme, checked before anything changes, so a
-      # bad one raises ArgumentError here and the last decree stays. A
-      # decree without it puts the app back on Themes::DEFAULT. The
-      # snapshot keeps the value as given; App#theme returns the Theme.
+      # One key is Thaum's: :thaum, a Hash of the framework's own settings
+      # (ADR 0009). Every other key, a bare :theme included, is the app's.
+      # The Hash holds only the keys in DecreeInternals::THAUM_KEYS; under
+      # :theme, a registered name or a Theme (ADR 0008). It is checked
+      # before anything changes, so a bad one raises ArgumentError here and the
+      # last decree stays. A decree that names no theme puts the app back
+      # on Themes::DEFAULT. The snapshot keeps the values as given;
+      # App#theme returns the Theme.
       def decree(hash)
         theme = thaum_decreed_theme(hash)
         cloned = deep_frozen_copy(hash)
@@ -132,14 +144,25 @@ module Thaum
       end
 
       def thaum_decreed_theme(hash)
-        return unless hash.key?(:theme)
+        return unless hash.key?(:thaum)
 
-        case (value = hash[:theme])
+        settings = hash[:thaum]
+        raise ArgumentError, "decree :thaum must be a Hash, got #{settings.class}" unless settings.is_a?(Hash)
+
+        known = DecreeInternals::THAUM_KEYS
+        unknown = settings.keys - known
+        unless unknown.empty?
+          raise ArgumentError, "unknown key #{unknown.first.inspect} under decree :thaum " \
+                               "(Thaum's keys are #{known.map(&:inspect).join(', ')})"
+        end
+        return unless settings.key?(:theme)
+
+        case (value = settings[:theme])
         when Theme then value
         when Symbol then Themes[value]
         else
-          raise ArgumentError, "decree :theme must be a registered theme name (Symbol) or a Thaum::Theme, " \
-                               "got #{value.class}"
+          raise ArgumentError, "decree thaum: { theme: } must be a registered theme name (Symbol) or a " \
+                               "Thaum::Theme, got #{value.class}"
         end
       end
 

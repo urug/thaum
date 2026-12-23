@@ -10,7 +10,7 @@ class TestLayoutSpacing < Minitest::Test
   # A hex theme, whose selection stands apart from bg, so a painted cell
   # and an unpainted one look different.
   module HexTheme
-    def on_mount = decree(theme: :catppuccin_mocha)
+    def on_mount = decree(thaum: { theme: :catppuccin_mocha })
   end
 
   def label(text) = Thaum::Text.new(content: text, bg: :selection)

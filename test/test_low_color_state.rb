@@ -192,7 +192,7 @@ class TestLowColorState < Minitest::Test
     inside   = Thaum::Checkbox.new(label: "x")
     outside  = Thaum::Checkbox.new(label: "y")
     app      = seam_app(direction, inside, outside)
-    app.define_singleton_method(:on_mount) { decree(theme:) }
+    app.define_singleton_method(:on_mount) { decree(thaum: { theme: }) }
     Thaum::Test::Harness.run(app, cols: 7, rows: 6) do |h|
       h.key(:tab) unless focused
       seam = Thaum::Rendering::Buffer.new(width: cells.size, height: 1)

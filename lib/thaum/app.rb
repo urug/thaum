@@ -145,11 +145,12 @@ module Thaum
 
     # --- Theme ---
 
-    # The theme the current decree names under :theme (see Concerns::Decree),
-    # or Themes::DEFAULT before the first decree and when the current one
-    # leaves :theme out. The Painter passes it to every render. A reader,
-    # not a hook: to choose a theme, decree(theme: :nord, ...). An App that
-    # defines its own theme raises ThemeOverrideError when it starts.
+    # The theme the current decree names, under thaum: { theme: } (see
+    # Concerns::Decree), or Themes::DEFAULT before the first decree and when
+    # the current one names none. The Painter passes it to every render. A
+    # reader, not a hook: to choose a theme, decree(thaum: { theme: :nord },
+    # ...). An App that defines its own theme raises ThemeOverrideError when
+    # it starts.
     def theme = @decree_theme || Themes::DEFAULT
 
     # Called by Runtime::Loop#start. Checks ownership rather than hooking
@@ -161,7 +162,7 @@ module Thaum
 
       raise ThemeOverrideError,
             "#{owner} defines #{self.class}#theme, which no longer sets the theme: App#theme only " \
-            "reads the current decree. Remove it and issue decree(theme: :name, ...) from the App, " \
+            "reads the current decree. Remove it and issue decree(thaum: { theme: :name }, ...) from the App, " \
             "for a fixed theme in on_mount (see docs/themes.md)"
     end
 

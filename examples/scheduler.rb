@@ -92,7 +92,7 @@ class SchedulerApp
   # App-level timers — same API as on a Sigil. `after` fires once and
   # retires; `every` keeps running until the App quits.
   def on_mount
-    decree(theme: :catppuccin_mocha)
+    decree(thaum: { theme: :catppuccin_mocha })
     after(2.0) { @status.content = " status: armed" }
     every(1.0) do
       @elapsed += 1

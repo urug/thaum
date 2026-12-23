@@ -160,7 +160,7 @@ class TodoApp
     @pad_b = Thaum::Spacer.new(bg: :bar_bg)
   end
 
-  def on_mount = decree(theme: :gruvbox_dark)
+  def on_mount = decree(thaum: { theme: :gruvbox_dark })
 
   def partition
     horizontal do
