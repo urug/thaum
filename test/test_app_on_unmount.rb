@@ -79,6 +79,16 @@ class TestAppOnUnmount < Minitest::Test
     end
   end
 
+  # Schedules from its on_unmount and keeps the Timers it got back.
+  class SchedulingApp < CountingApp
+    attr_reader :timers
+
+    def on_unmount
+      super
+      @timers = [after(1) { nil }, every(1) { nil }]
+    end
+  end
+
   class CountingTerminal < Thaum::Test::FakeTerminal
     def initialize(log)
       super(cols: 20, rows: 5)
@@ -165,6 +175,31 @@ class TestAppOnUnmount < Minitest::Test
     assert_equal [], app.thaum_overlays.map(&:class)
     refute app.block_ran
     assert_match(/EmptyOverlay was not opened: the app is shutting down/, err)
+  end
+
+  def test_after_and_every_from_the_apps_on_unmount_warn_and_return_cancelled_timers
+    app = SchedulingApp.new
+    _, err = capture_io do
+      Thaum::Test::Harness.run(app, cols: 20, rows: 5) { |h| h.key(:escape) }
+    end
+
+    assert_equal [true, true], app.timers.map(&:cancelled?)
+    assert_match(/SchedulingApp#after scheduled nothing: the app is shutting down/, err)
+    assert_match(/SchedulingApp#every scheduled nothing: the app is shutting down/, err)
+  end
+
+  def test_the_app_schedules_as_before_while_it_runs
+    app = CountingApp.new
+    _, err = capture_io do
+      Thaum::Test::Harness.run(app, cols: 20, rows: 5) do |h|
+        fired = false
+        app.after(0.5) { fired = true }
+        h.tick(delta: 1.0)
+        assert fired
+      end
+    end
+
+    refute_match(/scheduled nothing/, err)
   end
 
   def test_an_app_that_never_mounted_does_not_unmount
