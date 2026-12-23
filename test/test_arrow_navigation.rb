@@ -77,7 +77,6 @@ class TestArrowNavigation < Minitest::Test
   end
 
   def test_down_walks_the_account_form_and_through_the_radio_group
-    skip "RadioGroup passes ↓ on at its last item in Task 7"
     app = Picker.new
     form = app.form
     run_picker(app) do |h|
@@ -186,17 +185,44 @@ class TestArrowNavigation < Minitest::Test
     end
   end
 
+  # Handles "x" itself and hands every other key to super, as the Octagram
+  # docs ask of a group that overrides on_key.
+  class XPanel < Thaum::Panel
+    attr_reader :xs
+
+    def on_key(event)
+      return (@xs = (@xs || 0) + 1) if event.key == "x"
+
+      super
+    end
+  end
+
+  def test_a_group_overriding_on_key_and_calling_super_still_moves_focus
+    app = Picker.new(account_class: XPanel)
+    form = app.form
+    run_picker(app) do |h|
+      app.focus(form.notify)
+      h.type("x")
+
+      assert_equal 1, app.account.xs
+      h.key(:down)
+
+      assert_same form.beta, h.focused
+    end
+  end
+
   # a and b in an inner Panel, c below it, all in an outer Panel.
   class Nested
     include Thaum::App
 
     key_mapping "j" => :down_please
 
-    attr_reader :a, :b, :c, :inner, :outer, :moved
+    attr_reader :a, :b, :c, :inner, :outer, :column, :moved
 
     def initialize(outer_class: Thaum::Panel)
       @a, @b, @c = %w[a b c].map { |label| Thaum::Button.new(label:) }
-      @inner = Thaum::Panel.new(child: Column.new(@a, @b))
+      @column = Column.new(@a, @b)
+      @inner = Thaum::Panel.new(child: @column)
       @outer = outer_class.new(child: Column.new(@inner, @c))
     end
 
@@ -291,7 +317,7 @@ class TestArrowNavigation < Minitest::Test
 
   def test_move_focus_on_a_plain_octagram_starts_at_its_nearest_enclosing_group
     app = Nested.new
-    column = app.inner.instance_variable_get(:@child)
+    column = app.column
     Thaum::Test::Harness.run(app, cols: 20, rows: 10) do |h|
       app.focus(app.a)
 
