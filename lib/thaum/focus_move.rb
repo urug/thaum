@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 module Thaum
-  # Which Sigil an arrow key moves focus to inside a focus group. Pure: it
-  # reads the tree and moves nothing.
+  # Framework-internal, not public API: which Sigil an arrow key moves focus
+  # to inside a focus group. Apps move focus with Octagram#move_focus or
+  # App#move_focus. Pure: it reads the tree and moves nothing.
   #
   # The group's recorded partition (Layout#thaum_partition_shape) becomes a
   # navigation tree. A vertical split is a :rows node and a horizontal one a

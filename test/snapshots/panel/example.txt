@@ -5,8 +5,8 @@
 │Rust                  │               │
 │                      │               │
 ├ Detail ──────────────┼ Keys ─────────┤
-│                      │tab: focus     │
-│ Pick a language.     │↑/↓: move      │
+│                      │tab: panel     │
+│ Pick a language.     │↑/↓: in panel  │
 │                      │enter: pick    │
 │                      │esc: quit      │
 └──────────────────────┴───────────────┘
