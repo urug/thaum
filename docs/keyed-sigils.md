@@ -24,6 +24,9 @@ instance up, so a handler can read
 `sigil(:name).value` without keeping its own instance variable. A key that
 hasn't been built yet raises `KeyError`. Keys are scoped to the
 node that calls `sigil`: the same key in two Octagrams gives two instances.
+So the node holding the keys must itself survive the pass: an Octagram built
+inline in its parent's `partition` gets a fresh, empty set of keys each time;
+key it too.
 Regions shown at the same time need distinct keys: one instance can't fill two
 regions, so placing it twice raises `Thaum::LayoutError`. A
 key a pass leaves out keeps its instance, so `:name` above comes back with its
