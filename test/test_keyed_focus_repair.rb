@@ -147,6 +147,36 @@ class TestKeyedFocusRepair < Minitest::Test
     def panel = member(:panel)
   end
 
+  # Resets :name from a Sigil's on_mount, once: the repartition it asks
+  # for is deferred until the pass that mounted it is done.
+  class Resetter
+    include Thaum::Sigil
+
+    def focusable? = false
+    def render(canvas:, theme:); end
+
+    def on_mount
+      return if @fired
+
+      @fired = true
+      thaum_app.reset_name!
+    end
+  end
+
+  class ResetFromMountForm < Form
+    attr_accessor :show_resetter
+
+    def partition
+      vertical do
+        region(height: 1) { member(:name) { Field.new("name", log) } }
+        region(height: 1) { member(:email) { Field.new("email", log) } }
+        region(height: 1) { member(:resetter) { Resetter.new } } if show_resetter
+      end
+    end
+
+    public :forget
+  end
+
   def run_form(app = Form.new, &)
     Thaum::Test::Harness.run(app, cols: 20, rows: 4, &)
   end
@@ -249,6 +279,37 @@ class TestKeyedFocusRepair < Minitest::Test
 
       assert_same h.app.name, h.focused
       assert_equal ["blur name", "focus name"], h.app.log
+    end
+  end
+
+  def test_a_forget_during_a_pass_counts_for_the_deferred_pass_it_asks_for
+    run_form(ResetFromMountForm.new) do |h|
+      h.app.focus(h.app.name)
+      old = h.app.name
+      h.app.log.clear
+
+      h.app.show_resetter = true
+      h.app.repartition
+
+      refute_same old, h.app.name
+      assert_same h.app.name, h.focused
+      assert_equal ["blur name", "focus name"], h.app.log
+    end
+  end
+
+  def test_a_forget_before_the_pass_still_counts_when_a_callback_forgets_the_key_again
+    run_form(ResetFromMountForm.new) do |h|
+      h.app.focus(h.app.name)
+      h.app.log.clear
+
+      h.app.forget(:name)
+      h.app.show_resetter = true
+      h.app.repartition
+
+      # The pass builds a new :name, a callback forgets it again, and the
+      # deferred pass builds another: focus follows the key both times.
+      assert_same h.app.name, h.focused
+      assert_empty(h.app.log.grep(/email/))
     end
   end
 
