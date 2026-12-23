@@ -9,6 +9,7 @@ an `Action` that raises is reported (to stderr, or the log when one is active)
 and not raised into the handler that called it. Push input, then assert on the
 rendered screen and the app's state:
 
+<!-- doc-test: testing-harness -->
 ```ruby
 require "minitest/autorun"
 require "thaum"
@@ -84,6 +85,7 @@ you drive a `Harness.new` yourself.
 To test a single Sigil's rendering in isolation, render it into a `Buffer` and
 snapshot it:
 
+<!-- doc-test: testing-snapshot -->
 ```ruby
 require "minitest/autorun"
 require "thaum"
@@ -99,7 +101,7 @@ class MySigilTest < Minitest::Test
 end
 ```
 
-`actual:` is a String. Use `buffer.to_text_snapshot` for plain text or `buffer.to_ansi_snapshot` to include colors and styles. The first run writes `test/snapshots/my_sigil/greeting.txt` (under `spec/snapshots` if that directory exists and `test/snapshots` doesn't) (`.ans` if the string contains ANSI escapes) and passes with a warning. Re-run with `UPDATE_SNAPSHOTS=1` to refresh existing snapshots. To snapshot a whole screen mid-test, pass `harness.text`.
+`actual:` is a String. Use `buffer.to_text_snapshot` for plain text or `buffer.to_ansi_snapshot` to include colors and styles. The first run writes `test/snapshots/my_sigil/greeting.txt` (`.ans` if the string contains ANSI escapes) and passes with a warning; a project with `spec/snapshots` and no `test/snapshots` gets it there instead. Re-run with `UPDATE_SNAPSHOTS=1` to refresh existing snapshots. To snapshot a whole screen mid-test, pass `harness.text`.
 
 `require "thaum/minitest"` mixes `assert_snapshot` into every `Minitest::Test`. To add it to another class, `include Thaum::Test::SnapshotMatcher`.
 

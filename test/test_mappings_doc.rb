@@ -7,7 +7,7 @@ require "thaum/test"
 # printed there: the block after the marker comment is evaluated.
 class TestMappingsDoc < Minitest::Test
   DOC = File.read(File.expand_path("../docs/mappings.md", __dir__))
-  SNIPPET = DOC[/<!-- readme-test: mappings -->\n```ruby\n(.*?)```/m, 1]
+  SNIPPET = DOC[/<!-- doc-test: mappings -->\n```ruby\n(.*?)```/m, 1]
 
   def setup
     refute_nil SNIPPET, "docs/mappings.md marker or code block moved"

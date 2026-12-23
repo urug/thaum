@@ -3,7 +3,7 @@
 Say which keys a Sigil, Octagram or App handles by declaring them, instead of
 writing a `case event.key` in `on_key`:
 
-<!-- readme-test: mappings -->
+<!-- doc-test: mappings -->
 ```ruby
 class CounterSigil
   include Thaum::Sigil
