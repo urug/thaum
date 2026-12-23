@@ -12,8 +12,8 @@ class TestRepartitionDetach < Minitest::Test
   include MountNesting
 
   Ping = Thaum::Event.define(:tag)
-  # A node asking the App for context n; the App answers with update_context.
-  ContextAsked = Thaum::Event.define(:n)
+  # A node asking the App for decree n; the App answers with decree.
+  DecreeAsked = Thaum::Event.define(:n)
 
   # Logs every lifecycle callback it receives as [hook, name, ...].
   class Probe
@@ -29,19 +29,19 @@ class TestRepartitionDetach < Minitest::Test
     def on_mount   = @log << [:mount, @name]
     def on_unmount = @log << [:unmount, @name]
     def on_tick(_) = @log << [:tick, @name]
-    def on_update(context) = @log << [:update, @name, context[:n]]
+    def on_decree(decree) = @log << [:decree, @name, decree[:n]]
   end
 
   # Two slots, A then B; `swap!` replaces B with a fresh C.
   class SwapApp
     include Thaum::App
 
-    event_mapping ContextAsked => :context_asked
+    event_mapping DecreeAsked => :decree_asked
 
-    def change_context(hash) = update_context(hash)
+    def change_decree(hash) = decree(hash)
 
     attr_reader :log, :a, :b, :c
-    attr_accessor :on_a_tick, :on_a_update
+    attr_accessor :on_a_tick, :on_a_decree
 
     def initialize
       @log = []
@@ -67,7 +67,7 @@ class TestRepartitionDetach < Minitest::Test
 
     private
 
-    def context_asked(event) = update_context(n: event.n)
+    def decree_asked(event) = decree(n: event.n)
   end
 
   def harness(app, &) = Thaum::Test::Harness.run(app, cols: 10, rows: 3, &)
@@ -236,32 +236,32 @@ class TestRepartitionDetach < Minitest::Test
     end
   end
 
-  def test_repartition_from_on_update_reaches_the_new_sigil_not_the_removed_one
+  def test_repartition_from_on_decree_reaches_the_new_sigil_not_the_removed_one
     app = SwapApp.new
     harness(app) do
-      app.a.define_singleton_method(:on_update) do |context|
-        super(context)
+      app.a.define_singleton_method(:on_decree) do |decree|
+        super(decree)
         @thaum_app.swap!
       end
       app.log.clear
-      app.change_context(n: 1)
+      app.change_decree(n: 1)
 
-      assert_equal [[:update, :a, 1], %i[unmount b], %i[mount c], [:update, :c, 1]], app.log
+      assert_equal [[:decree, :a, 1], %i[unmount b], %i[mount c], [:decree, :c, 1]], app.log
     end
   end
 
-  def test_sigil_mounted_by_a_later_repartition_gets_the_current_context
+  def test_sigil_mounted_by_a_later_repartition_gets_the_current_decree
     app = SwapApp.new
     harness(app) do
-      app.change_context(n: 1)
+      app.change_decree(n: 1)
       app.log.clear
       app.swap!
 
-      assert_equal [%i[unmount b], %i[mount c], [:update, :c, 1]], app.log
+      assert_equal [%i[unmount b], %i[mount c], [:decree, :c, 1]], app.log
     end
   end
 
-  def test_sigil_mounted_before_any_context_gets_no_on_update
+  def test_sigil_mounted_before_any_decree_gets_no_on_decree
     app = SwapApp.new
     harness(app) do
       app.log.clear
@@ -520,13 +520,13 @@ class TestRepartitionDetach < Minitest::Test
   # --- second review round -------------------------------------------------
 
   # swap! replaces B with C and D; C's on_mount asks the App for a new
-  # context, which the App's mapping sets while C is still in on_mount.
+  # decree, which the App's mapping sets while C is still in on_mount.
   class PairApp
     include Thaum::App
 
-    event_mapping ContextAsked => :context_asked
+    event_mapping DecreeAsked => :decree_asked
 
-    def change_context(hash) = update_context(hash)
+    def change_decree(hash) = decree(hash)
 
     attr_reader :log, :c, :d
 
@@ -542,7 +542,7 @@ class TestRepartitionDetach < Minitest::Test
       @d = Probe.new(:d, @log)
       @c.define_singleton_method(:on_mount) do
         super()
-        emit(ContextAsked.new(n: 2))
+        emit(DecreeAsked.new(n: 2))
       end
       repartition
     end
@@ -560,35 +560,35 @@ class TestRepartitionDetach < Minitest::Test
 
     private
 
-    def context_asked(event) = update_context(n: event.n)
+    def decree_asked(event) = decree(n: event.n)
   end
 
-  def test_context_asked_for_from_on_mount_skips_nodes_not_yet_mounted
+  def test_decree_asked_for_from_on_mount_skips_nodes_not_yet_mounted
     app = PairApp.new
     harness(app) do
-      app.change_context(n: 1)
+      app.change_decree(n: 1)
       app.log.clear
       app.swap!
 
       d_events = app.log.select { |e| e[1] == :d }
 
-      assert_equal [%i[mount d], [:update, :d, 2]], d_events
+      assert_equal [%i[mount d], [:decree, :d, 2]], d_events
     end
   end
 
-  def test_overlay_summoned_after_update_context_gets_it_after_on_mount
+  def test_overlay_summoned_after_decree_gets_it_after_on_mount
     app = SwapApp.new
     harness(app) do
-      app.change_context(n: 3)
+      app.change_decree(n: 3)
       app.log.clear
       app.summon(TestSupport::PlacedOverlay.new(Probe.new(:m, app.log), width: 4))
 
-      assert_equal [%i[mount m], [:update, :m, 3]], app.log
+      assert_equal [%i[mount m], [:decree, :m, 3]], app.log
     end
   end
 
-  # update_context in App#on_mount runs before the startup mount walk.
-  class EarlyContextApp
+  # decree in App#on_mount runs before the startup mount walk.
+  class EarlyDecreeApp
     include Thaum::App
 
     attr_reader :log
@@ -598,17 +598,17 @@ class TestRepartitionDetach < Minitest::Test
       @a = Probe.new(:a, @log)
     end
 
-    def on_mount = update_context(n: 7)
+    def on_mount = decree(n: 7)
 
     def partition
       vertical { region(height: 1) { @a } }
     end
   end
 
-  def test_context_set_in_app_on_mount_reaches_sigils_after_their_on_mount
-    app = EarlyContextApp.new
+  def test_decree_set_in_app_on_mount_reaches_sigils_after_their_on_mount
+    app = EarlyDecreeApp.new
     harness(app) do
-      assert_equal [%i[mount a], [:update, :a, 7]], app.log
+      assert_equal [%i[mount a], [:decree, :a, 7]], app.log
     end
   end
 
@@ -623,7 +623,7 @@ class TestRepartitionDetach < Minitest::Test
   class ToggleApp
     include Thaum::App
 
-    def change_context(hash) = update_context(hash)
+    def change_decree(hash) = decree(hash)
 
     attr_reader :log
 
@@ -648,37 +648,37 @@ class TestRepartitionDetach < Minitest::Test
   end
 
   # Out of the tree it misses n: 2 and n: 3; back in, it is handed only
-  # the current context, once, after its on_mount, and keeps its own state.
-  def test_sigil_that_mounts_again_gets_only_the_current_context_and_keeps_its_state
+  # the current decree, once, after its on_mount, and keeps its own state.
+  def test_sigil_that_mounts_again_gets_only_the_current_decree_and_keeps_its_state
     app = ToggleApp.new
     harness(app) do |h|
       notes = app.notes
       app.focus(notes)
       h.type("hi")
-      app.change_context(n: 1)
+      app.change_decree(n: 1)
       app.log.clear
       app.toggle!
-      app.change_context(n: 2)
-      app.change_context(n: 3)
+      app.change_decree(n: 2)
+      app.change_decree(n: 3)
       app.toggle!
 
       assert_same notes, app.notes
-      assert_equal [%i[unmount notes], %i[mount notes], [:update, :notes, 3]], app.log
+      assert_equal [%i[unmount notes], %i[mount notes], [:decree, :notes, 3]], app.log
       assert_equal "hi", notes.typed
     end
   end
 
-  # --- exactly once per context change, per node ----------------------------
+  # --- exactly once per decree, per node ----------------------------------
 
-  # A asks the App for a context from its own on_mount, and the App's
+  # A asks the App for a decree from its own on_mount, and the App's
   # mapping sets it while A is still in on_mount; B, mounted after it,
   # asks for nothing.
-  class SelfContextApp
+  class SelfDecreeApp
     include Thaum::App
 
-    event_mapping ContextAsked => :context_asked
+    event_mapping DecreeAsked => :decree_asked
 
-    def change_context(hash) = update_context(hash)
+    def change_decree(hash) = decree(hash)
 
     attr_reader :log, :a, :b
 
@@ -688,7 +688,7 @@ class TestRepartitionDetach < Minitest::Test
       @b = Probe.new(:b, @log)
       @a.define_singleton_method(:on_mount) do
         super()
-        emit(ContextAsked.new(n: 1))
+        emit(DecreeAsked.new(n: 1))
       end
     end
 
@@ -701,46 +701,46 @@ class TestRepartitionDetach < Minitest::Test
 
     private
 
-    def context_asked(event) = update_context(n: event.n)
+    def decree_asked(event) = decree(n: event.n)
   end
 
-  def test_sigil_asking_for_context_from_its_own_on_mount_gets_it_once
-    app = SelfContextApp.new
+  def test_sigil_asking_for_decree_from_its_own_on_mount_gets_it_once
+    app = SelfDecreeApp.new
     harness(app) do
       a_events = app.log.select { |e| e[1] == :a }
 
-      assert_equal [%i[mount a], [:update, :a, 1]], a_events
+      assert_equal [%i[mount a], [:decree, :a, 1]], a_events
     end
   end
 
-  def test_sigil_mounted_after_another_asked_for_a_context_gets_it_once
-    app = SelfContextApp.new
+  def test_sigil_mounted_after_another_asked_for_a_decree_gets_it_once
+    app = SelfDecreeApp.new
     harness(app) do
       b_events = app.log.select { |e| e[1] == :b }
 
-      assert_equal [%i[mount b], [:update, :b, 1]], b_events
+      assert_equal [%i[mount b], [:decree, :b, 1]], b_events
     end
   end
 
-  def test_context_changed_after_mount_still_reaches_the_sigil_that_set_it
-    app = SelfContextApp.new
+  def test_decree_changed_after_mount_still_reaches_the_sigil_that_set_it
+    app = SelfDecreeApp.new
     harness(app) do
       app.log.clear
-      app.change_context(n: 2)
+      app.change_decree(n: 2)
 
-      assert_equal [[:update, :a, 2], [:update, :b, 2]], app.log
+      assert_equal [[:decree, :a, 2], [:decree, :b, 2]], app.log
     end
   end
 
-  # E, before A, answers A's n: 1 by calling an App method that updates
-  # the context again (E can't emit from on_update), so A's delivery
+  # E, before A, answers A's n: 1 by calling an App method that issues
+  # a decree again (E can't emit from on_decree), so A's delivery
   # resumes and hands A the stale n: 1 after the newer n: 2.
-  def test_sigil_whose_asked_context_is_superseded_mid_delivery_ends_on_the_current_context
-    app = SelfContextApp.new
+  def test_sigil_whose_asked_decree_is_superseded_mid_delivery_ends_on_the_current_decree
+    app = SelfDecreeApp.new
     bumper = Probe.new(:e, app.log)
-    bumper.define_singleton_method(:on_update) do |context|
-      super(context)
-      @thaum_app.change_context(n: 2) if context[:n] == 1
+    bumper.define_singleton_method(:on_decree) do |decree|
+      super(decree)
+      @thaum_app.change_decree(n: 2) if decree[:n] == 1
     end
     app.define_singleton_method(:partition) do
       vertical do
@@ -749,17 +749,17 @@ class TestRepartitionDetach < Minitest::Test
       end
     end
     harness(app) do
-      a_updates = app.log.select { |e| e[0] == :update && e[1] == :a }
+      a_decrees = app.log.select { |e| e[0] == :decree && e[1] == :a }
 
-      assert_equal [:update, :a, 2], a_updates.last
+      assert_equal [:decree, :a, 2], a_decrees.last
     end
   end
 
   # E, before A, raises on A's n: 1, so that delivery never reaches A.
-  def test_sigil_whose_asked_context_never_reached_it_gets_it_after_on_mount
-    app = SelfContextApp.new
+  def test_sigil_whose_asked_decree_never_reached_it_gets_it_after_on_mount
+    app = SelfDecreeApp.new
     broken = Probe.new(:e, app.log)
-    broken.define_singleton_method(:on_update) { |_| raise "broken" }
+    broken.define_singleton_method(:on_decree) { |_| raise "broken" }
     app.define_singleton_method(:partition) do
       vertical do
         region(height: 1) { broken }
@@ -770,70 +770,70 @@ class TestRepartitionDetach < Minitest::Test
       harness(app) do
         a_events = app.log.select { |e| e[1] == :a }
 
-        assert_equal [%i[mount a], [:update, :a, 1]], a_events
+        assert_equal [%i[mount a], [:decree, :a, 1]], a_events
       end
     end
   end
 
-  def test_sigil_mounted_by_repartition_asking_for_context_from_on_mount_gets_it_once
+  def test_sigil_mounted_by_repartition_asking_for_decree_from_on_mount_gets_it_once
     app = PairApp.new
     harness(app) do
-      app.change_context(n: 1)
+      app.change_decree(n: 1)
       app.log.clear
       app.swap!
 
       c_events = app.log.select { |e| e[1] == :c }
 
-      assert_equal [%i[mount c], [:update, :c, 2]], c_events
+      assert_equal [%i[mount c], [:decree, :c, 2]], c_events
     end
   end
 
-  def test_overlay_sigil_asking_for_context_from_its_own_on_mount_gets_it_once
+  def test_overlay_sigil_asking_for_decree_from_its_own_on_mount_gets_it_once
     app = SwapApp.new
     harness(app) do
-      app.change_context(n: 3)
+      app.change_decree(n: 3)
       app.log.clear
       sigil = Probe.new(:m, app.log)
       sigil.define_singleton_method(:on_mount) do
         super()
-        emit(ContextAsked.new(n: 4))
+        emit(DecreeAsked.new(n: 4))
       end
       app.summon(TestSupport::PlacedOverlay.new(sigil, width: 4))
       m_events = app.log.select { |e| e[1] == :m }
 
-      assert_equal [%i[mount m], [:update, :m, 4]], m_events
+      assert_equal [%i[mount m], [:decree, :m, 4]], m_events
     end
   end
 
-  # An Octagram that logs as Probe does and asks the App for a context
+  # An Octagram that logs as Probe does and asks the App for a decree
   # from on_mount.
-  class ContextOctagram
+  class DecreeOctagram
     include Thaum::Octagram
 
     def initialize(log) = (@log = log)
 
     def on_mount
       @log << %i[mount oct]
-      emit(ContextAsked.new(n: 5))
+      emit(DecreeAsked.new(n: 5))
     end
 
-    def on_update(context) = @log << [:update, :oct, context[:n]]
+    def on_decree(decree) = @log << [:decree, :oct, decree[:n]]
 
     def partition
       vertical { region(height: 1) { Thaum::Text.new(content: "o") } }
     end
   end
 
-  class ContextOctagramApp
+  class DecreeOctagramApp
     include Thaum::App
 
-    event_mapping ContextAsked => :context_asked
+    event_mapping DecreeAsked => :decree_asked
 
     attr_reader :log
 
     def initialize
       @log = []
-      @oct = ContextOctagram.new(@log)
+      @oct = DecreeOctagram.new(@log)
     end
 
     def partition
@@ -842,13 +842,13 @@ class TestRepartitionDetach < Minitest::Test
 
     private
 
-    def context_asked(event) = update_context(n: event.n)
+    def decree_asked(event) = decree(n: event.n)
   end
 
-  def test_octagram_asking_for_context_from_its_own_on_mount_gets_it_once
-    app = ContextOctagramApp.new
+  def test_octagram_asking_for_decree_from_its_own_on_mount_gets_it_once
+    app = DecreeOctagramApp.new
     harness(app) do
-      assert_equal [%i[mount oct], [:update, :oct, 5]], app.log
+      assert_equal [%i[mount oct], [:decree, :oct, 5]], app.log
     end
   end
 

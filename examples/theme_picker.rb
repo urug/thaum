@@ -4,7 +4,7 @@
 #
 # The App's theme is whatever the list cursor is on. Thaum resolves
 # app.theme fresh each frame, so a cursor move restyles every widget in
-# the preview at once — no events, no context, no on_update.
+# the preview at once — no events, no decree, no on_decree.
 #
 # Type to narrow the list; Escape clears what you typed, then quits.
 # Each Panel is a focus group, so Tab moves panel to panel (Themes, the

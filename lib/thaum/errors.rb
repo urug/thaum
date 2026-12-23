@@ -3,7 +3,7 @@
 module Thaum
   class Error < StandardError; end
   class LayoutError < Error; end
-  class EmitFromUpdateError < Error; end
+  class EmitFromDecreeError < Error; end
   class FocusOrderError < Error; end
   # A Codex was asked to turn to a page it does not declare.
   class MissingPageError < Error; end

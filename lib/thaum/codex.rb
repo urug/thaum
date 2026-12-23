@@ -303,7 +303,7 @@ module Thaum
     # in the order turns were asked for, and run once no turn of this Codex
     # is still repartitioning: a page that turns again from its on_mount (a
     # deferred repartition) is announced after the turn that showed it. A
-    # turn made during a context delivery (from an on_update) is announced
+    # turn made during a decree delivery (from an on_decree) is announced
     # once that delivery has finished, since emit raises inside it. A
     # failed deferred pass cannot be rolled back from here.
     def show_page(turned)
@@ -330,7 +330,7 @@ module Thaum
 
     def announce_turns
       return if @codex_turn_depth.to_i.positive? || @codex_announcing
-      return @thaum_app.thaum_after_update(self) { announce_turns } if @thaum_app&.thaum_in_on_update
+      return @thaum_app.thaum_after_decree(self) { announce_turns } if @thaum_app&.thaum_in_on_decree
 
       @codex_announcing = true
       while (turned = codex_notices.shift)

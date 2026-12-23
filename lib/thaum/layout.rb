@@ -115,7 +115,7 @@ module Thaum
       # outside this subtree as removed.
       old_leaves    = @subtree_leaves || []
       old_octagrams = thaum_collect_octagrams
-      # The App serializes every repartition and delivers context; the root
+      # The App serializes every repartition and delivers the decree; the root
       # (the App, or the overlay this subtree is in) owns the leaf index,
       # decides what is still in the tree, and is what focus repair and the
       # checks below run over.
@@ -152,7 +152,7 @@ module Thaum
       thaum_wire_handler_parents(handler_parent: self, app: app, root: thaum_root) if app
 
       # Fire on_mount for newly-added Octagrams, then Sigils; each then
-      # receives the App's current context, if any.
+      # receives the App's current decree, if any.
       added = (new_octagrams - old_octagrams) + (new_leaves - old_leaves)
       if app
         app.thaum_awaiting_mount(added) { added.each { |node| app.thaum_mount_node(node) } }

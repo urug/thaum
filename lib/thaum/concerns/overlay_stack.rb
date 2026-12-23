@@ -58,7 +58,7 @@ module Thaum
       #
       # Called while the App is busy (inside the on_blur, on_mount, on_focus
       # or on_unmount of another stack change, during a repartition, during
-      # a context delivery, or during the App's first mount), the change waits its turn and runs once
+      # a decree delivery, or during the App's first mount), the change waits its turn and runs once
       # the App has settled, so summon can return before the overlay is
       # open. The block still runs now.
       #
@@ -117,12 +117,12 @@ module Thaum
         return change.call unless thaum_stack_busy?
 
         (@thaum_stack_queue ||= []) << [label, change]
-        thaum_after_update(:thaum_stack_queue) { thaum_run_stack_queue } if @in_on_update
+        thaum_after_decree(:thaum_stack_queue) { thaum_run_stack_queue } if @in_on_decree
         nil
       end
 
       def thaum_stack_busy?
-        @thaum_stack_depth.to_i.positive? || @repartitioning || @in_on_update || @thaum_first_mount
+        @thaum_stack_depth.to_i.positive? || @repartitioning || @in_on_decree || @thaum_first_mount
       end
 
       # A queued change's error is its own: logged, not raised out of the

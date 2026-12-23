@@ -101,7 +101,7 @@ end
     below(@field, width: 20, height: 6) { @choices }
   end
   ```
-- **Everything else.** Overlays tick, get `on_update` contexts after the App,
+- **Everything else.** Overlays tick, get each decree in `on_decree` after the App,
   and are laid out again on resize. Events an overlay passes on with `emit`
   bubble to its opener. `summon` called from a lifecycle callback or during a
   repartition waits until the App has settled, so it can return before the

@@ -15,6 +15,11 @@ To end an Overlay with a value, which the `on.conclude` block given to `summon` 
 _Code:_ `Overlay#conclude`, `OverlayOutcomes#conclude`
 _Avoid:_ submit, confirm (one dialog's meaning; a concluded value can be anything, `false` included), return (an Overlay is summoned, not called)
 
+## Decree
+The single, deep-frozen Hash the App issues to say how things stand app-wide. Each new decree wholly replaces the last (nothing is merged) and is delivered to every mounted Sigil, Octagram and Overlay, bottom **Layer** first; the App itself never receives one. A node that **Mount**s later gets the current decree right after its `on_mount`; before the App's first decree there is none. A node may not **Emit** from `on_decree`; one mounted while a decree is being delivered may emit from its `on_mount`, and the Event waits until the delivery ends.
+_Code:_ `App#decree` (private), `#on_decree`, `Concerns::Decree`, `Thaum::EmitFromDecreeError`
+_Avoid:_ context (reads as subtree- or call-scoped, as in React or Go), state (a node's own state is something else), snapshot (Tree.snapshot and test snapshots), broadcast (momentary; a late-mounting node still gets the current decree)
+
 ## Dismiss
 To end an Overlay without a value, whoever ends it: the user (plain Escape, a `press: :dismiss` or `:dismiss_and_pass` backdrop), the Overlay itself, its **Opener** or other code holding it, the ending of the Overlay it was summoned from, or its Opener or **Anchor** leaving the tree. The `on.dismiss` block given to `summon` can't tell which.
 _Code:_ `Overlay#dismiss`, `OverlayOutcomes#dismiss`; framework-ended in `OverlayStack#thaum_remove_overlay` (cascade) and `#thaum_repartitions_settled` (left behind)

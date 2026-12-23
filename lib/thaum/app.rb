@@ -17,7 +17,7 @@ module Thaum
   module App
     include Layout
     include Concerns::FocusHandoff
-    include Concerns::ContextUpdate
+    include Concerns::Decree
     include Concerns::OverlayStack
     include Concerns::TabNavigation
     include Concerns::Scheduling
@@ -35,7 +35,7 @@ module Thaum
 
     # Readers spelled out rather than attr_reader'd, so the methods carry
     # the thaum_ prefix while the instance variables keep their names.
-    def thaum_in_on_update = @in_on_update
+    def thaum_in_on_decree = @in_on_decree
 
     # The Sigil the last mouse event was dispatched to, so
     # Dispatch can call on_mouse_leave when the pointer moves on.

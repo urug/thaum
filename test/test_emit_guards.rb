@@ -4,12 +4,12 @@ require "test_helper"
 require "stringio"
 
 class TestEmitGuards < Minitest::Test
-  class EmitFromUpdateSigil
+  class EmitFromDecreeSigil
     include Thaum::Sigil
 
     UserEvent = Thaum::Event.define(:val)
 
-    def on_update(_context)
+    def on_decree(_decree)
       emit UserEvent.new(val: 1)
     end
   end
@@ -17,12 +17,12 @@ class TestEmitGuards < Minitest::Test
   class GuardApp
     include Thaum::App
 
-    def change_context(hash) = update_context(hash)
+    def change_decree(hash) = decree(hash)
 
     attr_reader :sigil
 
     def initialize
-      @sigil = EmitFromUpdateSigil.new
+      @sigil = EmitFromDecreeSigil.new
     end
 
     def partition
@@ -38,15 +38,15 @@ class TestEmitGuards < Minitest::Test
     @app.thaum_wire_sigils
   end
 
-  def test_emit_from_on_update_raises
-    assert_raises(Thaum::EmitFromUpdateError) do
-      @app.change_context({})
+  def test_emit_from_on_decree_raises
+    assert_raises(Thaum::EmitFromDecreeError) do
+      @app.change_decree({})
     end
   end
 
-  def test_emit_outside_on_update_does_not_raise
-    # baseline: emitting outside on_update works
-    @app.sigil.emit(EmitFromUpdateSigil::UserEvent.new(val: 2))
+  def test_emit_outside_on_decree_does_not_raise
+    # baseline: emitting outside on_decree works
+    @app.sigil.emit(EmitFromDecreeSigil::UserEvent.new(val: 2))
   end
 
   def test_emit_tick_event_from_sigil_warns_and_drops

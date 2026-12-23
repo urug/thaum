@@ -3,9 +3,9 @@
 require "test_helper"
 require "thaum/test"
 
-# update_context reaches every open overlay and its nodes, after the App's
+# decree reaches every open overlay and its nodes, after the App's
 # tree, bottom overlay first, each overlay before its nodes.
-class TestOverlayContext < Minitest::Test
+class TestOverlayDecree < Minitest::Test
   class Listener
     include Thaum::Sigil
 
@@ -18,18 +18,18 @@ class TestOverlayContext < Minitest::Test
 
     def inspect = "#<Listener #{@name}>"
 
-    def on_update(context)
-      @log << [@name, context[:n]]
+    def on_decree(decree)
+      @log << [@name, decree[:n]]
       hook&.call
     end
 
     def render(canvas:, theme:); end
   end
 
-  class ContextApp
+  class DecreeApp
     include Thaum::App
 
-    def change_context(hash) = update_context(hash)
+    def change_decree(hash) = decree(hash)
 
     attr_reader :log, :a
 
@@ -67,7 +67,7 @@ class TestOverlayContext < Minitest::Test
       end
     end
 
-    def on_update(context) = @log << [@name, context[:n]]
+    def on_decree(decree) = @log << [@name, decree[:n]]
   end
 
   def harness(app, &) = Thaum::Test::Harness.run(app, cols: 10, rows: 6, &)
@@ -75,20 +75,20 @@ class TestOverlayContext < Minitest::Test
   def listener(app, name) = Listener.new(name, app.log)
   def overlay(app, name, *items) = ListOverlay.new(name, app.log, *items)
 
-  def test_an_update_reaches_each_overlay_and_its_sigils_after_the_app_bottom_overlay_first
-    app = ContextApp.new
+  def test_a_decree_reaches_each_overlay_and_its_sigils_after_the_app_bottom_overlay_first
+    app = DecreeApp.new
     harness(app) do
       app.summon(overlay(app, :o1, listener(app, :x)))
       app.summon(overlay(app, :o2, listener(app, :y)))
       app.log.clear
-      app.change_context(n: 1)
+      app.change_decree(n: 1)
 
       assert_equal [[:a, 1], [:o1, 1], [:x, 1], [:o2, 1], [:y, 1]], app.log
     end
   end
 
-  def test_a_sigil_repartitioned_out_of_an_overlay_during_the_update_is_not_handed_it
-    app = ContextApp.new
+  def test_a_sigil_repartitioned_out_of_an_overlay_during_the_decree_is_not_handed_it
+    app = DecreeApp.new
     harness(app) do
       x = listener(app, :x)
       y = listener(app, :y)
@@ -99,33 +99,33 @@ class TestOverlayContext < Minitest::Test
         o.repartition
       end
       app.log.clear
-      app.change_context(n: 1)
+      app.change_decree(n: 1)
 
       assert_equal [[:a, 1], [:o, 1], [:x, 1]], app.log
     end
   end
 
-  def test_an_overlay_dismissed_from_an_on_update_still_gets_that_update_and_ends_after
-    app = ContextApp.new
+  def test_an_overlay_dismissed_from_an_on_decree_still_gets_that_decree_and_ends_after
+    app = DecreeApp.new
     harness(app) do
       o = overlay(app, :o, listener(app, :x))
       app.summon(o)
       app.a.hook = -> { o.dismiss }
       app.log.clear
-      app.change_context(n: 1)
+      app.change_decree(n: 1)
 
       assert_equal [[:a, 1], [:o, 1], [:x, 1]], app.log
       assert_empty app.thaum_overlays
     end
   end
 
-  def test_an_overlay_summoned_from_an_on_update_opens_after_and_is_handed_it_once
-    app = ContextApp.new
+  def test_an_overlay_summoned_from_an_on_decree_opens_after_and_is_handed_it_once
+    app = DecreeApp.new
     harness(app) do
       o = overlay(app, :o, listener(app, :x))
       app.a.hook = -> { app.summon(o) }
       app.log.clear
-      app.change_context(n: 1)
+      app.change_decree(n: 1)
 
       assert_equal [[:a, 1], [:o, 1], [:x, 1]], app.log
       assert_equal [o], app.thaum_overlays

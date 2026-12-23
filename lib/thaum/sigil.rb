@@ -59,10 +59,10 @@ module Thaum
 
     def emit(event)
       app = @thaum_app or return
-      if app.thaum_in_on_update
+      if app.thaum_in_on_decree
         return app.thaum_defer_emit(self, event) if app.thaum_emit_waits?(self)
 
-        raise Thaum::EmitFromUpdateError, "emit called from on_update"
+        raise Thaum::EmitFromDecreeError, "emit called from on_decree"
       end
 
       if event.is_a?(Thaum::TickEvent) || event.is_a?(Thaum::ResizeEvent)
@@ -100,7 +100,7 @@ module Thaum
     def on_unmount; end
     def on_focus; end
     def on_blur; end
-    def on_update(context); end
+    def on_decree(decree); end
     def on_tick(event); end
 
     # The pointer has moved off this Sigil: the next mouse event hit

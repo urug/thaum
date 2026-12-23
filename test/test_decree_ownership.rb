@@ -3,26 +3,26 @@
 require "test_helper"
 require "thaum/test"
 
-# Only the App updates the context. update_context replaces the whole
+# Only the App issues a decree. decree replaces the whole
 # snapshot, and a node knows neither the App's other keys nor what another
-# node last pushed, so update_context is private: a node that wants
+# node last pushed, so decree is private: a node that wants
 # app-wide state changed emits an Event, and the App's event_mapping (or
-# on_event) builds the full snapshot and calls update_context.
-class TestContextOwnership < Minitest::Test
+# on_event) builds the full snapshot and calls decree.
+class TestDecreeOwnership < Minitest::Test
   ThemeChosenEvent = Thaum::Event.define(:theme)
   SignedOutEvent = Thaum::Event.define
 
   class SettingsSigil
     include Thaum::Sigil
 
-    attr_reader :contexts
+    attr_reader :decrees
 
-    def initialize = @contexts = []
-    def on_update(context) = @contexts << context
+    def initialize = @decrees = []
+    def on_decree(decree) = @decrees << decree
     def render(canvas:, theme:) = nil
 
-    # What the framework forbids: pushing a context from a node.
-    def choose_by_hand(theme) = @thaum_app.update_context(theme:)
+    # What the framework forbids: pushing a decree from a node.
+    def choose_by_hand(theme) = @thaum_app.decree(theme:)
 
     # What it asks for instead.
     def choose(theme) = emit(ThemeChosenEvent.new(theme:))
@@ -48,27 +48,27 @@ class TestContextOwnership < Minitest::Test
 
     private
 
-    def theme_chosen(event) = update_context(user: @user, theme: event.theme)
-    def signed_out = update_context(theme: :light)
+    def theme_chosen(event) = decree(user: @user, theme: event.theme)
+    def signed_out = decree(theme: :light)
   end
 
   class SettingsOverlay
     include Thaum::Overlay
 
     def partition = vertical { region(height: 1) { nil } }
-    def choose_by_hand(theme) = thaum_app.update_context(theme:)
+    def choose_by_hand(theme) = thaum_app.decree(theme:)
   end
 
   def harness(&) = Thaum::Test::Harness.run(SettingsApp.new, cols: 20, rows: 3, &)
 
-  def test_a_sigil_calling_update_context_raises_no_method_error
+  def test_a_sigil_calling_decree_raises_no_method_error
     harness do |h|
       assert_raises(NoMethodError) { h.app.settings.choose_by_hand(:dark) }
-      assert_empty h.app.settings.contexts
+      assert_empty h.app.settings.decrees
     end
   end
 
-  def test_an_overlay_calling_update_context_raises_no_method_error
+  def test_an_overlay_calling_decree_raises_no_method_error
     harness do |h|
       overlay = SettingsOverlay.new
       h.app.summon(overlay)
@@ -77,67 +77,67 @@ class TestContextOwnership < Minitest::Test
     end
   end
 
-  def test_update_context_from_outside_the_app_raises_no_method_error
+  def test_decree_from_outside_the_app_raises_no_method_error
     harness do |h|
-      assert_raises(NoMethodError) { h.app.update_context(theme: :dark) }
+      assert_raises(NoMethodError) { h.app.decree(theme: :dark) }
     end
   end
 
-  def test_a_sigil_emits_and_the_apps_mapping_updates_the_whole_context
+  def test_a_sigil_emits_and_the_apps_mapping_issues_the_whole_decree
     harness do |h|
       h.app.settings.choose(:dark)
 
-      assert_equal [{ user: "ada", theme: :dark }], h.app.settings.contexts
+      assert_equal [{ user: "ada", theme: :dark }], h.app.settings.decrees
     end
   end
 
-  # The new snapshot is the whole context: a key it leaves out is gone.
-  def test_update_context_replaces_the_context_rather_than_merging
+  # The new snapshot is the whole decree: a key it leaves out is gone.
+  def test_a_new_decree_replaces_the_last_rather_than_merging
     harness do |h|
       h.app.settings.choose(:dark)
       h.app.settings.sign_out
 
-      assert_equal({ theme: :light }, h.app.settings.contexts.last)
+      assert_equal({ theme: :light }, h.app.settings.decrees.last)
     end
   end
 
-  # A Sigil mounted during a context delivery (an on_update repartitions it
-  # in) asks for context from its on_mount. Its Event waits until the
-  # delivery ends, then reaches the App, and the App updates the context.
-  ContextAskedEvent = Thaum::Event.define(:n)
+  # A Sigil mounted during a decree delivery (an on_decree repartitions it
+  # in) asks for decree from its on_mount. Its Event waits until the
+  # delivery ends, then reaches the App, and the App issues a decree.
+  DecreeAskedEvent = Thaum::Event.define(:n)
 
   class AskingSigil
     include Thaum::Sigil
 
-    attr_reader :contexts
+    attr_reader :decrees
 
-    def initialize = @contexts = []
-    def on_mount = emit(ContextAskedEvent.new(n: 2))
-    def on_update(context) = @contexts << context
+    def initialize = @decrees = []
+    def on_mount = emit(DecreeAskedEvent.new(n: 2))
+    def on_decree(decree) = @decrees << decree
     def render(canvas:, theme:) = nil
   end
 
-  class ShowOnUpdateSigil
+  class ShowOnDecreeSigil
     include Thaum::Sigil
 
-    def on_update(context) = (@thaum_app.show_late! if context[:n] == 1)
+    def on_decree(decree) = (@thaum_app.show_late! if decree[:n] == 1)
     def render(canvas:, theme:) = nil
   end
 
   class LateMountApp
     include Thaum::App
 
-    event_mapping ContextAskedEvent => :context_asked
+    event_mapping DecreeAskedEvent => :decree_asked
 
     attr_reader :late, :log
 
     def initialize
-      @trigger = ShowOnUpdateSigil.new
+      @trigger = ShowOnDecreeSigil.new
       @late = AskingSigil.new
       @shown = false
     end
 
-    def go = update_context(n: 1)
+    def go = decree(n: 1)
 
     def show_late!
       @shown = true
@@ -155,39 +155,39 @@ class TestContextOwnership < Minitest::Test
 
     private
 
-    def context_asked(event) = update_context(n: event.n)
+    def decree_asked(event) = decree(n: event.n)
   end
 
-  def test_a_sigil_mounted_during_a_delivery_asks_for_context_from_on_mount
+  def test_a_sigil_mounted_during_a_delivery_asks_for_decree_from_on_mount
     Thaum::Test::Harness.run(LateMountApp.new, cols: 20, rows: 3) do |h|
       _out, err = capture_io { h.app.go }
 
       assert_empty err
-      assert_equal [{ n: 1 }, { n: 2 }], h.app.late.contexts
+      assert_equal [{ n: 1 }, { n: 2 }], h.app.late.decrees
     end
   end
 
   # The Sigil, mounted at startup, asks from on_mount; the App answers at
-  # once, so the Sigil gets on_update while still in on_mount. An emit from
-  # that on_update still raises rather than waiting.
-  def test_emit_from_on_update_still_raises_while_the_node_is_mounting
+  # once, so the Sigil gets on_decree while still in on_mount. An emit from
+  # that on_decree still raises rather than waiting.
+  def test_emit_from_on_decree_still_raises_while_the_node_is_mounting
     app = LateMountApp.new
     app.show_late!
-    app.late.define_singleton_method(:on_update) do |context|
-      super(context)
-      emit(ContextAskedEvent.new(n: 9)) if context[:n] == 2
+    app.late.define_singleton_method(:on_decree) do |decree|
+      super(decree)
+      emit(DecreeAskedEvent.new(n: 9)) if decree[:n] == 2
     end
     _out, err = capture_io do
       Thaum::Test::Harness.run(app, cols: 20, rows: 3) { nil }
     end
 
-    assert_match(/EmitFromUpdateError/, err)
-    refute_includes app.late.contexts, { n: 9 }
+    assert_match(/EmitFromDecreeError/, err)
+    refute_includes app.late.decrees, { n: 9 }
   end
 
   # Waiting emits go out in the order they were made, after every block
-  # thaum_after_update holds, even when handling one mounts a node that
-  # emits again or a block updates the context.
+  # thaum_after_decree holds, even when handling one mounts a node that
+  # emits again or a block issues a decree.
   TaggedEvent = Thaum::Event.define(:tag)
 
   class Emitter
@@ -198,12 +198,12 @@ class TestContextOwnership < Minitest::Test
     def render(canvas:, theme:) = nil
   end
 
-  class StageOnUpdate
+  class StageOnDecree
     include Thaum::Sigil
 
     attr_accessor :hook
 
-    def on_update(context) = hook&.call(context)
+    def on_decree(decree) = hook&.call(decree)
     def render(canvas:, theme:) = nil
   end
 
@@ -216,11 +216,11 @@ class TestContextOwnership < Minitest::Test
 
     def initialize
       @log = []
-      @trigger = StageOnUpdate.new
+      @trigger = StageOnDecree.new
       @stages = []
     end
 
-    def change_context(hash) = update_context(hash)
+    def change_decree(hash) = decree(hash)
 
     def show!(*sigils)
       @stages.concat(sigils)
@@ -236,37 +236,37 @@ class TestContextOwnership < Minitest::Test
 
     def tagged(event)
       @log << event.tag
-      update_context(n: event.tag)
+      decree(n: event.tag)
     end
   end
 
   def test_waiting_emits_go_out_in_the_order_they_were_made
     app = OrderApp.new
-    app.trigger.hook = lambda do |context|
-      app.show!(Emitter.new(:a), Emitter.new(:b)) if context[:n] == 1
-      app.show!(Emitter.new(:c)) if context[:n] == :a
+    app.trigger.hook = lambda do |decree|
+      app.show!(Emitter.new(:a), Emitter.new(:b)) if decree[:n] == 1
+      app.show!(Emitter.new(:c)) if decree[:n] == :a
     end
     Thaum::Test::Harness.run(app, cols: 20, rows: 6) do
-      app.change_context(n: 1)
+      app.change_decree(n: 1)
 
       assert_equal %i[a b c], app.log
     end
   end
 
-  def test_waiting_emits_go_out_after_every_after_update_block
+  def test_waiting_emits_go_out_after_every_after_decree_block
     app = OrderApp.new
-    app.trigger.hook = lambda do |context|
-      next unless context[:n] == 1
+    app.trigger.hook = lambda do |decree|
+      next unless decree[:n] == 1
 
-      app.thaum_after_update(:one) do
+      app.thaum_after_decree(:one) do
         app.log << :one
-        app.change_context(n: :from_block)
+        app.change_decree(n: :from_block)
       end
-      app.thaum_after_update(:two) { app.log << :two }
+      app.thaum_after_decree(:two) { app.log << :two }
       app.show!(Emitter.new(:a))
     end
     Thaum::Test::Harness.run(app, cols: 20, rows: 6) do
-      app.change_context(n: 1)
+      app.change_decree(n: 1)
 
       assert_equal %i[one two a], app.log
     end

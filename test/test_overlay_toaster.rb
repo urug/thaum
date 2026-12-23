@@ -11,26 +11,26 @@ class TestOverlayToaster < Minitest::Test
   class Pad
     include Thaum::Sigil
 
-    attr_reader :contexts
+    attr_reader :decrees
 
     def initialize(name, log, mark: nil)
       @name = name
       @log = log
       @mark = mark
-      @contexts = []
+      @decrees = []
     end
 
     def on_mouse(event) = @log << [@name, event.action]
     def on_mouse_leave = @log << [@name, :leave]
     def on_key(event) = @log << [@name, event.key]
-    def on_update(context) = @contexts << context
+    def on_decree(decree) = @decrees << decree
     def render(canvas:, theme:) = (canvas.text(content: @mark, fg: theme.fg) if @mark)
   end
 
   class PadApp
     include Thaum::App
 
-    def change_context(hash) = update_context(hash)
+    def change_decree(hash) = decree(hash)
 
     attr_reader :log, :a
 
@@ -140,17 +140,17 @@ class TestOverlayToaster < Minitest::Test
     end
   end
 
-  def test_an_always_on_top_root_and_its_sigils_tick_and_get_context_updates
+  def test_an_always_on_top_root_and_its_sigils_tick_and_get_decrees
     harness do |h|
       top = open_top(h)
       fired = []
       top.after(0.1) { fired << :root }
       top.pad.after(0.1) { fired << :sigil }
       h.tick(delta: 0.1)
-      h.app.change_context(page: 2)
+      h.app.change_decree(page: 2)
 
       assert_equal %i[root sigil], fired
-      assert_equal [{ page: 2 }], top.pad.contexts
+      assert_equal [{ page: 2 }], top.pad.decrees
     end
   end
 
