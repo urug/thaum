@@ -75,11 +75,11 @@ module Thaum
 
       # Framework-internal: the partition bookkeeping thaum_partition_or_restore saves.
       def thaum_partition_state
-        [@rect, @leaf_sigils, @child_layouts, @subtree_children, @subtree_leaves, @partition_shape]
+        [@rect, @leaf_sigils, @child_layouts, @subtree_children, @subtree_leaves, @thaum_partition_shape]
       end
 
       def thaum_partition_state=(state)
-        @rect, @leaf_sigils, @child_layouts, @subtree_children, @subtree_leaves, @partition_shape = state
+        @rect, @leaf_sigils, @child_layouts, @subtree_children, @subtree_leaves, @thaum_partition_shape = state
       end
     end
   end

@@ -20,21 +20,21 @@ module Thaum
     # The shape of the last partition: the Sigils, Octagrams and nested
     # PartitionShapes placed at the top level, in order ([] before the first
     # partition). Octagrams are leaves here; each holds its own shape.
-    def thaum_partition_shape = @partition_shape || []
+    def thaum_partition_shape = @thaum_partition_shape || []
 
     # Called by the run loop (or repartition) to assign geometry and walk the partition tree.
     # Returns the flat list of leaf Sigils in render order. If `partition`
     # raises, this node's previous tree and rect are restored before the
     # exception propagates.
     def thaum_run_partition(rect:, collector: nil)
-      previous = [@rect, @leaf_sigils, @child_layouts, @subtree_children, @subtree_leaves, @partition_shape]
+      previous = [@rect, @leaf_sigils, @child_layouts, @subtree_children, @subtree_leaves, @thaum_partition_shape]
       @rect = rect
       collector ||= []
       start = collector.size
       @leaf_sigils     = collector
       @child_layouts   = []
       @subtree_children = []
-      @partition_shape = @shape_into = []
+      @thaum_partition_shape = @thaum_shape_into = []
       # An Octagram may inset the rect its children partition into so its
       # render hook (border, padding) survives. A Layout without
       # partition_inset (the App, or a Layout-only root) passes through.
@@ -44,10 +44,10 @@ module Thaum
       @subtree_leaves = collector[start..] || []
       collector
     rescue StandardError
-      @rect, @leaf_sigils, @child_layouts, @subtree_children, @subtree_leaves, @partition_shape = previous
+      @rect, @leaf_sigils, @child_layouts, @subtree_children, @subtree_leaves, @thaum_partition_shape = previous
       raise
     ensure
-      @shape_into = nil
+      @thaum_shape_into = nil
     end
 
     # Override on Octagram (or any Layout) to inset the rect that this
@@ -195,7 +195,7 @@ module Thaum
       parent_rect = @rect
       saved_frame = @divide_frame
       @divide_frame = []
-      outer = @shape_into
+      outer = @thaum_shape_into
       regions = thaum_record_split(axis)
 
       block.call
@@ -209,23 +209,23 @@ module Thaum
       Split.rects(parent: parent_rect, axis: axis, specs: specs, gap: gap, align: align).each_with_index do |slot, i|
         # The block reads @rect when it lays out with vertical/horizontal itself.
         inner = @rect = thaum_padded(slot, specs[i][:opts])
-        @shape_into = regions ? (regions << []).last : outer
+        @thaum_shape_into = regions ? (regions << []).last : outer
         child = specs[i].key?(:node) ? specs[i][:node] : specs[i][:block].call
         place_child(child: child, rect: inner)
       end
 
-      @shape_into = outer
+      @thaum_shape_into = outer
       @rect = parent_rect
     end
 
     # Opens a split in the shape being recorded and returns its regions
-    # Array, or nil inside thaum_unrecorded, where the split is scaffolding
+    # Array, or nil inside thaum_scaffold, where the split is scaffolding
     # and what it places goes straight into the enclosing collection.
     def thaum_record_split(axis)
       return if @thaum_scaffolding
 
       regions = []
-      @shape_into << PartitionShape.new(axis:, regions:)
+      @thaum_shape_into << PartitionShape.new(axis:, regions:)
       regions
     end
 
@@ -304,11 +304,11 @@ module Thaum
         child.rect = rect
         @leaf_sigils << child
         @subtree_children << child
-        @shape_into << child
+        @thaum_shape_into << child
       elsif child.respond_to?(:thaum_run_partition)
         @child_layouts << child
         @subtree_children << child
-        @shape_into << child
+        @thaum_shape_into << child
         child.thaum_run_partition(rect: rect, collector: @leaf_sigils)
       end
     end
