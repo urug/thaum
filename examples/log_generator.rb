@@ -80,7 +80,7 @@ class LogGeneratorApp
     @panel = GeneratorPanel.new
   end
 
-  def on_mount = decree(theme: :catppuccin_mocha)
+  def on_mount = decree(thaum: { theme: :catppuccin_mocha })
 
   def partition
     vertical { region(height: :fill) { @panel } }

@@ -14,7 +14,8 @@ module Thaum
   # Thaum::Codex and Thaum::App were included into the same class.
   class CodexInAppError < Error; end
   # An App (or a module it includes or prepends) defines #theme, which is a
-  # reader of the decree's :theme since ADR 0008, not a hook.
+  # reader of the decree's thaum: { theme: } since ADRs 0008 and 0009, not a
+  # hook.
   class ThemeOverrideError < Error; end
   # A key_mapping / event_mapping declaration is invalid.
   class KeyMappingError < Error; end

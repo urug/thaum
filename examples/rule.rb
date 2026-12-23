@@ -27,7 +27,7 @@ class RuleApp
     @hint    = Thaum::Text.new(content: " esc quits", fg: :dim)
   end
 
-  def on_mount = decree(theme: :catppuccin_mocha)
+  def on_mount = decree(thaum: { theme: :catppuccin_mocha })
 
   def partition
     vertical do

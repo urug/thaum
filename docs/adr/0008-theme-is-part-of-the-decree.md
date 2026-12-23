@@ -1,7 +1,7 @@
 # 8. The theme is part of the decree
 
 Date: 2026-12-22
-Status: accepted
+Status: accepted; its key shape (a bare `:theme`) superseded by [ADR 0009](0009-thaum-reserves-one-decree-key.md)
 
 ## Context
 An app had two app-wide channels. The theme was pulled: `App#theme` was a method the app overrode, and the Painter called it again every frame and passed the result to each `render(canvas:, theme:)`. The decree is pushed: only the App issues one (ADR 0007), it wholly replaces the last, it is deep-frozen, and every mounted Sigil, Octagram and Overlay gets `on_decree`. Two channels meant two ways to say "the app's state changed", and the theme's way had no event: `examples/theme_picker.rb` changed the theme by having `theme` read the list cursor during paint, so nothing but the Painter ever learned the theme had changed, and a Sigil that wanted to react to a theme switch (re-measure, reload a palette) had nothing to hook.
