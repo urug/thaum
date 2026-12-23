@@ -120,6 +120,8 @@ module Thaum
       # Step 2, after the new Sigils mount: focus, in order of preference,
       # - the Sigil a node in the tree claims with thaum_claim_focus(lost)
       #   (a Codex whose page was turned);
+      # - the Sigil built under lost's key, when the node that keyed lost
+      #   forgot it and its pass built a focusable one again (ADR 0010);
       # - when no Sigil of `order_before` survived and the new order has the
       #   same shape (every Sigil rebuilt, as on a resize), the Sigil in
       #   lost's slot;
@@ -193,6 +195,7 @@ module Thaum
       # flat successor stands in for it.
       def repair_target(lost, removed:, order_before:, enclosing:, root:, errors:)
         claimed_focus(lost, root:) ||
+          rebuilt_keyed_member(lost, root:) ||
           rebuilt_slot(lost, removed:, order_before:, root:) ||
           checked_enclosing_initial_focus(enclosing[lost], root:, errors:) ||
           focus_successor(lost:, removed:, order_before:, root:)
@@ -202,6 +205,22 @@ module Thaum
         enclosing_initial_focus(octagrams, root:)
       rescue FocusOrderError => e
         errors << e
+        nil
+      end
+
+      # The Sigil the node that keyed `lost` built under its key after
+      # forgetting it (ADR 0010), when it can take focus in root's tree; nil
+      # otherwise. Matched by identity on `lost`, so a Sigil inside a
+      # forgotten keyed Octagram never matches.
+      def rebuilt_keyed_member(lost, root:)
+        [root, *Tree.nodes(root)].each do |node|
+          next unless node.respond_to?(:thaum_rebuilt_member)
+
+          rebuilt = node.thaum_rebuilt_member(lost)
+          next unless rebuilt.is_a?(Sigil) && !rebuilt.equal?(lost)
+
+          return rebuilt if rebuilt.thaum_root.equal?(root) && focusable_and_mounted?(rebuilt)
+        end
         nil
       end
 

@@ -125,6 +125,8 @@ module Thaum
       # ...and the Octagrams around the focused Sigil, whose handler parents
       # are cleared if it is detached.
       enclosing     = app ? app.thaum_enclosing_octagrams(root:) : {}
+      # What was forgotten before now is for this pass (ADR 0010).
+      forgot_before = Concerns::KeyedMembers.forget_serial
 
       new_leaves    = thaum_partition_or_restore(rect)
       return false unless new_leaves
@@ -165,6 +167,15 @@ module Thaum
       # repair raises is logged.
       bad_initial_focus = Thaum.safe_invoke("App#thaum_refocus") do
         app&.thaum_refocus(lost:, removed: removed_leaves, order_before:, enclosing:, root:)
+      end
+
+      # Every Layout in this subtree has partitioned, and focus repair has
+      # read what each forgot before the pass (ADR 0010): those keys count
+      # no more. A forget from a callback during the pass is kept for the
+      # deferred pass it asked for.
+      thaum_clear_forgotten_members(through: forgot_before)
+      Tree.walk(self) do |node|
+        node.thaum_clear_forgotten_members(through: forgot_before) if node.respond_to?(:thaum_clear_forgotten_members)
       end
 
       # Re-validate focus_order after structural change, from the root when

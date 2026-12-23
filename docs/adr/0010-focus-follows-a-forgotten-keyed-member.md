@@ -1,7 +1,7 @@
 # 10. Focus follows a forgotten Sigil's key to the Sigil rebuilt under it
 
 Date: 2026-12-23
-Status: accepted; not yet implemented
+Status: accepted
 
 ## Context
 `docs/keyed-members.md` gives `forget(key)` then `repartition` as the way to reset a form: the old **Keyed member** unmounts and the node builds a fresh one under the same key. When the forgotten Sigil held focus, focus repair (ADR 0003) treats the fresh one as unrelated. Only part of the Tab order was rebuilt, so the same-slot rule doesn't apply, and focus goes to the enclosing Octagram's `initial_focus`, else the next Sigil. With an App holding keyed `:name` and `:email` TextInputs, clearing `:name` while typing in it moves the cursor to `:email`. An app can't put it back cleanly: `focus` refuses a Sigil that isn't mounted, so it can only refocus after the repartition, and by then `:email` has had `on_focus` and `on_blur` run.
