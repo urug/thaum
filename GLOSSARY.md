@@ -36,7 +36,7 @@ _Code:_ `Thaum::Event`, `Event.define`, `#emit`, `event_mapping`, `#on_event`
 
 ## Focus group
 An **Octagram** that is one stop in Tab's cycle and inside which the arrow keys move focus, following its **Partition**. It remembers the Sigil last focused inside it, where Tab enters it next. A Panel is one unless built with `focus_group: false`; only a leaf focus group, one with no focus group inside it, is a stop, and one holding others is walked like any **Focus scope**.
-_Code:_ `focus_group` (class macro, `Concerns::Mappings`), `Octagram#focus_group?`, `Panel.new(focus_group:)`, `Octagram#thaum_remembered_focus`, `FocusTree#thaum_leaf_focus_group?`, `FocusHandoff#thaum_group_entry`, `Octagram#move_focus`, `App#move_focus`, `Thaum::FocusMove`
+_Code:_ `focus_group` (class macro), `Octagram#focus_group?`, `Panel.new(focus_group:)`, `Octagram#move_focus`
 _Avoid:_ panel for the concept (Panel is one class that is a focus group by default and can opt out), pane (the scrollbar example's word for a Panel), tab stop (a Sigil outside every group is one too)
 
 ## Focus scope
