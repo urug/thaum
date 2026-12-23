@@ -4,9 +4,9 @@ require "test_helper"
 require "thaum/test"
 
 # `partition` re-runs on every resize, resume and repartition, and the
-# repartition diff compares leaves by identity. `sigil(key) { ... }` keeps one
+# repartition diff compares leaves by identity. `member(key) { ... }` keeps one
 # instance per key per Layout node so state survives those passes.
-class TestSigilKey < Minitest::Test
+class TestKeyedMembers < Minitest::Test
   # Builds its input inline: a new TextInput every pass.
   class InlineApp
     include Thaum::App
@@ -29,8 +29,8 @@ class TestSigilKey < Minitest::Test
 
     def partition
       vertical do
-        region(height: 1) { sigil(:name) { build_name } } if show_name
-        region(height: 1) { sigil(:ok) { Thaum::Button.new(label: "OK") } }
+        region(height: 1) { member(:name) { build_name } } if show_name
+        region(height: 1) { member(:ok) { Thaum::Button.new(label: "OK") } }
       end
     end
 
@@ -48,7 +48,7 @@ class TestSigilKey < Minitest::Test
     include Thaum::Octagram
 
     def partition
-      vertical { region(height: 1) { sigil(:field) { Thaum::TextInput.new } } }
+      vertical { region(height: 1) { member(:field) { Thaum::TextInput.new } } }
     end
   end
 
@@ -61,8 +61,8 @@ class TestSigilKey < Minitest::Test
 
     def partition
       vertical do
-        region(height: 1) { sigil(:left)  { build_panel } }
-        region(height: 1) { sigil(:right) { build_panel } }
+        region(height: 1) { member(:left)  { build_panel } }
+        region(height: 1) { member(:right) { build_panel } }
       end
     end
 
@@ -84,7 +84,7 @@ class TestSigilKey < Minitest::Test
     end
   end
 
-  def test_keyed_sigil_keeps_typed_text_and_focus_across_resize
+  def test_keyed_member_keeps_typed_text_and_focus_across_resize
     Thaum::Test::Harness.run(KeyedApp.new, cols: 20, rows: 3) do |h|
       input = h.app.thaum_leaf_sigils.first
       h.app.focus(input)
@@ -148,8 +148,8 @@ class TestSigilKey < Minitest::Test
 
     def partition
       vertical do
-        region(height: 1) { sigil(:name) { TrackedInput.new } }
-        region(height: 1) { sigil(:ok) { Thaum::Button.new(label: "OK") } }
+        region(height: 1) { member(:name) { TrackedInput.new } }
+        region(height: 1) { member(:ok) { Thaum::Button.new(label: "OK") } }
       end
     end
 
@@ -178,7 +178,7 @@ class TestSigilKey < Minitest::Test
     end
   end
 
-  def test_cache_is_per_layout_node_and_works_for_octagrams
+  def test_keys_are_per_layout_node_and_work_for_octagrams
     Thaum::Test::Harness.run(TwoPanelApp.new, cols: 20, rows: 3) do |h|
       left, right = h.app.thaum_leaf_sigils
 
@@ -196,7 +196,7 @@ class TestSigilKey < Minitest::Test
   class KeyingForm
     include Thaum::Octagram
 
-    def partition = vertical { region(height: 1) { sigil(:name) { Thaum::TextInput.new } } }
+    def partition = vertical { region(height: 1) { member(:name) { Thaum::TextInput.new } } }
   end
 
   class InlineHolderApp
@@ -208,7 +208,7 @@ class TestSigilKey < Minitest::Test
   class KeyedHolderApp
     include Thaum::App
 
-    def partition = vertical { region(height: 1) { sigil(:form) { KeyingForm.new } } }
+    def partition = vertical { region(height: 1) { member(:form) { KeyingForm.new } } }
   end
 
   def test_a_member_keyed_inside_an_inline_octagram_is_rebuilt_each_pass
@@ -234,21 +234,21 @@ class TestSigilKey < Minitest::Test
 
   def test_lookup_without_a_block_returns_the_built_instance
     Thaum::Test::Harness.run(KeyedApp.new, cols: 20, rows: 3) do |h|
-      assert_same h.app.thaum_leaf_sigils.first, h.app.send(:sigil, :name)
+      assert_same h.app.thaum_leaf_sigils.first, h.app.send(:member, :name)
     end
   end
 
   def test_lookup_of_an_unbuilt_key_raises_key_error
-    error = assert_raises(KeyError) { KeyedApp.new.send(:sigil, :missing) }
+    error = assert_raises(KeyError) { KeyedApp.new.send(:member, :missing) }
 
-    assert_includes error.message, "sigil(:missing) isn't built yet"
+    assert_includes error.message, "member(:missing) isn't built yet"
   end
 
   def test_lookup_after_forget_raises_key_error
     Thaum::Test::Harness.run(KeyedApp.new, cols: 20, rows: 3) do |h|
       h.app.reset_name!
 
-      assert_raises(KeyError) { h.app.send(:sigil, :name) }
+      assert_raises(KeyError) { h.app.send(:member, :name) }
     end
   end
 
@@ -261,7 +261,7 @@ class TestSigilKey < Minitest::Test
 
     def partition
       vertical do
-        2.times { region(height: 1) { octagram ? sigil(:panel) { Panel.new } : sigil(:a) { Thaum::TextInput.new } } }
+        2.times { region(height: 1) { octagram ? member(:panel) { Panel.new } : member(:a) { Thaum::TextInput.new } } }
       end
     end
   end
@@ -285,7 +285,7 @@ class TestSigilKey < Minitest::Test
     Thaum::Test::Harness.run(KeyedApp.new, cols: 20, rows: 3) do |h|
       h.resize(30, 4)
 
-      assert_same h.app.send(:sigil, :name), h.app.send(:sigil, :name)
+      assert_same h.app.send(:member, :name), h.app.send(:member, :name)
     end
   end
 
@@ -301,8 +301,8 @@ class TestSigilKey < Minitest::Test
 
     def partition
       vertical do
-        region(height: 1) { sigil(:ok) { Thaum::Button.new(label: "OK") } }
-        region(height: 1) { sigil(:panel) { build_panel } } if extra
+        region(height: 1) { member(:ok) { Thaum::Button.new(label: "OK") } }
+        region(height: 1) { member(:panel) { build_panel } } if extra
         region(height: 1) { raise "boom" } if boom
       end
     end
@@ -319,7 +319,7 @@ class TestSigilKey < Minitest::Test
     Thaum::Test::Harness.run(FailingPassApp.new, cols: 20, rows: 3) do |h|
       h.app.extra = h.app.boom = true
       capture_io { h.app.repartition }
-      panel = h.app.send(:sigil, :panel)
+      panel = h.app.send(:member, :panel)
 
       assert_nil panel.thaum_mounted
 

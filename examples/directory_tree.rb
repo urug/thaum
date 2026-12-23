@@ -371,7 +371,7 @@ class DirectoryTreeApp
       @tree.load_failed(node)
     else
       @tree.collapse(node)
-      forget_children(node) # its row stays, so r on it reads its parent again
+      drop_descendants(node) # its row stays, so r on it reads its parent again
       node.children = nil
       @tree.invalidate_rows
     end
@@ -381,7 +381,7 @@ class DirectoryTreeApp
   def apply_load(node, kids)
     @all[node] = kids
     return if @tree.loaded(node, shown_children(node))
-    return forget(node) unless kept?(node) # it left the tree for good
+    return drop_subtree(node) unless kept?(node) # it left the tree for good
 
     # Hidden meanwhile: TreeView dropped the result, but the Node will be
     # shown again, so it takes its children now.
@@ -402,12 +402,12 @@ class DirectoryTreeApp
     old = entries.to_h { |n| [reuse_key(n), n] }
     kids = kids.map do |kid|
       kept = kid.value && old.delete(reuse_key(kid)) or next kid
-      forget(kid)
+      drop_subtree(kid)
       kept.value = kid.value
       kept.label = kid.label
       kept
     end
-    (old.values + notes).each { |gone| forget(gone) }
+    (old.values + notes).each { |gone| drop_subtree(gone) }
     @all[node] = kids
     node.children = shown_children(node)
     @tree.collapse(node) if node.children.empty? # an open node with no rows confuses Right
@@ -489,14 +489,14 @@ class DirectoryTreeApp
   def mark(node, note) = node.label = @labels.entry(node.value.with(note: note))
 
   # Drops what is kept for node's subtree, once it has left the tree.
-  def forget(node)
-    forget_children(node)
+  def drop_subtree(node)
+    drop_descendants(node)
     @parent.delete(node)
   end
 
   # Drops what is kept below node, which itself stays in the tree.
-  def forget_children(node)
-    @all.delete(node).to_a.each { |kid| forget(kid) }
+  def drop_descendants(node)
+    @all.delete(node).to_a.each { |kid| drop_subtree(kid) }
     @hidden_rows.delete(node)&.then { |row| @parent.delete(row) }
     @real.delete(node)
     @requests.delete(node)

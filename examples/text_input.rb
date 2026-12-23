@@ -52,7 +52,7 @@ class TextInputApp
       region(height: 1) { @echo }
       region(height: 1) { field(" Name:", @name) }
       region(height: 1) { field(" PIN:", @pin, status: @pin_state) }
-      region(height: :fill) { sigil(:spacer) { Thaum::Spacer.new } }
+      region(height: :fill) { member(:spacer) { Thaum::Spacer.new } }
       region(height: 1)     { @hint }
     end
   end
@@ -61,7 +61,7 @@ class TextInputApp
 
   def field(label, input, status: nil)
     horizontal do
-      region(width: 7)     { sigil([:label, label]) { Thaum::Text.new(content: label) } }
+      region(width: 7)     { member([:label, label]) { Thaum::Text.new(content: label) } }
       region(width: :fill) { input }
       region(width: 26)    { status } if status
     end

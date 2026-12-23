@@ -17,7 +17,7 @@ bundle exec ruby examples/overlay.rb         # stacked confirm dialogs that retu
 bundle exec ruby examples/theme_picker.rb    # browse the built-in themes on live widgets
 bundle exec ruby examples/layout_demo.rb     # nested Layout DSL + border junctions
 bundle exec ruby examples/octagram_picker.rb # picker packaged as an Octagram
-bundle exec ruby examples/keyed_sigils.rb    # sigil(key) keeps state across repartitions
+bundle exec ruby examples/keyed_members.rb   # member(key) keeps state across repartitions
 bundle exec ruby examples/codex.rb           # pages, history, navigating by events
 bundle exec ruby examples/panel.rb           # Panel borders, joined junctions, Tab between Panels, arrows inside
 bundle exec ruby examples/tree_view.rb       # TreeView over a static project layout

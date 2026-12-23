@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# Usage: bundle exec ruby examples/keyed_sigils.rb
+# Usage: bundle exec ruby examples/keyed_members.rb
 #
-# Demonstrates sigil(key) { ... }: Sigils built inside `partition` that keep
+# Demonstrates member(key) { ... }: Sigils built inside `partition` that keep
 # their state across resizes and repartitions.
 #
 # ctrl-a shows or hides the "Advanced" field. Type in it, hide it, resize
@@ -14,7 +14,7 @@
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"
 
-class KeyedSigilsApp
+class KeyedMembersApp
   include Thaum::App
 
   key_mapping escape:   :quit,
@@ -30,17 +30,17 @@ class KeyedSigilsApp
     @advanced = false
   end
 
-  def on_mount = focus(sigil(:name))
+  def on_mount = focus(member(:name))
 
   def partition
     vertical do
-      region(height: 1) { sigil(:status) { Thaum::Text.new(content: " ctrl-a advanced  enter on a fruit deletes") } }
-      region(height: 1) { sigil(:name) { Thaum::TextInput.new } }
-      region(height: 1) { sigil(:advanced) { Thaum::TextInput.new } } if @advanced
+      region(height: 1) { member(:status) { Thaum::Text.new(content: " ctrl-a advanced  enter on a fruit deletes") } }
+      region(height: 1) { member(:name) { Thaum::TextInput.new } }
+      region(height: 1) { member(:advanced) { Thaum::TextInput.new } } if @advanced
       @records.each do |record|
-        region(height: 1) { sigil([:row, record[:id]]) { Thaum::Button.new(label: record[:name]) } }
+        region(height: 1) { member([:row, record[:id]]) { Thaum::Button.new(label: record[:name]) } }
       end
-      region(height: :fill) { sigil(:spacer) { Thaum::Spacer.new } }
+      region(height: :fill) { member(:spacer) { Thaum::Spacer.new } }
     end
   end
 
@@ -53,9 +53,9 @@ class KeyedSigilsApp
 
   # Mapped methods read state with the no-block lookup instead of keeping ivars.
   def report
-    line = " name=#{sigil(:name).value}"
-    line += " advanced=#{sigil(:advanced).value}" if @advanced
-    sigil(:status).content = line
+    line = " name=#{member(:name).value}"
+    line += " advanced=#{member(:advanced).value}" if @advanced
+    member(:status).content = line
   end
 
   def delete(event)
@@ -66,4 +66,4 @@ class KeyedSigilsApp
   end
 end
 
-KeyedSigilsApp.run if __FILE__ == $PROGRAM_NAME
+KeyedMembersApp.run if __FILE__ == $PROGRAM_NAME

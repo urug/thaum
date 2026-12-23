@@ -2,12 +2,12 @@
 
 require "test_helper"
 require "thaum/test"
-require_relative "../examples/keyed_sigils"
+require_relative "../examples/keyed_members"
 
 # Drives the shipped example through the harness so it can't rot.
-class TestKeyedSigilsExample < Minitest::Test
+class TestKeyedMembersExample < Minitest::Test
   def run_example(&)
-    Thaum::Test::Harness.run(KeyedSigilsApp.new, cols: 40, rows: 10, &)
+    Thaum::Test::Harness.run(KeyedMembersApp.new, cols: 40, rows: 10, &)
   end
 
   # The second TextInput on screen (the first is the name field).
