@@ -50,7 +50,7 @@ _Code:_ `Concerns::TabNavigation`, `Concerns::FocusTree`, `#thaum_focus_scope_un
 _Avoid:_ scope on its own (too generic; a `key_mapping` "fires" somewhere, it has no scope)
 
 ## Keyed member
-A **Member** that a Layout node builds once under a key it chooses and gets back as the same object on every **Partition**, so it stays **Mount**ed, with its state, focus and timers, across passes instead of being replaced. Keys belong to the node that holds them, and a key a pass leaves out keeps its Member until the node forgets it.
+A **Member** that a Layout node builds once under a key it chooses and gets back as the same object on every **Partition**, so a pass that places it again keeps it **Mount**ed, with its state, focus and timers, instead of replacing it. Keys belong to the node that holds them; a pass that leaves a key out **Unmount**s its Member, but the node keeps the object, and the object's own state, until it forgets the key.
 _Code:_ `Concerns::KeyedSigils#sigil(key) { ... }` (agreed rename: `member(key)`), `#forget(key)`, `@thaum_sigils`
 _Avoid:_ keyed sigil (it can be an Octagram), cached (a cache may drop or rebuild an entry on its own; a keyed member stays until it's forgotten)
 
