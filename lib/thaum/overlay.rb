@@ -24,15 +24,14 @@ module Thaum
   # and lifecycle callbacks.
   module Overlay
     include Octagram
+    # After Octagram, so LayerRoot's thaum_root and initial_focus win.
+    include Concerns::LayerRoot
 
     # Octagram's `included` ran for this module, not for its includers, so
     # this one extends them with Mappings.
     def self.included(base)
       base.extend(Concerns::Mappings) if base.is_a?(Class)
     end
-
-    # An overlay is the root of its own tree.
-    def thaum_root = self
 
     # Raw input its Sigils leave unhandled ends here: it never reaches the
     # opener or the App, so the App's shortcuts do not fire under a
@@ -58,10 +57,7 @@ module Thaum
     # A Tab passed on by an overlay this one summoned has already moved
     # focus there.
     def thaum_dispatch_from_child(event)
-      app = thaum_app
-      if app && event.is_a?(KeyEvent) && event.key == :tab && app.thaum_keyboard_root.equal?(self)
-        Thaum.safe_invoke("App#thaum_handle_tab_cycle") { app.thaum_handle_tab_cycle(event) }
-      end
+      thaum_cycle_tab(event, thaum_app)
       super
     end
 
@@ -70,10 +66,6 @@ module Thaum
     # an overlay that shows focusable Sigils but leaves the keys below it,
     # such as an autocomplete list.
     def focusable? = (thaum_leaf_sigils || []).any?(&:focusable?)
-
-    # The Sigil focused when the overlay takes the keyboard. Defaults to
-    # the first focusable Sigil, as on the App.
-    def initial_focus = (thaum_leaf_sigils || []).find(&:focusable?)
 
     # End the overlay without a value: it leaves the stack, and the
     # on.dismiss handler given to summon runs. Does nothing if it is not

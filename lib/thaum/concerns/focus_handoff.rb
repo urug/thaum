@@ -86,10 +86,6 @@ module Thaum
         chain.select(&:focus_group?).any? { |group| group.thaum_step_focus(direction) }
       end
 
-      def initial_focus
-        (@leaf_sigils || []).find(&:focusable?)
-      end
-
       # Layout#repartition repairs focus in two steps so a removed Sigil is
       # blurred before its on_unmount, and a newly added successor is focused
       # only after it is wired and mounted.

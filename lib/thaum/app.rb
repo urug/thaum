@@ -16,6 +16,7 @@ module Thaum
 
   module App
     include Layout
+    include Concerns::LayerRoot
     include Concerns::FocusHandoff
     include Concerns::Decree
     include Concerns::OverlayStack
@@ -104,9 +105,6 @@ module Thaum
 
     def thaum_app_ref = self
 
-    # The App is the root of its own tree.
-    def thaum_root = self
-
     # The run loop passes the terminal size on resize and resume. It is kept
     # even when partition raises and the previous layout (and @rect) stay,
     # so an overlay is still laid out at the real screen size, and a later
@@ -134,12 +132,7 @@ module Thaum
     # cycling is intercepted before the App's key_mapping and on_key so
     # handlers see :tab with focus already updated.
     def thaum_dispatch_from_child(event)
-      # Tab cycles at the root holding the keyboard: a Tab an overlay
-      # passes on with emit has already moved focus there.
-      if event.is_a?(KeyEvent) && event.key == :tab && thaum_keyboard_root.equal?(self)
-        Thaum.safe_invoke("App#thaum_handle_tab_cycle") { thaum_handle_tab_cycle(event) }
-      end
-
+      thaum_cycle_tab(event, self)
       Runtime::Dispatch.invoke_handler(target: self, event:, label: "App##{handler_name_for(event)}")
     end
 
