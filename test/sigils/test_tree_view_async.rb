@@ -153,10 +153,10 @@ class TestTreeViewAsync < Minitest::Test
 
   def test_loaded_requests_a_render
     press(:right)
-    renders = 0
-    @tree.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    @tree.define_singleton_method(:request_redraw) { redraws += 1 }
     @tree.loaded(@remote, kids("a"))
-    assert_equal 1, renders
+    assert_equal 1, redraws
   end
 
   def test_loaded_after_a_collapse_keeps_the_node_collapsed
@@ -178,13 +178,13 @@ class TestTreeViewAsync < Minitest::Test
   end
 
   def test_loaded_for_a_node_that_is_not_loading_is_ignored
-    renders = 0
-    @tree.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    @tree.define_singleton_method(:request_redraw) { redraws += 1 }
 
     refute @tree.loaded(@remote, kids("a"))
     assert_nil @remote.children
     refute @tree.loaded(Node.new(label: "stranger"), kids("a"))
-    assert_equal 0, renders
+    assert_equal 0, redraws
   end
 
   def test_a_second_result_for_the_same_load_is_ignored
@@ -278,15 +278,15 @@ class TestTreeViewAsync < Minitest::Test
 
   def test_load_failed_collapses_and_leaves_the_node_unloaded
     press(:right)
-    renders = 0
-    @tree.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    @tree.define_singleton_method(:request_redraw) { redraws += 1 }
 
     assert @tree.load_failed(@remote)
     refute @tree.loading?(@remote)
     refute @tree.expanded?(@remote)
     assert_nil @remote.children
     assert @tree.expandable?(@remote)
-    assert_equal 1, renders
+    assert_equal 1, redraws
   end
 
   def test_the_next_expand_after_a_failure_fetches_again

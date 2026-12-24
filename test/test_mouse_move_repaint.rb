@@ -37,7 +37,7 @@ class TestMouseMoveRepaint < Minitest::Test
   class PointerSigil
     include Thaum::Sigil
 
-    rerenders_on :column
+    redraws_on :column
 
     def on_mouse(event) = self.column = event.x
 
@@ -158,7 +158,7 @@ class TestMouseMoveRepaint < Minitest::Test
   end
 
   # The way docs/reactive-attributes.md tells a custom Sigil to react to :move.
-  def test_a_rerenders_on_attribute_set_on_move_repaints
+  def test_a_redraws_on_attribute_set_on_move_repaints
     harness(PointerApp.new) do |h|
       assert_new_frames(1, h) { move(h, x: 7, y: 0) }
       assert_includes h.text, "col:7"

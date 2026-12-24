@@ -230,7 +230,7 @@ module Thaum
         thaum_mount_layer(overlay)
         # A focus the overlay's own on_mount chose stands, as the App's does.
         thaum_take_keyboard(overlay) if takes_focus && @focused_sigil.nil?
-        request_render
+        request_redraw
         overlay
       end
 
@@ -292,7 +292,7 @@ module Thaum
         thaum_focus_layers.delete_if { |o| o.equal?(overlay) }
         thaum_layer_focus.delete(overlay)
         thaum_detach_overlay(overlay)
-        request_render
+        request_redraw
         held
       ensure
         thaum_ending_overlays.delete(overlay)

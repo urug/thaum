@@ -17,8 +17,8 @@ module Thaum
     INDETERMINATE_BLOCK_WIDTH = 6
     INDETERMINATE_INTERVAL    = 0.1
 
-    rerenders_on :value
-    attr_reader  :indeterminate, :label
+    redraws_on :value
+    attr_reader :indeterminate, :label
 
     def initialize(value: 0.0, indeterminate: false, label: nil)
       @value         = value
@@ -38,7 +38,7 @@ module Thaum
       return if value == @label
 
       @label = check_label!(value)
-      request_render
+      request_redraw
     end
 
     def on_tick(event)
@@ -51,7 +51,7 @@ module Thaum
         @offset += 1
         advanced = true
       end
-      request_render if advanced
+      request_redraw if advanced
     end
 
     def render(canvas:, theme:)

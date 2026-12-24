@@ -197,7 +197,7 @@ subclass, so it isn't checked there.
 ## Including Thaum through your own module
 
 `key_mapping` and `event_mapping` come from `include Thaum::Sigil` (or
-Octagram, App, Overlay, Codex) in the class itself, the way `rerenders_on` and
+Octagram, App, Overlay, Codex) in the class itself, the way `redraws_on` and
 `SomeApp.run` do. Ruby runs a module's `included` hook only for the class or
 module that includes it directly, so a class that includes Thaum through a
 module of your own doesn't get them. It still runs, with plain `on_key` and

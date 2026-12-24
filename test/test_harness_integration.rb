@@ -21,7 +21,7 @@ class TestHarnessIntegration < Minitest::Test
     def on_tick(_event)
       @ticks += 1
       @label.content = @ticks.to_s
-      request_render
+      request_redraw
     end
   end
 
@@ -47,7 +47,7 @@ class TestHarnessIntegration < Minitest::Test
         return unless event.action == :press
 
         @clicks << [event.x, event.y]
-        request_render
+        request_redraw
       end
 
       def render(canvas:, theme:)
@@ -102,7 +102,7 @@ class TestHarnessIntegration < Minitest::Test
     end
   end
 
-  # The bug rerenders_on fixes: ProgressBar#value used to be a plain
+  # The bug redraws_on fixes: ProgressBar#value used to be a plain
   # attr_accessor, so a value set off the input path (from an Action, a timer
   # callback — anywhere dispatch isn't auto-dirtying) left the app clean and
   # the bar never repainted. A tick is the right probe: TickEvent deliberately
@@ -187,7 +187,7 @@ class TestHarnessIntegration < Minitest::Test
       def on_mount
         after(1.0) do
           @fired = true
-          request_render
+          request_redraw
         end
       end
 
@@ -211,7 +211,7 @@ class TestHarnessIntegration < Minitest::Test
 
       assert_predicate app.label, :fired
       assert_includes h.text, "done"
-      assert_equal before + 1, h.frames, "the timer callback's request_render must repaint"
+      assert_equal before + 1, h.frames, "the timer callback's request_redraw must repaint"
     end
   end
 
@@ -663,7 +663,7 @@ class TestHarnessIntegration < Minitest::Test
 
       def on_paste(event)
         @pastes << event.text
-        request_render
+        request_redraw
         emit(event) # bubble on to the App, per Sigil#on_paste's default contract
       end
 

@@ -39,7 +39,7 @@ module Thaum
       # `eql?` (`[:row, id]` works) and are scoped to this node: the same key
       # in two Octagrams gives two instances. The block runs once, so change
       # state later through the Member's readers and writers (or
-      # `rerenders_on`) rather than by expecting the block to re-run. A block
+      # `redraws_on`) rather than by expecting the block to re-run. A block
       # that raises keeps nothing. A key left out of a pass keeps its
       # instance, so a conditionally shown Member comes back with its state;
       # only `forget` drops one.

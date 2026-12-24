@@ -30,7 +30,7 @@ module Thaum
         Thaum.safe_invoke("App#repartition(resume)") do
           app.repartition(rect: Rect.new(x: 0, y: 0, width: cols, height: rows))
         end
-        app.request_render
+        app.request_redraw
         [cols, rows, pending]
       end
 

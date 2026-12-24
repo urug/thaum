@@ -20,7 +20,7 @@ class StopwatchSigil
     return unless @running
 
     @elapsed += event.delta
-    request_render
+    request_redraw
   end
 
   def render(canvas:, theme:)

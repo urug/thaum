@@ -211,7 +211,7 @@ end
 class DirectoryStatus
   include Thaum::Sigil
 
-  rerenders_on :path, :message
+  redraws_on :path, :message
 
   def initialize
     @path    = ""

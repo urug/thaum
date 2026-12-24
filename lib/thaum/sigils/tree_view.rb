@@ -119,7 +119,7 @@ module Thaum
       # Its path in the rows it was last shown in, for the next build.
       @shown_path = @row_cache.path_to(@current) if @row_cache
       @row_cache = nil
-      request_render
+      request_redraw
     end
 
     def expanded?(node) = @expanded.include?(node)
@@ -159,7 +159,7 @@ module Thaum
       return false if state == :failed
 
       if state == :loaded && node.children.empty?
-        request_render # a node that loaded empty is now a leaf: its glyph changes
+        request_redraw # a node that loaded empty is now a leaf: its glyph changes
         return false
       end
 

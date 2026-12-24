@@ -230,11 +230,11 @@ class TestRadioGroup < Minitest::Test
   def test_chosen_writer_sets_the_choice_without_emitting
     r = Thaum::RadioGroup.new(items: %w[a b c])
     emitted = capture_emits(r)
-    renders = 0
-    r.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    r.define_singleton_method(:request_redraw) { redraws += 1 }
     r.chosen = 2
     assert_equal 2, r.chosen
-    assert_equal 1, renders
+    assert_equal 1, redraws
     r.chosen = nil
     assert_nil r.chosen
     assert_empty emitted
@@ -273,12 +273,12 @@ class TestRadioGroup < Minitest::Test
     assert_equal 1, r.chosen
   end
 
-  def test_items_writer_requests_render
+  def test_items_writer_requests_redraw
     r = Thaum::RadioGroup.new(items: %w[a b c])
-    renders = 0
-    r.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    r.define_singleton_method(:request_redraw) { redraws += 1 }
     r.items = %w[d]
-    assert_equal 1, renders
+    assert_equal 1, redraws
   end
 
   def test_items_writer_to_empty_does_not_raise

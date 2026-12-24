@@ -16,7 +16,7 @@ class TestInternalMethodNames < Minitest::Test
   PUBLIC = {
     Thaum::App => %i[
       copy_to_clipboard on_event on_key on_mount on_mouse on_paste on_resize on_tick on_unmount
-      quit quit? repartition request_render theme
+      quit quit? repartition request_redraw theme
     ],
     Thaum::Concerns::Scheduling => %i[after every scheduler],
     Thaum::Concerns::Delivery => %i[ignore_event],
@@ -37,7 +37,7 @@ class TestInternalMethodNames < Minitest::Test
     ],
     Thaum::Sigil => %i[
       emit focusable? focused? mouse_captured? on_blur on_event on_focus on_key on_mount on_mouse
-      on_mouse_leave on_paste on_tick on_unmount on_decree rect rect= render request_render reset_pointer_state
+      on_mouse_leave on_paste on_tick on_unmount on_decree rect rect= render request_redraw reset_pointer_state
     ],
     Thaum::Overlay => %i[dismiss focusable? on_key on_mouse on_paste],
     Thaum::Codex => %i[

@@ -43,7 +43,7 @@ module Thaum
     # doesn't.
     def checked=(indices)
       @checked = valid_checks(indices)
-      request_render
+      request_redraw
     end
 
     def checked?(index) = checked.include?(index)

@@ -61,11 +61,11 @@ class TestMultiSelect < Minitest::Test
   def test_checked_writer_sets_the_checks_without_emitting
     m = Thaum::MultiSelect.new(items: %w[a b c])
     emitted = capture_emits(m)
-    renders = 0
-    m.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    m.define_singleton_method(:request_redraw) { redraws += 1 }
     m.checked = [2, 0, 2]
     assert_equal [0, 2], m.checked
-    assert_equal 1, renders
+    assert_equal 1, redraws
     assert_empty emitted
     assert_raises(ArgumentError) { m.checked = [3] }
   end
@@ -276,12 +276,12 @@ class TestMultiSelect < Minitest::Test
     assert_equal [0, 1], m.checked
   end
 
-  def test_items_writer_requests_render
+  def test_items_writer_requests_redraw
     m = Thaum::MultiSelect.new(items: %w[a b c])
-    renders = 0
-    m.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    m.define_singleton_method(:request_redraw) { redraws += 1 }
     m.items = %w[d]
-    assert_equal 1, renders
+    assert_equal 1, redraws
   end
 
   def test_items_writer_to_empty_does_not_raise

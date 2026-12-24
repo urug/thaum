@@ -30,7 +30,7 @@ module Thaum
     attr_reader :value, :cursor
 
     # Muted hint drawn while the value is empty; never part of +value+.
-    rerenders_on :placeholder
+    redraws_on :placeholder
 
     # Password mode: a single-column character drawn once per grapheme
     # cluster in place of the value, or nil to show the value. +value+
@@ -62,12 +62,12 @@ module Thaum
     def value=(text)
       @value = text.dup
       @cursor = clusters.length
-      request_render
+      request_redraw
     end
 
     def mask=(mask)
       @mask = check_mask(mask)
-      request_render
+      request_redraw
     end
 
     # Whether the validate: callable accepts the current value (always

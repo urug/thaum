@@ -20,7 +20,7 @@ module Thaum
 
         @wrap = mode
         lines_changed
-        request_render
+        request_redraw
       end
 
       private

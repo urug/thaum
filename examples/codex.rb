@@ -32,7 +32,7 @@ class OrderPage
 
   def customer=(name)
     @customer = name
-    request_render
+    request_redraw
   end
 
   def render(canvas:, theme:)

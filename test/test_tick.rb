@@ -74,8 +74,8 @@ class TestTick < Minitest::Test
     refute @app.thaum_dirty?, "tick alone should not request render"
   end
 
-  def test_tick_handler_can_request_render
-    @app.define_singleton_method(:on_tick) { |_e| request_render }
+  def test_tick_handler_can_request_redraw
+    @app.define_singleton_method(:on_tick) { |_e| request_redraw }
     Thaum::Runtime::Dispatch.from_queue(app: @app, event: Thaum::TickEvent.new(time: 1.0, delta: 0.1))
     assert @app.thaum_dirty?
   end

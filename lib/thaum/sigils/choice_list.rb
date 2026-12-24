@@ -29,7 +29,7 @@ module Thaum
       carry_marks(new_items)
       @items  = new_items
       @cursor = cursor
-      request_render
+      request_redraw
     end
 
     # Always within the items (0 when empty), even after the caller changed

@@ -20,7 +20,7 @@ require "thaum"
 class PressLog
   include Thaum::Sigil
 
-  rerenders_on :entries
+  redraws_on :entries
 
   def initialize = @entries = []
 

@@ -101,7 +101,7 @@ module Thaum
 
     # --- Render dirty flag ---
 
-    def request_render = (@dirty = true)
+    def request_redraw = (@dirty = true)
     def thaum_dirty? = @dirty
     def thaum_clear_dirty = (@dirty = false)
 

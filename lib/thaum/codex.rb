@@ -315,7 +315,7 @@ module Thaum
         announce_turns
         raise CodexInternals::TurnFailed
       end
-      @thaum_app&.request_render
+      @thaum_app&.request_redraw
       announce_turns
     end
 

@@ -140,7 +140,7 @@ module Thaum
           @in_on_decree = false
           run_after_decree
         end
-        request_render
+        request_redraw
       end
 
       def thaum_decreed_theme(hash)

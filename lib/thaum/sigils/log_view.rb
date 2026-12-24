@@ -73,19 +73,19 @@ module Thaum
 
       @lines.concat(added)
       evict
-      request_render
+      request_redraw
     end
 
     def clear
       @lines.clear
       @follow = true
       @top    = 0
-      request_render
+      request_redraw
     end
 
     def scroll_to_end
       @follow = true
-      request_render
+      request_redraw
     end
 
     def scroll_to_top
@@ -150,7 +150,7 @@ module Thaum
     def scroll_to(top)
       @top    = top.clamp(0, max_top)
       @follow = @top >= max_top
-      request_render
+      request_redraw
     end
 
     def evict

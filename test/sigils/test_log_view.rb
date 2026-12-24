@@ -124,7 +124,7 @@ class TestLogView < Minitest::Test
 
   def test_append_requests_a_render
     app = Minitest::Mock.new
-    app.expect(:request_render, nil)
+    app.expect(:request_redraw, nil)
     view = Thaum::LogView.new
     view.thaum_app = app
     view.append("x")

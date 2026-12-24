@@ -118,13 +118,13 @@ class TestRule < Minitest::Test
     assert_equal "─" * 10, render(Thaum::Rule.new(title: "")).row_text(y: 0)
   end
 
-  def test_title_assignment_requests_render
+  def test_title_assignment_requests_redraw
     rule = Thaum::Rule.new
-    rerendered = false
-    rule.define_singleton_method(:request_render) { rerendered = true }
+    redrawn = false
+    rule.define_singleton_method(:request_redraw) { redrawn = true }
     rule.title = "Logs"
 
-    assert rerendered
+    assert redrawn
     assert_equal "─── Logs ───", render(rule, w: 12).row_text(y: 0)
   end
 

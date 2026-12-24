@@ -17,7 +17,7 @@ class TestLoop < Minitest::Test
 
     def on_key(event)
       @keys << event.key
-      request_render
+      request_redraw
     end
   end
 

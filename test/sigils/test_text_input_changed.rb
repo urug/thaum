@@ -78,14 +78,14 @@ class TestTextInputChanged < Minitest::Test
   def test_assigning_the_value_replaces_it_quietly_with_the_cursor_at_the_end
     input = Thaum::TextInput.new(value: "abc", max_length: 2, accept: /\d/)
     emitted = recording(input)
-    renders = 0
-    input.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    input.define_singleton_method(:request_redraw) { redraws += 1 }
     input.value = "xyz"
 
     assert_equal "xyz", input.value, "like new(value:), the guards don't apply"
     assert_equal 3, input.cursor
     assert_empty emitted
-    assert_equal 1, renders
+    assert_equal 1, redraws
   end
 
   def test_assigned_value_is_a_copy

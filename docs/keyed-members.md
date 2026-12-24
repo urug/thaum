@@ -18,7 +18,7 @@ end
 
 The block runs once per key in that node, and every later pass gets the same
 instance back. It doesn't run again, so change the Member afterwards through
-its writers (or `rerenders_on`), not by editing the block: `Select#items=`,
+its writers (or `redraws_on`), not by editing the block: `Select#items=`,
 `Table#rows=` and `ScrollView#rows=` swap in a new list and keep the cursor or
 scroll position within it. Without a block, `member(key)` only looks the
 instance up, so a handler can read

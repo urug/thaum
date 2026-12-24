@@ -7,7 +7,7 @@ module Thaum
     #   {.from_queue}     — events popped off the main queue. Routes by
     #                       target (focused Sigil, keyboard layer, pointer
     #                       layer) and calls
-    #                       app.request_render itself unless the event opts
+    #                       app.request_redraw itself unless the event opts
     #                       out.
     #   {.invoke_handler} — events bubbled from a Sigil's emit, called by the
     #                       handler parent (App#thaum_dispatch_from_child or an
@@ -50,7 +50,7 @@ module Thaum
             false
           end
 
-        app.request_render if auto_dirty
+        app.request_redraw if auto_dirty
       end
 
       # Bubbled from a Sigil emit. Caller (App or Octagram) supplies its own

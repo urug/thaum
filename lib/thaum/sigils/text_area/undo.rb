@@ -63,7 +63,7 @@ module Thaum
         @goal = nil
         @follow = true
         lines_changed
-        request_render
+        request_redraw
         true
       end
     end

@@ -26,7 +26,7 @@ module Thaum
         elsif sigil
           Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus }
         end
-        request_render
+        request_redraw
       end
 
       # Framework-internal: called right after `sigil` mounts. Fires the
@@ -98,7 +98,7 @@ module Thaum
 
         @focused_sigil = nil
         Thaum.safe_invoke("#{lost.class}#on_blur") { blur(lost) }
-        request_render
+        request_redraw
         lost
       end
 

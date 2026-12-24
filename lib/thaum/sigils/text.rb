@@ -10,7 +10,7 @@ module Thaum
 
     # Reactive: a `content` set off the input path — from a timer callback
     # or an Action, where nothing auto-dirties — must repaint itself.
-    rerenders_on :content
+    redraws_on :content
 
     def initialize(content:, align: :left, wrap: :none, bg: nil, fg: nil)
       @content = content

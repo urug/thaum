@@ -153,8 +153,8 @@ class TestButton < Minitest::Test
       b.on_mount
       b.define_singleton_method(:emitted) { @emitted ||= [] }
       b.define_singleton_method(:emit) { |e| emitted << e }
-      b.define_singleton_method(:renders) { @renders ||= 0 }
-      b.define_singleton_method(:request_render) { @renders = renders + 1 }
+      b.define_singleton_method(:redraws) { @redraws ||= 0 }
+      b.define_singleton_method(:request_redraw) { @redraws = redraws + 1 }
     end
   end
 
@@ -259,19 +259,19 @@ class TestButton < Minitest::Test
 
   def test_state_change_requests_a_render
     b = button(label: "OK")
-    before = b.renders
+    before = b.redraws
     b.on_mouse(mouse(action: :move, button: nil))
 
-    assert_equal before + 1, b.renders
+    assert_equal before + 1, b.redraws
   end
 
   def test_repeated_moves_do_not_request_more_renders
     b = button(label: "OK")
     b.on_mouse(mouse(action: :move, button: nil))
-    before = b.renders
+    before = b.redraws
     3.times { b.on_mouse(mouse(action: :move, button: nil)) }
 
-    assert_equal before, b.renders, "hover is already set — nothing changed"
+    assert_equal before, b.redraws, "hover is already set — nothing changed"
   end
 
   # Dispatch calls on_mouse_leave once the pointer hits something else;
@@ -291,10 +291,10 @@ class TestButton < Minitest::Test
 
   def test_mouse_leave_on_an_idle_button_does_not_request_a_render
     b = button(label: "OK")
-    before = b.renders
+    before = b.redraws
     b.on_mouse_leave
 
-    assert_equal before, b.renders
+    assert_equal before, b.redraws
   end
 
   # Silence is not a signal: a held, stationary press reports nothing until
