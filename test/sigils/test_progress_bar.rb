@@ -4,7 +4,7 @@ require "test_helper"
 require "thaum/minitest"
 require "stringio"
 
-class TestProgressBarWidget < Minitest::Test
+class TestProgressBar < Minitest::Test
   def buffer(w: 10, h: 1) = Thaum::Rendering::Buffer.new(width: w, height: h)
 
   def canvas(buf)

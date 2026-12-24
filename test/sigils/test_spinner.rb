@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-class TestSpinnerWidget < Minitest::Test
+class TestSpinner < Minitest::Test
   # Spinner registers its timer on mount, so tests mount before advancing.
   # thaum_advance_timers stands in for the tick dispatch that drives it live.
   def spinner(**)

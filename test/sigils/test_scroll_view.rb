@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-class TestScrollViewWidget < Minitest::Test
+class TestScrollView < Minitest::Test
   def buffer = @buffer ||= Thaum::Rendering::Buffer.new(width: 20, height: 5)
 
   def canvas

@@ -5,7 +5,7 @@ require "minitest/mock"
 require "thaum/minitest"
 
 # Thaum::LogView, the sigil.
-class TestLogViewSigil < Minitest::Test
+class TestLogView < Minitest::Test
   Style = Thaum::Rendering::Style
 
   def theme = Thaum::Themes[:catppuccin_mocha]

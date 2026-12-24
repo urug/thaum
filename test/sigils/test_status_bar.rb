@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-class TestStatusBarWidget < Minitest::Test
+class TestStatusBar < Minitest::Test
   def buffer(w: 40, h: 1) = Thaum::Rendering::Buffer.new(width: w, height: h)
 
   def canvas(buf)

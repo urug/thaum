@@ -4,7 +4,7 @@ require "test_helper"
 require "thaum/minitest"
 require "thaum/test"
 
-class TestSpacerWidget < Minitest::Test
+class TestSpacer < Minitest::Test
   def buffer = @buffer ||= Thaum::Rendering::Buffer.new(width: 4, height: 2)
 
   def canvas

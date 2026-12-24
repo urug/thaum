@@ -4,7 +4,7 @@ require "test_helper"
 require "stringio"
 require "thaum/minitest"
 
-class TestRadioGroupWidget < Minitest::Test
+class TestRadioGroup < Minitest::Test
   def buffer = @buffer ||= Thaum::Rendering::Buffer.new(width: 14, height: 4)
 
   def canvas

@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-class TestTableWidget < Minitest::Test
+class TestTable < Minitest::Test
   WIDTH  = 30
   HEIGHT = 8
 
