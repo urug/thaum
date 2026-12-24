@@ -80,7 +80,7 @@ _Code:_ the values of `key_mapping` and `event_mapping`; called by `Concerns::De
 _Avoid:_ action (means a `Thaum::Action`, work run on the background thread pool), handler (the `on_key` / `on_event` hooks a mapping falls through to)
 
 ## Member
-Anything a Layout's region can hold: a Sigil or an Octagram. App and Overlay are never members; each is the root of its own tree.
+Anything a Layout's region can hold: a **Sigil**, or an **Octagram** other than an **Overlay**. The **App** and every Overlay are never Members; each is the root of its own **Layer**.
 _Code:_ no constant; the value a `region` block returns (`Layout#place_child`)
 _Avoid:_ node in docs (internal word for anything in a tree, roots included; TreeView also uses it for tree items), component (implies a distributable unit), child (only means something relative to a parent), Theme member (say token)
 
