@@ -4,7 +4,7 @@ module Thaum
   module Runtime
     # Suspends the app: tear the terminal down, actually stop the process,
     # then on resume re-setup, repartition with current size, and force a
-    # re-render. Internal — not delivered to App handlers per the spec.
+    # full frame. Internal — not delivered to App handlers per the spec.
     module Suspender
       module_function
 

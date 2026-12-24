@@ -99,7 +99,7 @@ module Thaum
       true
     end
 
-    # --- Render dirty flag ---
+    # --- Frame requests (the dirty flag) ---
 
     def request_redraw = (@dirty = true)
     def thaum_dirty? = @dirty

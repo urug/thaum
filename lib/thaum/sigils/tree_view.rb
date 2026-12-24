@@ -112,7 +112,7 @@ module Thaum
     def visible_nodes = node_rows.map(&:node)
 
     # Drop the cached rows so the next read rebuilds them from the Nodes, and
-    # request a render. Call it after changing Nodes in place. Internally,
+    # ask for a frame. Call it after changing Nodes in place. Internally,
     # anything that changes @expanded, or the children of an expanded Node,
     # must call it too: the cache reads both.
     def invalidate_rows

@@ -114,7 +114,7 @@ module Thaum
       private
 
       # Replace the App's decree with `hash` (no merge) and hand it to every
-      # mounted node, then request a render. Private: only the App's own code
+      # mounted node, then ask for a frame. Private: only the App's own code
       # (its on_mount, event_mapping targets, on_event) issues a decree.
       # The snapshot is whole, and a node knows neither the App's other keys
       # nor what another node last pushed, so a node that wants app-wide

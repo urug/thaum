@@ -61,7 +61,7 @@ class GeneratorPanel
     request_redraw
   end
 
-  # Count the emit, then re-render so the panel reflects it.
+  # Count the emit, then ask for a frame so the panel shows it.
   def logged
     @count += 1
     yield

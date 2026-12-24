@@ -32,7 +32,7 @@ module Thaum
         @app.thaum_first_mount { mount_app(nodes) }
         @app.thaum_after_first_mount
         seed_focus
-        # The first paint draws everything, so a render requested during
+        # The first paint draws everything, so a frame requested during
         # startup (opening the toaster, an on_mount) is already done.
         @app.thaum_clear_dirty
         paint

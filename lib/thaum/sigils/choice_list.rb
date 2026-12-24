@@ -22,7 +22,7 @@ module Thaum
   module ChoiceList
     attr_reader :items
 
-    # Replace the items and request a render. The cursor keeps its index, or
+    # Replace the items and ask for a frame. The cursor keeps its index, or
     # moves to the last item if the list got shorter (0 when it's empty).
     def items=(new_items)
       settle # against the old items first

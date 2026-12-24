@@ -186,7 +186,7 @@ class TestStatusBar < Minitest::Test
     assert_equal [:hit], received
   end
 
-  # ----- Re-render on segments= -----
+  # ----- Asks for a frame on segments= -----
 
   def test_segments_assignment_requests_redraw
     sb = Thaum::StatusBar.new(segments: ["A"])

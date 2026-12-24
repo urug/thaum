@@ -19,9 +19,9 @@ module Thaum
     module Dispatch
       module_function
 
-      # Route one event popped off the main queue. Sets the dirty flag for
-      # every routed event that does not opt out (TickEvent, a :move
-      # MouseEvent and unknown objects do).
+      # Route one event popped off the main queue. Asks for a frame
+      # (request_redraw) for every routed event that does not opt out
+      # (TickEvent, a :move MouseEvent and unknown objects do).
       def from_queue(app:, event:)
         if quit_shortcut?(event)
           app.quit

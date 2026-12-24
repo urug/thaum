@@ -1,7 +1,7 @@
 # Reactive attributes
 
 A Sigil whose state changes off the input path (in a timer, an `Action` or a
-parent's `on_tick`) has to request its own repaint. `redraws_on` generates a
+parent's `on_tick`) has to ask for a frame itself. `redraws_on` generates a
 reader and a writer that calls `request_redraw` only when the value actually
 changes:
 
@@ -9,7 +9,7 @@ changes:
 class Gauge
   include Thaum::Sigil
 
-  redraws_on :level   # gauge.level = 3 repaints; assigning 3 again does not
+  redraws_on :level   # gauge.level = 3 asks for a frame; assigning 3 again does not
 
   def initialize = @level = 0
 
@@ -23,10 +23,10 @@ end
 
 ## Hover
 
-The app repaints by itself after a key, a paste, and a mouse press, release,
+The app asks for a frame by itself after a key, a paste, and a mouse press, release,
 drag or scroll, but not after a mouse `:move`: one arrives for every cell the
 pointer crosses. Code that changes what is drawn in response to a `:move` has to
-ask for the repaint, with a `redraws_on` attribute or `request_redraw`. That
+ask for one, with a `redraws_on` attribute or `request_redraw`. That
 covers `on_mouse`, `on_mouse_leave`, an `on_event` handling something they
 emitted, and a `repartition` made from any of them:
 

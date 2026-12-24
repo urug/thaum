@@ -7,9 +7,9 @@ module Thaum
   module SigilInternals
     # Class-level declarations mixed into every Sigil.
     module ClassMethods
-      # Declare attributes whose writer requests a render when the value
+      # Declare attributes whose writer asks for a frame when the value
       # changes. Generates a public reader and a `name=` writer per name.
-      # Value equality (`==`) gates the render: assigning an equal value is a
+      # Value equality (`==`) gates the request: assigning an equal value is a
       # no-op. Intended for public attributes set off the input path (ticks,
       # Actions); internal-only state keeps a manual request_redraw.
       def redraws_on(*names)
