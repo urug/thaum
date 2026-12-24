@@ -15,7 +15,7 @@
 Compose full-screen TUI apps from a few parts:
 
 - **App** — top-level container that owns focus and event handling
-- **Sigil** — focusable, renderable leaf component (`Text`, `TextInput`, `TextArea`, `Select`, `RadioGroup`, `MultiSelect`, `Button`, `ScrollView`, `Table`, `Spinner`, `ProgressBar`, `Checkbox`, `Tabs`, `StatusBar`, `Spacer`, `Rule`, `TreeView`, `LogView`)
+- **Sigil** — a leaf that draws its own rect and holds nothing else; most take focus, some only show something (stock: `Text`, `TextInput`, `TextArea`, `Select`, `RadioGroup`, `MultiSelect`, `Button`, `ScrollView`, `Table`, `Spinner`, `ProgressBar`, `Checkbox`, `Tabs`, `StatusBar`, `Spacer`, `Rule`, `TreeView`, `LogView`)
 - **Octagram** — packages Sigils and other Octagrams into one object, so they can go where one is expected (a Panel's child, a Codex page) or be reused; behavior and chrome are optional (stock: `Panel`, a titled border around one child; `Codex`, named pages shown one at a time)
 - **Overlay** — a layer summoned above the App (a dialog, picker or menu) that ends by concluding with a result or being dismissed
 

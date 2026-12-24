@@ -87,11 +87,11 @@ as if they were plain Octagrams, so it moves inside a nested group when
 there is room, and it returns false when focus isn't inside it. A key the focused Sigil takes (`j` in a
 TextInput) never reaches the App's mapping, as with any mapping.
 
-Built-in widgets pass an arrow on when they can't move further, wherever
+Stock Sigils pass an arrow on when they can't move further, wherever
 they sit, so inside a group ↓ on the last item of a RadioGroup moves focus to
 whatever is below it:
 
-| Widget | Passes on |
+| Sigil | Passes on |
 |---|---|
 | `Select`, `RadioGroup`, `MultiSelect`, `Table` | ↑/↓ on the first / last row, or with no rows |
 | `TreeView` | ↑/↓ on the first / last visible node; ← on a collapsed top-level node, → on a leaf (otherwise ←/→ collapse, expand and step out or in) |

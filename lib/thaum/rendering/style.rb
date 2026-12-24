@@ -2,7 +2,7 @@
 
 module Thaum
   module Rendering
-    # highlight marks state a widget shows through color (a selected row, an
+    # highlight marks state a Sigil shows through color (a selected row, an
     # active tab, focus). The renderer draws it as reverse video where colors
     # may not tell it apart (16 colors or none) and ignores it otherwise, so
     # give a highlighted cell both fg and bg.

@@ -14,7 +14,7 @@ bundle exec ruby examples/mouse.rb           # click and scroll-wheel handling
 bundle exec ruby examples/button_mouse.rb    # Button hover / pressed states
 bundle exec ruby examples/checkbox.rb        # checkboxes, and Checkbox drawn as an on/off switch
 bundle exec ruby examples/overlay.rb         # stacked confirm dialogs that return a result
-bundle exec ruby examples/theme_picker.rb    # browse the built-in themes on live widgets
+bundle exec ruby examples/theme_picker.rb    # browse the built-in themes on live Sigils
 bundle exec ruby examples/layout_demo.rb     # nested Layout DSL + border junctions
 bundle exec ruby examples/octagram_picker.rb # picker packaged as an Octagram
 bundle exec ruby examples/keyed_members.rb   # member(key) keeps state across repartitions

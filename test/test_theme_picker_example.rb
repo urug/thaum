@@ -61,7 +61,7 @@ class TestThemePickerExample < Minitest::Test
     end
   end
 
-  # The preview is there to show the theme: its widgets draw in the colors
+  # The preview is there to show the theme: its Sigils draw in the colors
   # of whichever theme the list is on.
   def test_the_preview_draws_in_the_chosen_themes_colors
     harness do |h|
@@ -117,7 +117,7 @@ class TestThemePickerExample < Minitest::Test
     end
   end
 
-  # Inside the Account panel ↑/↓ move between its widgets; the RadioGroup
+  # Inside the Account panel ↑/↓ move between its Sigils; the RadioGroup
   # passes ↓ on once its last item is chosen.
   def test_arrows_move_between_the_widgets_inside_a_panel
     harness do |h|

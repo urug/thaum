@@ -3,7 +3,7 @@
 require "test_helper"
 
 # Canvas draws one glyph per grapheme cluster, each at most 2 columns wide.
-# Widgets that lay themselves out (cursor column, click ranges, column
+# Sigils that lay themselves out (cursor column, click ranges, column
 # widths, highlight spans, horizontal scroll) must measure and slice text by
 # the same rule, or what they compute disagrees with what lands on screen.
 class TestClusterWidth < Minitest::Test

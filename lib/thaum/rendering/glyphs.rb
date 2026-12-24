@@ -92,7 +92,7 @@ module Thaum
 
       # Columns +str+ occupies once drawn. Control characters count as the
       # 1-column placeholders sanitize draws in their place. ASCII, the
-      # common case for widget text, skips sanitize and the cluster walk:
+      # common case for Sigil text, skips sanitize and the cluster walk:
       # every ASCII byte, control or not, draws as exactly one column.
       def string_width(str)
         return str.bytesize if str.ascii_only?
