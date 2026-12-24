@@ -65,11 +65,20 @@ module Thaum
       # An overlay whose partition raises, or whose focus_order is invalid,
       # does not open. Summon raises the error when it opens the overlay at
       # once; a summon that waited logs it, or, at startup, raises it.
+      #
+      # Once the App is shutting down (from its own on_unmount on), summon
+      # opens nothing: it warns and returns the overlay without running the
+      # block, since nothing would draw the overlay or end it.
       def summon(overlay, &) = thaum_summon(overlay, opener: self, &)
 
       # Framework-internal: summon with `opener` as the node the overlay's
       # events bubble to (Concerns::Summoner#summon passes itself).
       def thaum_summon(overlay, opener:)
+        if thaum_shutting_down?
+          Thaum.warn_internal("#{overlay.class} was not opened: the app is shutting down", level: :warn)
+          return overlay
+        end
+
         outcomes = OverlayOutcomes.new
         Thaum.safe_invoke("#{overlay.class} summon block") { yield outcomes } if block_given?
         thaum_stack_change("#{overlay.class} summon") { thaum_open_summoned(overlay, opener, outcomes) }

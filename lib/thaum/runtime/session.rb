@@ -35,8 +35,23 @@ module Thaum
         tick_task.execute
 
         runtime.run
+      rescue Exception => e # rubocop:disable Lint/RescueException -- kept so App#on_unmount can't replace it
+        in_flight = e
+        raise
       ensure
-        teardown(terminal:, prev_traps:, tick_task:, input_reader:, pool:)
+        shutdown_then_teardown(runtime:, in_flight:, sink:,
+                               teardown: { terminal:, prev_traps:, tick_task:, input_reader:, pool: })
+      end
+
+      # App#on_unmount first, so it still has the terminal (and the Action
+      # queue); a hang there delays the restore, the one step teardown
+      # otherwise puts ahead of everything. Teardown runs whatever on_unmount
+      # raises; an exception already on its way out of run wins over it (see
+      # Loop#shutdown).
+      def shutdown_then_teardown(runtime:, in_flight:, sink:, teardown:)
+        runtime&.shutdown(in_flight:)
+      ensure
+        teardown(**teardown)
         close_log_sink(sink)
       end
 

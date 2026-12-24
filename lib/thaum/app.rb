@@ -60,6 +60,15 @@ module Thaum
     def quit = (@quit_requested = true)
     def quit? = @quit_requested
 
+    # --- Shutdown ---
+
+    # Framework-internal: set by Runtime::Loop#shutdown just before
+    # App#on_unmount, and never cleared: the run is over, so a summon from
+    # then on opens nothing (Concerns::OverlayStack#thaum_summon), and
+    # neither does after / every (#thaum_left_tree?).
+    def thaum_begin_shutdown = (@thaum_shutting_down = true)
+    def thaum_shutting_down? = @thaum_shutting_down == true
+
     # --- Suspend (Ctrl-Z) ---
 
     # Set by Dispatch on Ctrl-Z; Runtime::Loop consumes it and runs the same
@@ -183,6 +192,11 @@ module Thaum
     end
 
     private
+
+    # Concerns::Scheduling: an App schedules nothing once it is shutting
+    # down (its own on_unmount included), since nothing ticks again.
+    def thaum_left_tree? = thaum_shutting_down? || super
+    def thaum_timer_refusal = "the app is shutting down"
 
     def thaum_warn_large_clipboard(text)
       base64 = (text.bytesize + 2) / 3 * 4

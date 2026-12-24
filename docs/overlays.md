@@ -110,7 +110,9 @@ end
   raises the error when it opens the overlay at once, and logs it when the
   summon waited (at startup, it raises). A summon that waited opens nothing,
   with a warning, if what summoned it has left the screen by then, as a Sigil
-  summoning from its own `on_unmount` has.
+  summoning from its own `on_unmount` has. Once the app is shutting down, from
+  the App's own `on_unmount` on, `summon` opens nothing: it warns and returns
+  the overlay without running its block.
 
 `examples/overlay.rb` is a dialog with buttons that asks again on top of
 itself.

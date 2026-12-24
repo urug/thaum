@@ -21,4 +21,6 @@ and nothing recreates it. A node that has left the tree, or is inside its
 own `on_unmount`, schedules nothing: `after` and `every` warn and return a
 cancelled Timer. A node not yet mounted may schedule, whether it is new or
 back in the tree and about to mount; its timers start when it mounts. An App
-never unmounts, so it can always schedule.
+schedules until it shuts down: from its own `on_unmount` on, nothing ticks
+again, so `after` and `every` warn and return a cancelled Timer there too, and
+the timers it already holds are cancelled once that `on_unmount` returns.
