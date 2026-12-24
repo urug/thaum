@@ -20,7 +20,7 @@ class TestSessionTeardown < Minitest::Test
   class FakeLoop
     def start = nil
     def run = nil
-    def shutdown = nil
+    def shutdown(**) = nil
   end
 
   class FakeReader

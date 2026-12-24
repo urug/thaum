@@ -30,7 +30,6 @@ module Thaum
         nodes = []
         Tree.walk(@app) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
         @app.thaum_first_mount { mount_app(nodes) }
-        @mounted = true
         @app.thaum_after_first_mount
         seed_focus
         # The first paint draws everything, so a render requested during
@@ -63,21 +62,23 @@ module Thaum
         process(@queue.pop) until @app.quit?
       end
 
-      # The App's on_unmount, once, if start got as far as mounting it.
+      # The App's on_unmount, once, if start got as far as its on_mount.
       # Called when the run is over, however it ended (Session.run's ensure,
       # Harness#close). Only the App's hook runs: the tree and any open
       # Overlays stay mounted, since quitting ends nothing in them. A summon,
       # or the App's after / every, from then on schedules or opens nothing,
       # and the App's timers are cancelled once on_unmount returns.
-      def shutdown
+      #
+      # A StandardError from on_unmount is logged. Anything else (an exit, an
+      # Interrupt) propagates, unless `in_flight`, an exception already on its
+      # way out of the run, is given: that one must win, so the later one is
+      # logged instead.
+      def shutdown(in_flight: nil)
         return unless @mounted && !@shut_down
 
         @shut_down = true
         @app.thaum_begin_shutdown
-        Thaum.safe_invoke("App#on_unmount") { @app.on_unmount }
-        # After on_unmount, as Lifecycle.unmount does for a node, so one that
-        # skips super or raises still leaves no live timer behind.
-        @app.thaum_cancel_timers
+        unmount_app(in_flight)
       end
 
       private
@@ -93,8 +94,24 @@ module Thaum
         end
       end
 
+      def unmount_app(in_flight)
+        Thaum.safe_invoke("App#on_unmount") { @app.on_unmount }
+      rescue Exception => e # rubocop:disable Lint/RescueException -- exit and Interrupt included
+        raise unless in_flight
+
+        Thaum.warn_internal("#{e.class} from App#on_unmount dropped: #{in_flight.class} was already propagating",
+                            level: :error)
+      ensure
+        # After on_unmount, as Lifecycle.unmount does for a node, so one that
+        # skips super or raises (an exit included) leaves no live timer behind.
+        @app.thaum_cancel_timers
+      end
+
       def mount_app(nodes)
         @app.thaum_awaiting_mount(nodes) do
+          # Set first, so a start that raises once on_mount has begun (a
+          # strict mapping check in the tree it mounts) still gets on_unmount.
+          @mounted = true
           Thaum.safe_invoke("App#on_mount") { @app.on_mount }
           # An on_mount may repartition: nodes it removes are skipped, and the
           # ones it adds were mounted by that repartition.

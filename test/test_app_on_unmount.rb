@@ -109,6 +109,44 @@ class TestAppOnUnmount < Minitest::Test
     end
   end
 
+  class ExitingApp < CountingApp
+    def on_unmount
+      super
+      exit 3
+    end
+  end
+
+  # Mapped to a method it doesn't define: mounting it raises at startup,
+  # where mapping checks are strict.
+  class MisMappedSigil
+    include Thaum::Sigil
+
+    key_mapping "x" => :not_defined
+
+    def render(canvas:, theme:); end
+  end
+
+  # Its tree mounts after its on_mount, and that mount raises.
+  class MisMappedApp < CountingApp
+    def partition
+      vertical { region(height: :fill) { @mis ||= MisMappedSigil.new } }
+    end
+  end
+
+  class TimedExitingApp < TimedApp
+    def on_unmount
+      super
+      exit 3
+    end
+  end
+
+  class MisMappedExitingApp < MisMappedApp
+    def on_unmount
+      super
+      exit 0
+    end
+  end
+
   class CountingTerminal < Thaum::Test::FakeTerminal
     def initialize(log)
       super(cols: 20, rows: 5)
@@ -240,6 +278,76 @@ class TestAppOnUnmount < Minitest::Test
     assert_predicate app.clock, :cancelled?
   end
 
+  def test_on_unmount_runs_when_startup_raises_after_on_mount_ran
+    app = MisMappedApp.new
+    assert_raises(Thaum::MissingMappedMethodError) { Thaum::Test::Harness.new(app, cols: 20, rows: 5) }
+
+    assert_equal 1, app.unmounts
+  end
+
+  def test_an_exit_from_on_unmount_still_restores_the_harness_globals
+    prev_strict = Thaum.strict_mappings?
+    prev_queue = Thaum::Action.queue
+    app = ExitingApp.new
+    error = assert_raises(SystemExit) { Thaum::Test::Harness.run(app, cols: 20, rows: 5) { |h| h.key(:escape) } }
+
+    assert_equal 3, error.status
+    assert_equal prev_strict, Thaum.strict_mappings?
+    assert prev_queue.equal?(Thaum::Action.queue), "Action.queue not restored"
+  end
+
+  def test_session_restores_the_terminal_when_on_unmount_exits
+    log = []
+    error = assert_raises(SystemExit) { run_session(app: ExitingApp.new(log:), log:, input: EIOInput.new) }
+
+    assert_equal 3, error.status
+    assert_equal %i[app_on_unmount terminal_teardown], log
+  end
+
+  def test_an_exit_from_on_unmount_does_not_replace_an_exception_escaping_the_loop
+    log = []
+    new_loop = Thaum::Runtime::Loop.method(:new)
+    raising_loop = lambda do |**kw|
+      new_loop.call(**kw).tap { |rt| rt.define_singleton_method(:run) { raise "loop boom" } }
+    end
+
+    error = raised_by do
+      Thaum::Runtime::Loop.stub(:new, raising_loop) do
+        run_session(app: ExitingApp.new(log:), log:, input: IdleInput.new)
+      end
+    end
+
+    assert_instance_of RuntimeError, error
+    assert_equal "loop boom", error.message
+    assert_equal %i[app_on_unmount terminal_teardown], log
+  end
+
+  def test_the_apps_timers_are_cancelled_even_when_its_on_unmount_exits
+    app = TimedExitingApp.new
+    assert_raises(SystemExit) { Thaum::Test::Harness.run(app, cols: 20, rows: 5) { |h| h.key(:escape) } }
+
+    assert_predicate app.clock, :cancelled?
+  end
+
+  def test_an_exit_from_on_unmount_does_not_replace_a_failed_assertion_in_the_harness_block
+    app = ExitingApp.new
+    error = raised_by do
+      Thaum::Test::Harness.run(app, cols: 20, rows: 5) { flunk "the test's own failure" }
+    end
+
+    assert_instance_of Minitest::Assertion, error
+    assert_match(/the test's own failure/, error.message)
+    assert_equal 1, app.unmounts
+  end
+
+  def test_an_exit_from_on_unmount_does_not_replace_a_failed_harness_start
+    app = MisMappedExitingApp.new
+    error = raised_by { Thaum::Test::Harness.new(app, cols: 20, rows: 5) }
+
+    assert_instance_of Thaum::MissingMappedMethodError, error
+    assert_equal 1, app.unmounts
+  end
+
   def test_an_app_that_never_mounted_does_not_unmount
     app = ThemedApp.new
     assert_raises(Thaum::ThemeOverrideError) { Thaum::Test::Harness.new(app, cols: 20, rows: 5) }
@@ -274,6 +382,15 @@ class TestAppOnUnmount < Minitest::Test
   end
 
   private
+
+  # The exception the block raised, caught as Exception: a SystemExit that
+  # got through assert_raises would end the test run.
+  def raised_by
+    yield
+    nil
+  rescue Exception => e # rubocop:disable Lint/RescueException -- the point is which exception wins
+    e
+  end
 
   def run_session(app:, log:, input:)
     terminal = CountingTerminal.new(log)

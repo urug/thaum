@@ -22,11 +22,12 @@ module Thaum
         harness = new(app, cols:, rows:)
         yield harness
       rescue Exception => e # rubocop:disable Lint/RescueException -- Minitest::Assertion is not a StandardError
+        failure = e
         raise unless harness && assertion_failure?(e)
 
         raise e, "#{e.message}\n\n#{harness.failure_report}", e.backtrace
       ensure
-        harness&.close
+        harness&.close(in_flight: failure)
       end
 
       def self.assertion_failure?(error)
@@ -59,17 +60,20 @@ module Thaum
       # A start that raises returns no harness, so nobody else can close it.
       def start_or_close
         @runtime.start
-      rescue Exception # rubocop:disable Lint/RescueException -- restore on any raise, then re-raise it
-        close
+      rescue Exception => e # rubocop:disable Lint/RescueException -- restore on any raise, then re-raise it
+        close(in_flight: e)
         raise
       end
       private :start_or_close
 
       # Ends the run as Thaum.run does when it returns: the App's on_unmount
       # runs once (if it mounted), then the globals the harness set are put
-      # back. Closing again does nothing more.
-      def close
-        @runtime&.shutdown
+      # back. Closing again does nothing more. `in_flight` is an exception
+      # already on its way out (a failed assertion, a failed start): an exit
+      # or Interrupt from on_unmount is then logged rather than replacing it.
+      def close(in_flight: nil)
+        @runtime&.shutdown(in_flight:)
+      ensure
         Thaum.thaum_strict_mappings = @prev_strict_mappings
         Thaum::Action.queue = @prev_action_queue
         Thaum::Action.pool  = @prev_action_pool
