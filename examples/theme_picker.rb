@@ -14,7 +14,7 @@
 # tab strip, Account, Activity, Services) and the arrows move inside one:
 # ↑/↓ from the name field down to the buttons in Account, the last Sigil
 # focused there coming back when Tab returns. On the tab strip ←/→ switch
-# between the Widgets and Colors pages.
+# between the Sigils and Colors pages.
 
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "thaum"
@@ -125,7 +125,7 @@ class Activity
 end
 
 # The account form and activity side by side, a table under them.
-class WidgetsPage
+class SigilsPage
   include Thaum::Octagram
 
   def initialize(form, activity, table)
@@ -183,7 +183,7 @@ class ThemePickerApp
           region(width: :fill) do
             vertical do
               region(height: 1) { @tabs }
-              region(height: :fill) { @tabs.current == "Colors" ? @colors_panel : widgets_page }
+              region(height: :fill) { @tabs.current == "Colors" ? @colors_panel : sigils_page }
             end
           end
         end
@@ -200,8 +200,8 @@ class ThemePickerApp
   # The decree replaces the last whole, so it names the theme every time.
   def show_theme(event) = decree(thaum: { theme: event.name })
 
-  def widgets_page
-    @widgets_page ||= WidgetsPage.new(
+  def sigils_page
+    @sigils_page ||= SigilsPage.new(
       Thaum::Panel.new(child: Form.new, title: "Account", padding: 1),
       Thaum::Panel.new(child: Activity.new, title: "Activity", padding: 1),
       Thaum::Panel.new(child: table, title: "Services")
@@ -210,7 +210,7 @@ class ThemePickerApp
 
   def build_preview
     @themes_panel = Thaum::Panel.new(child: @list, title: "Themes")
-    @tabs         = Thaum::Tabs.new(labels: %w[Widgets Colors])
+    @tabs         = Thaum::Tabs.new(labels: %w[Sigils Colors])
     @colors_panel = Thaum::Panel.new(child: ColorsPage.new, title: "Tokens", padding: 1)
     @status       = Thaum::StatusBar.new(segments: STATUS_HINTS)
   end
