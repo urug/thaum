@@ -10,6 +10,16 @@ The Sigil or Octagram an Overlay's `partition` placed content next to with `belo
 _Code:_ the first argument of `Overlay#below` / `#above` / `#beside`; `Overlay#thaum_anchor_nodes`, `#thaum_anchor_gone?`, `#thaum_anchor_moved?`
 _Avoid:_ target (TreeView and focus use it), parent (a layout-tree word; an anchor is in another layer's tree)
 
+## App
+The program's root and the bottom **Layer**: it is handed the whole screen and lays it out with its **Partition**, and it owns what is app-wide: the **Decree**, quitting, the clipboard, and the **Event**s every **Action** **Emit**s. Unlike an **Overlay** it is not an **Octagram**; it is never placed, summoned or reused, and `Thaum.run` runs one.
+_Code:_ `Thaum::App`, `lib/thaum/app.rb`, `App.run`, `Thaum.run`
+_Avoid:_ application (Rails' word, and the user's word for the whole program), window, screen (the terminal itself)
+
+## Codex
+A stock **Octagram** that holds named **Page**s in a fixed order and shows one at a time. Moving between them is turning (`turn_to`, `turn_next`, `back`), and a Page asks for a turn by emitting a request event.
+_Code:_ `Thaum::Codex`, `lib/thaum/codex.rb`, `#turn_to`, `#turn_next`, `#back`, `#history`, `Codex::TurnedEvent`
+_Avoid:_ router, tabs (`Tabs` is a stock Sigil; a Codex draws no tab strip), stack (Pages have a fixed order; only `history` is stacked)
+
 ## Conclude
 To end an Overlay with a value, which the `on.conclude` block given to `summon` receives. Only the Overlay itself concludes; the other way an Overlay ends is to **Dismiss**.
 _Code:_ `Overlay#conclude`, `OverlayOutcomes#conclude`
@@ -56,7 +66,7 @@ _Avoid:_ keyed sigil (it can be an Octagram), cached (a cache may drop or rebuil
 
 ## Layer
 A root drawn over the whole screen, stacked: the App is the bottom layer, and each open Overlay is a layer above it, the latest on top (the framework's Toaster, an Overlay opened at startup rather than summoned, sits on top for good, is one too). Wherever a layer places nothing, the layer below shows through.
-_Code:_ App, `Thaum::Overlay`, `OverlayStack`
+_Code:_ App, `Thaum::Overlay`, `OverlayStack`, `Concerns::LayerRoot`
 _Avoid:_ root in docs (internal word, also used for the root of any tree walk), screen (the terminal itself)
 
 ## Layout
@@ -72,7 +82,7 @@ _Avoid:_ action (means a `Thaum::Action`, work run on the background thread pool
 ## Member
 Anything a Layout's region can hold: a Sigil or an Octagram. App and Overlay are never members; each is the root of its own tree.
 _Code:_ no constant; the value a `region` block returns (`Layout#place_child`)
-_Avoid:_ node in docs (internal word for anything in a tree, roots included; TreeView also uses it for tree items), component (implies a distributable unit), child (only means something relative to a parent), occupant (earlier name), Theme member (say token)
+_Avoid:_ node in docs (internal word for anything in a tree, roots included; TreeView also uses it for tree items), component (implies a distributable unit), child (only means something relative to a parent), Theme member (say token)
 
 ## Mount
 To enter the tree of the App or an open Overlay as a Sigil or **Octagram**: `on_mount` runs and the node is wired to the App, so it can **Emit**, `summon` and run timers. A node mounts each time it enters after being out (a partition placing it, its Overlay opening, its Codex page turned into view). It doesn't mount again when it stays in the tree, even if a repartition moves it to another Octagram.
@@ -80,7 +90,7 @@ _Code:_ `Lifecycle.mount`, `App#thaum_mount_node`, `#on_mount`, `thaum_mounted` 
 _Avoid:_ attach (internal half of mounting: the wiring to the App), show (a node can be mounted and covered by an Overlay)
 
 ## Octagram
-A Member that packages other Members into one object with an identity, so it can be given where one Member is expected (a Panel's child, a Codex page) or reused. It may add behavior or chrome (handlers, a `render` background, a `partition_inset`, timers, `summon`, lifecycle hooks), but grouping alone is enough.
+An object with an identity that packages **Member**s, so they can be given where one Member is expected (a Panel's child, a Codex **Page**) or reused; it is placed in a region as a Member itself, or, as an **Overlay**, layered over the App. It may add behavior or chrome (handlers, a `render` background, a `partition_inset`, timers, `summon`, lifecycle hooks), but grouping alone is enough.
 _Code:_ `Thaum::Octagram`, `lib/thaum/octagram.rb`; stock: `Thaum::Panel`, `Thaum::Codex`
 _Avoid:_ component (implies a distributable unit; reuse is not what makes an Octagram), composite
 
@@ -89,9 +99,24 @@ What an Overlay was summoned from: the App, or a Sigil or **Octagram** (an Overl
 _Code:_ the `opener:` argument of `OverlayStack#thaum_summon`, `thaum_overlay_openers`; held as the Overlay's `thaum_handler_parent`
 _Avoid:_ parent (a layout-tree word), summoner (`Concerns::Summoner` is the mixin that grants `summon`, not the role)
 
+## Overlay
+An **Octagram** that is its own **Layer** over the App rather than a **Member** placed in a region: it is handed the whole screen, and wherever its **Partition** places nothing the layer below shows through. It is opened by being summoned from an **Opener** and **End**s by one **Conclude** or **Dismiss**; the Toaster is one opened at startup instead.
+_Code:_ `Thaum::Overlay`, `lib/thaum/overlay.rb`, `#summon`; stock: `Thaum::Toaster`
+_Avoid:_ dialog (one kind of Overlay; the Toaster is one too), modal (it may pass presses through its backdrop), popup, window
+
+## Page
+A **Member** a **Codex** shows under a name, one at a time: any Sigil or Octagram as it is, another Codex included. Each is built on its first visit and kept for the Codex's lifetime; it knows it is a Page only if it includes `Codex::Navigation` to ask for turns.
+_Code:_ `Codex.pages` / `Codex.page`, `#current_page`, `#current_page_name`, `Codex::Navigation`
+_Avoid:_ screen (the terminal itself), tab (`Tabs` is a stock Sigil)
+
 ## Partition
 To divide a rect into non-overlapping regions, and the hook an entity with a layout overrides to do it. Regions never overlap, but gaps, padding and alignment can leave cells that belong to no region.
 _Code:_ `#partition`, `#repartition`, `thaum_run_partition`
+
+## Sigil
+A **Member** that draws its own rect and holds no other Members: the leaf of a layout tree, and the only thing that can take focus. Most take focus; some only show something (`Text`, `Spacer`, `Rule`, `ProgressBar`) and say so with `focusable? = false`.
+_Code:_ `Thaum::Sigil`, `lib/thaum/sigil.rb`; stock: `lib/thaum/sigils/`
+_Avoid:_ component (implies a distributable unit), control (implies it takes input; Text doesn't), widget (GUI-generic; for the ones in `lib/thaum/sigils/` say stock Sigil)
 
 ## Token
 One of a Theme's named, purpose-based colors (`fg`, `bar_bg`, `error_fg`, …), and the Symbol that names it (`:bar_bg`). A Sigil color option takes a token or a raw color; a token is looked up at render time in the theme the current **Decree** names (`Themes::DEFAULT` before the first decree or when it names none).
