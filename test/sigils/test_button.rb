@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-class TestButtonWidget < Minitest::Test
+class TestButton < Minitest::Test
   def buffer = @buffer ||= Thaum::Rendering::Buffer.new(width: 10, height: 1)
 
   def canvas

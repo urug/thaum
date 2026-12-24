@@ -4,7 +4,7 @@ require "test_helper"
 require "thaum/minitest"
 require "stringio"
 
-class TestCheckboxWidget < Minitest::Test
+class TestCheckbox < Minitest::Test
   def buffer(w: 20, h: 1) = Thaum::Rendering::Buffer.new(width: w, height: h)
 
   def canvas(buf)

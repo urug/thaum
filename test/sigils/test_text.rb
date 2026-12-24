@@ -3,7 +3,7 @@
 require "test_helper"
 require "minitest/mock"
 
-class TestTextWidget < Minitest::Test
+class TestText < Minitest::Test
   def buffer = @buffer ||= Thaum::Rendering::Buffer.new(width: 20, height: 5)
 
   def canvas
