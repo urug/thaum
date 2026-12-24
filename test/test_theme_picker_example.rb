@@ -76,7 +76,7 @@ class TestThemePickerExample < Minitest::Test
 
   # ←/→ belong to the tab strip, which is horizontal: Tab from the theme
   # list reaches it, and there they switch pages.
-  def test_arrows_on_the_tab_strip_switch_between_the_widgets_and_colors_pages
+  def test_arrows_on_the_tab_strip_switch_between_the_sigils_and_colors_pages
     harness do |h|
       h.type("dracula")
 
@@ -119,7 +119,7 @@ class TestThemePickerExample < Minitest::Test
 
   # Inside the Account panel ↑/↓ move between its Sigils; the RadioGroup
   # passes ↓ on once its last item is chosen.
-  def test_arrows_move_between_the_widgets_inside_a_panel
+  def test_arrows_move_between_the_sigils_inside_a_panel
     harness do |h|
       2.times { h.key(:tab) }
 
@@ -137,7 +137,7 @@ class TestThemePickerExample < Minitest::Test
   end
 
   # Tab away from a panel and back, and focus lands where it was.
-  def test_tabbing_back_into_a_panel_returns_to_the_widget_last_focused
+  def test_tabbing_back_into_a_panel_returns_to_the_sigil_last_focused
     harness do |h|
       2.times { h.key(:tab) }
       h.key(:down)
