@@ -4,9 +4,9 @@ require "test_helper"
 require "stringio"
 require "thaum/test"
 
-# Widgets that show state through color must still show it once the
+# Sigils that show state through color must still show it once the
 # terminal has reduced every color to its palette. Each case renders a
-# widget in two states and compares what a terminal would show.
+# Sigil in two states and compares what a terminal would show.
 class TestLowColorState < Minitest::Test
   CAPABILITIES = %i[truecolor 256 ansi none].freeze
 

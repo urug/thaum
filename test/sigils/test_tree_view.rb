@@ -106,7 +106,7 @@ class TestTreeView < Minitest::Test
 
   def key(name, **) = Thaum::KeyEvent.new(key: name, **)
 
-  # The keys a widget handed on, leaving out its own events.
+  # The keys a Sigil handed on, leaving out its own events.
   def passed_on(emitted) = emitted.grep(Thaum::KeyEvent)
 
   def test_up_on_the_first_node_is_passed_on

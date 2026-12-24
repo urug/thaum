@@ -140,7 +140,7 @@ module Thaum
 
   # Terminal columns +str+ occupies once Canvas has drawn it: one glyph per
   # grapheme cluster, each 0-2 columns, control characters replaced by
-  # 1-column placeholders. Widgets measure through here so their layout
+  # 1-column placeholders. Sigils measure through here so their layout
   # agrees with what lands on screen. Internal: not part of the public API.
   def self.display_width(str) = Rendering::Glyphs.string_width(str)
 

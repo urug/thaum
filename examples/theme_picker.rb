@@ -4,7 +4,7 @@
 #
 # The App's theme is whatever the list cursor is on. The list tells the
 # App with an Event each time the cursor lands on another theme, and the
-# App issues a decree naming it, so every widget in the preview restyles
+# App issues a decree naming it, so every Sigil in the preview restyles
 # at once. The theme goes under the decree's one reserved key,
 # thaum: { theme: }, so the App's own keys, a :theme of its own included,
 # would sit beside it.
@@ -12,7 +12,7 @@
 # Type to narrow the list; Escape clears what you typed, then quits.
 # Each Panel is a focus group, so Tab moves panel to panel (Themes, the
 # tab strip, Account, Activity, Services) and the arrows move inside one:
-# ↑/↓ from the name field down to the buttons in Account, the last widget
+# ↑/↓ from the name field down to the buttons in Account, the last Sigil
 # focused there coming back when Tab returns. On the tab strip ←/→ switch
 # between the Widgets and Colors pages.
 
@@ -152,7 +152,7 @@ class ThemePickerApp
 
   key_mapping escape: :quit
 
-  # The preview's widgets are only for show.
+  # The preview's Sigils are only for show.
   SHOWCASE_EVENTS = [
     Thaum::Select::SelectedEvent,
     Thaum::Checkbox::ChangedEvent, Thaum::RadioGroup::ChangedEvent,

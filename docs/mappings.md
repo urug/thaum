@@ -169,7 +169,7 @@ Arrow keys reach a focus group (see [Focus](focus.md)) after the focused Sigil
 and any plain Octagram between them have passed them up. An arrow the group
 uses to move focus stops there, so an App or Octagram mapping for `:up`,
 `:down`, `:left` or `:right` above a group fires only when the group can't
-move that way. Built-in widgets pass an arrow on when they can't move
+move that way. Stock Sigils pass an arrow on when they can't move
 further, so a mapping above one fires when it is at its edge. A group class
 that maps an arrow itself takes it, as any closer mapping does. **A group
 that overrides `on_key` must call `super` for the keys it doesn't handle**,
@@ -204,7 +204,7 @@ module of your own doesn't get them. It still runs, with plain `on_key` and
 `on_event`. To pass the declarations on, forward them from your module:
 
 ```ruby
-module MyWidget
+module MySigil
   include Thaum::Sigil
 
   def self.included(base) = base.extend(Thaum::Concerns::Mappings)

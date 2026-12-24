@@ -258,7 +258,7 @@ class TestScheduler < Minitest::Test
 end
 
 class TestSchedulingConcern < Minitest::Test
-  class Widget
+  class Leaf
     include Thaum::Sigil
   end
 
@@ -272,9 +272,9 @@ class TestSchedulingConcern < Minitest::Test
 
   def test_sigil_can_schedule
     fired = false
-    widget = Widget.new
-    widget.after(0.5) { fired = true }
-    widget.thaum_advance_timers(0.5)
+    leaf = Leaf.new
+    leaf.after(0.5) { fired = true }
+    leaf.thaum_advance_timers(0.5)
 
     assert fired
   end
@@ -298,20 +298,20 @@ class TestSchedulingConcern < Minitest::Test
   end
 
   def test_scheduler_is_memoized_per_instance
-    widget = Widget.new
+    leaf = Leaf.new
 
-    assert_same widget.scheduler, widget.scheduler
+    assert_same leaf.scheduler, leaf.scheduler
   end
 
   def test_schedulers_are_not_shared_between_instances
-    refute_same Widget.new.scheduler, Widget.new.scheduler
+    refute_same Leaf.new.scheduler, Leaf.new.scheduler
   end
 
   def test_advance_timers_without_any_scheduled_is_a_no_op
-    assert_nil Widget.new.thaum_advance_timers(1.0)
+    assert_nil Leaf.new.thaum_advance_timers(1.0)
   end
 
   def test_after_returns_the_timer
-    assert_kind_of Thaum::Timer, Widget.new.after(0.5) { nil }
+    assert_kind_of Thaum::Timer, Leaf.new.after(0.5) { nil }
   end
 end
