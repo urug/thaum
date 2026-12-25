@@ -101,9 +101,60 @@ module Thaum
 
     # --- Frame requests (the dirty flag) ---
 
-    def request_redraw = (@dirty = true)
+    # Asks for a frame. From a node's render (while Runtime::Painter draws),
+    # it warns and does nothing: see #thaum_painting.
+    def request_redraw
+      return thaum_refuse_from_render("request_redraw asked for no frame") if thaum_painting?
+
+      @dirty = true
+    end
+
     def thaum_dirty? = @dirty
     def thaum_clear_dirty = (@dirty = false)
+
+    # --- Painting ---
+
+    # Framework-internal: Runtime::Painter.paint draws every node inside the
+    # block. A frame happens an unpredictable number of times, so while it
+    # runs a render's emit, summon (the App's, a Sigil's or an Octagram's),
+    # after / every and request_redraw warn and do nothing. The mark is
+    # fiber-local, so it holds only for code the paint itself runs: an
+    # Action's writes on a pool thread (a redraws_on writer asking for a
+    # frame) still take effect mid-paint, and a timer a render schedules on
+    # a node with no App yet is refused all the same (Concerns::Scheduling).
+    def thaum_painting
+      was_painting = Thread.current[:thaum_painting]
+      Thread.current[:thaum_painting] = self
+      yield
+    ensure
+      Thread.current[:thaum_painting] = was_painting
+    end
+
+    def thaum_painting? = Thread.current[:thaum_painting].equal?(self)
+
+    # Framework-internal: warns that `what` was refused because a render
+    # called it, and returns nil. Names only classes and verbs: no user text
+    # reaches the log.
+    def thaum_refuse_from_render(what)
+      Thaum.warn_internal("#{what}: called from render, which runs once per frame", level: :warn)
+      nil
+    end
+
+    # Framework-internal, for Sigil#emit and Octagram#emit: true, after a
+    # warning, when `node`'s emit of `event` goes nowhere: a
+    # framework-internal event, or any emit from a render.
+    def thaum_drop_emit?(node, event)
+      if event.is_a?(Thaum::TickEvent) || event.is_a?(Thaum::ResizeEvent)
+        Thaum.warn_internal("dropping #{event.class} from #{node.class}: " \
+                            "framework-internal events cannot be emitted from Sigils or Actions",
+                            level: :warn)
+        return true
+      end
+      return false unless thaum_painting?
+
+      thaum_refuse_from_render("#{node.class}#emit dropped #{event.class}")
+      true
+    end
 
     # --- Mount wiring ---
 

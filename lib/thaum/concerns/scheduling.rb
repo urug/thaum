@@ -30,11 +30,16 @@ module Thaum
     # own `on_unmount` on (Runtime::Loop#shutdown), nothing ticks again, so
     # `after` / `every` warn and return a cancelled Timer there too, and its
     # timers are cancelled once that `on_unmount` returns.
+    #
+    # Nothing schedules from a `render` (any node's, while the App paints):
+    # `after` / `every` warn and return a cancelled Timer, since a frame
+    # happens an unpredictable number of times.
     module Scheduling
       def scheduler = (@scheduler ||= Scheduler.new(owner: self))
 
       # Run the block once, `seconds` from now. Returns a {Timer}.
       def after(seconds, &block)
+        return thaum_refuse_timer(:after, seconds, block, thaum_render_refusal) if thaum_painting_now?
         return scheduler.after(seconds, &block) unless thaum_left_tree?
 
         thaum_refuse_timer(:after, seconds, block)
@@ -42,6 +47,7 @@ module Thaum
 
       # Run the block every `seconds`. Returns a {Timer}; keep it to cancel.
       def every(seconds, &block)
+        return thaum_refuse_timer(:every, seconds, block, thaum_render_refusal) if thaum_painting_now?
         return scheduler.every(seconds, &block) unless thaum_left_tree?
 
         thaum_refuse_timer(:every, seconds, block)
@@ -73,14 +79,20 @@ module Thaum
       # Why a refused timer was refused, for the warning. App overrides it.
       def thaum_timer_refusal = "the node has unmounted (schedule timers in on_mount)"
 
+      # While an App paints, a render schedules nothing, on any node (one
+      # with no App yet included): a frame happens an unpredictable number
+      # of times. Reads App#thaum_painting's fiber-local mark.
+      def thaum_painting_now? = !Thread.current[:thaum_painting].nil?
+      def thaum_render_refusal = "called from render, which runs once per frame"
+
       # Validates as a scheduled timer would, so a missing block or bad
       # interval still raises, then warns and hands back a Timer that is
       # already cancelled and never registered. The warning names only the
       # class and the verb: no user text reaches the log.
-      def thaum_refuse_timer(verb, seconds, block)
+      def thaum_refuse_timer(verb, seconds, block, reason = thaum_timer_refusal)
         timer = Scheduler.new(owner: self).public_send(verb, seconds, &block)
         timer.cancel
-        Thaum.warn_internal("#{self.class}##{verb} scheduled nothing: #{thaum_timer_refusal}", level: :warn)
+        Thaum.warn_internal("#{self.class}##{verb} scheduled nothing: #{reason}", level: :warn)
         timer
       end
     end
