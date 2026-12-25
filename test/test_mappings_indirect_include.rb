@@ -6,7 +6,7 @@ require "thaum/test"
 # Each Thaum mixin's `included` extends the class that includes it directly,
 # as in 0.5. Ruby runs a module's `included` only for its direct includer,
 # so a class that includes Thaum through the user's own module gets no
-# key_mapping / event_mapping (or rerenders_on, .run, pages) unless that
+# key_mapping / event_mapping (or redraws_on, .run, pages) unless that
 # module forwards them. Such a class still runs: delivery treats it as having
 # no mappings. Thaum installs no hooks on user modules.
 class TestMappingsIndirectInclude < Minitest::Test

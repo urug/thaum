@@ -509,10 +509,10 @@ class TestTreeView < Minitest::Test
   end
 
   def test_setting_roots_requests_a_render
-    renders = 0
-    tree.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    tree.define_singleton_method(:request_redraw) { redraws += 1 }
     tree.roots = fresh_roots
-    assert_equal 1, renders
+    assert_equal 1, redraws
   end
 
   def test_new_nodes_start_collapsed_with_the_cursor_on_the_first_row
@@ -662,28 +662,28 @@ class TestTreeView < Minitest::Test
   # --- Repaint ---
 
   def test_programmatic_changes_request_a_render
-    renders = 0
-    tree.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    tree.define_singleton_method(:request_redraw) { redraws += 1 }
     tree.expand(node("src"))
     tree.collapse(node("src"))
     tree.current = node("src", "lib", "a.rb")
-    assert_equal 3, renders
+    assert_equal 3, redraws
   end
 
   def test_no_op_expand_and_collapse_do_not_request_a_render
-    renders = 0
-    tree.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    tree.define_singleton_method(:request_redraw) { redraws += 1 }
     tree.collapse(node("src"))
     tree.expand(node("README"))
-    assert_equal 0, renders
+    assert_equal 0, redraws
   end
 
   def test_a_lazy_node_that_loads_empty_requests_a_render
     t = Thaum::TreeView.new(roots: [Node.new(label: "x")], children_for: ->(_) { [] })
-    renders = 0
-    t.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    t.define_singleton_method(:request_redraw) { redraws += 1 }
     t.expand(t.current)
-    assert_equal 1, renders
+    assert_equal 1, redraws
   end
 
   # --- Row cache ---
@@ -738,11 +738,11 @@ class TestTreeView < Minitest::Test
     tree.expand(node("src"))
     labels_shown
     node("src").children << Node.new(label: "new.rb", children: [])
-    renders = 0
-    tree.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    tree.define_singleton_method(:request_redraw) { redraws += 1 }
     tree.invalidate_rows
     assert_equal %w[src lib main.rb new.rb test README], labels_shown
-    assert_equal 1, renders
+    assert_equal 1, redraws
   end
 
   def test_invalidate_rows_moves_the_cursor_off_a_removed_node_to_its_parent

@@ -312,11 +312,11 @@ class TestTextAreaUndo < Minitest::Test
 
   def test_undo_and_redo_request_a_render
     a = type(area, "ab")
-    renders = 0
-    a.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    a.define_singleton_method(:request_redraw) { redraws += 1 }
     a.undo
     a.redo
-    assert_equal 2, renders
+    assert_equal 2, redraws
   end
 
   def test_undo_scrolls_back_to_the_cursor_after_the_wheel

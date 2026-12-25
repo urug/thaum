@@ -186,24 +186,24 @@ class TestStatusBar < Minitest::Test
     assert_equal [:hit], received
   end
 
-  # ----- Re-render on segments= -----
+  # ----- Asks for a frame on segments= -----
 
-  def test_segments_assignment_requests_render
+  def test_segments_assignment_requests_redraw
     sb = Thaum::StatusBar.new(segments: ["A"])
-    rerendered = false
-    sb.define_singleton_method(:request_render) { rerendered = true }
+    redrawn = false
+    sb.define_singleton_method(:request_redraw) { redrawn = true }
     sb.segments = %w[A B]
-    assert rerendered
+    assert redrawn
     assert_equal %w[A B], sb.segments
   end
 
-  def test_equal_segments_assignment_does_not_request_render
+  def test_equal_segments_assignment_does_not_request_redraw
     sb = Thaum::StatusBar.new(segments: %w[A B])
-    rerendered = false
-    sb.define_singleton_method(:request_render) { rerendered = true }
+    redrawn = false
+    sb.define_singleton_method(:request_redraw) { redrawn = true }
     sb.segments = %w[A B]
 
-    refute rerendered
+    refute redrawn
   end
 
   def test_segments_assignment_updates_render

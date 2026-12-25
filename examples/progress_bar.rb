@@ -33,7 +33,7 @@ class Driver
       @bar.value = (@bar.value + @step) > 1.0 ? 0.0 : @bar.value + @step
       advanced = true
     end
-    request_render if advanced
+    request_redraw if advanced
   end
 
   def render(canvas:, theme:); end

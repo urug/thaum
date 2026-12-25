@@ -92,7 +92,7 @@ module Thaum
 
       @hovered = hovered
       @pressed = pressed
-      request_render
+      request_redraw
     end
 
     def colors(theme)

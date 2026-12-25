@@ -112,14 +112,14 @@ module Thaum
     def visible_nodes = node_rows.map(&:node)
 
     # Drop the cached rows so the next read rebuilds them from the Nodes, and
-    # request a render. Call it after changing Nodes in place. Internally,
+    # ask for a frame. Call it after changing Nodes in place. Internally,
     # anything that changes @expanded, or the children of an expanded Node,
     # must call it too: the cache reads both.
     def invalidate_rows
       # Its path in the rows it was last shown in, for the next build.
       @shown_path = @row_cache.path_to(@current) if @row_cache
       @row_cache = nil
-      request_render
+      request_redraw
     end
 
     def expanded?(node) = @expanded.include?(node)
@@ -159,7 +159,7 @@ module Thaum
       return false if state == :failed
 
       if state == :loaded && node.children.empty?
-        request_render # a node that loaded empty is now a leaf: its glyph changes
+        request_redraw # a node that loaded empty is now a leaf: its glyph changes
         return false
       end
 

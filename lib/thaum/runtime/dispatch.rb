@@ -7,7 +7,7 @@ module Thaum
     #   {.from_queue}     — events popped off the main queue. Routes by
     #                       target (focused Sigil, keyboard layer, pointer
     #                       layer) and calls
-    #                       app.request_render itself unless the event opts
+    #                       app.request_redraw itself unless the event opts
     #                       out.
     #   {.invoke_handler} — events bubbled from a Sigil's emit, called by the
     #                       handler parent (App#thaum_dispatch_from_child or an
@@ -19,9 +19,9 @@ module Thaum
     module Dispatch
       module_function
 
-      # Route one event popped off the main queue. Sets the dirty flag for
-      # every routed event that does not opt out (TickEvent, a :move
-      # MouseEvent and unknown objects do).
+      # Route one event popped off the main queue. Asks for a frame
+      # (request_redraw) for every routed event that does not opt out
+      # (TickEvent, a :move MouseEvent and unknown objects do).
       def from_queue(app:, event:)
         if quit_shortcut?(event)
           app.quit
@@ -50,7 +50,7 @@ module Thaum
             false
           end
 
-        app.request_render if auto_dirty
+        app.request_redraw if auto_dirty
       end
 
       # Bubbled from a Sigil emit. Caller (App or Octagram) supplies its own

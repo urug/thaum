@@ -20,7 +20,7 @@ TOPPINGS = %w[
 class Picked
   include Thaum::Sigil
 
-  rerenders_on :items
+  redraws_on :items
 
   def initialize = @items = []
 

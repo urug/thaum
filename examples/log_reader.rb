@@ -55,17 +55,17 @@ class LogTail
 
   def min_level=(level)
     @min_level = level
-    request_render
+    request_redraw
   end
 
   def cycle_min_level
     @min_level = LEVELS[(LEVELS.index(@min_level) + 1) % LEVELS.size]
-    request_render
+    request_redraw
   end
 
   def query=(string)
     @query = string.nil? || string.empty? ? nil : string
-    request_render
+    request_redraw
   end
 
   # Rows passing the level floor and the search substring.
@@ -86,7 +86,7 @@ class LogTail
     return if data.empty?
 
     ingest(data)
-    request_render
+    request_redraw
   end
 
   def on_tick(_event) = poll
@@ -100,13 +100,13 @@ class LogTail
 
   def scroll_to_end
     @follow = true
-    request_render
+    request_redraw
   end
 
   def scroll_to_top
     @follow = false
     @scroll = 0
-    request_render
+    request_redraw
   end
 
   def render(canvas:, theme:)
@@ -169,7 +169,7 @@ class LogTail
   def scroll_by(delta)
     @follow = false
     @scroll = [@scroll + delta, 0].max
-    request_render
+    request_redraw
   end
 end
 
@@ -222,7 +222,7 @@ class LogReaderApp
   def start_search
     @searching = true
     focus(@search)
-    request_render
+    request_redraw
   end
 
   def stop_search
@@ -230,7 +230,7 @@ class LogReaderApp
     @search.clear
     @view.query = nil
     focus(@view)
-    request_render
+    request_redraw
   end
 
   def status_segments

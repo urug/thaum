@@ -47,7 +47,7 @@ module Thaum
     # Checkbox#indeterminate= doesn't.
     def chosen=(index)
       @chosen = valid_choice(index)
-      request_render
+      request_redraw
     end
 
     # A row per item, as wide as the widest mark and label. See

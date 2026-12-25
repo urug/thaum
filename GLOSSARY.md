@@ -59,6 +59,11 @@ A region of Tab's cycle: the root of the layer holding the keyboard (the App or 
 _Code:_ `Concerns::TabNavigation`, `Concerns::FocusTree`, `#thaum_focus_scope_units`
 _Avoid:_ scope on its own (too generic; a `key_mapping` "fires" somewhere, it has no scope)
 
+## Frame
+One whole-screen draw: a buffer that starts empty, into which every **Sigil** and **Octagram** with a rect renders, each **Layer**'s tree in turn from the bottom, before the buffer is compared with the last frame's and, on each row that changed, the cells from the first change to the last are written to the terminal (every cell on the first frame, after a resize, and after a resume from suspend). A frame is painted; a node renders into it.
+_Code:_ `Runtime::Painter.paint`, `Runtime::Loop#paint_if_dirty`, `#request_redraw` and `redraws_on` (which ask for one), `Test::Harness#frames`
+_Avoid:_ render for the whole screen (a node renders only its own rect), repaint or redraw as a noun (the first frame redraws nothing), frame for the surface a node draws on (that is its `Canvas`; ratatui uses Frame that way)
+
 ## Keyed member
 A **Member** that a Layout node builds once under a key it chooses and gets back as the same object on every **Partition**, so a pass that places it again keeps it **Mount**ed, with its state, focus and timers, instead of replacing it. Keys belong to the node that holds them; a pass that leaves a key out **Unmount**s its Member, but the node keeps the object, and the object's own state, until it forgets the key.
 _Code:_ `Concerns::KeyedMembers#member(key) { ... }`, `#forget(key)`, `@thaum_members`

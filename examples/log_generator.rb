@@ -58,14 +58,14 @@ class GeneratorPanel
 
   def toggle_auto
     @auto = !@auto
-    request_render
+    request_redraw
   end
 
-  # Count the emit, then re-render so the panel reflects it.
+  # Count the emit, then ask for a frame so the panel shows it.
   def logged
     @count += 1
     yield
-    request_render
+    request_redraw
   end
 
   def boom = raise("kaboom from a mapped method")

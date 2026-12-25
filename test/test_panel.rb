@@ -522,7 +522,7 @@ class TestPanel < Minitest::Test
       assert_equal "├──┴──┤", rows_of(h)[2]
       split = false
       h.app.repartition
-      h.app.request_render
+      h.app.request_redraw
       h.tick
       refute_nil left.rect
       assert_equal "├─────┤", rows_of(h)[2]

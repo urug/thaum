@@ -13,8 +13,8 @@ module Thaum
 
     DEFAULT_SEPARATOR = " │ "
 
-    rerenders_on :segments
-    attr_reader  :separator
+    redraws_on :segments
+    attr_reader :separator
 
     def initialize(segments:, separator: DEFAULT_SEPARATOR)
       @segments  = segments

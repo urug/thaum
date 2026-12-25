@@ -30,7 +30,7 @@ module Thaum
       @rows   = new_rows
       @cursor = cursor
       @offset = @offset.clamp(0, @cursor) if @follow # a bar scroll may sit past the cursor
-      request_render
+      request_redraw
     end
 
     # Always within the rows (0 when empty), even after the caller changed

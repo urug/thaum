@@ -21,7 +21,7 @@ class TestHarness < Minitest::Test
       when "+"
         @count += 1
         @label.content = @count.to_s
-        request_render
+        request_redraw
       when :escape then quit
       end
     end

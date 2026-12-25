@@ -101,9 +101,9 @@ class TestApp < Minitest::Test
     assert @app.quit?
   end
 
-  def test_request_render_sets_dirty
+  def test_request_redraw_sets_dirty
     refute @app.thaum_dirty?
-    @app.request_render
+    @app.request_redraw
     assert @app.thaum_dirty?
   end
 

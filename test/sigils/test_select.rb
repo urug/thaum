@@ -217,12 +217,12 @@ class TestSelect < Minitest::Test
     s.render(canvas: canvas, theme: theme)
   end
 
-  def test_items_writer_requests_render
+  def test_items_writer_requests_redraw
     s = Thaum::Select.new(items: %w[a b c])
-    renders = 0
-    s.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    s.define_singleton_method(:request_redraw) { redraws += 1 }
     s.items = %w[d]
-    assert_equal 1, renders
+    assert_equal 1, redraws
   end
 
   def test_in_place_shrink_clamps_cursor_for_enter

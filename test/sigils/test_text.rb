@@ -144,24 +144,24 @@ class TestText < Minitest::Test
   # input path, where dispatch does not auto-dirty — so the writer has to
   # request the repaint itself.
   def test_setting_content_requests_a_render
-    rerendered = false
+    redrawn = false
     sigil = Thaum::Text.new(content: "before")
-    sigil.define_singleton_method(:request_render) { rerendered = true }
+    sigil.define_singleton_method(:request_redraw) { redrawn = true }
 
     sigil.content = "after"
 
-    assert rerendered
+    assert redrawn
     assert_equal "after", sigil.content
   end
 
   def test_setting_equal_content_does_not_request_a_render
-    rerendered = false
+    redrawn = false
     sigil = Thaum::Text.new(content: "same")
-    sigil.define_singleton_method(:request_render) { rerendered = true }
+    sigil.define_singleton_method(:request_redraw) { redrawn = true }
 
     sigil.content = "same"
 
-    refute rerendered
+    refute redrawn
   end
 
   def test_content_size_is_the_lines_it_draws

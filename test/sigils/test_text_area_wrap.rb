@@ -106,10 +106,10 @@ class TestTextAreaWrap < Minitest::Test
 
   def test_wrap_setter_rejects_an_unknown_mode_and_requests_a_render
     a = area
-    renders = 0
-    a.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    a.define_singleton_method(:request_redraw) { redraws += 1 }
     a.wrap = :word
-    assert_equal 1, renders
+    assert_equal 1, redraws
     assert_raises(ArgumentError) { a.wrap = :soft }
     assert_equal :word, a.wrap
   end

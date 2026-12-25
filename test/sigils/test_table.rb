@@ -358,12 +358,12 @@ class TestTable < Minitest::Test
     t.render(canvas: canvas, theme: theme)
   end
 
-  def test_rows_writer_requests_render
+  def test_rows_writer_requests_redraw
     t = make
-    renders = 0
-    t.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    t.define_singleton_method(:request_redraw) { redraws += 1 }
     t.rows = rows.first(1)
-    assert_equal 1, renders
+    assert_equal 1, redraws
   end
 
   def test_in_place_shrink_clamps_cursor_for_enter

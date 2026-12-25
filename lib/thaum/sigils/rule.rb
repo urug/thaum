@@ -45,7 +45,7 @@ module Thaum
 
       check_title!(value)
       @title = value
-      request_render
+      request_redraw
     end
 
     def render(canvas:, theme:)

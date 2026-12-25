@@ -110,7 +110,7 @@ module Thaum
       @follow = true
       @history.clear
       lines_changed
-      request_render
+      request_redraw
     end
 
     def clear = self.value = ""
@@ -213,7 +213,7 @@ module Thaum
 
       before = cursor
       select_at(@edge_drag)
-      request_render unless cursor == before
+      request_redraw unless cursor == before
     end
 
     def stop_auto_scroll

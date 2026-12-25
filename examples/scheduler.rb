@@ -20,7 +20,7 @@ require "thaum"
 class Countdown
   include Thaum::Sigil
 
-  rerenders_on :remaining, :done
+  redraws_on :remaining, :done
 
   def initialize(from: 5)
     @remaining = from
@@ -51,7 +51,7 @@ end
 class Blinker
   include Thaum::Sigil
 
-  rerenders_on :lit
+  redraws_on :lit
 
   def initialize
     @lit = true

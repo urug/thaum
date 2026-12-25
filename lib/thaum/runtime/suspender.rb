@@ -4,7 +4,7 @@ module Thaum
   module Runtime
     # Suspends the app: tear the terminal down, actually stop the process,
     # then on resume re-setup, repartition with current size, and force a
-    # re-render. Internal — not delivered to App handlers per the spec.
+    # full frame. Internal — not delivered to App handlers per the spec.
     module Suspender
       module_function
 
@@ -30,7 +30,7 @@ module Thaum
         Thaum.safe_invoke("App#repartition(resume)") do
           app.repartition(rect: Rect.new(x: 0, y: 0, width: cols, height: rows))
         end
-        app.request_render
+        app.request_redraw
         [cols, rows, pending]
       end
 

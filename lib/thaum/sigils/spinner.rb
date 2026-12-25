@@ -10,7 +10,7 @@ module Thaum
 
     DEFAULT_FRAMES = %w[⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏].freeze
 
-    rerenders_on :frame
+    redraws_on :frame
     attr_reader :frames, :interval
 
     def initialize(frames: DEFAULT_FRAMES, interval: 0.1)

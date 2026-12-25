@@ -7,12 +7,12 @@ module Thaum
   module SigilInternals
     # Class-level declarations mixed into every Sigil.
     module ClassMethods
-      # Declare attributes whose writer requests a render when the value
+      # Declare attributes whose writer asks for a frame when the value
       # changes. Generates a public reader and a `name=` writer per name.
-      # Value equality (`==`) gates the render: assigning an equal value is a
+      # Value equality (`==`) gates the request: assigning an equal value is a
       # no-op. Intended for public attributes set off the input path (ticks,
-      # Actions); internal-only state keeps a manual request_render.
-      def rerenders_on(*names)
+      # Actions); internal-only state keeps a manual request_redraw.
+      def redraws_on(*names)
         names.each do |name|
           attr_reader name
 
@@ -21,7 +21,7 @@ module Thaum
             return if value == instance_variable_get(ivar)
 
             instance_variable_set(ivar, value)
-            request_render
+            request_redraw
           end
         end
       end
@@ -55,7 +55,7 @@ module Thaum
     # The safe-nav `&.` makes `focused_sigil` nil when no app is set; nil.equal?(self) is false.
     def focused?    = @thaum_app&.focused_sigil.equal?(self)
     def focusable?  = true
-    def request_render = @thaum_app&.request_render
+    def request_redraw = @thaum_app&.request_redraw
 
     def emit(event)
       app = @thaum_app or return
@@ -80,7 +80,7 @@ module Thaum
 
     # Terminal event handlers — defaults propagate via emit. The app repaints
     # after each of these events except a :move MouseEvent: an on_mouse that
-    # changes state on :move must call request_render (or set a rerenders_on
+    # changes state on :move must call request_redraw (or set a redraws_on
     # attribute).
     def on_key(event)   = emit(event)
     def on_mouse(event) = emit(event)

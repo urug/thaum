@@ -91,31 +91,31 @@ class TestSpinner < Minitest::Test
     assert_equal "Y", buf.row_text(y: 0)[0]
   end
 
-  def test_advance_requests_render_when_frame_changes
-    rerendered = false
+  def test_advance_requests_redraw_when_frame_changes
+    redrawn = false
     s = spinner(frames: %w[a b], interval: 0.1)
-    s.define_singleton_method(:request_render) { rerendered = true }
+    s.define_singleton_method(:request_redraw) { redrawn = true }
     s.thaum_advance_timers(0.1)
 
-    assert rerendered
+    assert redrawn
   end
 
-  def test_advance_below_interval_does_not_request_render
-    rerendered = false
+  def test_advance_below_interval_does_not_request_redraw
+    redrawn = false
     s = spinner(frames: %w[a b], interval: 0.1)
-    s.define_singleton_method(:request_render) { rerendered = true }
+    s.define_singleton_method(:request_redraw) { redrawn = true }
     s.thaum_advance_timers(0.05)
 
-    refute rerendered
+    refute redrawn
   end
 
-  def test_single_frame_does_not_request_render
-    rerendered = false
+  def test_single_frame_does_not_request_redraw
+    redrawn = false
     s = spinner(frames: %w[only], interval: 0.1)
-    s.define_singleton_method(:request_render) { rerendered = true }
+    s.define_singleton_method(:request_redraw) { redrawn = true }
     s.thaum_advance_timers(0.1)
 
-    refute rerendered
+    refute redrawn
     assert_equal 0, s.frame
   end
 

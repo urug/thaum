@@ -104,23 +104,23 @@ class TestProgressBar < Minitest::Test
     assert_equal before, after
   end
 
-  def test_value_assignment_requests_render
+  def test_value_assignment_requests_redraw
     bar = Thaum::ProgressBar.new(value: 0.0)
-    rerendered = false
-    bar.define_singleton_method(:request_render) { rerendered = true }
+    redrawn = false
+    bar.define_singleton_method(:request_redraw) { redrawn = true }
     bar.value = 0.5
 
-    assert rerendered
+    assert redrawn
     assert_in_delta 0.5, bar.value
   end
 
-  def test_equal_value_assignment_does_not_request_render
+  def test_equal_value_assignment_does_not_request_redraw
     bar = Thaum::ProgressBar.new(value: 0.5)
-    rerendered = false
-    bar.define_singleton_method(:request_render) { rerendered = true }
+    redrawn = false
+    bar.define_singleton_method(:request_redraw) { redrawn = true }
     bar.value = 0.5
 
-    refute rerendered
+    refute redrawn
   end
 
   # ----- Label ---------------------------------------------------------
@@ -257,13 +257,13 @@ class TestProgressBar < Minitest::Test
     assert_equal " " * 10, render_bar(bar).row_text(y: 0)
   end
 
-  def test_label_assignment_requests_render
+  def test_label_assignment_requests_redraw
     bar = Thaum::ProgressBar.new
-    rerendered = false
-    bar.define_singleton_method(:request_render) { rerendered = true }
+    redrawn = false
+    bar.define_singleton_method(:request_redraw) { redrawn = true }
     bar.label = :percent
 
-    assert rerendered
+    assert redrawn
     assert_equal :percent, bar.label
   end
 

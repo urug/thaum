@@ -74,11 +74,11 @@ class TestTextArea < Minitest::Test
 
   def test_value_setter_and_clear_request_a_render
     a = area(value: "x")
-    renders = 0
-    a.define_singleton_method(:request_render) { renders += 1 }
+    redraws = 0
+    a.define_singleton_method(:request_redraw) { redraws += 1 }
     a.value = "y"
     a.clear
-    assert_equal 2, renders
+    assert_equal 2, redraws
   end
 
   # --- Editing ---

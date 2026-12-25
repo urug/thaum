@@ -87,7 +87,7 @@ module Thaum
       return if value == @title
 
       @title = value
-      @thaum_app&.request_render
+      @thaum_app&.request_redraw
     end
 
     def partition
