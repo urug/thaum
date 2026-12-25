@@ -117,16 +117,20 @@ module Thaum
     # Framework-internal: Runtime::Painter.paint draws every node inside the
     # block. A frame happens an unpredictable number of times, so while it
     # runs a render's emit, summon (the App's, a Sigil's or an Octagram's),
-    # after / every and request_redraw warn and do nothing.
+    # after / every and request_redraw warn and do nothing. The mark is
+    # fiber-local, so it holds only for code the paint itself runs: an
+    # Action's writes on a pool thread (a redraws_on writer asking for a
+    # frame) still take effect mid-paint, and a timer a render schedules on
+    # a node with no App yet is refused all the same (Concerns::Scheduling).
     def thaum_painting
-      was_painting = @thaum_painting
-      @thaum_painting = true
+      was_painting = Thread.current[:thaum_painting]
+      Thread.current[:thaum_painting] = self
       yield
     ensure
-      @thaum_painting = was_painting
+      Thread.current[:thaum_painting] = was_painting
     end
 
-    def thaum_painting? = @thaum_painting == true
+    def thaum_painting? = Thread.current[:thaum_painting].equal?(self)
 
     # Framework-internal: warns that `what` was refused because a render
     # called it, and returns nil. Names only classes and verbs: no user text
@@ -244,7 +248,6 @@ module Thaum
     # down (its own on_unmount included), since nothing ticks again.
     def thaum_left_tree? = thaum_shutting_down? || super
     def thaum_timer_refusal = "the app is shutting down"
-    def thaum_painting_now? = thaum_painting?
 
     def thaum_warn_large_clipboard(text)
       base64 = (text.bytesize + 2) / 3 * 4

@@ -146,6 +146,41 @@ class TestRenderSideEffects < Minitest::Test
     end
   end
 
+  # The guard is about who is running (a render), not about the receiver:
+  # a node that has never mounted has no App to ask, yet a render that
+  # schedules on it would add one timer per frame. Outside render such a
+  # node still schedules, and its timers start when it mounts.
+  def test_a_timer_scheduled_from_render_on_a_never_mounted_node_is_refused
+    Thaum::Test::Harness.run(HostApp.new) do |h|
+      spare = Probe.new
+      timers = []
+      err = paint_with(h, h.app.probe) { |_n| timers << spare.after(0.05) { nil } }
+
+      assert(timers.all?(&:cancelled?), "a timer scheduled from render on a never-mounted node was live")
+      assert_match(/#{Regexp.escape(Probe.name)}#after scheduled nothing: called from render/, err)
+      refute_predicate spare.after(0.05) { nil }, :cancelled?
+    end
+  end
+
+  # An Action's writes run on a pool thread, and its redraws_on writer asks
+  # for a frame from there; a paint under way on the main thread must not
+  # refuse it, nor a timer scheduled from that thread.
+  def test_calls_from_another_thread_during_a_paint_take_effect
+    Thaum::Test::Harness.run(HostApp.new) do |h|
+      timers = []
+      err = paint_with(h, h.app.probe) do |n|
+        Thread.new do
+          n.request_redraw
+          timers << n.after(60) { nil }
+        end.join
+      end
+
+      assert_predicate h.app, :thaum_dirty?, "a redraw asked for from another thread was refused"
+      refute timers.first.cancelled?, "a timer scheduled from another thread was cancelled"
+      refute_match(/called from render/, err)
+    end
+  end
+
   private
 
   # Arms `node`'s render with `effect`, draws one frame, disarms it, and
