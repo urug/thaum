@@ -68,7 +68,9 @@ module Thaum
       #
       # Once the App is shutting down (from its own on_unmount on), summon
       # opens nothing: it warns and returns the overlay without running the
-      # block, since nothing would draw the overlay or end it.
+      # block, since nothing would draw the overlay or end it. The same holds
+      # for a summon from a render (any node's, while the App paints), which
+      # would otherwise open one overlay per frame.
       def summon(overlay, &) = thaum_summon(overlay, opener: self, &)
 
       # Framework-internal: summon with `opener` as the node the overlay's
@@ -76,6 +78,10 @@ module Thaum
       def thaum_summon(overlay, opener:)
         if thaum_shutting_down?
           Thaum.warn_internal("#{overlay.class} was not opened: the app is shutting down", level: :warn)
+          return overlay
+        end
+        if thaum_painting?
+          thaum_refuse_from_render("#{overlay.class} was not opened")
           return overlay
         end
 

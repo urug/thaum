@@ -11,11 +11,15 @@ module Thaum
       def paint(app:, renderer:, cols:, rows:)
         theme  = app.theme
         buffer = Rendering::Buffer.new(width: cols, height: rows)
-        paint_node(node: app, buffer: buffer, theme: theme)
-        app.thaum_layers.each do |layer|
-          # A layer dims what is below it before it draws.
-          layer.thaum_dim_rects.each { |rect| buffer.restyle(rect) { |style| style.with(dim: true) } }
-          paint_node(node: layer, buffer: buffer, theme: theme)
+        # A render may record what it drew, but its emit, summon, after /
+        # every and request_redraw do nothing while the App is painting.
+        app.thaum_painting do
+          paint_node(node: app, buffer: buffer, theme: theme)
+          app.thaum_layers.each do |layer|
+            # A layer dims what is below it before it draws.
+            layer.thaum_dim_rects.each { |rect| buffer.restyle(rect) { |style| style.with(dim: true) } }
+            paint_node(node: layer, buffer: buffer, theme: theme)
+          end
         end
         renderer.render(buffer)
       end

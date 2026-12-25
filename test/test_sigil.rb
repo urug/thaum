@@ -50,6 +50,7 @@ class TestSigil < Minitest::Test
     fake_app.define_singleton_method(:thaum_dispatch_from_child) { |e| dispatched << e }
     fake_app.define_singleton_method(:focused_sigil) { nil }
     fake_app.define_singleton_method(:thaum_in_on_decree) { false }
+    fake_app.define_singleton_method(:thaum_drop_emit?) { |_node, _event| false }
 
     @sigil.thaum_app = fake_app
     event = Thaum::KeyEvent.new(key: "x")

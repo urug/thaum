@@ -64,13 +64,7 @@ module Thaum
 
         raise Thaum::EmitFromDecreeError, "emit called from on_decree"
       end
-
-      if event.is_a?(Thaum::TickEvent) || event.is_a?(Thaum::ResizeEvent)
-        Thaum.warn_internal("dropping #{event.class} from #{self.class}: " \
-                            "framework-internal events cannot be emitted from Sigils or Actions",
-                            level: :warn)
-        return
-      end
+      return if app.thaum_drop_emit?(self, event)
 
       (@handler_parent || app).thaum_dispatch_from_child(event)
     end
