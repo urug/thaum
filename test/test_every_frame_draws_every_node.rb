@@ -9,8 +9,8 @@ require "thaum/test"
 # render may read state it never declared. When a frame happens is not
 # promised: a timer's write shows only once something asks for a frame.
 class TestEveryFrameDrawsEveryNode < Minitest::Test
-  # Reads the cart it was handed and declares nothing: no rerenders_on, no
-  # request_render. Counts its renders so a covered one can be observed.
+  # Reads the cart it was handed and declares nothing: no redraws_on, no
+  # request_redraw. Counts its renders so a covered one can be observed.
   class StatusBar
     include Thaum::Sigil
 
@@ -31,7 +31,7 @@ class TestEveryFrameDrawsEveryNode < Minitest::Test
   class Mark
     include Thaum::Sigil
 
-    rerenders_on :hidden
+    redraws_on :hidden
 
     def render(canvas:, theme:)
       canvas.text(content: "XX", fg: theme.fg) unless @hidden
@@ -113,7 +113,7 @@ class TestEveryFrameDrawsEveryNode < Minitest::Test
       assert_equal frames, h.frames, "a tick alone paints nothing"
       assert_equal "items:0", row(h, 0)
 
-      h.app.request_render
+      h.app.request_redraw
       h.tick
 
       assert_equal "items:1", row(h, 0)
