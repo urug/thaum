@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 module Thaum
-  # Renders a Buffer to a terminal output stream using ANSI escape sequences.
+  # Presents a painted Buffer on a terminal output stream using ANSI escape
+  # sequences.
   module Rendering
     class Renderer
       # Capabilities whose palette can make a highlighted cell look like its
@@ -18,14 +19,21 @@ module Thaum
         @capability = capability
       end
 
-      # Forget the previous frame so the next render repaints every cell.
+      # Forget the previous frame so the next present writes every cell.
       # Call when the screen was cleared behind the renderer's back (e.g.
       # re-entering the alt screen on resume from suspend).
       def invalidate
         @prev_buffer = nil
       end
 
-      def render(buffer)
+      # Compares buffer with the last frame's and writes what changed. On each
+      # row that changed, every cell from the first change to the last is
+      # written; rows that didn't change are skipped. Every cell is written on
+      # the first frame, after a resize (the size differs from the last
+      # frame's) and after #invalidate (a resume from suspend). The writes go
+      # out inside one synchronized-output block; a frame that changed nothing
+      # writes nothing at all.
+      def present(buffer)
         @out.clear
         full_redraw = @prev_buffer.nil? ||
                       @prev_buffer.width != buffer.width ||

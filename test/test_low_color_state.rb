@@ -16,7 +16,7 @@ class TestLowColorState < Minitest::Test
     canvas.fill(bg: theme.bg)
     sigil.render(canvas: canvas, theme: theme)
     out = StringIO.new
-    Thaum::Rendering::Renderer.new(output: out, capability: capability).render(buf)
+    Thaum::Rendering::Renderer.new(output: out, capability: capability).present(buf)
     screen(out.string)
   end
 
@@ -201,7 +201,7 @@ class TestLowColorState < Minitest::Test
         seam.set(x: i, y: 0, char: cell.char, style: cell.style)
       end
       out = StringIO.new
-      Thaum::Rendering::Renderer.new(output: out, capability: capability).render(seam)
+      Thaum::Rendering::Renderer.new(output: out, capability: capability).present(seam)
       screen(out.string)
     end
   end

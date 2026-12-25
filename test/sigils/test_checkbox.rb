@@ -176,7 +176,7 @@ class TestCheckbox < Minitest::Test
       buf = buffer(w: 12)
       box.render(canvas: canvas(buf), theme: theme)
       out = StringIO.new
-      Thaum::Rendering::Renderer.new(output: out, capability: capability).render(buf)
+      Thaum::Rendering::Renderer.new(output: out, capability: capability).present(buf)
       assert_snapshot(actual: out.string, name: "checkbox/focused_#{capability}")
     end
   end

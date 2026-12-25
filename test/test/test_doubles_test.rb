@@ -29,7 +29,7 @@ class TestDoubles < Minitest::Test
     assert_equal 0, rend.frames
 
     buf = Thaum::Rendering::Buffer.new(width: 3, height: 1)
-    rend.render(buf)
+    rend.present(buf)
     assert_same buf, rend.buffer
     assert_equal 1, rend.frames
   end

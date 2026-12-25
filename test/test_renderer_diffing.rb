@@ -22,15 +22,15 @@ class TestRendererDiffing < Minitest::Test
     @output.rewind
   end
 
-  def test_second_render_of_identical_buffer_emits_no_cell_changes
+  def test_second_present_of_identical_buffer_emits_no_cell_changes
     b = buf(width: 5, height: 1)
     canvas(b).text(content: "Hello")
-    @renderer.render(b)
+    @renderer.present(b)
 
     reset_output
     b2 = buf(width: 5, height: 1)
     canvas(b2).text(content: "Hello")
-    @renderer.render(b2)
+    @renderer.present(b2)
 
     refute_includes @output.string, "Hello", "no cells changed → no chars should be written"
   end
@@ -38,26 +38,26 @@ class TestRendererDiffing < Minitest::Test
   def test_invalidate_forces_full_redraw_of_identical_buffer
     b = buf(width: 5, height: 1)
     canvas(b).text(content: "Hello")
-    @renderer.render(b)
+    @renderer.present(b)
 
     reset_output
     @renderer.invalidate
     b2 = buf(width: 5, height: 1)
     canvas(b2).text(content: "Hello")
-    @renderer.render(b2)
+    @renderer.present(b2)
 
     assert_includes @output.string, "Hello", "invalidate → every cell repainted"
   end
 
-  def test_second_render_with_one_cell_changed_only_emits_that_cell
+  def test_second_present_with_one_cell_changed_only_emits_that_cell
     b = buf(width: 5, height: 1)
     canvas(b).text(content: "Hello")
-    @renderer.render(b)
+    @renderer.present(b)
 
     reset_output
     b2 = buf(width: 5, height: 1)
     canvas(b2).text(content: "Hellp") # last char differs
-    @renderer.render(b2)
+    @renderer.present(b2)
 
     out = @output.string
     refute_includes out, "Hell", "unchanged prefix should not be re-emitted"
@@ -77,7 +77,7 @@ class TestRendererDiffing < Minitest::Test
     b.set(x: 2, y: 0, char: "C") # unchanged across frames
     b.set(x: 3, y: 0, char: "D")
     b.set(x: 4, y: 0, char: "E")
-    @renderer.render(b)
+    @renderer.present(b)
 
     reset_output
     b2 = buf(width: 5, height: 1)
@@ -86,7 +86,7 @@ class TestRendererDiffing < Minitest::Test
     b2.set(x: 2, y: 0, char: "C") # still unchanged
     b2.set(x: 3, y: 0, char: "D")
     b2.set(x: 4, y: 0, char: "Y") # changed
-    @renderer.render(b2)
+    @renderer.present(b2)
 
     out = @output.string
     assert_includes out, "XBCDY", "must emit the full dirty span (no cursor jumps over the middle)"
@@ -95,12 +95,12 @@ class TestRendererDiffing < Minitest::Test
   def test_dimension_change_forces_full_redraw
     b = buf(width: 5, height: 1)
     canvas(b).text(content: "Hello")
-    @renderer.render(b)
+    @renderer.present(b)
 
     reset_output
     b2 = buf(width: 6, height: 1)
     canvas(b2).text(content: "Hello!")
-    @renderer.render(b2)
+    @renderer.present(b2)
 
     assert_includes @output.string, "Hello!", "full redraw at new dimensions"
   end
@@ -109,13 +109,13 @@ class TestRendererDiffing < Minitest::Test
     b = buf(width: 2, height: 1)
     b.set(x: 0, y: 0, char: "X")
     b.set(x: 1, y: 0, char: "Y")
-    @renderer.render(b)
+    @renderer.present(b)
 
     reset_output
     b2 = buf(width: 2, height: 1)
     b2.set(x: 0, y: 0, char: "X")
     b2.set(x: 1, y: 0, char: "Y", style: Thaum::Rendering::Style.new(bold: true))
-    @renderer.render(b2)
+    @renderer.present(b2)
 
     out = @output.string
     assert_includes out, "\e[1m", "bold attribute should be emitted on style change"
