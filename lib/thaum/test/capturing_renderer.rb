@@ -17,7 +17,7 @@ module Thaum
         @invalidations += 1
       end
 
-      def render(buffer)
+      def present(buffer)
         @buffer = buffer
         @frames += 1
       end

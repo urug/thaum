@@ -21,7 +21,7 @@ module Thaum
             paint_node(node: layer, buffer: buffer, theme: theme)
           end
         end
-        renderer.render(buffer)
+        renderer.present(buffer)
       end
 
       # Draw every Octagram background and leaf Sigil under node into its

@@ -22,7 +22,7 @@ class TestRenderer < Minitest::Test
   def test_hides_cursor_when_buffer_cursor_is_nil
     b = buf(width: 5, height: 1)
     canvas(b).text(content: "hello")
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, Thaum::Seq::CURSOR_HIDE
   end
 
@@ -30,7 +30,7 @@ class TestRenderer < Minitest::Test
     b = buf(width: 5, height: 1)
     canvas(b).text(content: "hello")
     b.cursor = [2, 0]
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, Thaum::Seq.cursor_pos(x: 3, y: 1)
     assert_includes @output.string, Thaum::Seq::CURSOR_SHOW
   end
@@ -39,14 +39,14 @@ class TestRenderer < Minitest::Test
     b1 = buf(width: 5, height: 1)
     canvas(b1).text(content: "hello")
     b1.cursor = [1, 0]
-    @renderer.render(b1)
+    @renderer.present(b1)
     @output.truncate(0)
     @output.rewind
 
     b2 = buf(width: 5, height: 1)
     canvas(b2).text(content: "hello")
     b2.cursor = [3, 0]
-    @renderer.render(b2)
+    @renderer.present(b2)
     assert_includes @output.string, Thaum::Seq.cursor_pos(x: 4, y: 1)
   end
 
@@ -55,14 +55,14 @@ class TestRenderer < Minitest::Test
   def test_cell_change_puts_an_unchanged_cursor_back
     b1 = buf(width: 10, height: 2)
     b1.cursor = [2, 0]
-    @renderer.render(b1)
+    @renderer.present(b1)
     @output.truncate(0)
     @output.rewind
 
     b2 = buf(width: 10, height: 2)
     b2.cursor = [2, 0]
     canvas(b2).text(content: "X", x: 7, y: 1)
-    @renderer.render(b2)
+    @renderer.present(b2)
     assert_equal "#{Thaum::Seq::SYNC_BEGIN}\e[2;8HX\e[0m" \
                  "#{Thaum::Seq.cursor_pos(x: 3, y: 1)}#{Thaum::Seq::CURSOR_SHOW}#{Thaum::Seq::SYNC_END}",
                  @output.string
@@ -71,28 +71,28 @@ class TestRenderer < Minitest::Test
   def test_unchanged_frame_writes_nothing
     b1 = buf(width: 5, height: 1)
     b1.cursor = [2, 0]
-    @renderer.render(b1)
+    @renderer.present(b1)
     @output.truncate(0)
     @output.rewind
 
     b2 = buf(width: 5, height: 1)
     b2.cursor = [2, 0]
-    @renderer.render(b2)
+    @renderer.present(b2)
     assert_equal "", @output.string
   end
 
   # --- Character output ---
 
-  def test_renders_characters
+  def test_presents_characters
     b = buf(width: 5, height: 1)
     canvas(b).text(content: "Hello")
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, "Hello"
   end
 
-  def test_blank_buffer_renders_spaces
+  def test_blank_buffer_presents_spaces
     b = buf(width: 3, height: 1)
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, "   "
   end
 
@@ -100,13 +100,13 @@ class TestRenderer < Minitest::Test
 
   def test_positions_first_row_at_top_left
     b = buf(width: 5, height: 1)
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, "\e[1;1H"
   end
 
   def test_positions_second_row_correctly
     b = buf(width: 3, height: 2)
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, "\e[2;1H"
   end
 
@@ -114,7 +114,7 @@ class TestRenderer < Minitest::Test
     b = buf(width: 3, height: 2)
     canvas(b).text(content: "ABC", y: 0)
     canvas(b).text(content: "XYZ", y: 1)
-    @renderer.render(b)
+    @renderer.present(b)
     out = @output.string
     assert out.index("ABC") < out.index("XYZ"), "row 0 must appear before row 1"
   end
@@ -124,28 +124,28 @@ class TestRenderer < Minitest::Test
   def test_bold
     b = buf(width: 1, height: 1)
     b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(bold: true))
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, "\e[1m"
   end
 
   def test_dim
     b = buf(width: 1, height: 1)
     b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(dim: true))
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, "\e[2m"
   end
 
   def test_italic
     b = buf(width: 1, height: 1)
     b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(italic: true))
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, "\e[3m"
   end
 
   def test_underline
     b = buf(width: 1, height: 1)
     b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(underline: true))
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, "\e[4m"
   end
 
@@ -154,35 +154,35 @@ class TestRenderer < Minitest::Test
   def test_named_fg_color
     b = buf(width: 1, height: 1)
     b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(fg: :red))
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, "\e[31m"
   end
 
   def test_named_bg_color
     b = buf(width: 1, height: 1)
     b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(bg: :blue))
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, "\e[44m"
   end
 
   def test_bright_fg_color
     b = buf(width: 1, height: 1)
     b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(fg: :bright_cyan))
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, "\e[96m"
   end
 
   def test_hex_fg_color
     b = buf(width: 1, height: 1)
     b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(fg: "#ff6b6b"))
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, "\e[38;2;255;107;107m"
   end
 
   def test_hex_bg_color
     b = buf(width: 1, height: 1)
     b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(bg: "#1e1e2e"))
-    @renderer.render(b)
+    @renderer.present(b)
     assert_includes @output.string, "\e[48;2;30;30;46m"
   end
 
@@ -192,7 +192,7 @@ class TestRenderer < Minitest::Test
     b = buf(width: 2, height: 1)
     b.set(x: 0, y: 0, char: "A", style: Thaum::Rendering::Style.new(bold: true))
     b.set(x: 1, y: 0, char: "B")
-    @renderer.render(b)
+    @renderer.present(b)
     out   = @output.string
     b_pos = out.index("B")
     assert out.index("\e[1m"), "bold sequence must be present"
@@ -201,7 +201,7 @@ class TestRenderer < Minitest::Test
 
   def test_no_redundant_reset_for_all_plain_cells
     b = buf(width: 3, height: 1)
-    @renderer.render(b)
+    @renderer.present(b)
     resets = @output.string.scan("\e[0m").size
     assert resets <= 1, "plain buffer should have at most 1 reset (trailing), got #{resets}"
   end
@@ -212,7 +212,7 @@ class TestRenderer < Minitest::Test
     out = StringIO.new
     b = buf(width: 1, height: 1)
     b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(fg: fg, bg: bg, highlight: true))
-    Thaum::Rendering::Renderer.new(output: out, capability: capability).render(b)
+    Thaum::Rendering::Renderer.new(output: out, capability: capability).present(b)
     out.string
   end
 
@@ -247,7 +247,7 @@ class TestRenderer < Minitest::Test
     out = StringIO.new
     b = buf(width: 1, height: 1)
     b.set(x: 0, y: 0, char: "X", style: Thaum::Rendering::Style.new(fg: "#616e88", bg: "#2e3440"))
-    Thaum::Rendering::Renderer.new(output: out, capability: :ansi).render(b)
+    Thaum::Rendering::Renderer.new(output: out, capability: :ansi).present(b)
 
     assert_includes out.string, "\e[100m"
     refute_includes out.string, "\e[90m"
@@ -257,7 +257,7 @@ class TestRenderer < Minitest::Test
     out = StringIO.new
     b = buf(width: 1, height: 1)
     b.set(x: 0, y: 0, char: " ", style: Thaum::Rendering::Style.new(fg: "#89b4fa", bg: "#89b4fa", highlight: true))
-    Thaum::Rendering::Renderer.new(output: out, capability: :ansi).render(b)
+    Thaum::Rendering::Renderer.new(output: out, capability: :ansi).present(b)
 
     assert_includes out.string, "\e[37m"
     assert_includes out.string, "\e[47m"
@@ -268,7 +268,7 @@ class TestRenderer < Minitest::Test
     b = buf(width: 2, height: 1)
     b.set(x: 0, y: 0, char: "A", style: Thaum::Rendering::Style.new(highlight: true))
     b.set(x: 1, y: 0, char: "B", style: Thaum::Rendering::Style.new)
-    Thaum::Rendering::Renderer.new(output: out, capability: :none).render(b)
+    Thaum::Rendering::Renderer.new(output: out, capability: :none).present(b)
 
     assert_includes out.string, "\e[7mA\e[0mB"
   end

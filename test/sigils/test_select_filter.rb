@@ -42,7 +42,7 @@ class TestSelectFilter < Minitest::Test
   def screen_attributes(select, capability:)
     rows(select)
     out = StringIO.new
-    Thaum::Rendering::Renderer.new(output: out, capability: capability).render(buffer)
+    Thaum::Rendering::Renderer.new(output: out, capability: capability).present(buffer)
     out.string.split(/\e\[\d+;1H/).drop(1).map { |row| decode_attributes(row) }
   end
 
@@ -582,7 +582,7 @@ class TestSelectFilter < Minitest::Test
     type(s, "rb")
     rows(s)
     out = StringIO.new
-    Thaum::Rendering::Renderer.new(output: out, capability: :ansi).render(buffer)
+    Thaum::Rendering::Renderer.new(output: out, capability: :ansi).present(buffer)
     assert_snapshot(actual: out.string, name: "select/filtered_16_colors")
   end
 

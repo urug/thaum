@@ -150,7 +150,7 @@ class TestRule < Minitest::Test
     %i[ansi none].each do |capability|
       buf = render(Thaum::Rule.new(title: "Options"), w: 16)
       out = StringIO.new
-      Thaum::Rendering::Renderer.new(output: out, capability: capability).render(buf)
+      Thaum::Rendering::Renderer.new(output: out, capability: capability).present(buf)
       assert_snapshot(actual: out.string, name: "rule/titled_#{capability}")
     end
   end

@@ -293,7 +293,7 @@ class TestProgressBar < Minitest::Test
     buf = buffer(w: w)
     bar.render(canvas: canvas(buf), theme: theme)
     out = StringIO.new
-    Thaum::Rendering::Renderer.new(output: out, capability: capability).render(buf)
+    Thaum::Rendering::Renderer.new(output: out, capability: capability).present(buf)
     out.string
   end
 

@@ -25,7 +25,7 @@ class TestCanvasFillChar < Minitest::Test
     fill_seeded("", width: 3)
     @canvas.text(content: "XYZ", x: 3)
     out = StringIO.new
-    Thaum::Rendering::Renderer.new(output: out).render(@buf)
+    Thaum::Rendering::Renderer.new(output: out).present(@buf)
     assert_includes out.string, "\e[1;1H   XYZ"
   end
 

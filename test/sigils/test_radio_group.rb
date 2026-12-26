@@ -17,7 +17,7 @@ class TestRadioGroup < Minitest::Test
   # What a terminal of this capability is sent for the rendered buffer.
   def terminal_output(capability)
     out = StringIO.new
-    Thaum::Rendering::Renderer.new(output: out, capability: capability).render(buffer)
+    Thaum::Rendering::Renderer.new(output: out, capability: capability).present(buffer)
     out.string
   end
 

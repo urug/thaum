@@ -60,8 +60,8 @@ _Code:_ `Concerns::TabNavigation`, `Concerns::FocusTree`, `#thaum_focus_scope_un
 _Avoid:_ scope on its own (too generic; a `key_mapping` "fires" somewhere, it has no scope)
 
 ## Frame
-One whole-screen draw: a buffer that starts empty, into which every **Sigil** and **Octagram** with a rect renders, each **Layer**'s tree in turn from the bottom, before the buffer is compared with the last frame's and, on each row that changed, the cells from the first change to the last are written to the terminal (every cell on the first frame, after a resize, and after a resume from suspend). A frame is painted; a node renders into it.
-_Code:_ `Runtime::Painter.paint`, `Runtime::Loop#paint_if_dirty`, `#request_redraw` and `redraws_on` (which ask for one), `Test::Harness#frames`
+One whole-screen draw: a buffer that starts empty, into which every **Sigil** and **Octagram** with a rect renders, each **Layer**'s tree in turn from the bottom, before the buffer is compared with the last frame's and what changed is written to the terminal. A frame is painted; a node renders into it.
+_Code:_ `Runtime::Painter.paint`, `Rendering::Renderer#present`, `Runtime::Loop#paint_if_dirty`, `#request_redraw` and `redraws_on` (which ask for one), `Test::Harness#frames`
 _Avoid:_ render for the whole screen (a node renders only its own rect), repaint or redraw as a noun (the first frame redraws nothing), frame for the surface a node draws on (that is its `Canvas`; ratatui uses Frame that way)
 
 ## Keyed member

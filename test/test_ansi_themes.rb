@@ -57,7 +57,7 @@ class TestAnsiThemes < Minitest::Test
     canvas = Thaum::Rendering::Canvas.new(buffer: buf, rect: Thaum::Rect.new(x: 0, y: 0, width: 4, height: 1))
     sigil.render(canvas: canvas, theme: theme)
     out = StringIO.new
-    Thaum::Rendering::Renderer.new(output: out, capability: capability).render(buf)
+    Thaum::Rendering::Renderer.new(output: out, capability: capability).present(buf)
     out.string
   end
 end
