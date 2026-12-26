@@ -50,7 +50,6 @@ module Thaum
     end
 
     def render(canvas:, theme:)
-      settle # where an in-place shrink is drawn
       canvas.fill(fg: theme.fg, bg: theme.bg, highlight: false)
       @scroll_top = scroll_offset(canvas.height)
 
@@ -100,6 +99,8 @@ module Thaum
 
     # Fix the cursor and marks against the items as they are now, so an
     # in-place shrink that was acted on can't come back when they regrow.
+    # Called on a key, a click and items=, never from render: a frame is
+    # not input, so it mustn't decide what survives a regrowth.
     def settle
       @cursor = cursor
       settle_marks

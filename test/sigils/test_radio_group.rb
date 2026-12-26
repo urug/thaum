@@ -323,6 +323,27 @@ class TestRadioGroup < Minitest::Test
     assert_nil r.chosen
   end
 
+  # A frame is not input: whether one fell between the shrink and the
+  # regrowth must not change the cursor or the choice.
+  def test_shrink_and_regrowth_leave_the_same_cursor_and_choice_with_or_without_a_frame
+    results = [false, true].map do |frame_between|
+      r = Thaum::RadioGroup.new(items: ("a".."j").to_a, chosen: 9, cursor: 9)
+      r.items.slice!(3..)
+      r.render(canvas: canvas, theme: theme) if frame_between
+      r.items.concat(("d".."j").to_a)
+      [r.cursor, r.chosen]
+    end
+    assert_equal [[9, 9], [9, 9]], results
+  end
+
+  def test_a_key_on_a_shrunk_group_keeps_the_cursor_when_items_grow_back
+    r = Thaum::RadioGroup.new(items: ("a".."j").to_a, cursor: 9)
+    r.items.slice!(3..)
+    r.on_key(key("q"))
+    r.items.concat(("d".."j").to_a)
+    assert_equal 2, r.cursor
+  end
+
   # --- Rendering ---
 
   def test_renders_a_radio_mark_and_label_per_item
@@ -389,8 +410,9 @@ class TestRadioGroup < Minitest::Test
     assert_equal "( ) x", buffer.row_text(y: 0).strip
     assert_equal "( ) y", buffer.row_text(y: 1).strip
     assert_equal theme.selection, buffer.cell(x: 0, y: 1).style.bg
+    r.on_key(key("q"))
     r.items.replace((0..9).map(&:to_s))
-    assert_nil r.chosen, "a choice dropped where it was drawn stays dropped"
+    assert_nil r.chosen, "a choice dropped by a key stays dropped"
     assert_equal 1, r.cursor
   end
 
