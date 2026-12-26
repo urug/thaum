@@ -985,4 +985,13 @@ class TestTreeView < Minitest::Test
     assert_equal 1, t.cursor
     assert buffer.cell(x: 2, y: 1).style.highlight, "lib's row is highlighted"
   end
+
+  def test_right_on_an_open_node_emptied_in_place_leaves_the_cursor_on_it
+    tree.current = node("src", "lib")
+    tree.expand(node("src", "lib"))
+    node("src", "lib").children.clear
+    tree.invalidate_rows
+    press(:right)
+    assert_same node("src", "lib"), tree.current
+  end
 end
