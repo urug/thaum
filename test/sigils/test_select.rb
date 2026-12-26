@@ -262,10 +262,10 @@ class TestSelect < Minitest::Test
     assert_nil s.current
   end
 
-  def test_cursor_stays_where_drawn_when_items_grow_back
+  def test_a_key_on_a_shrunk_select_keeps_the_cursor_when_items_grow_back
     s = Thaum::Select.new(items: (0..9).map(&:to_s), cursor: 9)
     s.items.replace(%w[x y])
-    s.render(canvas: canvas, theme: theme)
+    s.on_key(key("q"))
     s.items.replace((0..9).map(&:to_s))
     assert_equal 1, s.cursor
   end
@@ -286,6 +286,38 @@ class TestSelect < Minitest::Test
   def test_clamped_constructor_cursor_survives_in_place_growth
     s = Thaum::Select.new(items: %w[a b c], cursor: 9)
     s.items.push(*%w[d e f g h i j])
+    assert_equal 2, s.cursor
+  end
+
+  # A frame is not input: whether one fell between the shrink and the
+  # regrowth must not change which item the cursor is on.
+  def test_cursor_after_shrink_and_regrowth_is_the_same_with_or_without_a_frame
+    cursors = [false, true].map do |frame_between|
+      s = Thaum::Select.new(items: ("a".."j").to_a, cursor: 9)
+      s.items.slice!(3..)
+      s.render(canvas: canvas, theme: theme) if frame_between
+      s.items.concat(("d".."j").to_a)
+      s.cursor
+    end
+    assert_equal [9, 9], cursors
+  end
+
+  def test_filtered_cursor_after_shrink_and_regrowth_is_the_same_with_or_without_a_frame
+    cursors = [false, true].map do |frame_between|
+      s = Thaum::Select.new(items: ("a".."j").to_a, cursor: 9, filter: true)
+      s.items.slice!(3..)
+      s.render(canvas: canvas, theme: theme) if frame_between
+      s.items.concat(("d".."j").to_a)
+      s.cursor
+    end
+    assert_equal [9, 9], cursors
+  end
+
+  def test_a_paste_on_a_shrunk_filtered_select_keeps_the_cursor_when_items_grow_back
+    s = Thaum::Select.new(items: ("a".."j").to_a, cursor: 9, filter: true)
+    s.items.slice!(3..)
+    s.on_paste(Thaum::PasteEvent.new(text: "zz"))
+    s.items.concat(("d".."j").to_a)
     assert_equal 2, s.cursor
   end
 end

@@ -42,7 +42,11 @@ module Thaum
     # filter query matches none of them.
     def current = (items[cursor] unless no_matches?)
 
+    # Any key or paste settles an in-place shrink first, so the item the
+    # user acted on stays put if the items grow back. A frame doesn't: until
+    # input or items=, regrown items bring the cursor back where it was.
     def on_key(event)
+      @cursor = cursor
       return query_changed if @filter&.on_key(event)
 
       case event.key
@@ -56,6 +60,7 @@ module Thaum
     # With filter: true, pasted text is typed into the query; without it,
     # a paste bubbles as from any Sigil.
     def on_paste(event)
+      @cursor = cursor
       return super unless @filter
 
       query_changed if @filter.paste(event.text)
@@ -70,7 +75,7 @@ module Thaum
     private
 
     def draw(canvas:, theme:)
-      @cursor = cursor # settle an in-place shrink where it is drawn
+      at      = cursor
       canvas  = draw_query(canvas: canvas, theme: theme)
       offset  = scroll_offset(canvas.height)
       visible_range = offset...(offset + canvas.height)
@@ -80,7 +85,7 @@ module Thaum
         item = items[item_idx] or next
         row  = canvas.row(row_idx) or break
 
-        selected = item_idx == @cursor
+        selected = item_idx == at
         bg = selected ? theme.selection : theme.bg
         fg = selected ? theme.selection_fg : theme.fg
         row.fill(fg: fg, bg: bg, highlight: selected)

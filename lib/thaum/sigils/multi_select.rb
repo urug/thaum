@@ -20,7 +20,7 @@ module Thaum
   # cursor's index and moves each check to an equal (==) item in the new
   # list: as many of a duplicated item are checked as were before. After a
   # change to the items array in place, checks keep their indices, and those
-  # past the new end are dropped.
+  # past the new end are left out until a key, a click or items= drops them.
   class MultiSelect
     include Sigil
     include ChoiceList
@@ -36,7 +36,8 @@ module Thaum
 
     # The checked indices, in list order. Checks past the end of an
     # in-place shrink are left out, and are dropped for good once the list
-    # handles a key or is drawn.
+    # handles a key or a click or items= is called; until then, regrown
+    # items bring them back.
     def checked = @checked.select { _1 < items.length }.sort
 
     # Set the checks from code. Emits nothing, as Checkbox#indeterminate=

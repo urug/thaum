@@ -22,7 +22,8 @@ module Thaum
   # The cursor stays within the items, as Select's does. `items=` keeps the
   # cursor's index and moves the choice to the equal item in the new list
   # (clearing it if there is none). After a change to the items array in
-  # place, a choice past the new end reads as nil.
+  # place, a choice past the new end reads as nil until a key, a click or
+  # items= drops it.
   class RadioGroup
     include Sigil
     include ChoiceList
@@ -38,7 +39,8 @@ module Thaum
 
     # The chosen index, or nil for none. A choice past the end of an
     # in-place shrink reads as nil, and is dropped for good once the group
-    # handles a key or is drawn.
+    # handles a key or a click or items= is called; until then, regrown
+    # items bring it back.
     def chosen = @chosen && @chosen < items.length ? @chosen : nil
 
     def value = chosen && items[chosen]

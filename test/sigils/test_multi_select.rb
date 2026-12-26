@@ -329,6 +329,27 @@ class TestMultiSelect < Minitest::Test
     assert_equal [], m.checked
   end
 
+  # A frame is not input: whether one fell between the shrink and the
+  # regrowth must not change the cursor or the checks.
+  def test_shrink_and_regrowth_leave_the_same_cursor_and_checks_with_or_without_a_frame
+    results = [false, true].map do |frame_between|
+      m = Thaum::MultiSelect.new(items: ("a".."j").to_a, checked: [0, 9], cursor: 9)
+      m.items.slice!(3..)
+      m.render(canvas: canvas, theme: theme) if frame_between
+      m.items.concat(("d".."j").to_a)
+      [m.cursor, m.checked]
+    end
+    assert_equal [[9, [0, 9]], [9, [0, 9]]], results
+  end
+
+  def test_a_key_on_a_shrunk_list_keeps_the_cursor_when_items_grow_back
+    m = Thaum::MultiSelect.new(items: ("a".."j").to_a, cursor: 9)
+    m.items.slice!(3..)
+    m.on_key(key("q"))
+    m.items.concat(("d".."j").to_a)
+    assert_equal 2, m.cursor
+  end
+
   # --- Rendering ---
 
   def test_renders_a_check_mark_and_label_per_item
@@ -394,8 +415,9 @@ class TestMultiSelect < Minitest::Test
     assert_equal "[ ] x", buffer.row_text(y: 0).strip
     assert_equal "[ ] y", buffer.row_text(y: 1).strip
     assert_equal theme.selection, buffer.cell(x: 0, y: 1).style.bg
+    m.on_key(key("q"))
     m.items.replace((0..9).map(&:to_s))
-    assert_equal [], m.checked, "checks dropped where they were drawn stay dropped"
+    assert_equal [], m.checked, "checks dropped by a key stay dropped"
     assert_equal 1, m.cursor
   end
 
