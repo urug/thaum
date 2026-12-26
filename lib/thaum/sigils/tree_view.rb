@@ -109,7 +109,7 @@ module Thaum
 
     # The cursor's Node in the rows as they are now (see invalidate_rows).
     # Worked out on every read and never stored: only input moves @current.
-    def current = row_cache.cursor_on(@current, shown_path: placed_path)
+    def current = row_cache.cursor_on(@current) { placed_path }
 
     # Index of the cursor among the visible rows.
     def cursor = row_cache.index(current) || 0
@@ -378,13 +378,13 @@ module Thaum
       def node_index(node) = @node_index[node]
 
       # Where the cursor goes in these rows: node if it has one, else the
-      # nearest ancestor it had in shown_path (a path_to from older rows, used
-      # only if it ends at node) that does, else the first root; nil when
-      # there are no rows.
-      def cursor_on(node, shown_path:)
+      # nearest ancestor it had in the path the block gives (asked for only
+      # then, and used only if it ends at node) that does, else the first
+      # root; nil when there are no rows.
+      def cursor_on(node)
         return node if node && @node_index.key?(node)
 
-        path      = shown_path.to_a
+        path      = yield.to_a
         ancestors = path.last.equal?(node) ? path[0...-1] : []
         ancestors.reverse_each.find { |n| @node_index.key?(n) } || @node_rows.first&.node
       end
