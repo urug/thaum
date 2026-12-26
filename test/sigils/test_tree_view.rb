@@ -778,7 +778,7 @@ class TestTreeView < Minitest::Test
     tree.current = node("test", "t.rb") # rows not rebuilt in between
     node("test").children.pop
     tree.invalidate_rows
-    assert_same roots.first, tree.current # not b.rb, under the old cursor's ancestors
+    assert_same node("test"), tree.current # t.rb's parent, not lib, under the old cursor's ancestors
   end
 
   def test_invalidate_rows_clears_the_cursor_when_the_tree_is_emptied
@@ -904,5 +904,94 @@ class TestTreeView < Minitest::Test
     t.render(canvas: canvas(height: 5), theme: theme)
     assert_equal "  n3", buffer.row_text(y: 0).rstrip
     assert_equal "n0", t.current.label
+  end
+
+  # --- A frame or a read is not input ---
+
+  # A TreeView over a fresh copy of the fixture, expanded down to a.rb with
+  # the cursor on it and its rows built.
+  def on_a_rb
+    fresh = Thaum::TreeView.from_hash("src" => { "lib" => { "a.rb" => nil, "b.rb" => nil }, "main.rb" => nil },
+                                      "test" => { "t.rb" => nil }, "README" => nil)
+    src = fresh[0]
+    lib = src.children[0]
+    t = Thaum::TreeView.new(roots: fresh)
+    t.current = lib.children[0]
+    t.visible_nodes
+    [t, src, lib, lib.children[0]]
+  end
+
+  # Whether a frame or a read of the cursor fell between removing a.rb in
+  # place and putting it back must not change where the cursor ends up.
+  def test_cursor_after_removal_and_return_is_the_same_with_or_without_a_frame_or_a_read
+    between = [nil, ->(t) { t.render(canvas: canvas, theme: theme) }, lambda(&:current), lambda(&:cursor)]
+    results = between.map do |step|
+      t, _src, lib, a = on_a_rb
+      lib.children.delete(a)
+      t.invalidate_rows
+      step&.call(t)
+      lib.children.unshift(a)
+      t.invalidate_rows
+      [t.current.label, t.cursor]
+    end
+    assert_equal [["a.rb", 2]] * 4, results
+  end
+
+  # Where the cursor goes when its Node is removed is decided by where input
+  # last put it, not by rows a frame happened to build after a move in place.
+  def test_ancestor_after_a_move_and_removal_is_the_same_with_or_without_a_frame
+    results = [false, true].map do |frame_between|
+      t, src, lib, a = on_a_rb
+      lib.children.delete(a)
+      src.children.push(a)
+      t.invalidate_rows
+      t.render(canvas: canvas, theme: theme) if frame_between
+      src.children.delete(a)
+      t.invalidate_rows
+      t.current.label
+    end
+    assert_equal %w[lib lib], results
+  end
+
+  def test_an_unrelated_invalidate_after_a_frame_keeps_the_nearest_ancestor
+    results = [false, true].map do |frame_between|
+      t, _src, lib, a = on_a_rb
+      lib.children.delete(a)
+      t.invalidate_rows
+      t.render(canvas: canvas, theme: theme) if frame_between
+      t.invalidate_rows
+      t.current.label
+    end
+    assert_equal %w[lib lib], results
+  end
+
+  # A key acts on the cursor where it is shown, so it stays there when the
+  # removed Node comes back.
+  def test_a_key_settles_the_cursor_off_a_removed_node
+    t, _src, lib, a = on_a_rb
+    lib.children.delete(a)
+    t.invalidate_rows
+    t.on_key(Thaum::KeyEvent.new(key: "x"))
+    lib.children.unshift(a)
+    t.invalidate_rows
+    assert_same lib, t.current
+  end
+
+  def test_render_highlights_the_node_the_cursor_falls_back_to
+    t, _src, lib, a = on_a_rb
+    lib.children.delete(a)
+    t.invalidate_rows
+    t.render(canvas: canvas, theme: theme)
+    assert_equal 1, t.cursor
+    assert buffer.cell(x: 2, y: 1).style.highlight, "lib's row is highlighted"
+  end
+
+  def test_right_on_an_open_node_emptied_in_place_leaves_the_cursor_on_it
+    tree.current = node("src", "lib")
+    tree.expand(node("src", "lib"))
+    node("src", "lib").children.clear
+    tree.invalidate_rows
+    press(:right)
+    assert_same node("src", "lib"), tree.current
   end
 end
