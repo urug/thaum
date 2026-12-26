@@ -404,13 +404,28 @@ class TestTable < Minitest::Test
     assert_equal 0, t.cursor
   end
 
-  def test_cursor_stays_where_drawn_when_rows_grow_back
+  def test_a_key_on_a_shrunk_table_keeps_the_cursor_when_rows_grow_back
     t = Thaum::Table.new(headers: headers, rows: big_rows)
     t.on_key(key(:end))
     t.rows.slice!(5..)
-    t.render(canvas: canvas, theme: theme)
+    capture_emits(t)
+    t.on_key(key(:enter))
     t.rows.concat(big_rows.drop(5))
     assert_equal 4, t.cursor
+  end
+
+  # A frame is not input: whether one fell between the shrink and the
+  # regrowth must not change which row is selected.
+  def test_cursor_after_shrink_and_regrowth_is_the_same_with_or_without_a_frame
+    cursors = [false, true].map do |frame_between|
+      t = Thaum::Table.new(headers: headers, rows: big_rows)
+      t.on_key(key(:end))
+      t.rows.slice!(5..)
+      t.render(canvas: canvas, theme: theme) if frame_between
+      t.rows.concat(big_rows.drop(5))
+      t.cursor
+    end
+    assert_equal [19, 19], cursors
   end
 
   def test_rows_writer_keeps_cursor_seen_after_in_place_shrink
