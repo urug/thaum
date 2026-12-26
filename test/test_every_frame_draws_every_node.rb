@@ -38,24 +38,51 @@ class TestEveryFrameDrawsEveryNode < Minitest::Test
     end
   end
 
+  # An Octagram whose own render (its background) reads the cart it was
+  # handed and declares nothing. Its children partition below the row it
+  # keeps for that background, so they can't draw over it.
+  class Shelf
+    include Thaum::Octagram
+
+    attr_reader :renders
+
+    def initialize(cart)
+      @cart = cart
+      @renders = 0
+    end
+
+    def partition_inset = { top: 1 }
+
+    def partition
+      vertical { region(height: :fill) { nil } }
+    end
+
+    def render(canvas:, theme:)
+      @renders += 1
+      canvas.text(content: "shelf:#{@cart.count}", fg: theme.fg)
+    end
+  end
+
   class CartApp
     include Thaum::App
 
     key_mapping "a" => :add_item,
                 "h" => :hide_mark
 
-    attr_reader :cart, :status, :mark
+    attr_reader :cart, :status, :mark, :shelf
 
     def initialize
       @cart = []
       @status = StatusBar.new(@cart)
       @mark = Mark.new
+      @shelf = Shelf.new(@cart)
     end
 
     def partition
       vertical do
         region(height: 1) { @status }
         region(height: 1) { @mark }
+        region(height: 2) { @shelf }
         region(height: :fill) { nil }
       end
     end
@@ -74,7 +101,22 @@ class TestEveryFrameDrawsEveryNode < Minitest::Test
     def focusable? = false
   end
 
-  def harness(&) = Thaum::Test::Harness.run(CartApp.new, cols: 20, rows: 4, &)
+  # A Cover whose own render (its background) counts its calls and draws
+  # nothing, so the App's tree shows through around its row.
+  class CountingCover < Cover
+    attr_reader :renders
+
+    def initialize(...)
+      super
+      @renders = 0
+    end
+
+    def render(canvas:, theme:)
+      @renders += 1
+    end
+  end
+
+  def harness(&) = Thaum::Test::Harness.run(CartApp.new, cols: 20, rows: 5, &)
 
   def row(harness, y) = harness.text.lines[y].to_s.rstrip
 
@@ -100,6 +142,44 @@ class TestEveryFrameDrawsEveryNode < Minitest::Test
 
       assert_equal 2, h.app.status.renders - before
       assert_equal 2, h.app.cart.count
+    end
+  end
+
+  def test_an_octagram_background_reading_undeclared_app_state_shows_the_new_value_on_a_frame_a_key_started
+    harness do |h|
+      assert_equal "shelf:0", row(h, 2)
+
+      h.type("a")
+
+      assert_equal "shelf:1", row(h, 2)
+    end
+  end
+
+  def test_an_octagram_covered_by_an_open_overlay_still_has_its_background_rendered_each_frame
+    harness do |h|
+      h.app.summon(Cover.new(Thaum::Text.new(content: "COVER"), width: :fill, x: 0, y: 2))
+      h.tick
+
+      assert_equal "COVER", row(h, 2)
+
+      before = h.app.shelf.renders
+      h.type("aa")
+
+      assert_equal 2, h.app.shelf.renders - before
+      assert_equal 2, h.app.cart.count
+    end
+  end
+
+  def test_an_open_overlays_background_is_rendered_on_a_frame_only_an_app_key_started
+    harness do |h|
+      cover = h.app.summon(CountingCover.new(Thaum::Text.new(content: "COVER"), width: :fill, x: 0, y: 4))
+      h.tick
+
+      before = cover.renders
+      h.type("aa")
+
+      assert_equal 2, cover.renders - before
+      assert_equal "items:2", row(h, 0)
     end
   end
 
