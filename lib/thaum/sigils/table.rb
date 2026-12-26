@@ -37,7 +37,11 @@ module Thaum
     # the rows array in place.
     def cursor = @cursor.clamp(0, [rows.length - 1, 0].max)
 
+    # Any key settles an in-place shrink first, so the row the user acted on
+    # stays put if the rows grow back. A frame doesn't: until a key or
+    # rows=, regrown rows bring the cursor back where it was.
     def on_key(event)
+      @cursor = cursor
       @follow_was = @follow
       @follow = true
       case event.key
@@ -62,7 +66,6 @@ module Thaum
 
     def render(canvas:, theme:)
       canvas.fill(bg: theme.bg)
-      @cursor = cursor # settle an in-place shrink where it is drawn
       body   = Scrollbar.content_canvas(canvas, @bars)
       widths = effective_widths(body.width)
       visible_offset(canvas)
