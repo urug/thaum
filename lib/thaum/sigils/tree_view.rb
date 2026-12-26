@@ -2,6 +2,7 @@
 
 require_relative "tree_view/carry_over"
 require_relative "tree_view/loading"
+require_relative "tree_view/placement"
 require_relative "tree_view/scrolling"
 
 module Thaum
@@ -46,8 +47,10 @@ module Thaum
   # The visible rows are cached. Expanding, collapsing and setting `current`
   # refresh them; after changing Nodes in place (adding or removing children,
   # reordering roots), call `invalidate_rows`. If that removed the cursor's
-  # Node, the cursor moves to its nearest ancestor still in the tree, else to
-  # the first root (nil once the tree is empty).
+  # Node, the cursor is on its nearest ancestor still in the tree, else on
+  # the first root (nil once the tree is empty). It stays there once a key, a
+  # click, expand, collapse or roots= acts on it; until then, putting the Node
+  # back brings the cursor back to it. A frame never decides which.
   #
   # `roots=` replaces the whole tree, keeping expansion and the cursor on the
   # same Node objects, or with `key:` on new Nodes whose key matches.
@@ -62,6 +65,7 @@ module Thaum
   class TreeView
     include Sigil
     include Loading
+    include Placement
     include Scrolling
 
     Node = Struct.new(:label, :children, :value, keyword_init: true)
@@ -96,15 +100,16 @@ module Thaum
       @children_for = children_for
       @key          = key
       @expanded     = Set.new.compare_by_identity
-      @current      = roots.first
       @offset       = 0
       @height       = 0
       @follow       = true
       @bars         = Scrollbar.bars_for(scrollbar, owner: "TreeView", allowed: [:vertical])
+      place_on_path([roots.first].compact)
     end
 
-    # Building the rows re-checks it (see invalidate_rows).
-    def current = row_cache && @current
+    # The cursor's Node in the rows as they are now (see invalidate_rows).
+    # Worked out on every read and never stored: only input moves @current.
+    def current = row_cache.cursor_on(@current, shown_path: placed_path)
 
     # Index of the cursor among the visible rows.
     def cursor = row_cache.index(current) || 0
@@ -116,8 +121,6 @@ module Thaum
     # anything that changes @expanded, or the children of an expanded Node,
     # must call it too: the cache reads both.
     def invalidate_rows
-      # Its path in the rows it was last shown in, for the next build.
-      @shown_path = @row_cache.path_to(@current) if @row_cache
       @row_cache = nil
       request_redraw
     end
@@ -132,8 +135,8 @@ module Thaum
     def current=(node)
       path = path_of(node) or raise ArgumentError, "node is not in this tree"
       path[0...-1].each { |ancestor| @expanded << ancestor }
-      @current = node
-      @follow  = true
+      place_on_path(path)
+      @follow = true
       invalidate_rows
     end
 
@@ -141,11 +144,11 @@ module Thaum
     # nodes of the new tree (see CarryOver): the same Node objects, or with
     # key: the nodes whose key matches.
     def roots=(new_roots)
-      kept      = CarryOver.call(new_roots: new_roots, expanded: @expanded, current: @current, key: @key)
+      kept      = CarryOver.call(new_roots: new_roots, expanded: @expanded, current: current, key: @key)
       @roots    = new_roots
       @expanded = kept.expanded
-      @current  = kept.current
       invalidate_rows
+      place(kept.current)
       @offset = @offset.clamp(0, [visible_rows.length - @height, 0].max)
       @follow = true
     end
@@ -155,6 +158,7 @@ module Thaum
     def expand(node)
       return false if expanded?(node) || !expandable?(node)
 
+      settle
       state = load(node)
       return false if state == :failed
 
@@ -171,13 +175,15 @@ module Thaum
     def collapse(node)
       return false unless expanded?(node)
 
-      @current = node if path_of(@current)&.any? { |n| n.equal?(node) }
+      settle
+      place_on(node) # a cursor inside it would be hidden
       @expanded.delete(node)
       invalidate_rows
       true
     end
 
     def on_key(event)
+      settle
       @follow_was = @follow
       @follow = true
       case event.key
@@ -214,23 +220,21 @@ module Thaum
       # its highlight too.
       canvas.fill(fg: theme.fg, bg: theme.bg, highlight: false)
       rows    = visible_rows
+      at      = current
       @height = canvas.height
       scroll_into_view(rows)
 
       canvas.height.times do |y|
         row  = rows[@offset + y] or break
         line = canvas.row(y) or break
-        draw_row(line: line, row: row, theme: theme)
+        draw_row(line: line, row: row, theme: theme, selected: row.node&.equal?(at))
       end
       Scrollbar.render_bars(@bars, canvas: full, theme: theme) { extent }
     end
 
     private
 
-    def row_cache
-      @row_cache ||= Rows.new(roots: roots, expanded: @expanded, loading: loading_nodes)
-                         .tap { |rows| @current = rows.cursor_on(@current, shown_path: @shown_path) }
-    end
+    def row_cache = @row_cache ||= Rows.new(roots: roots, expanded: @expanded, loading: loading_nodes)
 
     def visible_rows = row_cache.list
 
@@ -264,7 +268,7 @@ module Thaum
 
     def move_to(index)
       row = node_rows[index] or return
-      @current = row.node
+      place(row.node)
     end
 
     # Right expands, or steps into the first child of an open node. On a
@@ -274,7 +278,7 @@ module Thaum
     def expand_or_step_in(event)
       node = current or return pass_on(event)
       if expanded?(node)
-        @current = node.children.first if node.children # nil while loading
+        place(node.children.first) if node.children&.any? # nil while loading
       elsif expandable?(node)
         user_toggle(node)
       else
@@ -291,8 +295,7 @@ module Thaum
       path = path_of(current) or return # removed in place and not yet invalidated
       return user_toggle(path.last) if expanded?(path.last)
 
-      parent = path[-2]
-      parent ? @current = parent : pass_on(event)
+      path.length > 1 ? place_on_path(path[0...-1]) : pass_on(event)
     end
 
     # Passes an edge arrow on, leaving the view where the wheel or bar put it.
@@ -315,8 +318,8 @@ module Thaum
       row = visible_rows[@offset + event.y] or return
       return unless row.node # the loading placeholder
 
-      @current = row.node
-      @follow  = true
+      place(row.node)
+      @follow = true
       user_toggle(row.node) if event.x == glyph_column(row) && expandable?(row.node)
     end
 
@@ -335,13 +338,13 @@ module Thaum
       expanded?(row.node) ? "▾" : "▸"
     end
 
-    def draw_row(line:, row:, theme:)
+    def draw_row(line:, row:, theme:, selected:)
       return draw_placeholder(line: line, row: row, theme: theme) unless row.node
 
       prefix = prefix(row)
       label  = Rendering::Glyphs.utf8(row.node.label.to_s)
 
-      if row.node.equal?(@current)
+      if selected
         line.fill(fg: theme.selection_fg, bg: theme.selection, highlight: true)
         line.text(content: prefix + label, fg: theme.selection_fg, bg: theme.selection)
       else
