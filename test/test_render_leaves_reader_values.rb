@@ -9,7 +9,8 @@ require "test_helper"
 # the second time; its readers and the Event Enter emits must come out the
 # same. Comparing readers around a single render can't do this: the readers
 # clamp, so a render that writes back the clamped cursor after an in-place
-# shrink changes nothing a reader shows until the items grow back.
+# shrink changes nothing a reader shows until the items grow back. Every
+# other stock Sigil and Octagram says why it needs no scenario.
 class TestRenderLeavesReaderValues < Minitest::Test
   # The readers invariants.md names, plus Tabs#active. A reader that takes
   # an argument (MultiSelect#checked?) is covered by the one without.
@@ -106,8 +107,9 @@ class TestRenderLeavesReaderValues < Minitest::Test
                          ->(t) { t.on_key(key(:page_down)) }, ->(t) { t.on_key(key(:up)) }])
   ].freeze
 
-  # Stock Sigils with no value reader: what they report is what they were
-  # given, or where they are scrolled to, or pointer state from input.
+  # Stock Sigils and Octagrams that need no scenario: what they report is
+  # what they were given, or where they are scrolled to, or pointer state
+  # from input, or their render is an includer's own.
   WITHOUT_VALUE_READERS = {
     Thaum::Button => "hovered? and pressed? are pointer state, set by input",
     Thaum::LogView => "lines are what was appended; follow? and the top line are scroll state",
@@ -116,13 +118,18 @@ class TestRenderLeavesReaderValues < Minitest::Test
     Thaum::Spacer => "draws what it was given",
     Thaum::Spinner => "frame is advanced by on_tick, the advancing half of the rule",
     Thaum::StatusBar => "segments are what it was given",
-    Thaum::Text => "content is what it was given"
+    Thaum::Text => "content is what it was given",
+    Thaum::Panel => "child, title, style, padding and join are what it was given",
+    Thaum::Codex => "defines no render, so an includer's render is its own; current_page_name and history " \
+                    "change only on a turn",
+    Thaum::Overlay => "defines no render, so an includer's render is its own; its outcome is what conclude is given",
+    Thaum::Toaster => "defines no render and has no reader"
   }.freeze
 
   SIGILS_DIR = File.expand_path("../lib/thaum/sigils", __dir__)
 
-  def test_every_stock_sigil_has_a_scenario_or_says_why_not
-    stock = Thaum.constants.select { stock_sigil?(_1) }.map { Thaum.const_get(_1) }
+  def test_every_stock_sigil_and_octagram_has_a_scenario_or_says_why_not
+    stock = Thaum.constants.select { stock_sigil?(_1) || stock_octagram?(_1) }.map { Thaum.const_get(_1) }
     covered = SCENARIOS.map(&:klass) | WITHOUT_VALUE_READERS.keys
     assert_equal stock.sort_by(&:name), covered.sort_by(&:name)
   end
@@ -135,6 +142,13 @@ class TestRenderLeavesReaderValues < Minitest::Test
   end
 
   private
+
+  # Every Octagram Thaum ships, wherever it is defined: Panel, and the
+  # modules and classes that include Octagram (Codex, Overlay, Toaster).
+  def stock_octagram?(name)
+    mod = Thaum.const_get(name)
+    mod.is_a?(Module) && mod.include?(Thaum::Octagram)
+  end
 
   def stock_sigil?(name)
     klass = Thaum.const_get(name)
