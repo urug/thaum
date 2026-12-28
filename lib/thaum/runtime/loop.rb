@@ -2,7 +2,7 @@
 
 module Thaum
   module Runtime
-    # Owns the live loop mechanics: mount, per-event processing, render-on-dirty.
+    # Owns the live loop mechanics: mount, per-event processing, a frame when dirty.
     # Built with real collaborators by Session.run and with fakes by
     # Thaum::Test::Harness. Holds the current terminal size.
     class Loop

@@ -57,7 +57,7 @@ class StopwatchApp
   end
 
   # The theme is part of the decree: issuing a new one rethemes the whole
-  # app, and requests the render itself.
+  # app, and asks for a frame itself.
   def on_mount = decree(thaum: { theme: THEME_CYCLE[@theme_index] })
 
   def partition

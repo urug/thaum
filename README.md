@@ -100,7 +100,7 @@ HelloWorldApp.run
 
 Two keys are reserved and never reach a handler. **Ctrl-C** quits. **Ctrl-Z**
 suspends: Thaum restores the terminal and stops its process group, and `fg` brings it
-back with a full repaint. Raw mode turns off the terminal's own signal keys, so
+back with every cell redrawn. Raw mode turns off the terminal's own signal keys, so
 Thaum handles both itself. Neither can be intercepted. Without job control
 (no `SIGTSTP`, e.g. Windows) Ctrl-Z is delivered as an ordinary key
 (`key: "z", ctrl: true`).

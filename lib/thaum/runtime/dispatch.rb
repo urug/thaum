@@ -128,7 +128,7 @@ module Thaum
           dispatch_mouse_event(app: app, event: event)
         end
         # One :move arrives per cell crossed, and most change nothing. A
-        # handler that does change state on one requests its own render.
+        # handler that does change state on one asks for a frame itself.
         event.action != :move
       end
 

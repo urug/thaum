@@ -61,7 +61,7 @@ class TestHarness < Minitest::Test
   end
 
   # Ctrl-Z in the harness simulates suspend + resume (terminal torn down and
-  # set up again, full repaint) without signalling the test process.
+  # set up again, every cell redrawn) without signalling the test process.
   def test_ctrl_z_simulates_suspend_and_resume_without_stopping_the_process
     kills = []
     Process.stub(:kill, ->(*args) { kills << args }) do

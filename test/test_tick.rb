@@ -71,7 +71,7 @@ class TestTick < Minitest::Test
   def test_tick_does_not_set_dirty_by_default
     refute @app.thaum_dirty?
     Thaum::Runtime::Dispatch.from_queue(app: @app, event: Thaum::TickEvent.new(time: 1.0, delta: 0.1))
-    refute @app.thaum_dirty?, "tick alone should not request render"
+    refute @app.thaum_dirty?, "tick alone should not ask for a frame"
   end
 
   def test_tick_handler_can_request_redraw
