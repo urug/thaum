@@ -101,7 +101,7 @@ module Thaum
     # something else, or nothing. Called by dispatch, never by the terminal.
     # A Sigil that routes mouse events to inner parts itself must forward it
     # to them.
-    # Usually triggered by a :move, so it too must request its own render.
+    # Usually triggered by a :move, so it too must ask for a frame itself.
     def on_mouse_leave; end
 
     # True between a :press dispatched to this Sigil and its :release:

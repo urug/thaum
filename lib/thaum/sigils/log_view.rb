@@ -16,7 +16,7 @@ module Thaum
   # more than max_lines are held the oldest are dropped, and a scrolled view
   # stays on the lines it was showing.
   #
-  # append requests its own render, so call it from a timer, on_tick, or the
+  # append asks for a frame itself, so call it from a timer, on_tick, or the
   # on_event handler that receives an Action's result. It is not thread-safe:
   # don't call it from inside an Action's background method.
   #

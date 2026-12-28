@@ -45,7 +45,7 @@ class TestLoop < Minitest::Test
     rt.start
     rt.process(Thaum::KeyEvent.new(key: "a"))
     assert_equal ["a"], app.keys
-    assert_equal 2, @rend.frames # initial paint + repaint
+    assert_equal 2, @rend.frames # the first frame, then one more
   end
 
   def test_app_copy_to_clipboard_writes_through_the_runtime_terminal

@@ -59,7 +59,7 @@ class TestThemeInDecree < Minitest::Test
   def test_after_decree_theme_by_name_render_gets_that_theme
     harness do |h|
       h.app.issue(thaum: { theme: :dracula })
-      h.tick # paints, since the decree requested a render
+      h.tick # paints, since the decree asked for a frame
 
       assert_equal Thaum::Themes[:dracula], h.app.swatch.themes.last
       assert_equal Thaum::Themes[:dracula], h.app.theme
@@ -71,7 +71,7 @@ class TestThemeInDecree < Minitest::Test
 
     harness do |h|
       h.app.issue(thaum: { theme: custom })
-      h.tick # paints, since the decree requested a render
+      h.tick # paints, since the decree asked for a frame
 
       assert_same custom, h.app.swatch.themes.last
     end
@@ -98,7 +98,7 @@ class TestThemeInDecree < Minitest::Test
     harness do |h|
       h.app.issue(thaum: { theme: :dracula }, user: "ada")
       h.app.issue(user: "grace")
-      h.tick # paints, since the decree requested a render
+      h.tick # paints, since the decree asked for a frame
 
       assert_equal Thaum::Themes::DEFAULT, h.app.swatch.themes.last
       assert_equal Thaum::Themes::DEFAULT, h.app.theme
