@@ -121,7 +121,8 @@ class TestRenderLeavesReaderValues < Minitest::Test
     Thaum::Text => "content is what it was given",
     Thaum::Panel => "child, title, style, padding and join are what it was given",
     Thaum::Codex => "defines no render, so an includer's render is its own; current_page_name and history " \
-                    "change only on a turn",
+                    "change only on a turn or a partition, since paint walks the children recorded at " \
+                    "partition and never calls current_page",
     Thaum::Overlay => "defines no render, so an includer's render is its own; its outcome is what conclude is given",
     Thaum::Toaster => "defines no render and has no reader"
   }.freeze
