@@ -10,6 +10,10 @@ module Thaum
     # TickEvent then, so the delta covers everything since the last tick was
     # processed, including time spent queued or suspended.
     class TickClock
+      # The clock a TickEvent's time is read from. Runtime::Loop hands it to
+      # the App, so a timer scheduled between ticks knows when it was.
+      NOW = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+
       def initialize(queue:)
         @queue       = queue
         @outstanding = Concurrent::AtomicBoolean.new(false)
@@ -34,7 +38,7 @@ module Thaum
 
       private
 
-      def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      def now = NOW.call
     end
   end
 end

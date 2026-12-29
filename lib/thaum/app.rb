@@ -82,6 +82,15 @@ module Thaum
     # timers from any other thread.
     attr_accessor :thaum_main_thread
 
+    # The clock TickEvent#time is read from (Runtime::Loop#start sets it):
+    # the monotonic clock under Thaum.run, the Harness's own time, which
+    # moves only on a tick, under the Harness.
+    attr_writer :thaum_clock
+
+    # The tick time now, for timers to count from; nil before the loop
+    # starts.
+    def thaum_tick_time = @thaum_clock&.call
+
     # --- Clipboard ---
 
     # Set by Runtime::Loop#start.

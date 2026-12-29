@@ -63,9 +63,11 @@ class TestTickBacklog < Minitest::Test
 
   def test_a_recurring_timer_fires_once_after_a_blocking_callback
     fired = 0
-    @app.every(INTERVAL) do
-      fired += 1
-      elapse(2.0) if fired == 1
+    with_clock do
+      @app.every(INTERVAL) do
+        fired += 1
+        elapse(2.0) if fired == 1
+      end
     end
 
     elapse(INTERVAL)

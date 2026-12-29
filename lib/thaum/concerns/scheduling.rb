@@ -49,7 +49,7 @@ module Thaum
       def after(seconds, &block)
         return thaum_refuse_timer(:after, seconds, block, thaum_thread_refusal) if thaum_off_main_thread?
         return thaum_refuse_timer(:after, seconds, block, thaum_render_refusal) if thaum_painting_now?
-        return scheduler.after(seconds, &block) unless thaum_left_tree?
+        return scheduler.after(seconds, at: thaum_tick_time, &block) unless thaum_left_tree?
 
         thaum_refuse_timer(:after, seconds, block)
       end
@@ -58,7 +58,7 @@ module Thaum
       def every(seconds, &block)
         return thaum_refuse_timer(:every, seconds, block, thaum_thread_refusal) if thaum_off_main_thread?
         return thaum_refuse_timer(:every, seconds, block, thaum_render_refusal) if thaum_painting_now?
-        return scheduler.every(seconds, &block) unless thaum_left_tree?
+        return scheduler.every(seconds, at: thaum_tick_time, &block) unless thaum_left_tree?
 
         thaum_refuse_timer(:every, seconds, block)
       end
@@ -66,8 +66,14 @@ module Thaum
       # Framework-internal: called from tick dispatch, before this node's
       # `on_tick`, so overriding `on_tick` without `super` cannot stop a
       # node's own timers. Skips building a Scheduler for nodes that never
-      # scheduled anything.
-      def thaum_advance_timers(delta) = @scheduler&.advance(delta)
+      # scheduled anything. `time` is the tick's, so a timer scheduled
+      # partway through the tick's delta counts only the rest of it.
+      def thaum_advance_timers(delta, time = nil) = @scheduler&.advance(delta, time)
+
+      # Framework-internal: called as the node mounts (Lifecycle.mount, and
+      # Runtime::Loop for the App), so timers it was given before then
+      # count from the mount.
+      def thaum_start_timers = @scheduler&.start_at(thaum_tick_time)
 
       # Framework-internal: called on unmount, after this node's
       # `on_unmount`, so an `on_unmount` that skips `super` or raises cannot
@@ -96,6 +102,10 @@ module Thaum
         main = thaum_timer_app&.thaum_main_thread
         !main.nil? && !main.equal?(Thread.current)
       end
+
+      # The tick time now, on the clock TickEvent#time is read from; nil
+      # with no App or before its loop starts.
+      def thaum_tick_time = thaum_timer_app&.thaum_tick_time
 
       def thaum_thread_refusal = "called off the main thread (emit an Event and schedule from its handler)"
 

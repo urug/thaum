@@ -11,8 +11,11 @@ end
 ```
 
 Timers advance on ticks, so they run only while the app is running, and the
-tick interval bounds their resolution. Under `Thaum::Test::Harness` they are
-deterministic: they advance only on `h.tick`. See [Testing](testing.md).
+tick interval bounds their resolution. A timer fires at the first tick at
+least its seconds after it was scheduled (or after its node mounted, if that
+was later), never sooner, and at most one tick late. Under
+`Thaum::Test::Harness` they are deterministic: they advance only on `h.tick`.
+See [Testing](testing.md).
 
 A timer runs only while its node is in the tree. Unmounting a node cancels
 its timers right after its `on_unmount`, so schedule recurring timers in

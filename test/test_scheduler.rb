@@ -255,6 +255,58 @@ class TestScheduler < Minitest::Test
   def test_timer_exposes_its_interval
     assert_in_delta 0.5, @scheduler.after(0.5) { nil }.interval
   end
+
+  # --- tick time: a delta that began before the timer counts from it ---
+
+  def test_a_tick_counts_only_from_when_the_timer_was_scheduled
+    @scheduler.after(0.1, at: 10.09, &counting)
+    @scheduler.advance(0.1, 10.1)
+
+    assert_equal 0, @fired
+
+    @scheduler.advance(0.1, 10.2)
+
+    assert_equal 1, @fired
+  end
+
+  def test_a_timer_scheduled_at_the_ticks_own_time_counts_none_of_it
+    @scheduler.after(0.1, at: 10.0, &counting)
+    @scheduler.advance(0.1, 10.0)
+    @scheduler.advance(0.05, 10.05)
+
+    assert_equal 0, @fired
+  end
+
+  # Tick times that add up deltas drift from the deltas: 0.5 + 0.1 - 0.5
+  # is 0.09999999999999998, which must still count as the whole 0.1.
+  def test_rounding_noise_in_tick_times_still_counts_the_whole_delta
+    @scheduler.after(0.1, at: 0.5, &counting)
+    @scheduler.advance(0.1, 0.5 + 0.1)
+
+    assert_equal 1, @fired
+  end
+
+  def test_start_at_moves_an_unstarted_timer_later_but_never_earlier
+    @scheduler.after(0.1, at: 10.0, &counting)
+    @scheduler.start_at(10.05)
+    @scheduler.start_at(9.0)
+    @scheduler.advance(0.1, 10.1)
+
+    assert_equal 0, @fired
+
+    @scheduler.advance(0.1, 10.2)
+
+    assert_equal 1, @fired
+  end
+
+  def test_start_at_leaves_a_timer_that_is_already_counting
+    @scheduler.every(0.1, at: 10.0, &counting)
+    @scheduler.advance(0.05, 10.05)
+    @scheduler.start_at(10.08)
+    @scheduler.advance(0.05, 10.1)
+
+    assert_equal 1, @fired
+  end
 end
 
 class TestSchedulingConcern < Minitest::Test

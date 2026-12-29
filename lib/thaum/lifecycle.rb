@@ -14,6 +14,7 @@ module Thaum
 
       node.thaum_check_mapped_methods! if node.respond_to?(:thaum_check_mapped_methods!)
       node.thaum_mounted = true
+      node.thaum_start_timers
       Thaum.safe_invoke("#{node.class}#on_mount") { node.on_mount }
       true
     end
