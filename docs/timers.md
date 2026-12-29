@@ -24,3 +24,12 @@ back in the tree and about to mount; its timers start when it mounts. An App
 schedules until it shuts down: from its own `on_unmount` on, nothing ticks
 again, so `after` and `every` warn and return a cancelled Timer there too, and
 the timers it already holds are cancelled once that `on_unmount` returns.
+
+Schedule only on the main thread, the one running the app: from a handler, a
+hook, `on_tick` or another timer's block. From any other thread, such as an
+Action's, `after` and `every` warn and return a cancelled Timer, since a tick
+on the main thread advances and cancels the same timers. An Action that wants
+something done later emits an Event, and the handler that receives it
+schedules. Under `Thaum::Test::Harness` an Action runs inline on the test's
+thread, so it schedules there; read Actions for `after` / `every` rather than
+counting on a test to catch one.

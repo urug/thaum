@@ -18,7 +18,9 @@ module Thaum
       end
 
       # Mount pass + initial paint. Does not touch the terminal device or traps.
+      # The calling thread becomes the App's main thread.
       def start
+        @app.thaum_main_thread = Thread.current
         @app.thaum_check_theme_not_overridden!
         @app.thaum_terminal = @terminal
         @app.thaum_run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))

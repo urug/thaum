@@ -34,11 +34,20 @@ module Thaum
     # Nothing schedules from a `render` (any node's, while the App paints):
     # `after` / `every` warn and return a cancelled Timer, since a frame
     # happens an unpredictable number of times.
+    #
+    # Nothing schedules off the main thread, the one running the App's loop
+    # (an Action's pool thread, say): `after` / `every` warn and return a
+    # cancelled Timer, since a tick on the main thread advances and cancels
+    # the same timers. An Action that wants something done later emits an
+    # Event, and the handler that receives it schedules. A node with no App
+    # (never attached, or an App whose loop has not started) is not
+    # checked: nothing ticks its timers until the main thread mounts it.
     module Scheduling
       def scheduler = (@scheduler ||= Scheduler.new(owner: self))
 
       # Run the block once, `seconds` from now. Returns a {Timer}.
       def after(seconds, &block)
+        return thaum_refuse_timer(:after, seconds, block, thaum_thread_refusal) if thaum_off_main_thread?
         return thaum_refuse_timer(:after, seconds, block, thaum_render_refusal) if thaum_painting_now?
         return scheduler.after(seconds, &block) unless thaum_left_tree?
 
@@ -47,6 +56,7 @@ module Thaum
 
       # Run the block every `seconds`. Returns a {Timer}; keep it to cancel.
       def every(seconds, &block)
+        return thaum_refuse_timer(:every, seconds, block, thaum_thread_refusal) if thaum_off_main_thread?
         return thaum_refuse_timer(:every, seconds, block, thaum_render_refusal) if thaum_painting_now?
         return scheduler.every(seconds, &block) unless thaum_left_tree?
 
@@ -75,6 +85,19 @@ module Thaum
       def thaum_left_tree?
         Lifecycle.unmounting?(self) || (@thaum_mounted == false && @thaum_app.nil?)
       end
+
+      # The App whose loop advances this node's timers: the one it is
+      # attached to. App overrides it with itself.
+      def thaum_timer_app = @thaum_app
+
+      # The App's loop records its main thread when it starts; any other
+      # thread would race the tick that advances and cancels these timers.
+      def thaum_off_main_thread?
+        main = thaum_timer_app&.thaum_main_thread
+        !main.nil? && !main.equal?(Thread.current)
+      end
+
+      def thaum_thread_refusal = "called off the main thread (emit an Event and schedule from its handler)"
 
       # Why a refused timer was refused, for the warning. App overrides it.
       def thaum_timer_refusal = "the node has unmounted (schedule timers in on_mount)"

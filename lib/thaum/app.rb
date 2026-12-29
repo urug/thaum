@@ -77,6 +77,11 @@ module Thaum
     def thaum_suspend_requested? = @suspend_requested
     def thaum_clear_suspend_request = (@suspend_requested = false)
 
+    # The thread running this App's loop, its main thread: set by
+    # Runtime::Loop#start, nil before then. Concerns::Scheduling refuses
+    # timers from any other thread.
+    attr_accessor :thaum_main_thread
+
     # --- Clipboard ---
 
     # Set by Runtime::Loop#start.
@@ -248,6 +253,7 @@ module Thaum
     # down (its own on_unmount included), since nothing ticks again.
     def thaum_left_tree? = thaum_shutting_down? || super
     def thaum_timer_refusal = "the app is shutting down"
+    def thaum_timer_app = self
 
     def thaum_warn_large_clipboard(text)
       base64 = (text.bytesize + 2) / 3 * 4
