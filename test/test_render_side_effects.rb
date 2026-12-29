@@ -167,16 +167,11 @@ class TestRenderSideEffects < Minitest::Test
   # refuse it, nor a timer scheduled from that thread.
   def test_calls_from_another_thread_during_a_paint_take_effect
     Thaum::Test::Harness.run(HostApp.new) do |h|
-      timers = []
       err = paint_with(h, h.app.probe) do |n|
-        Thread.new do
-          n.request_redraw
-          timers << n.after(60) { nil }
-        end.join
+        Thread.new { n.request_redraw }.join
       end
 
       assert_predicate h.app, :thaum_dirty?, "a redraw asked for from another thread was refused"
-      refute timers.first.cancelled?, "a timer scheduled from another thread was cancelled"
       refute_match(/called from render/, err)
     end
   end

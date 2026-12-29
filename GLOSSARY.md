@@ -123,6 +123,16 @@ A **Member** that draws its own rect and holds no other Members: the leaf of a l
 _Code:_ `Thaum::Sigil`, `lib/thaum/sigil.rb`; stock: `lib/thaum/sigils/`
 _Avoid:_ component (implies a distributable unit), control (implies it takes input; Text doesn't), widget (GUI-generic; for the ones in `lib/thaum/sigils/` say stock Sigil)
 
+## Tick
+One step of the app's clock, delivered as a `TickEvent` carrying the seconds since the last tick to every mounted **Sigil** and **Octagram** and to every **Layer**'s root, the **App** first, then each **Overlay**; each node's timers advance before its `on_tick` runs.
+_Code:_ `Thaum::TickEvent` (`time`, `delta`), `#on_tick`, `Runtime::TickClock`, `Runtime::Dispatch.route_tick`, `Thaum.run(tick:)` (the interval, 0.1s by default), `Test::Harness#tick`
+_Avoid:_ frame (a tick draws nothing; game loops use the two words interchangeably)
+
+## Timer
+A block an **App**, **Sigil** or **Octagram** has scheduled to run once (`after`) or repeatedly (`every`) after a number of seconds, counted down by **Tick**s rather than the wall clock. It belongs to the node `after` or `every` was called on, not to the code that called it.
+_Code:_ `Thaum::Timer` (`cancel`, `cancelled?`, `repeating?`), `Concerns::Scheduling#after` / `#every`, `Thaum::Scheduler`
+_Avoid:_ scheduler (the per-node holder of a node's timers, not one timer)
+
 ## Token
 One of a Theme's named, purpose-based colors (`fg`, `bar_bg`, `error_fg`, …), and the Symbol that names it (`:bar_bg`). A Sigil color option takes a token or a raw color; a token is looked up at render time in the theme the current **Decree** names (`Themes::DEFAULT` before the first decree or when it names none).
 _Code:_ `Thaum::Theme`, `Theme.tokens`, `Theme.token?`, `Theme#resolve`
