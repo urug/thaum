@@ -7,8 +7,10 @@ module Thaum
     # Thaum::Test::Harness. Holds the current terminal size.
     class Loop
       # stop: is passed through to Suspender.suspend (nil = really stop).
-      def initialize(app:, queue:, terminal:, renderer:, cols:, rows:, stop: nil)
+      # clock: tick time now, the clock each TickEvent's time is read from.
+      def initialize(app:, queue:, terminal:, renderer:, cols:, rows:, stop: nil, clock: TickClock::NOW)
         @app      = app
+        @clock    = clock
         @stop     = stop
         @queue    = queue
         @terminal = terminal
@@ -18,7 +20,9 @@ module Thaum
       end
 
       # Mount pass + initial paint. Does not touch the terminal device or traps.
+      # The calling thread becomes the App's main thread.
       def start
+        claim_main_thread
         @app.thaum_check_theme_not_overridden!
         @app.thaum_terminal = @terminal
         @app.thaum_run_partition(rect: Rect.new(x: 0, y: 0, width: @cols, height: @rows))
@@ -83,6 +87,13 @@ module Thaum
 
       private
 
+      # The calling thread is the App's main thread, and the clock its tick
+      # time is read from is this Loop's.
+      def claim_main_thread
+        @app.thaum_main_thread = Thread.current
+        @app.thaum_clock = @clock
+      end
+
       def handle(event)
         if event == :suspend
           suspend(group: false)
@@ -112,6 +123,7 @@ module Thaum
           # Set first, so a start that raises once on_mount has begun (a
           # strict mapping check in the tree it mounts) still gets on_unmount.
           @mounted = true
+          @app.thaum_start_timers
           Thaum.safe_invoke("App#on_mount") { @app.on_mount }
           # An on_mount may repartition: nodes it removes are skipped, and the
           # ones it adds were mounted by that repartition.

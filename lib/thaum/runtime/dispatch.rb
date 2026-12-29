@@ -304,7 +304,7 @@ module Thaum
       # itself, so only a framework bug could raise here and that should not
       # be swallowed.
       def tick_node(node, event, label:)
-        node.thaum_advance_timers(event.delta)
+        node.thaum_advance_timers(event.delta, event.time)
         Thaum.safe_invoke("#{label}#on_tick") { node.on_tick(event) }
       end
 

@@ -50,7 +50,8 @@ module Thaum
         @runtime = Runtime::Loop.new(
           app:, queue: @queue,
           terminal: (@terminal = FakeTerminal.new(cols:, rows:)),
-          renderer: @renderer, cols:, rows:,
+          # Tick time moves only on #tick, so timers stay deterministic.
+          renderer: @renderer, cols:, rows:, clock: -> { @time },
           # Ctrl-Z: resume immediately instead of stopping the test process.
           stop: -> { @suspensions += 1 }
         )

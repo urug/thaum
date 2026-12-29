@@ -77,6 +77,20 @@ module Thaum
     def thaum_suspend_requested? = @suspend_requested
     def thaum_clear_suspend_request = (@suspend_requested = false)
 
+    # The thread running this App's loop, its main thread: set by
+    # Runtime::Loop#start, nil before then. Concerns::Scheduling refuses
+    # timers from any other thread.
+    attr_accessor :thaum_main_thread
+
+    # The clock TickEvent#time is read from (Runtime::Loop#start sets it):
+    # the monotonic clock under Thaum.run, the Harness's own time, which
+    # moves only on a tick, under the Harness.
+    attr_writer :thaum_clock
+
+    # The tick time now, for timers to count from; nil before the loop
+    # starts.
+    def thaum_tick_time = @thaum_clock&.call
+
     # --- Clipboard ---
 
     # Set by Runtime::Loop#start.
@@ -248,6 +262,7 @@ module Thaum
     # down (its own on_unmount included), since nothing ticks again.
     def thaum_left_tree? = thaum_shutting_down? || super
     def thaum_timer_refusal = "the app is shutting down"
+    def thaum_timer_app = self
 
     def thaum_warn_large_clipboard(text)
       base64 = (text.bytesize + 2) / 3 * 4

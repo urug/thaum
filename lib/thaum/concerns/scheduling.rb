@@ -34,21 +34,31 @@ module Thaum
     # Nothing schedules from a `render` (any node's, while the App paints):
     # `after` / `every` warn and return a cancelled Timer, since a frame
     # happens an unpredictable number of times.
+    #
+    # Nothing schedules off the main thread, the one running the App's loop
+    # (an Action's pool thread, say): `after` / `every` warn and return a
+    # cancelled Timer, since a tick on the main thread advances and cancels
+    # the same timers. An Action that wants something done later emits an
+    # Event, and the handler that receives it schedules. A node with no App
+    # (never attached, or an App whose loop has not started) is not
+    # checked: nothing ticks its timers until the main thread mounts it.
     module Scheduling
       def scheduler = (@scheduler ||= Scheduler.new(owner: self))
 
       # Run the block once, `seconds` from now. Returns a {Timer}.
       def after(seconds, &block)
+        return thaum_refuse_timer(:after, seconds, block, thaum_thread_refusal) if thaum_off_main_thread?
         return thaum_refuse_timer(:after, seconds, block, thaum_render_refusal) if thaum_painting_now?
-        return scheduler.after(seconds, &block) unless thaum_left_tree?
+        return scheduler.thaum_schedule(seconds, repeating: false, at: thaum_tick_time, &block) unless thaum_left_tree?
 
         thaum_refuse_timer(:after, seconds, block)
       end
 
       # Run the block every `seconds`. Returns a {Timer}; keep it to cancel.
       def every(seconds, &block)
+        return thaum_refuse_timer(:every, seconds, block, thaum_thread_refusal) if thaum_off_main_thread?
         return thaum_refuse_timer(:every, seconds, block, thaum_render_refusal) if thaum_painting_now?
-        return scheduler.every(seconds, &block) unless thaum_left_tree?
+        return scheduler.thaum_schedule(seconds, repeating: true, at: thaum_tick_time, &block) unless thaum_left_tree?
 
         thaum_refuse_timer(:every, seconds, block)
       end
@@ -56,8 +66,14 @@ module Thaum
       # Framework-internal: called from tick dispatch, before this node's
       # `on_tick`, so overriding `on_tick` without `super` cannot stop a
       # node's own timers. Skips building a Scheduler for nodes that never
-      # scheduled anything.
-      def thaum_advance_timers(delta) = @scheduler&.advance(delta)
+      # scheduled anything. `time` is the tick's, so a timer scheduled
+      # partway through the tick's delta counts only the rest of it.
+      def thaum_advance_timers(delta, time = nil) = @scheduler&.advance(delta, time)
+
+      # Framework-internal: called as the node mounts (Lifecycle.mount, and
+      # Runtime::Loop for the App), so timers it was given before then
+      # count from the mount.
+      def thaum_start_timers = @scheduler&.start_at(thaum_tick_time)
 
       # Framework-internal: called on unmount, after this node's
       # `on_unmount`, so an `on_unmount` that skips `super` or raises cannot
@@ -76,6 +92,23 @@ module Thaum
         Lifecycle.unmounting?(self) || (@thaum_mounted == false && @thaum_app.nil?)
       end
 
+      # The App whose loop advances this node's timers: the one it is
+      # attached to. App overrides it with itself.
+      def thaum_timer_app = @thaum_app
+
+      # The App's loop records its main thread when it starts; any other
+      # thread would race the tick that advances and cancels these timers.
+      def thaum_off_main_thread?
+        main = thaum_timer_app&.thaum_main_thread
+        !main.nil? && !main.equal?(Thread.current)
+      end
+
+      # The tick time now, on the clock TickEvent#time is read from; nil
+      # with no App or before its loop starts.
+      def thaum_tick_time = thaum_timer_app&.thaum_tick_time
+
+      def thaum_thread_refusal = "called off the main thread (emit an Event and schedule from its handler)"
+
       # Why a refused timer was refused, for the warning. App overrides it.
       def thaum_timer_refusal = "the node has unmounted (schedule timers in on_mount)"
 
@@ -90,7 +123,7 @@ module Thaum
       # already cancelled and never registered. The warning names only the
       # class and the verb: no user text reaches the log.
       def thaum_refuse_timer(verb, seconds, block, reason = thaum_timer_refusal)
-        timer = Scheduler.new(owner: self).public_send(verb, seconds, &block)
+        timer = Scheduler.new.public_send(verb, seconds, &block)
         timer.cancel
         Thaum.warn_internal("#{self.class}##{verb} scheduled nothing: #{reason}", level: :warn)
         timer
