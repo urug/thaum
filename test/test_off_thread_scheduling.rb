@@ -124,4 +124,16 @@ class TestOffThreadScheduling < Minitest::Test
     refute_predicate timer, :cancelled?
     assert_equal 1, app.scheduler.count
   end
+
+  # The node's Scheduler is public; scheduling through it is checked the same.
+  def test_the_nodes_scheduler_from_another_thread_is_refused
+    Thaum::Test::Harness.run(HostApp.new) do |h|
+      timer = nil
+      err = capture_io { Thread.new { timer = h.app.plain.scheduler.every(0.1) { nil } }.join }.last
+
+      assert_predicate timer, :cancelled?
+      assert_equal 0, h.app.plain.scheduler.count
+      assert_match(/#{Regexp.escape(Plain.name)}#every scheduled nothing: called off the main thread/, err)
+    end
+  end
 end

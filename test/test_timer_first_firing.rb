@@ -96,6 +96,20 @@ class TestTimerFirstFiring < Minitest::Test
     assert_equal [100.0 + (3 * INTERVAL)], @app.fired
   end
 
+  def test_scheduling_through_the_nodes_scheduler_counts_from_then_too
+    start(KeyApp.new)
+    @app.on_a = -> { @app.plain.scheduler.after(INTERVAL) { @app.fired << @now } }
+    tick_after(INTERVAL)
+    wait(HALF)
+    key("a")
+
+    tick_after(HALF)
+    assert_empty @app.fired
+
+    tick_after(INTERVAL)
+    assert_equal [100.0 + (3 * INTERVAL)], @app.fired
+  end
+
   # No later than the first tick once due: a timer shorter than what is
   # left of the tick's delta fires at that tick.
   def test_a_timer_due_before_the_next_tick_fires_at_it

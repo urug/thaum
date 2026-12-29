@@ -286,6 +286,15 @@ class TestScheduler < Minitest::Test
     assert_equal 1, @fired
   end
 
+  # A partial first delta that reaches the deadline but for rounding:
+  # 100.25 - 100.15 is 0.09999999999999432.
+  def test_rounding_noise_in_a_partial_first_delta_still_reaches_the_deadline
+    @scheduler.after(0.1, at: 100.15, &counting)
+    @scheduler.advance(0.125, 100.25)
+
+    assert_equal 1, @fired
+  end
+
   def test_start_at_moves_an_unstarted_timer_later_but_never_earlier
     @scheduler.after(0.1, at: 10.0, &counting)
     @scheduler.start_at(10.05)

@@ -49,7 +49,7 @@ module Thaum
       def after(seconds, &block)
         return thaum_refuse_timer(:after, seconds, block, thaum_thread_refusal) if thaum_off_main_thread?
         return thaum_refuse_timer(:after, seconds, block, thaum_render_refusal) if thaum_painting_now?
-        return scheduler.after(seconds, at: thaum_tick_time, &block) unless thaum_left_tree?
+        return scheduler.thaum_schedule(seconds, repeating: false, at: thaum_tick_time, &block) unless thaum_left_tree?
 
         thaum_refuse_timer(:after, seconds, block)
       end
@@ -58,7 +58,7 @@ module Thaum
       def every(seconds, &block)
         return thaum_refuse_timer(:every, seconds, block, thaum_thread_refusal) if thaum_off_main_thread?
         return thaum_refuse_timer(:every, seconds, block, thaum_render_refusal) if thaum_painting_now?
-        return scheduler.every(seconds, at: thaum_tick_time, &block) unless thaum_left_tree?
+        return scheduler.thaum_schedule(seconds, repeating: true, at: thaum_tick_time, &block) unless thaum_left_tree?
 
         thaum_refuse_timer(:every, seconds, block)
       end
@@ -123,7 +123,7 @@ module Thaum
       # already cancelled and never registered. The warning names only the
       # class and the verb: no user text reaches the log.
       def thaum_refuse_timer(verb, seconds, block, reason = thaum_timer_refusal)
-        timer = Scheduler.new(owner: self).public_send(verb, seconds, &block)
+        timer = Scheduler.new.public_send(verb, seconds, &block)
         timer.cancel
         Thaum.warn_internal("#{self.class}##{verb} scheduled nothing: #{reason}", level: :warn)
         timer

@@ -76,9 +76,9 @@ module Thaum
     private
 
     # The part of a tick's delta since the timer started: all of it once it
-    # is counting, or when either time is unknown. Within SLACK of the whole
-    # delta counts as all of it, since tick times that add up deltas (the
-    # Harness's) drift by a rounding error from the deltas themselves.
+    # is counting, or when either time is unknown. Tick times drift from
+    # deltas by a rounding error, so within SLACK of the whole delta counts
+    # as all of it, and within SLACK of the time left counts as reaching it.
     def counted(delta, time)
       return delta if @counting || @starts_at.nil? || time.nil?
 
@@ -86,7 +86,9 @@ module Thaum
       return 0 unless since > SLACK
 
       @counting = true
-      since < delta - SLACK ? since : delta
+      return delta unless since < delta - SLACK
+
+      (@remaining - since).abs <= SLACK ? @remaining : since
     end
 
     def retire

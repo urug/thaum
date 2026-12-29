@@ -66,6 +66,19 @@ class TestUnmountedScheduling < Minitest::Test
     end
   end
 
+  def test_the_scheduler_of_an_unmounted_sigil_schedules_nothing
+    Thaum::Test::Harness.run(Toggling.new) do |h|
+      plain = h.app.plain
+      h.app.toggle!
+      timer = nil
+      err = capture_io { timer = plain.scheduler.after(0.5) { nil } }.last
+
+      assert_predicate timer, :cancelled?
+      assert_equal 0, plain.scheduler.count
+      assert_match(/#{Regexp.escape(Plain.name)}#after scheduled nothing/, err)
+    end
+  end
+
   def test_an_unmounted_node_still_raises_for_a_missing_block_or_a_bad_interval
     Thaum::Test::Harness.run(Toggling.new) do |h|
       plain = h.app.plain

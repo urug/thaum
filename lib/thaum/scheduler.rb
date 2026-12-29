@@ -10,16 +10,32 @@ module Thaum
   # resolution is bounded by the tick interval (`Thaum.run(tick:)`).
   class Scheduler
     def initialize(owner: nil)
+      @owner  = owner
       @label  = owner ? "#{owner.class}#timer" : "Timer"
       @timers = []
     end
 
-    # Run the block once, `seconds` from now. Returns the Timer. `at` is
-    # the tick time now, when known (see {Timer}).
-    def after(seconds, at: nil, &block) = schedule(seconds, repeating: false, at:, block:)
+    # Run the block once, `seconds` from now. Returns the Timer. A node's
+    # Scheduler hands this to the node's own `after`, so it is refused
+    # where that is (off the main thread, from render, once unmounted) and
+    # counts from the tick time now. `at` is that tick time, for a
+    # Scheduler with no owner (see {Timer}).
+    def after(seconds, at: nil, &block)
+      return @owner.after(seconds, &block) if @owner
+
+      schedule(seconds, repeating: false, at:, block:)
+    end
 
     # Run the block every `seconds`. Returns the Timer; keep it to cancel.
-    def every(seconds, at: nil, &block) = schedule(seconds, repeating: true, at:, block:)
+    # A node's Scheduler hands this to the node's `every`, as {#after}.
+    def every(seconds, at: nil, &block)
+      return @owner.every(seconds, &block) if @owner
+
+      schedule(seconds, repeating: true, at:, block:)
+    end
+
+    # Framework-internal: Concerns::Scheduling, once its checks have passed.
+    def thaum_schedule(seconds, repeating:, at:, &block) = schedule(seconds, repeating:, at:, block:)
 
     # Live timer count.
     def count = @timers.size
