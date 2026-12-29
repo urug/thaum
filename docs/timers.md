@@ -10,6 +10,11 @@ def on_mount
 end
 ```
 
+Use `after` and `every` for "in N seconds" and "every N seconds". Use
+`on_tick` for work done on every tick that reads `event.delta`, such as the
+elapsed time `examples/stopwatch.rb` adds up, or polling something each step;
+both are first-class, and neither replaces the other.
+
 Timers advance on ticks, so they run only while the app is running, and the
 tick interval bounds their resolution. A timer fires at the first tick at
 least its seconds after it was scheduled (or after its node mounted, if that
