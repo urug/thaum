@@ -281,6 +281,69 @@ class TestOverlayQueue < Minitest::Test
     end
   end
 
+  # --- focus into an overlay whose summon is waiting ---
+
+  # Its entry focus is named, not left to the leaf order: the first item.
+  class FirstItemOverlay < ListOverlay
+    def initial_focus = items.first
+  end
+
+  # Summons `overlay` from a's on_decree and focuses y, its second item,
+  # right away; returns what was focused just after.
+  def focus_into_overlay_summoned_from_a_decree(app, h, overlay, y)
+    focused_now = :unset
+    app.a.hooks[:on_decree] = lambda do |_decree|
+      app.summon(overlay)
+      app.focus(y)
+      focused_now = h.focused
+    end
+    app.log.clear
+    app.change_decree(go: true)
+    focused_now
+  end
+
+  def test_a_focus_into_an_overlay_summoned_during_a_decree_delivery_is_ignored
+    app = QueueApp.new
+    harness(app) do |h|
+      overlay = FirstItemOverlay.new(x = field(app, :x), y = field(app, :y))
+      focused_now = focus_into_overlay_summoned_from_a_decree(app, h, overlay, y)
+
+      assert_same app.a, focused_now
+      assert_equal [overlay], app.thaum_overlays
+      assert_same x, h.focused
+      refute_includes app.log, %i[focus y]
+    end
+  end
+
+  def test_a_focus_into_a_reopening_overlay_summoned_during_a_decree_delivery_is_ignored
+    app = QueueApp.new
+    harness(app) do |h|
+      overlay = FirstItemOverlay.new(x = field(app, :x), y = field(app, :y))
+      app.summon(overlay)
+      overlay.dismiss
+      focused_now = focus_into_overlay_summoned_from_a_decree(app, h, overlay, y)
+
+      assert_same app.a, focused_now
+      assert_equal [overlay], app.thaum_overlays
+      assert_same x, h.focused
+      refute_includes app.log, %i[focus y]
+    end
+  end
+
+  def test_a_focus_into_an_overlay_summoned_from_app_on_mount_is_ignored
+    app = StartupApp.new
+    overlay = FirstItemOverlay.new(x = Field.new(:x, app.log), y = Field.new(:y, app.log))
+    app.startup_hook = lambda do |a|
+      a.summon(overlay)
+      a.focus(y)
+    end
+    harness(app) do |h|
+      assert_equal [overlay], app.thaum_overlays
+      assert_same x, h.focused
+      refute_includes app.log, %i[focus y]
+    end
+  end
+
   # --- a Sigil removed while the overlay mounts ---
 
   def test_a_sigil_the_overlays_on_mount_removes_is_never_mounted
