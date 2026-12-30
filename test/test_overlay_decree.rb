@@ -10,6 +10,7 @@ class TestOverlayDecree < Minitest::Test
     include Thaum::Sigil
 
     attr_accessor :hook
+    attr_reader :name
 
     def initialize(name, log)
       @name = name
@@ -94,14 +95,21 @@ class TestOverlayDecree < Minitest::Test
       y = listener(app, :y)
       o = overlay(app, :o, x, y)
       app.summon(o)
-      x.hook = lambda do
-        o.items = [x]
-        o.repartition
+      # Siblings' order is not promised, so whichever of x and y is handed
+      # the decree first removes the other.
+      [x, y].each do |sigil|
+        sigil.hook = lambda do
+          next unless o.items.size == 2
+
+          o.items = [sigil]
+          o.repartition
+        end
       end
       app.log.clear
       app.change_decree(n: 1)
+      kept = o.items.first.name
 
-      assert_equal [[:a, 1], [:o, 1], [:x, 1]], app.log
+      assert_equal [[:a, 1], [:o, 1], [kept, 1]], app.log
     end
   end
 
