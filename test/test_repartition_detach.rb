@@ -218,21 +218,65 @@ class TestRepartitionDetach < Minitest::Test
 
   # --- walks in flight ----------------------------------------------------
 
+  # Holds A and a slot after it, B until `swap!` puts a fresh C there.
+  # Being their parent, it ticks before both, whatever their order.
+  class SwapOctagram
+    include Thaum::Octagram
+
+    attr_reader :a, :b, :c
+
+    def initialize(log)
+      @log = log
+      @a = Probe.new(:a, log)
+      @b = Probe.new(:b, log)
+    end
+
+    def swap!
+      @c = Probe.new(:c, @log)
+      repartition
+    end
+
+    def partition
+      vertical do
+        region(height: 1) { @a }
+        region(height: 1) { @c || @b }
+      end
+    end
+  end
+
+  # The App's whole tree is one SwapOctagram.
+  class HolderApp
+    include Thaum::App
+
+    attr_reader :log, :holder
+
+    def initialize
+      @log    = []
+      @holder = SwapOctagram.new(@log)
+    end
+
+    def partition
+      vertical { region(height: :fill) { @holder } }
+    end
+  end
+
   def test_repartition_from_a_timer_skips_the_removed_sigil_in_that_tick
-    app = SwapApp.new
+    app = HolderApp.new
     harness(app) do |h|
-      app.a.after(0.05) { app.swap! }
+      app.holder.after(0.05) { app.holder.swap! }
       app.log.clear
       h.tick
 
-      # A's timer fires just before A's on_tick; B is gone by the time the
-      # walk reaches it, and C, mounted mid-tick, waits for the next tick.
-      assert_equal [%i[unmount b], %i[mount c], %i[tick a]], app.log
+      # The holder's timer fires within the walk but before A and B, whose
+      # order is not promised: B, in the walk but gone by its turn, is
+      # skipped, and C, mounted mid-tick, waits for the next tick.
+      assert_equal [%i[mount c], %i[tick a], %i[unmount b]], app.log.sort
+      assert_operator app.log.index(%i[unmount b]), :<, app.log.index(%i[tick a])
 
       app.log.clear
       h.tick
 
-      assert_equal [%i[tick a], %i[tick c]], app.log
+      assert_equal [%i[tick a], %i[tick c]], app.log.sort
     end
   end
 
