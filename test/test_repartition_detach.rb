@@ -269,14 +269,16 @@ class TestRepartitionDetach < Minitest::Test
       app.log.clear
       h.tick
 
-      # C joins after A's timer, behind A in the walk, yet is not ticked:
-      # the walk is over the tree as it stood when the tick began.
-      assert_equal [%i[mount c], %i[tick a], %i[tick b]], app.log
+      # A's timer mounts C just before A's on_tick, yet C is not ticked: the
+      # walk is over the tree as it stood when the tick began. Siblings'
+      # order is not promised, so A and B are compared unordered.
+      assert_operator app.log.index(%i[mount c]), :<, app.log.index(%i[tick a])
+      assert_equal [%i[mount c], %i[tick a], %i[tick b]], app.log.sort
 
       app.log.clear
       h.tick
 
-      assert_equal [%i[tick a], %i[tick b], %i[tick c]], app.log
+      assert_equal [%i[tick a], %i[tick b], %i[tick c]], app.log.sort
     end
   end
 
