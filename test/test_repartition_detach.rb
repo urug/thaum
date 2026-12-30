@@ -236,6 +236,50 @@ class TestRepartitionDetach < Minitest::Test
     end
   end
 
+  # Grows the App's tree by one region on `grow!`, removing nothing.
+  class GrowApp
+    include Thaum::App
+
+    attr_reader :log, :a, :b, :c
+
+    def initialize
+      @log = []
+      @a = Probe.new(:a, @log)
+      @b = Probe.new(:b, @log)
+    end
+
+    def grow!
+      @c = Probe.new(:c, @log)
+      repartition
+    end
+
+    def partition
+      vertical do
+        region(height: 1) { @a }
+        region(height: 1) { @b }
+        region(height: 1) { @c } if @c
+      end
+    end
+  end
+
+  def test_a_sigil_added_to_the_apps_tree_from_a_timer_waits_for_the_next_tick
+    app = GrowApp.new
+    harness(app) do |h|
+      app.a.after(0.05) { app.grow! }
+      app.log.clear
+      h.tick
+
+      # C joins after A's timer, behind A in the walk, yet is not ticked:
+      # the walk is over the tree as it stood when the tick began.
+      assert_equal [%i[mount c], %i[tick a], %i[tick b]], app.log
+
+      app.log.clear
+      h.tick
+
+      assert_equal [%i[tick a], %i[tick b], %i[tick c]], app.log
+    end
+  end
+
   def test_repartition_from_on_decree_reaches_the_new_sigil_not_the_removed_one
     app = SwapApp.new
     harness(app) do
