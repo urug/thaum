@@ -271,4 +271,52 @@ class TestDecreeOwnership < Minitest::Test
       assert_equal %i[one two a], app.log
     end
   end
+
+  # A waiting emit from a node that has left the tree by the time the
+  # delivery ends is dropped, silently: it reaches neither the App's mapping
+  # nor its on_event. The overlay's on_decree runs after the App's whole
+  # tree, so it removes the Sigil after the Sigil has mounted and emitted
+  # in this same delivery, whatever order the App's nodes are handed it in.
+  class HookOverlay
+    include Thaum::Overlay
+
+    attr_accessor :hook
+
+    def partition = vertical { region(height: 1) { nil } }
+    def on_decree(decree) = hook&.call(decree)
+  end
+
+  class DropOrderApp < OrderApp
+    attr_reader :unmapped
+
+    def hide!(sigil)
+      @stages.delete(sigil)
+      repartition
+    end
+
+    def on_event(event) = (@unmapped ||= []) << event
+  end
+
+  def test_a_waiting_emit_from_a_node_that_left_the_tree_is_dropped_silently
+    app = DropOrderApp.new
+    gone = Emitter.new(:gone)
+    app.trigger.hook = ->(decree) { app.show!(gone) if decree[:n] == 1 }
+    overlay = HookOverlay.new
+    overlay.hook = lambda do |decree|
+      next unless decree[:n] == 1
+
+      assert gone.thaum_mounted, "the Sigil mounts (and emits) before the overlay removes it"
+      app.hide!(gone)
+    end
+    Thaum::Test::Harness.run(app, cols: 20, rows: 6) do
+      app.summon(overlay)
+      out, err = capture_io { app.change_decree(n: 1) }
+
+      assert_empty out
+      assert_empty err
+      assert_equal false, gone.thaum_mounted
+      assert_empty app.log
+      assert_nil app.unmapped
+    end
+  end
 end
