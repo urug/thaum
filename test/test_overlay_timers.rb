@@ -4,7 +4,8 @@ require "test_helper"
 require "thaum/test"
 
 # Each tick advances every overlay's own timers and its nodes' timers, and
-# runs their on_tick, after the App's tree, bottom overlay first.
+# runs their on_tick, after the App's tree, bottom overlay first. Order
+# among siblings is not promised, so these tests compare it as a set.
 class TestOverlayTimers < Minitest::Test
   class Ticker
     include Thaum::Sigil
@@ -79,10 +80,49 @@ class TestOverlayTimers < Minitest::Test
     end
   end
 
+  # Ticks before the node inside it, so its hook can change the tree after
+  # this Octagram's turn and before its child's.
+  class Wrapper
+    include Thaum::Octagram
+
+    attr_accessor :hook
+
+    def initialize(name, log, child)
+      @name  = name
+      @log   = log
+      @child = child
+    end
+
+    def inspect = "#<Wrapper #{@name}>"
+
+    def partition
+      child = @child
+      vertical { region(height: :fill) { child } }
+    end
+
+    def on_tick(_event)
+      @log << [:tick, @name]
+      hook&.call
+    end
+
+    def render(canvas:, theme:); end
+  end
+
   def harness(app, &) = Thaum::Test::Harness.run(app, cols: 10, rows: 6, &)
 
   def ticker(app, name) = Ticker.new(name, app.log)
   def overlay(app, name, *items) = ListOverlay.new(name, app.log, *items)
+  def wrapper(app, name, child) = Wrapper.new(name, app.log, child)
+
+  # Cuts the log into consecutive segments of the expected sizes: the
+  # segments tick in order, the names within one (siblings) in any order,
+  # and nothing ticks after the last.
+  def assert_ticked_in_segments(segments, log)
+    rest = log.map { |(_, name)| name }
+    actual = segments.map { |segment| rest.shift(segment.size).sort }
+
+    assert_equal segments.map(&:sort) + [[]], actual + [rest], "ticked #{log.map(&:last).inspect}"
+  end
 
   def test_an_overlay_and_its_sigils_tick_after_the_app_bottom_overlay_first
     app = TickApp.new
@@ -92,7 +132,7 @@ class TestOverlayTimers < Minitest::Test
       app.log.clear
       h.tick
 
-      assert_equal [%i[tick app], %i[tick a], %i[tick b], %i[tick o1], %i[tick x], %i[tick o2], %i[tick y]], app.log
+      assert_ticked_in_segments [%i[app], %i[a b], %i[o1], %i[x], %i[o2], %i[y]], app.log
     end
   end
 
@@ -129,18 +169,18 @@ class TestOverlayTimers < Minitest::Test
     end
   end
 
+  # w ticks before y inside it, so dismissing from w stops the walk between.
   def test_an_overlay_dismissed_during_the_tick_is_not_ticked_further
     app = TickApp.new
     harness(app) do |h|
-      x = ticker(app, :x)
-      y = ticker(app, :y)
-      o = overlay(app, :o, x, y)
+      w = wrapper(app, :w, ticker(app, :y))
+      o = overlay(app, :o, w)
       app.summon(o)
-      x.hook = -> { o.dismiss }
+      w.hook = -> { o.dismiss }
       app.log.clear
       h.tick
 
-      assert_equal [%i[tick app], %i[tick a], %i[tick b], %i[tick o], %i[tick x]], app.log
+      assert_ticked_in_segments [%i[app], %i[a b], %i[o], %i[w]], app.log
     end
   end
 
@@ -153,7 +193,7 @@ class TestOverlayTimers < Minitest::Test
       app.log.clear
       h.tick
 
-      assert_equal [%i[tick app], %i[tick a], %i[tick b]], app.log
+      assert_ticked_in_segments [%i[app], %i[a b]], app.log
     end
   end
 
@@ -165,29 +205,30 @@ class TestOverlayTimers < Minitest::Test
       app.log.clear
       h.tick
 
-      assert_equal [%i[tick app], %i[tick a], %i[tick b]], app.log
+      assert_ticked_in_segments [%i[app], %i[a b]], app.log
       app.log.clear
       h.tick
 
-      assert_equal [%i[tick app], %i[tick a], %i[tick b], %i[tick o], %i[tick x]], app.log
+      assert_ticked_in_segments [%i[app], %i[a b], %i[o], %i[x]], app.log
     end
   end
 
+  # w ticks before y inside it, so repartitioning w (and y with it) out of
+  # the overlay from w happens after the walk's snapshot holds y.
   def test_a_sigil_repartitioned_out_of_an_overlay_during_the_tick_is_not_ticked
     app = TickApp.new
     harness(app) do |h|
-      x = ticker(app, :x)
-      y = ticker(app, :y)
-      o = overlay(app, :o, x, y)
+      w = wrapper(app, :w, ticker(app, :y))
+      o = overlay(app, :o, w)
       app.summon(o)
-      x.hook = lambda do
-        o.items = [x]
+      w.hook = lambda do
+        o.items = []
         o.repartition
       end
       app.log.clear
       h.tick
 
-      assert_equal [%i[tick app], %i[tick a], %i[tick b], %i[tick o], %i[tick x]], app.log
+      assert_ticked_in_segments [%i[app], %i[a b], %i[o], %i[w]], app.log
     end
   end
 end
