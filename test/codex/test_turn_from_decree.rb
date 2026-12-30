@@ -68,6 +68,20 @@ class TestCodexTurnFromDecree < Minitest::Test
     def summon_after = summon(TestSupport::PlacedOverlay.new(@after, y: 7))
   end
 
+  # The Listener beside the Codex, in the same startup mount pass. Siblings'
+  # order is not promised, so it may mount before or after the Codex.
+  class SiblingListenerApp < ListenerApp
+    def on_mount; end
+
+    def partition
+      vertical do
+        region(height: 1)     { @chrome }
+        region(height: :fill) { @codex }
+        region(height: 1)     { @after }
+      end
+    end
+  end
+
   # A second turning Codex beside the first, so the second's turn mounts a
   # page while the delivery is still under way, with the Overlay's Listener
   # still to come.
@@ -174,7 +188,7 @@ class TestCodexTurnFromDecree < Minitest::Test
   end
 
   def test_turn_from_the_decree_handed_over_at_mount_is_announced
-    app = ListenerApp.new(DecreedBook.new)
+    app = SiblingListenerApp.new(DecreedBook.new)
     app.change_decree(page: :two)
     Thaum::Test::Harness.run(app, cols: 30, rows: 8) do |h|
       h.tick
@@ -182,11 +196,12 @@ class TestCodexTurnFromDecree < Minitest::Test
       assert_equal :two, app.codex.current_page_name
       assert_includes h.text, "page:two"
       assert_equal [%i[one two]], turns_of(app)
-      # The Listener's Overlay opens once startup's mounting is done, after
-      # the turn was announced, so its decree is left out of the order.
-      assert_equal [{ page: :two }], app.after.decrees
-      assert_equal [:codex_decree, %i[on_turned one two], %i[event one two]],
-                   app.log.grep_v(:one_decree) - [:after_decree]
+      # The turn is announced once the whole mount pass has its decree; the
+      # Codex and the Listener, siblings, get it in either order.
+      log = app.log.grep_v(:one_decree)
+
+      assert_equal %i[after_decree codex_decree], log.first(2).sort_by(&:inspect)
+      assert_equal [%i[on_turned one two], %i[event one two]], log.drop(2)
     end
   end
 

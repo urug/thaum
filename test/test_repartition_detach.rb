@@ -1284,7 +1284,9 @@ class TestRepartitionDetach < Minitest::Test
     at = log.index(%i[decree panel])
 
     assert_equal panel_run, log[at, panel_run.size]
-    assert_equal [%i[decree tail], %i[decree overlaid]], log - panel_run
+    rest = log.take(at) + log.drop(at + panel_run.size)
+
+    assert_equal [%i[decree tail], %i[decree overlaid]], rest
     assert_equal %i[decree overlaid], log.last
   end
 
