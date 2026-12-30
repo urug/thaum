@@ -12,6 +12,7 @@ class TestOverlayQueue < Minitest::Test
     include Thaum::Sigil
 
     attr_accessor :hooks
+    attr_reader :name
 
     def initialize(name, log)
       @name = name
@@ -296,17 +297,27 @@ class TestOverlayQueue < Minitest::Test
     end
   end
 
+  # Siblings' mount order is not promised, so whichever of x and y mounts
+  # first removes the other.
   def test_a_sigil_an_earlier_sigils_on_mount_removes_is_never_mounted
     app = QueueApp.new
     harness(app) do
-      overlay = ListOverlay.new(x = field(app, :x), field(app, :y))
-      x.hooks[:on_mount] = lambda do
-        overlay.items.pop
-        overlay.repartition
+      overlay = ListOverlay.new(x = field(app, :x), y = field(app, :y))
+      [[x, y], [y, x]].each do |sigil, other|
+        sigil.hooks[:on_mount] = lambda do
+          next unless overlay.items.include?(sigil)
+
+          overlay.items.delete(other)
+          overlay.repartition
+        end
       end
+      app.log.clear
       app.summon(overlay)
 
-      refute_includes app.log, %i[mount y]
+      mounts = app.log.select { |entry| entry.first == :mount }
+
+      assert_equal [[:mount, overlay.items.first.name]], mounts
+      assert_equal 1, overlay.items.size
     end
   end
 
@@ -374,6 +385,7 @@ class TestOverlayQueue < Minitest::Test
   # mount walk.
   class StartupApp < QueueApp
     attr_accessor :startup_hook
+    attr_reader :b
 
     def initialize
       super
@@ -396,17 +408,32 @@ class TestOverlayQueue < Minitest::Test
     overlay = ListOverlay.new(Field.new(:x, app.log))
     app.startup_hook = ->(a) { a.summon(overlay) }
     harness(app) do |h|
-      assert_equal [%i[mount a], %i[mount b], %i[mount x], %i[focus x]], app.log
+      # The App mounts before its tree; a and b, siblings, in either order.
+      assert_equal [%i[mount a], %i[mount b]], app.log.first(2).sort
+      assert_equal [%i[mount x], %i[focus x]], app.log.drop(2)
       assert_same overlay.items.first, h.focused
     end
   end
 
+  # Siblings' mount order is not promised, so whichever of a and b mounts
+  # first summons, and the other is the later sibling it waits for.
   def test_a_summon_from_a_sigils_on_mount_at_startup_waits_for_its_later_siblings
     app = StartupApp.new
     overlay = ListOverlay.new(Field.new(:x, app.log))
-    app.a.hooks[:on_mount] = -> { app.a.summon(overlay) }
+    summoned = false
+    [app.a, app.b].each do |sigil|
+      sigil.hooks[:on_mount] = lambda do
+        next if summoned
+
+        summoned = true
+        sigil.summon(overlay)
+      end
+    end
     harness(app) do
-      assert_equal [%i[mount a], %i[mount b], %i[mount x], %i[focus x]], app.log
+      first, later = app.log.first(2).map(&:last)
+
+      assert_equal [[:mount, first], [:mount, later], %i[mount x], %i[focus x]], app.log
+      assert_equal %i[a b], [first, later].sort
     end
   end
 

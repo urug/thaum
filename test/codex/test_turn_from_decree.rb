@@ -43,7 +43,10 @@ class TestCodexTurnFromDecree < Minitest::Test
     end
   end
 
-  # The Codex between two Listeners, so one is delivered after it.
+  # The Codex in the App's tree and a Listener in an Overlay summoned at
+  # startup. A decree reaches the App's tree before any Overlay, so the
+  # Listener is delivered after the Codex; siblings' order is not promised,
+  # so a sibling of the Codex would not be.
   class ListenerApp < CodexFixtures::BookApp
     attr_reader :log, :after
 
@@ -53,6 +56,23 @@ class TestCodexTurnFromDecree < Minitest::Test
       @after = Listener.new("after", @log)
     end
 
+    def on_mount = summon_after
+
+    def on_event(event)
+      @log << [:event, event.from, event.to] if event.is_a?(Thaum::Codex::TurnedEvent)
+      super
+    end
+
+    private
+
+    def summon_after = summon(TestSupport::PlacedOverlay.new(@after, y: 7))
+  end
+
+  # The Listener beside the Codex, in the same startup mount pass. Siblings'
+  # order is not promised, so it may mount before or after the Codex.
+  class SiblingListenerApp < ListenerApp
+    def on_mount; end
+
     def partition
       vertical do
         region(height: 1)     { @chrome }
@@ -60,15 +80,11 @@ class TestCodexTurnFromDecree < Minitest::Test
         region(height: 1)     { @after }
       end
     end
-
-    def on_event(event)
-      @log << [:event, event.from, event.to] if event.is_a?(Thaum::Codex::TurnedEvent)
-      super
-    end
   end
 
-  # A second turning Codex below the first, before the trailing Listener, so
-  # the second's turn mounts a page while the delivery is still under way.
+  # A second turning Codex beside the first, so the second's turn mounts a
+  # page while the delivery is still under way, with the Overlay's Listener
+  # still to come.
   class TwoBookApp < ListenerApp
     def initialize(codex)
       super
@@ -80,7 +96,6 @@ class TestCodexTurnFromDecree < Minitest::Test
         region(height: 1) { @chrome }
         region(height: 3) { @codex }
         region(height: 3) { @second }
-        region(height: 1) { @after }
       end
     end
   end
@@ -93,18 +108,25 @@ class TestCodexTurnFromDecree < Minitest::Test
     end
 
     def on_decree(_decree)
+      @log << :deferrer_decree
       @thaum_app.thaum_after_decree(self) { @log << :deferred }
     end
   end
 
-  # The Deferrer ahead of a turning Codex and a trailing Listener.
+  # The Deferrer in the App's tree, the turning Codex in an Overlay above
+  # it, and the Listener in a second Overlay above that: the delivery
+  # reaches them in that order, as it goes layer by layer.
   class DeferrerApp < ListenerApp
     def partition
       vertical do
         region(height: 1)     { @deferrer ||= Deferrer.new(@log) }
-        region(height: :fill) { @codex }
-        region(height: 1)     { @after }
+        region(height: :fill) { nil }
       end
+    end
+
+    def on_mount
+      summon(TestSupport::PlacedOverlay.new(@codex, height: 3, y: 2))
+      summon_after
     end
   end
 
@@ -166,7 +188,7 @@ class TestCodexTurnFromDecree < Minitest::Test
   end
 
   def test_turn_from_the_decree_handed_over_at_mount_is_announced
-    app = ListenerApp.new(DecreedBook.new)
+    app = SiblingListenerApp.new(DecreedBook.new)
     app.change_decree(page: :two)
     Thaum::Test::Harness.run(app, cols: 30, rows: 8) do |h|
       h.tick
@@ -174,8 +196,12 @@ class TestCodexTurnFromDecree < Minitest::Test
       assert_equal :two, app.codex.current_page_name
       assert_includes h.text, "page:two"
       assert_equal [%i[one two]], turns_of(app)
-      assert_equal [:codex_decree, :after_decree, %i[on_turned one two], %i[event one two]],
-                   app.log.grep_v(:one_decree)
+      # The turn is announced once the whole mount pass has its decree; the
+      # Codex and the Listener, siblings, get it in either order.
+      log = app.log.grep_v(:one_decree)
+
+      assert_equal %i[after_decree codex_decree], log.first(2).sort_by(&:inspect)
+      assert_equal [%i[on_turned one two], %i[event one two]], log.drop(2)
     end
   end
 
@@ -195,7 +221,7 @@ class TestCodexTurnFromDecree < Minitest::Test
     Thaum::Test::Harness.run(DeferrerApp.new(DecreedBook.new), cols: 30, rows: 8) do |h|
       h.app.change_decree(page: :two)
 
-      assert_equal %i[codex_decree after_decree deferred], h.app.log.grep(Symbol) - [:one_decree]
+      assert_equal %i[deferrer_decree codex_decree after_decree deferred], h.app.log.grep(Symbol) - [:one_decree]
     end
   end
 end

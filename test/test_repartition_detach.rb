@@ -282,17 +282,55 @@ class TestRepartitionDetach < Minitest::Test
     end
   end
 
-  def test_repartition_from_on_decree_reaches_the_new_sigil_not_the_removed_one
-    app = SwapApp.new
-    harness(app) do
-      app.a.define_singleton_method(:on_decree) do |decree|
-        super(decree)
-        @thaum_app.swap!
+  # Two slots, A and B; `replace!(probe)` puts a fresh C in that one's slot.
+  class RivalApp
+    include Thaum::App
+
+    def change_decree(hash) = decree(hash)
+
+    attr_reader :log, :a, :b, :c
+
+    def initialize
+      @log   = []
+      @a     = Probe.new(:a, @log)
+      @b     = Probe.new(:b, @log)
+      @slots = [@a, @b]
+    end
+
+    def replace!(probe)
+      @c = Probe.new(:c, @log)
+      @slots = @slots.map { |slot| slot.equal?(probe) ? @c : slot }
+      repartition
+    end
+
+    def partition
+      slots = @slots
+      vertical { slots.each { |slot| region(height: 1) { slot } } }
+    end
+  end
+
+  # Siblings' order is not promised, so A and B both get `hook`, and
+  # whichever runs it first replaces the other with C.
+  def arm_rivals(app, hook)
+    [[app.a, app.b], [app.b, app.a]].each do |probe, other|
+      probe.define_singleton_method(hook) do |*args|
+        super(*args)
+        @thaum_app.replace!(other) unless @thaum_app.c
       end
+    end
+  end
+
+  def rivals_in_order(app, first_name) = first_name == :a ? [app.a, app.b] : [app.b, app.a]
+
+  def test_repartition_from_on_decree_reaches_the_new_sigil_not_the_removed_one
+    app = RivalApp.new
+    harness(app) do
+      arm_rivals(app, :on_decree)
       app.log.clear
       app.change_decree(n: 1)
+      first, removed = rivals_in_order(app, app.log.first[1])
 
-      assert_equal [[:decree, :a, 1], %i[unmount b], %i[mount c], [:decree, :c, 1]], app.log
+      assert_equal [[:decree, first.name, 1], [:unmount, removed.name], %i[mount c], [:decree, :c, 1]], app.log
     end
   end
 
@@ -318,14 +356,13 @@ class TestRepartitionDetach < Minitest::Test
   end
 
   def test_repartition_from_on_mount_at_startup_does_not_mount_the_removed_sigil
-    app = SwapApp.new
-    app.a.define_singleton_method(:on_mount) do
-      super()
-      @thaum_app.swap!
-    end
+    app = RivalApp.new
+    arm_rivals(app, :on_mount)
     harness(app) do
-      assert_equal [%i[mount a], %i[mount c]], app.log
-      assert_nil app.b.thaum_app
+      first, removed = rivals_in_order(app, app.log.first[1])
+
+      assert_equal [[:mount, first.name], %i[mount c]], app.log
+      assert_nil removed.thaum_app
     end
   end
 
@@ -774,7 +811,8 @@ class TestRepartitionDetach < Minitest::Test
       app.log.clear
       app.change_decree(n: 2)
 
-      assert_equal [[:decree, :a, 2], [:decree, :b, 2]], app.log
+      # Siblings' order is not promised.
+      assert_equal [[:decree, :a, 2], [:decree, :b, 2]], app.log.sort
     end
   end
 
@@ -1220,7 +1258,7 @@ class TestRepartitionDetach < Minitest::Test
 
   # The App drops :rust, so the TagsPanel's on_decree repartitions it out.
   # The emit from `leaving`'s on_unmount is logged and reaches neither the
-  # TagsPanel nor the App, and the delivery goes on: the DecreeProbe after
+  # TagsPanel nor the App, and the delivery goes on: the DecreeProbe beside
   # the TagsPanel and the one in the open Overlay still get the decree.
   def assert_emit_from_unmount_during_decree_is_logged_not_delivered(app, leaving:, unmounted:)
     Thaum::Test::Harness.run(app, cols: 10, rows: 4) do |h|
@@ -1234,8 +1272,22 @@ class TestRepartitionDetach < Minitest::Test
 
       assert_match(/unhandled exception in .*#{leaving}#on_unmount: Thaum::EmitFromDecreeError/, err)
       refute(app.log.any? { |entry| entry.last.is_a?(ChipGoneEvent) }, "ChipGoneEvent was delivered: #{app.log}")
-      assert_equal [%i[decree panel], *unmounted, %i[decree tail], %i[decree overlaid]], app.log
+      assert_decree_delivered_around_the_unmount(app.log, unmounted)
     end
+  end
+
+  # The panel's unmounts happen inside its on_decree, so they follow it at
+  # once; the tail, its sibling, may come before or after it; the Overlay
+  # comes after the App's whole tree.
+  def assert_decree_delivered_around_the_unmount(log, unmounted)
+    panel_run = [%i[decree panel], *unmounted]
+    at = log.index(%i[decree panel])
+
+    assert_equal panel_run, log[at, panel_run.size]
+    rest = log.take(at) + log.drop(at + panel_run.size)
+
+    assert_equal [%i[decree tail], %i[decree overlaid]], rest
+    assert_equal %i[decree overlaid], log.last
   end
 
   def test_an_event_emitted_from_on_unmount_caused_by_an_on_decree_is_logged_not_delivered
