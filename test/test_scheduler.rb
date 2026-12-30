@@ -197,6 +197,18 @@ class TestScheduler < Minitest::Test
     assert_equal 1, @fired
   end
 
+  # --- order ---
+
+  def test_timers_due_in_one_advance_fire_in_the_order_they_were_scheduled
+    order = []
+    @scheduler.after(0.2) { order << :first }
+    @scheduler.after(0.1) { order << :second }
+    @scheduler.every(0.05) { order << :third }
+    @scheduler.advance(0.2)
+
+    assert_equal %i[first second third], order, "schedule order, not deadline order"
+  end
+
   # --- failure isolation ---
 
   def test_raising_callback_is_swallowed

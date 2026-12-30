@@ -62,7 +62,9 @@ class TestTick < Minitest::Test
     evt = Thaum::TickEvent.new(time: 1.0, delta: 0.1)
     Thaum::Runtime::Dispatch.from_queue(app: @app, event: evt)
 
-    assert_equal %i[app left right], @app.order
+    # Siblings' order is not promised; only that the App goes first.
+    assert_equal :app, @app.order.first
+    assert_equal %i[left right], @app.order.drop(1).sort
     assert_equal [evt], @app.ticks
     assert_equal [evt], @app.left.ticks
     assert_equal [evt], @app.right.ticks
@@ -105,6 +107,16 @@ class TestTick < Minitest::Test
     dispatch_tick(0.1)
 
     assert fired
+  end
+
+  def test_a_nodes_timers_due_on_one_tick_fire_in_the_order_they_were_scheduled
+    order = []
+    @app.left.after(1) { order << :first }
+    @app.left.after(1) { order << :second }
+    @app.left.after(0.5) { order << :third }
+    dispatch_tick(1.0)
+
+    assert_equal %i[first second third], order
   end
 
   def test_timers_advance_even_when_on_tick_is_overridden_without_super

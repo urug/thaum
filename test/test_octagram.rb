@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "thaum/test"
 
 class TestOctagram < Minitest::Test
   # ----- Fixtures --------------------------------------------------------
@@ -457,6 +458,60 @@ class TestOctagram < Minitest::Test
     assert_equal 1, app.outer.decrees.size
     assert_equal 1, app.inner.decrees.size
     assert_equal 1, app.leaf.decrees.size
+  end
+
+  # Logs its timer firing and its on_tick, so the log shows where in the tick
+  # each node advanced.
+  module LogsTick
+    def on_tick(_event) = @log << [:tick, @name]
+    def render(canvas:, theme:); end
+  end
+
+  class LoggingLeaf
+    include Thaum::Sigil
+    include LogsTick
+
+    def initialize(name, log)
+      @name = name
+      @log  = log
+    end
+  end
+
+  class LoggingOctagram
+    include Thaum::Octagram
+    include LogsTick
+
+    def initialize(name, log, child)
+      @name  = name
+      @log   = log
+      @child = child
+    end
+
+    def partition
+      vertical { region(height: :fill) { @child } }
+    end
+  end
+
+  def test_an_octagram_advances_its_timers_and_ticks_before_the_nodes_inside_it
+    log   = []
+    leaf  = LoggingLeaf.new(:leaf, log)
+    inner = LoggingOctagram.new(:inner, log, leaf)
+    outer = LoggingOctagram.new(:outer, log, inner)
+    app_class = Class.new do
+      include Thaum::App
+
+      define_method(:partition) { vertical { region(height: :fill) { outer } } }
+    end
+
+    Thaum::Test::Harness.run(app_class.new, cols: 10, rows: 3) do |h|
+      { outer:, inner:, leaf: }.each { |name, node| node.after(0.05) { log << [:timer, name] } }
+      log.clear
+      h.tick
+
+      assert_equal [%i[timer outer], %i[tick outer],
+                    %i[timer inner], %i[tick inner],
+                    %i[timer leaf], %i[tick leaf]], log
+    end
   end
 
   # ----- repartition: dynamic Octagram add/remove ------------------------
