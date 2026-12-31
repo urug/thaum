@@ -3,9 +3,10 @@
 require "test_helper"
 require "thaum/test"
 
-# Exactly one layer holds the keyboard: the topmost overlay that takes
-# focus, or else the App. An overlay takes focus when it has a focusable
-# Sigil. Summoning one blurs the Sigil that had the keyboard and focuses the
+# Exactly one layer holds the keyboard: the topmost overlay that took the
+# keyboard when it opened, or else the App. An overlay takes the keyboard
+# when it has a focusable Sigil, unless its takes_keyboard? says otherwise.
+# Summoning one blurs the Sigil that had the keyboard and focuses the
 # overlay's initial_focus; Tab then cycles inside the overlay only.
 class TestOverlayFocus < Minitest::Test
   # A focusable Sigil that logs its focus callbacks as [hook, name].
@@ -225,7 +226,7 @@ class TestOverlayFocus < Minitest::Test
     harness(app) do |h|
       x = Field.new(:x, app.log)
       overlay = ListOverlay.new(x)
-      overlay.define_singleton_method(:focusable?) { false }
+      overlay.define_singleton_method(:takes_keyboard?) { false }
       app.log.clear
       app.summon(overlay)
 

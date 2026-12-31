@@ -123,7 +123,7 @@ class TestKeyMappingMissingMethod < Minitest::Test
     key_mapping "x" => :absent
 
     def partition = vertical { region(height: 1) { Leaf.new } }
-    def focusable? = false
+    def takes_keyboard? = false
   end
 
   class Host

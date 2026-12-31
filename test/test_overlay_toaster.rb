@@ -52,7 +52,7 @@ class TestOverlayToaster < Minitest::Test
     attr_reader :pad
 
     def initialize(log) = (@pad = Pad.new(:top, log, mark: "T"))
-    def focusable? = false
+    def takes_keyboard? = false
 
     def partition
       pad = @pad

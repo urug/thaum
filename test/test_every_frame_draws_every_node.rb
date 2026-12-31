@@ -98,7 +98,7 @@ class TestEveryFrameDrawsEveryNode < Minitest::Test
 
   # Covers the StatusBar's row and leaves the keyboard with the App.
   class Cover < TestSupport::PlacedOverlay
-    def focusable? = false
+    def takes_keyboard? = false
   end
 
   # A Cover whose own render (its background) counts its calls and draws
