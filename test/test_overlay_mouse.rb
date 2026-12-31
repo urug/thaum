@@ -133,7 +133,7 @@ class TestOverlayMouse < Minitest::Test
     end
   end
 
-  def test_a_press_does_not_focus_a_sigil_in_an_overlay_that_does_not_take_focus
+  def test_a_press_does_not_focus_a_sigil_in_an_overlay_that_does_not_take_the_keyboard
     app = MouseApp.new
     harness(app) do |h|
       h.mouse(action: :press, button: :left, x: 0, y: 0)

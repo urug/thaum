@@ -146,7 +146,7 @@ class TestOverlayCentered < Minitest::Test
     end
   end
 
-  def test_the_spec_confirm_dialog_lays_out_takes_focus_and_dismisses_on_a_press_outside
+  def test_the_spec_confirm_dialog_lays_out_takes_the_keyboard_and_dismisses_on_a_press_outside
     app = PadApp.new
     harness(app, cols: 20, rows: 9) do |h|
       overlay = ConfirmOverlay.new(app.log)
