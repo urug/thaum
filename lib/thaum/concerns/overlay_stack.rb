@@ -220,8 +220,8 @@ module Thaum
         end
         # A press held below is over: the rest of its gesture goes nowhere.
         Runtime::Dispatch.cancel_capture(app: self, swallow: true)
-        takes_focus = Thaum.safe_invoke("#{overlay.class}#focusable?") { overlay.focusable? }
-        if takes_focus
+        takes_keyboard = Thaum.safe_invoke("#{overlay.class}#takes_keyboard?") { overlay.takes_keyboard? }
+        if takes_keyboard
           # The overlay holds the keyboard before the covered Sigil's
           # on_blur runs, so a focus from there is remembered for the
           # covered layer rather than taken at once.
@@ -235,7 +235,7 @@ module Thaum
 
         thaum_mount_layer(overlay)
         # A focus the overlay's own on_mount chose stands, as the App's does.
-        thaum_take_keyboard(overlay) if takes_focus && @focused_sigil.nil?
+        thaum_take_keyboard(overlay) if takes_keyboard && @focused_sigil.nil?
         request_redraw
         overlay
       end

@@ -57,13 +57,13 @@ class TestOverlayMouse < Minitest::Test
   class PadOverlay
     include Thaum::Overlay
 
-    attr_accessor :takes_focus
+    attr_accessor :takes_keyboard
 
     def initialize(name, log, *items)
       @name = name
       @log = log
       @items = items
-      @takes_focus = true
+      @takes_keyboard = true
     end
 
     def inspect = "#<PadOverlay #{@name}>"
@@ -77,7 +77,7 @@ class TestOverlayMouse < Minitest::Test
       end
     end
 
-    def focusable? = takes_focus && super
+    def takes_keyboard? = takes_keyboard && super
     def on_mouse(event) = @log << [@name, event.action, event.x, event.y]
   end
 
@@ -139,7 +139,7 @@ class TestOverlayMouse < Minitest::Test
       h.mouse(action: :press, button: :left, x: 0, y: 0)
       x = pad(app, :x)
       overlay = PadOverlay.new(:o, app.log, x)
-      overlay.takes_focus = false
+      overlay.takes_keyboard = false
       app.summon(overlay)
       app.log.clear
       h.mouse(action: :press, button: :left, x: 0, y: 1)

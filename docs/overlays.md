@@ -19,7 +19,7 @@ class ConfirmOverlay
               "n" => :answer_no
 
   # It holds nothing focusable, so it says it takes the keyboard.
-  def focusable? = true
+  def takes_keyboard? = true
 
   def partition
     centered(width: 30, height: 3, press: :dismiss, style: :dim) { @text }
@@ -49,7 +49,7 @@ end
 - **Keys.** An overlay holding a focusable Sigil takes the keyboard when it
   opens and gives it back when it ends, to the Sigil that had it. It focuses
   its `initial_focus`, unless its own `on_mount` focused a Sigil. Override
-  `focusable?` to return true for an overlay that holds no focusable Sigil
+  `takes_keyboard?` to return true for an overlay that holds no focusable Sigil
   but answers keys itself, like the dialog above, or false for one that
   leaves the keyboard below it, such as an autocomplete list. Tab cycles
   inside the overlay holding the keyboard. Keys its Sigils leave unhandled

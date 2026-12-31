@@ -225,7 +225,7 @@ class TestOverlayFocus < Minitest::Test
     harness(app) do |h|
       x = Field.new(:x, app.log)
       overlay = ListOverlay.new(x)
-      overlay.define_singleton_method(:focusable?) { false }
+      overlay.define_singleton_method(:takes_keyboard?) { false }
       app.log.clear
       app.summon(overlay)
 

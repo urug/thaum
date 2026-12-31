@@ -33,7 +33,7 @@ class TestOverlayDim < Minitest::Test
       @rest = rest
     end
 
-    def focusable? = false
+    def takes_keyboard? = false
 
     def partition
       content = @content
@@ -49,7 +49,7 @@ class TestOverlayDim < Minitest::Test
     include Thaum::Overlay
 
     def initialize(**options) = (@options = options)
-    def focusable? = false
+    def takes_keyboard? = false
     def partition = centered(width: 2, height: 1, **@options) { Fill.new("C") }
   end
 
@@ -63,7 +63,7 @@ class TestOverlayDim < Minitest::Test
       @options = options
     end
 
-    def focusable? = false
+    def takes_keyboard? = false
     def partition = send(@helper, @anchor, width: 2, height: 1, **@options) { Fill.new("B") }
   end
 
@@ -194,7 +194,7 @@ class TestOverlayDim < Minitest::Test
   class LeftDim
     include Thaum::Overlay
 
-    def focusable? = false
+    def takes_keyboard? = false
 
     def partition
       horizontal do

@@ -72,7 +72,7 @@ class TestMouseMoveRepaint < Minitest::Test
   # Leaves the keyboard with the App, so the Button is never drawn focused
   # (focus shares the hover background).
   class PointerOnlyOverlay < TestSupport::PlacedOverlay
-    def focusable? = false
+    def takes_keyboard? = false
   end
 
   def summon_button(harness)

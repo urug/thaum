@@ -19,7 +19,7 @@ class TestOverlayDoc < Minitest::Test
                 "n" => :answer_no
 
     # It holds nothing focusable, so it says it takes the keyboard.
-    def focusable? = true
+    def takes_keyboard? = true
 
     def partition
       centered(width: 30, height: 3, press: :dismiss, style: :dim) { @text }

@@ -62,10 +62,11 @@ module Thaum
     end
 
     # Whether the overlay takes the keyboard when it opens. By default it
-    # does when it holds a focusable Sigil; override to return false for
-    # an overlay that shows focusable Sigils but leaves the keys below it,
-    # such as an autocomplete list.
-    def focusable? = (thaum_leaf_sigils || []).any?(&:focusable?)
+    # does when it holds a focusable Sigil; override to return true for one
+    # that holds none but answers keys itself, or false for an overlay that
+    # shows focusable Sigils but leaves the keys below it, such as an
+    # autocomplete list. The stack reads it once, as the overlay opens.
+    def takes_keyboard? = (thaum_leaf_sigils || []).any?(&:focusable?)
 
     # End the overlay without a value: it leaves the stack, and the
     # on.dismiss handler given to summon runs. Does nothing if it is not
