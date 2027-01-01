@@ -57,8 +57,9 @@ module Thaum
       # Summoning an overlay that is already open does nothing.
       #
       # Called while the App is busy (inside the on_blur, on_mount, on_focus
-      # or on_unmount of another stack change, during a repartition, during
-      # a decree delivery, or during the App's first mount), the change waits its turn and runs once
+      # or on_unmount of another stack change, inside the on_blur or
+      # on_focus of a focus change, during a repartition, during a decree
+      # delivery, or during the App's first mount), the change waits its turn and runs once
       # the App has settled, so summon can return before the overlay is
       # open. The block still runs now.
       #
@@ -137,7 +138,8 @@ module Thaum
       end
 
       def thaum_stack_busy?
-        @thaum_stack_depth.to_i.positive? || @repartitioning || @in_on_decree || @thaum_first_mount
+        @thaum_stack_depth.to_i.positive? || @repartitioning || @in_on_decree || @thaum_first_mount ||
+          @thaum_changing_focus
       end
 
       # A queued change's error is its own: logged, not raised out of the

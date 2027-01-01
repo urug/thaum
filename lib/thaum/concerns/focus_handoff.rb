@@ -6,27 +6,29 @@ module Thaum
     module FocusHandoff
       # --- Focus ---
 
+      # Asked for from inside the on_blur or on_focus of a focus change in
+      # progress, the change waits until every hook of that change has run,
+      # then runs as a change of its own; the last one asked for wins. A
+      # summon or an overlay's end asked for there waits too, and runs
+      # after it. So
+      # on_focus and on_blur alternate: no Sigil is blurred before it was
+      # focused, or gets on_focus once another Sigil holds focus.
       def focus(sigil)
-        return if @focused_sigil.equal?(sigil)
         return if sigil && !focusable_and_mounted?(sigil)
         # Its layer is ending: it would be detached holding the keyboard.
         return if sigil && thaum_ending_overlays.key?(sigil.thaum_root)
         # A Sigil in a layer that does not hold the keyboard is focused when
         # its layer gets the keyboard back.
         return thaum_layer_focus[sigil.thaum_root] = sigil if sigil && !sigil.thaum_root.equal?(thaum_keyboard_root)
+        # Before the no-op check, so asking again for the Sigil being focused
+        # replaces an earlier request.
+        return @thaum_waiting_focus = [sigil] if @thaum_changing_focus
+        return if @focused_sigil.equal?(sigil)
 
-        old = @focused_sigil
-        @focused_sigil = sigil
-        thaum_remember_focus(sigil) if sigil
-        Thaum.safe_invoke("#{old.class}#on_blur") { blur(old) }
-        # Not mounted yet (focused from App#on_mount, or from an on_mount
-        # earlier in the same pass): on_focus waits for its on_mount.
-        if sigil && @awaiting_mount&.include?(sigil)
-          @focus_awaiting_mount = sigil
-        elsif sigil
-          Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus }
-        end
-        request_redraw
+        change_focus(sigil)
+        run_waiting_focus
+        # A summon or an overlay's end asked for from its hooks waited too.
+        thaum_run_stack_queue
       end
 
       # Framework-internal: called right after `sigil` mounts. Fires the
@@ -273,6 +275,35 @@ module Thaum
         return target if target.focusable?
 
         raise FocusOrderError, "#{octagram.class}#initial_focus returned #{target.class}, which is not focusable"
+      end
+
+      # Move focus to `sigil` and run the hooks: on_blur for the Sigil that
+      # had it, then on_focus for `sigil` if it still holds focus (an
+      # on_blur can summon an overlay, or remove `sigil` from the tree).
+      def change_focus(sigil)
+        old = @focused_sigil
+        @focused_sigil = sigil
+        thaum_remember_focus(sigil) if sigil
+        @thaum_changing_focus = true
+        Thaum.safe_invoke("#{old.class}#on_blur") { blur(old) }
+        # Not mounted yet (focused from App#on_mount, or from an on_mount
+        # earlier in the same pass): on_focus waits for its on_mount.
+        if sigil && @awaiting_mount&.include?(sigil)
+          @focus_awaiting_mount = sigil
+        elsif sigil && @focused_sigil.equal?(sigil)
+          Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus }
+        end
+        request_redraw
+      ensure
+        @thaum_changing_focus = false
+      end
+
+      # The focus a hook of the change that just ran asked for, if any. It
+      # is a change of its own, so a hook of it can ask again.
+      def run_waiting_focus
+        waiting = @thaum_waiting_focus or return
+        @thaum_waiting_focus = nil
+        focus(waiting.first)
       end
 
       # A Sigil whose on_focus is still waiting for its mount never got
