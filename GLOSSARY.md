@@ -50,7 +50,7 @@ Something emitted to say what happened, by a Sigil, Octagram or Overlay (bubblin
 _Code:_ `Thaum::Event`, `Event.define`, `#emit`, `event_mapping`, `#on_event`
 
 ## Focus
-Being the one **Sigil** in the App that keys go to first. At most one Sigil is focused at a time, and it is always in the **Keyboard layer**; a Layer an **Overlay** covers has no focused Sigil, only the one it remembers, which is focused again when that Layer is the Keyboard layer once more. An **Octagram** contains focus while the focused Sigil is inside it.
+Being the one **Sigil** in the App that keys go to first. At most one Sigil is focused at a time, and it is always in the **Keyboard layer**; a Layer an **Overlay** covers has no focused Sigil, only the one it remembers, which is focused ahead of the Layer's `initial_focus` when that Layer is the Keyboard layer once more, if it can still take focus. An **Octagram** contains focus while the focused Sigil is inside it.
 _Code:_ `App#focus`, `App#focused_sigil`, `#on_focus` / `#on_blur`, `Sigil#focusable?`, `thaum_layer_focus` (the remembered Sigil per Layer), `Octagram#on_focus_enter` / `#on_focus_leave`, `Panel#focus_within?`
 _Avoid:_ has the keyboard for a Sigil (a Layer holds the keyboard), active (`Tabs#active` is a Sigil's own chosen tab), selected (a list's chosen row, which a Sigil keeps whether or not it is focused), focused for an Octagram (it contains focus; only a Sigil is focused)
 
