@@ -143,8 +143,7 @@ module Thaum
         first = Thaum.safe_invoke("App#initial_focus") { @app.initial_focus }
         return unless first
 
-        @app.thaum_set_initial_focus(first)
-        Thaum.safe_invoke("#{first.class}#on_focus") { first.on_focus }
+        @app.thaum_seed_focus(first)
       end
 
       # Shared by SIGTSTP (the :suspend sentinel) and Ctrl-Z (App flag).

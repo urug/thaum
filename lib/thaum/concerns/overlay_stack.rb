@@ -356,7 +356,9 @@ module Thaum
       # keyboard back. focus on a Sigil in a covered layer records it here.
       def thaum_layer_focus = (@thaum_layer_focus ||= {}.compare_by_identity)
 
-      # Blur the Sigil holding the keyboard and remember it for its layer.
+      # Blur the Sigil holding the keyboard and remember it for its layer;
+      # the Octagrams around it hear on_focus_leave with the overlay already
+      # holding the keyboard.
       # With nothing focused (the keyboard is between layers, as when a
       # conclude handler summons the next overlay) the layer keeps what it
       # already remembers.
@@ -367,13 +369,17 @@ module Thaum
         thaum_layer_focus[layer] = covered
         @focused_sigil = nil
         Thaum.safe_invoke("#{covered.class}#on_blur") { blur(covered) }
+        contain_focus([])
       end
 
-      # Blur the keyboard layer's focused Sigil before its layer ends.
+      # Blur the keyboard layer's focused Sigil before its layer ends, and
+      # the Octagrams around it (the ending overlay included) hear
+      # on_focus_leave while the layer still holds the keyboard.
       def thaum_release_keyboard
         lost = @focused_sigil
         @focused_sigil = nil
         Thaum.safe_invoke("#{lost.class}#on_blur") { blur(lost) } if lost
+        contain_focus([])
       end
 
       # Focus `root`'s remembered Sigil if it can still take focus, or

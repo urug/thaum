@@ -21,22 +21,24 @@ class TestInternalMethodNames < Minitest::Test
     Thaum::Concerns::Scheduling => %i[after every scheduler],
     Thaum::Concerns::Delivery => %i[ignore_event],
     Thaum::Concerns::Summoner => %i[summon],
+    Thaum::Concerns::LayerMember => %i[in_keyboard_layer?],
     Thaum::Concerns::TabNavigation => [],
     Thaum::Concerns::OverlayStack => %i[summon],
     Thaum::Concerns::Decree => [],
     Thaum::Concerns::FocusHandoff => %i[focus focus_next focus_prev focused_sigil move_focus],
     Thaum::Concerns::LayerRoot => %i[initial_focus],
+    Thaum::Concerns::FocusContainers => [],
     Thaum::Layout => %i[partition rect repartition],
     Thaum::Concerns::FocusTree => %i[focus_order],
     Thaum::Concerns::KeyedMembers => [],
     Thaum::Concerns::RepartitionGuard => [],
     Thaum::Concerns::TreeIndex => [],
     Thaum::Octagram => %i[
-      emit focus_group? initial_focus move_focus on_event on_key on_mount on_mouse on_paste on_tick on_unmount
-      on_decree partition_inset render
+      emit focus_group? initial_focus move_focus on_event on_focus_enter on_focus_leave on_key on_mount on_mouse
+      on_paste on_tick on_unmount on_decree partition_inset render
     ],
     Thaum::Sigil => %i[
-      emit focusable? focused? in_keyboard_layer? mouse_captured? on_blur on_event on_focus on_key on_mount on_mouse
+      emit focusable? focused? mouse_captured? on_blur on_event on_focus on_key on_mount on_mouse
       on_mouse_leave on_paste on_tick on_unmount on_decree rect rect= render request_redraw reset_pointer_state
     ],
     Thaum::Overlay => %i[dismiss on_key on_mouse on_paste takes_keyboard?],

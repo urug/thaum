@@ -6,12 +6,13 @@ module Thaum
     module FocusHandoff
       # --- Focus ---
 
-      # Asked for from inside the on_blur or on_focus of a focus change in
-      # progress, the change waits until every hook of that change has run,
-      # then runs as a change of its own; the last one asked for wins. A
-      # repartition, summon or overlay end asked for there waits too. What
-      # waited runs once the hooks have: repartitions first, then the
-      # waiting focus and stack changes in the order they were asked for.
+      # Asked for from inside the on_blur, on_focus, on_focus_leave or
+      # on_focus_enter of a focus change in progress, the change waits until
+      # every hook of that change has run, then runs as a change of its own;
+      # the last one asked for wins. A repartition, summon or overlay end
+      # asked for there waits too. What waited runs once the hooks have:
+      # repartitions first, then the waiting focus and stack changes in the
+      # order they were asked for.
       # The waiting focus is checked only when it runs, so it can name a
       # Sigil the repartition or summon adds. So on_focus and on_blur
       # alternate: no Sigil is blurred before it was focused, or gets
@@ -41,6 +42,20 @@ module Thaum
         end
       end
 
+      # Framework-internal: the run loop's first focus, once every node has
+      # mounted. Skips focus's mount check, since the mount pass has run, but
+      # is otherwise a change like any other: the Octagrams around `sigil`
+      # hear on_focus_enter before its on_focus, and a focus asked for from
+      # either waits for them.
+      def thaum_seed_focus(sigil)
+        stack_changes_before = waiting_stack_changes
+        begin
+          change_focus(sigil)
+        ensure
+          run_what_waited(stack_changes_before)
+        end
+      end
+
       # Framework-internal: whether `sigil` is the focus waiting for the
       # focus change in progress (see focus).
       def thaum_focus_waiting?(sigil) = !@thaum_waiting_focus.nil? && @thaum_waiting_focus.first.equal?(sigil)
@@ -51,7 +66,10 @@ module Thaum
         return unless @focus_awaiting_mount.equal?(sigil)
 
         @focus_awaiting_mount = nil
-        Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus } if @focused_sigil.equal?(sigil)
+        return unless @focused_sigil.equal?(sigil)
+
+        contain_focus
+        Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus }
       end
 
       def focus_next
@@ -106,15 +124,22 @@ module Thaum
       # blurred before its on_unmount, and a newly added successor is focused
       # only after it is wired and mounted.
       #
-      # Step 1, before the removed Sigils unmount: if the focused Sigil was
-      # removed, blur it and return it (nil otherwise).
-      def thaum_release_focus(removed:)
+      # Step 1, before the removed Sigils and Octagrams unmount: if the
+      # focused Sigil was removed, blur it. Then each removed Octagram that
+      # contains focus hears on_focus_leave, inner to outer. The Octagrams
+      # that stay keep containing focus until step 2 says where it went, so
+      # one that focus repair keeps focus inside runs nothing. Returns the
+      # removed focused Sigil (nil otherwise).
+      def thaum_release_focus(removed:, removed_octagrams: [])
         lost = @focused_sigil
-        return unless lost && removed.include?(lost)
-
-        @focused_sigil = nil
-        Thaum.safe_invoke("#{lost.class}#on_blur") { blur(lost) }
-        request_redraw
+        lost = nil unless lost && removed.include?(lost)
+        if lost
+          @focused_sigil = nil
+          Thaum.safe_invoke("#{lost.class}#on_blur") { blur(lost) }
+          request_redraw
+        end
+        staying = thaum_focus_containers.reject { |octagram| removed_octagrams.include?(octagram) }
+        contain_focus(staying) unless staying.size == thaum_focus_containers.size
         lost
       end
 
@@ -153,10 +178,17 @@ module Thaum
       # successor, so focus still lands; the FocusOrderError is returned
       # (the first one, if both layers broke the contract) for the caller to
       # raise once its post-repartition checks have run. nil otherwise.
+      #
+      # Once focus is repaired, the Octagrams around the focused Sigil are
+      # the ones that contain focus: the Octagrams left over from step 1
+      # that no longer hold it hear on_focus_leave (focus went elsewhere, or
+      # nowhere), and a focused Sigil the pass moved into another Octagram
+      # enters it.
       def thaum_refocus(lost:, removed:, order_before:, enclosing: {}, root: self)
         errors = []
         thaum_repair_layer_focus(root:, removed:, order_before:, enclosing:, errors:)
         focus(repair_target(lost, removed:, order_before:, enclosing:, root:, errors:)) if lost
+        contain_focus
         errors.first
       end
 
@@ -292,8 +324,9 @@ module Thaum
       end
 
       # Move focus to `sigil` and run the hooks: on_blur for the Sigil that
-      # had it, then on_focus for `sigil` if it still holds focus (an
-      # on_blur can summon an overlay, or remove `sigil` from the tree).
+      # had it, then on_focus_leave and on_focus_enter for the Octagrams
+      # that stop and start containing focus (see contain_focus), then
+      # on_focus for `sigil` if it still holds focus.
       # A hook error that escapes safe_invoke takes the focus that hook
       # asked for with it, so it can't take over the next change.
       def change_focus(sigil)
@@ -304,10 +337,11 @@ module Thaum
         @thaum_changing_focus = true
         Thaum.safe_invoke("#{old.class}#on_blur") { blur(old) }
         # Not mounted yet (focused from App#on_mount, or from an on_mount
-        # earlier in the same pass): on_focus waits for its on_mount.
-        if sigil && @awaiting_mount&.include?(sigil)
-          @focus_awaiting_mount = sigil
-        elsif sigil && @focused_sigil.equal?(sigil)
+        # earlier in the same pass): on_focus waits for its on_mount, and
+        # on_focus_enter with it (see contain_focus).
+        @focus_awaiting_mount = sigil if sigil && @awaiting_mount&.include?(sigil)
+        contain_focus
+        if sigil && @focused_sigil.equal?(sigil) && !@focus_awaiting_mount.equal?(sigil)
           Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus }
         end
         request_redraw
