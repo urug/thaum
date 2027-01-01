@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "unicode/display_width"
 
 require_relative "thaum/version"
 require_relative "thaum/errors"
