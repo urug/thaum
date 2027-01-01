@@ -11,7 +11,8 @@ module Thaum
     # {#shutdown} wakes it at once instead of waiting out the interval or
     # killing the thread.
     #
-    # A StandardError from the block is discarded and the ticking goes on.
+    # Whatever the block raises is discarded and the ticking goes on, so the
+    # thread never dies holding an exception for {#shutdown}'s join to re-raise.
     class Ticker
       STOP = :stop
       private_constant :STOP
@@ -21,6 +22,9 @@ module Thaum
 
       def initialize(interval:, &task)
         raise ArgumentError, "Ticker needs a block" unless task
+        # pop(timeout: 0) returns at once, so zero would spin; nil would never tick.
+        raise ArgumentError, "tick interval must be a positive number, got #{interval.inspect}" unless
+          interval.is_a?(Numeric) && interval.positive?
 
         @interval = interval
         @task     = task
@@ -49,7 +53,7 @@ module Thaum
         until @stop.pop(timeout: @interval)
           begin
             @task.call
-          rescue StandardError
+          rescue Exception # rubocop:disable Lint/RescueException -- see the class comment
             nil
           end
         end

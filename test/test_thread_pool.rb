@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "timeout"
+require "minitest/mock"
 
 # Thaum::Runtime::ThreadPool on real threads. Every wait is on a Queue with a
 # generous timeout, so a slow machine only makes these slower, not flaky.
@@ -72,6 +73,17 @@ class TestThreadPool < Minitest::Test
     assert_equal :ran, pop(done)
   end
 
+  def test_a_job_raising_a_non_standard_error_does_not_kill_its_worker
+    pool = build(1)
+    done = Thread::Queue.new
+    pool.post { raise NotImplementedError, "stub" }
+    pool.post { done << :ran }
+
+    assert_equal :ran, pop(done)
+    pool.shutdown
+    assert pool.wait_for_termination(WAIT) # a dead worker's join would re-raise here
+  end
+
   def test_a_raising_job_is_not_reported
     pool = build(1)
     done = Thread::Queue.new
@@ -134,6 +146,25 @@ class TestThreadPool < Minitest::Test
 
     assert_nil ran.pop(timeout: 0)
     assert_raises(Thaum::Error) { pool.post { nil } }
+  end
+
+  def test_workers_started_before_a_failed_thread_start_are_stopped
+    started = []
+    calls = 0
+    real_new = Thread.method(:new)
+    failing_new = lambda do |*args, &block|
+      calls += 1
+      raise ThreadError, "can't create Thread" if calls == 3
+
+      real_new.call(*args, &block).tap { |thread| started << thread }
+    end
+
+    Thread.stub(:new, failing_new) do
+      assert_raises(ThreadError) { Thaum::Runtime::ThreadPool.new(4) }
+    end
+
+    assert_equal 2, started.size
+    assert(started.all? { |thread| thread.join(WAIT) }, "a worker started before the failure is still running")
   end
 
   def test_size_must_be_a_positive_integer

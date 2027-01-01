@@ -91,6 +91,26 @@ class TestTicker < Minitest::Test
     assert_empty err
   end
 
+  def test_a_call_raising_a_non_standard_error_does_not_stop_the_ticking
+    fired = Thread::Queue.new
+    calls = 0
+    ticker = build(0.01) do
+      calls += 1
+      raise NotImplementedError, "stub" if calls == 1
+
+      fired << calls
+    end.execute
+
+    assert_equal 2, fired.pop(timeout: WAIT)
+    assert_equal true, ticker.shutdown # a dead thread's join would re-raise here
+  end
+
+  def test_interval_must_be_a_positive_number
+    [0, -1, nil, "1"].each do |bad|
+      assert_raises(ArgumentError, bad.inspect) { Thaum::Runtime::Ticker.new(interval: bad) { nil } }
+    end
+  end
+
   def test_shutdown_before_execute_is_harmless
     assert_equal true, build(0.01) { nil }.shutdown
   end

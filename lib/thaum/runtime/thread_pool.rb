@@ -14,16 +14,20 @@ module Thaum
     #   - {#wait_for_termination} waits for the workers to finish them.
     #   - {#kill} stops the workers, abandoning whatever is queued or running.
     #
-    # A job that raises a StandardError doesn't take its worker down. The
-    # error is discarded, as concurrent-ruby's pool discards it: an Action
-    # reports its own (Thaum.safe_invoke), so reporting here would log it twice.
+    # A job that raises doesn't take its worker down, whatever it raises (a
+    # NotImplementedError or an `exit` included): a dead worker would shrink
+    # the pool for good, and Thread#join in {#wait_for_termination} would
+    # re-raise its exception out of teardown. The error is discarded, as
+    # concurrent-ruby's pool discards it: an Action reports its own
+    # StandardErrors (Thaum.safe_invoke), so reporting here would log them twice.
     class ThreadPool
       def initialize(size)
         raise ArgumentError, "ThreadPool size must be a positive Integer, got #{size.inspect}" unless
           size.is_a?(Integer) && size.positive?
 
         @jobs    = Thread::Queue.new
-        @workers = Array.new(size) { Thread.new { work } }
+        @workers = []
+        start_workers(size)
       end
 
       # Queue the block for a worker. Returns true.
@@ -65,12 +69,21 @@ module Thaum
 
       private
 
+      # Thread.new can fail partway (ThreadError at the thread limit, say).
+      # The caller then gets no pool to shut down, so stop the workers started.
+      def start_workers(size)
+        size.times { @workers << Thread.new { work } }
+      rescue StandardError
+        kill
+        raise
+      end
+
       # Worker thread. pop returns nil once the queue is closed and drained.
       def work
         while (job = @jobs.pop)
           begin
             job.call
-          rescue StandardError
+          rescue Exception # rubocop:disable Lint/RescueException -- see the class comment
             nil
           end
         end
