@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "thaum/test"
+require_relative "codex/codex_fixtures"
 
 # A focus change asked for from inside a focus hook (on_focus or on_blur)
 # waits until every hook of the change in progress has run, then runs as a
@@ -68,6 +69,87 @@ class TestNestedFocus < Minitest::Test
         region(height: :fill) { nil }
       end
     end
+  end
+
+  # FieldsApp with a Field e below d once show_e is set.
+  class GrowingApp < FieldsApp
+    attr_reader :e
+    attr_accessor :show_e
+
+    def initialize
+      super
+      @e = Field.new(:e, @log)
+    end
+
+    def partition
+      fields = [@a, @b, @c, @d, @show_e ? @e : nil]
+      vertical do
+        fields.each { |field| region(height: 1) { field } }
+        region(height: :fill) { nil }
+      end
+    end
+  end
+
+  # Stacks its items, a Panel four rows high and a Sigil one.
+  class Column
+    include Thaum::Octagram
+
+    def initialize(*items) = @items = items
+
+    def partition
+      items = @items
+      vertical { items.each { |item| region(height: item.is_a?(Thaum::Panel) ? 4 : 1) { item } } }
+    end
+  end
+
+  # a on top; below it p and q in an inner Panel, with r under that, all in
+  # an outer Panel.
+  class GroupsApp
+    include Thaum::App
+
+    attr_reader :log, :a, :p, :q, :r
+
+    def initialize
+      @log = []
+      @a, @p, @q, @r = %i[a p q r].map { |name| Field.new(name, @log) }
+      @outer = Thaum::Panel.new(child: Column.new(Thaum::Panel.new(child: Column.new(@p, @q)), @r))
+    end
+
+    def partition
+      a = @a
+      outer = @outer
+      vertical do
+        region(height: 1) { a }
+        region(height: :fill) { outer }
+      end
+    end
+  end
+
+  # Field a above a Book; on_turned records the page shown when it runs.
+  class BookApp
+    include Thaum::App
+
+    attr_reader :log, :a, :codex
+
+    def initialize
+      @log = []
+      @a = Field.new(:a, @log)
+      @codex = CodexFixtures::Book.new
+      log = @log
+      codex = @codex
+      @codex.define_singleton_method(:on_turned) { |to:, **| log << [:turned, to, codex.send(:shown_page_name)] }
+    end
+
+    def partition
+      a = @a
+      codex = @codex
+      vertical do
+        region(height: 1) { a }
+        region(height: :fill) { codex }
+      end
+    end
+
+    def on_event(_event); end
   end
 
   # The given Sigils on rows 0, 1, ...
@@ -317,6 +399,138 @@ class TestNestedFocus < Minitest::Test
 
       assert_equal [%i[blur a], %i[focus b], %i[on_focus_returns b], %i[blur b], %i[focus c]], app.log
       assert_same app.c, h.focused
+    end
+  end
+
+  def test_a_focus_from_a_hook_on_a_sigil_its_repartition_adds_lands
+    app = GrowingApp.new
+    harness(app) do |h|
+      app.a.on_blur_hook = lambda {
+        app.show_e = true
+        app.repartition
+        app.focus(app.e)
+      }
+      app.log.clear
+      app.focus(app.b)
+
+      assert_equal [%i[blur a], %i[focus b], %i[blur b], %i[focus e]], app.log
+      assert_same app.e, h.focused
+    end
+  end
+
+  def test_a_focus_from_a_hook_on_a_sigil_of_the_overlay_it_summons_lands
+    app = FieldsApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      y = Field.new(:y, app.log)
+      app.a.on_blur_hook = lambda {
+        app.summon(ListOverlay.new(x, y))
+        app.focus(y)
+      }
+      app.log.clear
+      app.focus(app.b)
+
+      assert_equal [%i[blur a], %i[focus b], %i[blur b], %i[focus x], %i[blur x], %i[focus y]], app.log
+      assert_same y, h.focused
+    end
+  end
+
+  # A focus asked for after the summon runs after it, whether or not the
+  # hook also repartitioned: the overlay covers b, and c is remembered for
+  # the App's layer.
+  def test_a_summon_runs_before_the_focus_a_hook_asked_for_after_it
+    [false, true].each do |also_repartition|
+      app = FieldsApp.new
+      harness(app) do |h|
+        x = Field.new(:x, app.log)
+        overlay = ListOverlay.new(x)
+        app.a.on_blur_hook = lambda {
+          app.repartition if also_repartition
+          app.summon(overlay)
+          app.focus(app.c)
+        }
+        app.log.clear
+        app.focus(app.b)
+
+        assert_equal [%i[blur a], %i[focus b], %i[blur b], %i[focus x]], app.log, "repartition: #{also_repartition}"
+        app.log.clear
+        overlay.finish
+
+        assert_equal [%i[blur x], %i[focus c]], app.log
+        assert_same app.c, h.focused
+      end
+    end
+  end
+
+  # A focus asked for before the summon runs before it, so it can't undo
+  # the overlay's initial focus, whether or not the hook also repartitioned.
+  def test_a_focus_asked_for_before_a_summon_runs_before_it
+    [false, true].each do |also_repartition|
+      app = FieldsApp.new
+      harness(app) do |h|
+        x = Field.new(:x, app.log)
+        app.a.on_blur_hook = lambda {
+          app.focus(nil)
+          app.repartition if also_repartition
+          app.summon(ListOverlay.new(x))
+        }
+        app.log.clear
+        app.focus(app.b)
+
+        assert_equal [%i[blur a], %i[focus b], %i[blur b], %i[focus x]], app.log, "repartition: #{also_repartition}"
+        assert_same x, h.focused
+      end
+    end
+  end
+
+  # The inner group's step is waiting, not lost: move_focus reports it, and
+  # no enclosing group steps in its place.
+  def test_move_focus_from_a_hook_reports_the_step_that_waits
+    app = GroupsApp.new
+    harness(app) do |h|
+      moved = nil
+      app.p.on_focus_hook = lambda {
+        app.p.on_focus_hook = nil
+        moved = app.move_focus(:down)
+      }
+      app.log.clear
+      app.focus(app.p)
+
+      assert moved
+      assert_equal [%i[blur a], %i[focus p], %i[blur p], %i[focus q]], app.log
+      assert_same app.q, h.focused
+    end
+  end
+
+  # on_turned and the TurnedEvent follow the page being shown, as when the
+  # turn runs at once.
+  def test_a_codex_turn_from_a_hook_is_announced_once_its_page_is_shown
+    app = BookApp.new
+    harness(app) do
+      app.a.on_blur_hook = -> { app.codex.turn_to(page: :two) }
+      app.focus(app.a)
+      app.log.clear
+      app.focus(nil)
+
+      assert_equal [%i[blur a], %i[turned two two]], app.log
+    end
+  end
+
+  # What the hook queued besides focus runs as the error leaves, rather
+  # than with some later, unrelated change.
+  def test_a_hook_error_that_escapes_still_runs_the_summon_it_asked_for
+    app = FieldsApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      overlay = ListOverlay.new(x)
+      app.a.on_blur_hook = lambda {
+        app.summon(overlay)
+        raise Thaum::MissingMappedMethodError, "no such method"
+      }
+      assert_raises(Thaum::MissingMappedMethodError) { app.focus(app.b) }
+
+      assert_includes app.thaum_overlays, overlay
+      assert_same x, h.focused
     end
   end
 

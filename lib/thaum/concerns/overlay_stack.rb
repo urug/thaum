@@ -139,7 +139,7 @@ module Thaum
 
       def thaum_stack_busy?
         @thaum_stack_depth.to_i.positive? || @repartitioning || @in_on_decree || @thaum_first_mount ||
-          @thaum_changing_focus
+          @thaum_changing_focus || @thaum_holding_stack
       end
 
       # A queued change's error is its own: logged, not raised out of the

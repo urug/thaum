@@ -24,6 +24,10 @@ module Thaum
       # Bumped on every repartition pass in this App (or root Layout).
       def thaum_tree_generation = @tree_generation || 0
 
+      # Framework-internal: whether a repartition of `node` is queued here,
+      # waiting for a running pass or focus change.
+      def thaum_repartition_deferred?(node) = !@deferred_repartitions.nil? && @deferred_repartitions.key?(node)
+
       protected
 
       # Run `pass` for `node` now, then any repartitions requested during
@@ -95,6 +99,8 @@ module Thaum
           # A queued pass's error is its own: logged, not raised out of the
           # unrelated call that happens to drain the queue.
           Thaum.safe_invoke("#{node.class}#repartition (queued)") { node.repartition(rect:) }
+          # A Codex announces a turn whose pass waited here.
+          node.thaum_after_deferred_pass if node.respond_to?(:thaum_after_deferred_pass)
         end
       ensure
         @draining_repartitions = false
