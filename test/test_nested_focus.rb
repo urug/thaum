@@ -703,6 +703,97 @@ class TestNestedFocus < Minitest::Test
     end
   end
 
+  # Focus repair's c asks for a summon, a repartition adding e, then d, so
+  # d is parked behind the pass. The queued pass mounts e, whose on_mount
+  # asks for a: that is later than d and replaces it, so once the overlay
+  # ends a is focused again, not d.
+  def test_a_focus_asked_for_after_a_parked_focus_replaces_it
+    app = HidingGrowingApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      overlay = ListOverlay.new(x)
+      app.e.define_singleton_method(:on_mount) { app.focus(app.a) }
+      app.focus(app.b)
+      app.c.on_focus_hook = lambda {
+        app.c.on_focus_hook = nil
+        app.summon(overlay)
+        app.show_e = true
+        app.repartition
+        app.focus(app.d)
+      }
+      app.hide_b = true
+      app.repartition
+      app.log.clear
+      overlay.finish
+
+      assert_equal [%i[blur x], %i[focus a]], app.log
+      assert_same app.a, h.focused
+    end
+  end
+
+  # The hook asks for a repartition that removes b, then d, then a summon.
+  # Focus repair, run from the waiting repartition, runs a focus change of
+  # its own; the summon still waits for d, so d is remembered under the
+  # overlay and focused once it ends.
+  def test_a_summon_asked_for_after_a_focus_waits_for_it_across_a_waiting_repartitions_repair
+    app = HidingApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      overlay = ListOverlay.new(x)
+      app.a.on_blur_hook = lambda {
+        app.a.on_blur_hook = nil
+        app.hide_b = true
+        app.repartition
+        app.focus(app.d)
+        app.summon(overlay)
+      }
+      app.log.clear
+      app.focus(app.b)
+
+      assert_equal [%i[blur a], %i[focus b], %i[blur b], %i[focus c], %i[blur c], %i[focus d], %i[blur d], %i[focus x]],
+                   app.log
+      app.log.clear
+      overlay.finish
+
+      assert_equal [%i[blur x], %i[focus d]], app.log
+      assert_same app.d, h.focused
+    end
+  end
+
+  # An overlay that leaves the keyboard where it is.
+  class SideOverlay < ListOverlay
+    def takes_keyboard? = false
+  end
+
+  # The hook asks for the side overlay's dismiss, then focus(nil), then the
+  # summon of s. The dismiss handler focuses c, whose on_focus asks for the
+  # summon of t and then d: those run after s, in the order asked, so t's
+  # y is focused at the end, not cleared by the earlier focus(nil).
+  def test_a_focus_asked_for_while_the_stack_runs_up_to_an_earlier_focus_waits_for_it
+    app = FieldsApp.new
+    harness(app) do |h|
+      side = SideOverlay.new(Field.new(:w, app.log))
+      s = ListOverlay.new(Field.new(:x, app.log))
+      y = Field.new(:y, app.log)
+      t = ListOverlay.new(y)
+      app.summon(side) { |on| on.dismiss { app.focus(app.c) } }
+      app.c.on_focus_hook = lambda {
+        app.c.on_focus_hook = nil
+        app.summon(t)
+        app.focus(app.d)
+      }
+      app.a.on_blur_hook = lambda {
+        app.a.on_blur_hook = nil
+        side.dismiss
+        app.focus(nil)
+        app.summon(s)
+      }
+      app.focus(app.b)
+
+      assert_same y, h.focused
+    end
+  end
+
   # The inner group's step is waiting, not lost: move_focus reports it, and
   # no enclosing group steps in its place.
   def test_move_focus_from_a_hook_reports_the_step_that_waits

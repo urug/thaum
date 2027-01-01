@@ -42,15 +42,27 @@ module Thaum
         after = queued unless queued.equal?(queued_before)
         return run_focus_in_order(sigil, after) unless in_repartition? && (repartitions_waiting? || after)
 
-        # Last one wins, as in the waiting slot.
-        @thaum_focus_after_pass = [sigil, after]
+        # Last one wins, as in the waiting slot; so does a keyboard request
+        # made after it is parked (see run_focus_after_pass).
+        @thaum_focus_after_pass = [sigil, after, thaum_keyboard_requests]
       end
 
       # The stack changes queued up to `after` (a queue entry, or nil for
       # none), then the focus of `sigil`, then the rest of the stack queue.
+      #
+      # Asked for while an outer run is draining the queue up to its own
+      # focus (from a hook of a change that one of those stack changes ran),
+      # it is later than that focus and the stack changes asked for before
+      # it, so it waits for the outer run's focus, then runs in order.
       def run_focus_in_order(sigil, after)
+        return @thaum_focus_after_bound = [sigil, after] if @thaum_stack_bound
+
         thaum_run_stack_queue(through: after) if after
+        nested = @thaum_focus_after_bound
+        @thaum_focus_after_bound = nil
         focus(sigil)
+        return run_focus_in_order(*nested) if nested
+
         thaum_run_stack_queue
       end
 
@@ -63,8 +75,12 @@ module Thaum
       def run_focus_after_pass
         return if in_repartition? || @thaum_focus_after_pass.nil?
 
-        sigil, after = @thaum_focus_after_pass
+        sigil, after, requests = @thaum_focus_after_pass
         @thaum_focus_after_pass = nil
+        # A focus asked for since it was parked (an on_mount or on_blur in a
+        # queued pass) is later, and replaces it; the stack changes still run.
+        return thaum_run_stack_queue unless thaum_keyboard_requests == requests
+
         run_focus_in_order(sigil, after)
       end
 
@@ -72,11 +88,14 @@ module Thaum
 
       def repartitions_waiting? = !@deferred_repartitions.nil? && !@deferred_repartitions.empty?
 
+      # Restores the hold it found: focus repair in a waiting pass runs a
+      # change whose what-waited comes back here while the outer hold is on.
       def run_waiting_repartitions_holding_stack
+        held = @thaum_holding_stack
         @thaum_holding_stack = true
         thaum_run_waiting_repartitions
       ensure
-        @thaum_holding_stack = false
+        @thaum_holding_stack = held
       end
 
       # Run `change` now if the App is settled, or else queue it. Queued
