@@ -49,13 +49,18 @@ _Avoid:_ close (says nothing about the outcome), open as a verb (an Overlay is s
 Something emitted to say what happened, by a Sigil, Octagram or Overlay (bubbling from there) or by an Action (straight to the App): `Button::PressedEvent`, `TextInput::SubmittedEvent`, or an app's own made with `Event.define`. It is handled by `event_mapping` or `on_event`. Keys, mouse input, pastes, ticks and resizes also include `Thaum::Event` but are called by their own names (`KeyEvent`, `MouseEvent`, `PasteEvent`, `TickEvent`, `ResizeEvent`) and never reach `event_mapping`.
 _Code:_ `Thaum::Event`, `Event.define`, `#emit`, `event_mapping`, `#on_event`
 
+## Focus
+Being the one **Sigil** in the App that keys go to first. At most one Sigil is focused at a time, and it is always in the **Keyboard layer**; a Layer an **Overlay** covers has no focused Sigil, only the one it remembers, which is focused ahead of the Layer's `initial_focus` when that Layer is the Keyboard layer once more, if it can still take focus. An **Octagram** contains focus while the focused Sigil is inside it.
+_Code:_ `App#focus`, `App#focused_sigil`, `#on_focus` / `#on_blur`, `Sigil#focusable?`, `thaum_layer_focus` (the remembered Sigil per Layer), `Octagram#on_focus_enter` / `#on_focus_leave`, `Panel#focus_within?`
+_Avoid:_ has the keyboard for a Sigil (a Layer holds the keyboard), active (`Tabs#active` is a Sigil's own chosen tab), selected (a list's chosen row, which a Sigil keeps whether or not it is focused), focused for an Octagram (it contains focus; only a Sigil is focused)
+
 ## Focus group
 An **Octagram** that is one stop in Tab's cycle and inside which the arrow keys move focus, following its **Partition**. It remembers the Sigil last focused inside it, where Tab enters it next. A Panel is one unless built with `focus_group: false`; only a leaf focus group, one with no focus group inside it, is a stop, and one holding others is walked like any **Focus scope**.
 _Code:_ `focus_group` (class macro), `Octagram#focus_group?`, `Panel.new(focus_group:)`, `Octagram#move_focus`
 _Avoid:_ panel for the concept (Panel is one class that is a focus group by default and can opt out), pane (the scrollbar example's word for a Panel), tab stop (a Sigil outside every group is one too)
 
 ## Focus scope
-A region of Tab's cycle: the root of the layer holding the keyboard (the App or an Overlay), or any Octagram. Tab steps through a focus scope's units, each a focusable Sigil or a nested Octagram counted as one unit; at an Octagram's boundary it leaves for the enclosing scope, and only the layer's root wraps around. A leaf **Focus group** is a unit Tab doesn't step inside unless it is the layer's only stop.
+A region of Tab's cycle: the root of the **Keyboard layer**, or any Octagram. Tab steps through a focus scope's units, each a focusable Sigil or a nested Octagram counted as one unit; at an Octagram's boundary it leaves for the enclosing scope, and only the layer's root wraps around. A leaf **Focus group** is a unit Tab doesn't step inside unless it is the layer's only stop.
 _Code:_ `Concerns::TabNavigation`, `Concerns::FocusTree`, `#thaum_focus_scope_units`
 _Avoid:_ scope on its own (too generic; a `key_mapping` "fires" somewhere, it has no scope)
 
@@ -63,6 +68,11 @@ _Avoid:_ scope on its own (too generic; a `key_mapping` "fires" somewhere, it ha
 One whole-screen draw, covering every **Sigil** and **Octagram** with a rect, each **Layer**'s tree in turn from the bottom. A frame is painted: its nodes render into a buffer, which is then presented. The buffer starts empty; presenting compares it with the last frame's and writes what changed to the terminal.
 _Code:_ `Runtime::Painter.paint`, `Rendering::Renderer#present`, `Runtime::Loop#paint_if_dirty`, `#request_redraw` and `redraws_on` (which ask for one), `Test::Harness#frames`
 _Avoid:_ render for the whole screen (a node renders only its own rect), repaint or redraw as a noun (the first frame redraws nothing), frame for the surface a node draws on (that is its `Canvas`; ratatui uses Frame that way)
+
+## Keyboard layer
+The **Layer** that holds the keyboard: the topmost **Overlay** that took it when it opened, or else the **App**. Keys go to its focused Sigil, or to its root when nothing is focused; an Overlay that doesn't take the keyboard (`takes_keyboard?` false, such as an autocomplete list or the Toaster) can be open above it.
+_Code:_ `thaum_keyboard_root`, `thaum_focus_layers`, `Overlay#takes_keyboard?`, `#in_keyboard_layer?` (`Concerns::LayerMember`, on Sigils and Octagrams)
+_Avoid:_ top layer (an Overlay above it may not hold the keyboard), keyboard root in docs (internal name; root is an internal word, as in **Layer**), `focusable?` on an Overlay (its pre-release name; it meant "takes the keyboard", never "can be focused")
 
 ## Keyed member
 A **Member** that a Layout node builds once under a key it chooses and gets back as the same object on every **Partition**, so a pass that places it again keeps it **Mount**ed, with its state, focus and timers, instead of replacing it. Keys belong to the node that holds them; a pass that leaves a key out **Unmount**s its Member, but the node keeps the object, and the object's own state, until it forgets the key.

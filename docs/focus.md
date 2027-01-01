@@ -1,6 +1,6 @@
 # Focus
 
-One Sigil has the keyboard at a time. Tab and Shift-Tab move focus, a click
+One Sigil is focused at a time, in the layer that holds the keyboard. Tab and Shift-Tab move focus, a click
 focuses the Sigil it lands on, and `focus(sigil)` on the App moves it from
 code. Tab follows the `focus_order` of the App, an Overlay or an Octagram
 (an Array of its Sigils; without one, the order they are placed in) and
@@ -127,6 +127,11 @@ It is false for a Sigil with no App or out of the tree (repartitioned away, or
 in an Overlay that ended), and it answers whether or not the Sigil is focused.
 Octagrams have it too, with the same meaning (see below).
 
+`on_blur` doesn't run again for a Sigil whose layer ends while it is covered;
+put cleanup that must run however it leaves the tree in `on_unmount`. Quitting
+unmounts nothing (only the App's `on_unmount` runs), so cleanup at quit
+belongs to shutdown.
+
 A `focus` asked for from a covered Sigil's `on_blur`, or a covered Octagram's
 `on_focus_leave`, doesn't move the keyboard mid-cover. One into the covered
 layer is remembered for that layer and focused when the Overlay ends. One
@@ -168,7 +173,9 @@ One focus change runs its hooks in a fixed order:
 4. the new Sigil's `on_focus`
 
 An Octagram that holds both Sigils runs nothing, and `focused_sigil` returns
-the new Sigil in every one of them. With a Form holding an Address group and
+the new Sigil in every one of them (across a cover, an Overlay ending or a repartition removing
+the focused Sigil it is `nil` in `on_blur` and `on_focus_leave`, since the
+next Sigil is chosen after). With a Form holding an Address group and
 a Phone group, moving from Street to Phone runs Street's `on_blur`, Address's
 `on_focus_leave`, Phone's `on_focus_enter` and the phone field's `on_focus`;
 the Form hears nothing. A Codex whose page turns runs the left page's
