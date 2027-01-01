@@ -175,7 +175,7 @@ module Thaum
       # The open step of a summon: lay out `overlay` at the screen rect,
       # wire its tree with itself as root, mount it and put it on top of the
       # stack. Events it passes on bubble to `opener`. An overlay that takes
-      # focus becomes the keyboard layer: the Sigil that had the keyboard is
+      # the keyboard becomes the keyboard layer: the focused Sigil is
       # blurred first, and once its Sigils are mounted the overlay's
       # initial_focus is focused, unless its on_mount focused one.
       def thaum_open_overlay(overlay, opener:)
@@ -360,9 +360,9 @@ module Thaum
       # keyboard back. focus on a Sigil in a covered layer records it here.
       def thaum_layer_focus = (@thaum_layer_focus ||= {}.compare_by_identity)
 
-      # Blur the Sigil holding the keyboard and remember it for its layer;
-      # the Octagrams around it hear on_focus_leave with the overlay already
-      # holding the keyboard.
+      # Blur the focused Sigil and remember it for its layer; the Octagrams
+      # around it hear on_focus_leave with the overlay already holding the
+      # keyboard.
       # With nothing focused (the keyboard is between layers, as when a
       # conclude handler summons the next overlay) the layer keeps what it
       # already remembers.

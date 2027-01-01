@@ -1,6 +1,6 @@
 # Focus
 
-One Sigil has the keyboard at a time. Tab and Shift-Tab move focus, a click
+One Sigil is focused at a time, in the layer that holds the keyboard. Tab and Shift-Tab move focus, a click
 focuses the Sigil it lands on, and `focus(sigil)` on the App moves it from
 code. Tab follows the `focus_order` of the App, an Overlay or an Octagram
 (an Array of its Sigils; without one, the order they are placed in) and
@@ -126,6 +126,9 @@ end
 It is false for a Sigil with no App or out of the tree (repartitioned away, or
 in an Overlay that ended), and it answers whether or not the Sigil is focused.
 Octagrams have it too, with the same meaning (see below).
+
+`on_blur` doesn't run again for a Sigil whose layer ends while it is covered;
+put cleanup that must run on every exit in `on_unmount`.
 
 A `focus` asked for from a covered Sigil's `on_blur`, or a covered Octagram's
 `on_focus_leave`, doesn't move the keyboard mid-cover. One into the covered
