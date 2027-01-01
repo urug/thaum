@@ -61,15 +61,29 @@ module Thaum
       def thaum_focus_waiting?(sigil) = !@thaum_waiting_focus.nil? && @thaum_waiting_focus.first.equal?(sigil)
 
       # Framework-internal: called right after `sigil` mounts. Fires the
-      # on_focus that focus deferred, if the Sigil is still focused.
+      # on_focus_enter and on_focus that focus deferred, if the Sigil is
+      # still focused.
       def thaum_focus_after_mount(sigil)
         return unless @focus_awaiting_mount.equal?(sigil)
 
         @focus_awaiting_mount = nil
         return unless @focused_sigil.equal?(sigil)
 
-        contain_focus
-        Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus }
+        # The rest of the change that waited, with the same waiting: a focus
+        # asked for from these hooks runs once they have.
+        stack_changes_before = waiting_stack_changes
+        finished = false
+        begin
+          @thaum_changing_focus = true
+          contain_focus
+          Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus } if @focused_sigil.equal?(sigil)
+          finished = true
+        ensure
+          @thaum_changing_focus = false
+          # As in change_focus: an escaping hook error drops what it asked for.
+          @thaum_waiting_focus = nil unless finished
+          run_what_waited(stack_changes_before)
+        end
       end
 
       def focus_next

@@ -34,7 +34,7 @@ class TestOctagramFocusHooks < Minitest::Test
   # can check either by reading the detailed log.
   module Logging
     attr_reader :name
-    attr_accessor :on_enter_hook, :on_leave_hook
+    attr_accessor :on_enter_hook, :on_leave_hook, :on_mount_hook
 
     def on_focus_enter
       @log << [:enter, @name]
@@ -48,7 +48,11 @@ class TestOctagramFocusHooks < Minitest::Test
       on_leave_hook&.call
     end
 
-    def on_mount   = @log << [:mount, @name]
+    def on_mount
+      @log << [:mount, @name]
+      on_mount_hook&.call
+    end
+
     def on_unmount = @log << [:unmount, @name]
 
     def detail = (@detail ||= [])
@@ -555,6 +559,133 @@ class TestOctagramFocusHooks < Minitest::Test
 
       assert_equal [%i[blur a], %i[leave inner], %i[leave outer], %i[mount ov], %i[mount group], %i[enter ov],
                     %i[enter group], %i[focus x]], app.log
+    end
+  end
+
+  # on_focus_enter, run when a Sigil whose focus waited for its on_mount
+  # mounts, is a focus hook like any other: a focus asked for there waits,
+  # so the Sigil gets on_focus before on_blur.
+  def test_a_focus_from_on_focus_enter_run_after_a_mount_waits_for_that_sigils_on_focus
+    app = NestedApp.new
+    harness(app) do |h|
+      from_a(app)
+      x = Field.new(:x, app.log)
+      y = Field.new(:y, app.log)
+      s = Field.new(:s, app.log)
+      s.on_mount_hook = -> { app.focus(x) }
+      group = Group.new(:group, app.log, x)
+      group.on_enter_hook = lambda {
+        group.on_enter_hook = nil
+        app.focus(y)
+      }
+      app.summon(ListOverlay.new(:ov, app.log, s, group, y))
+
+      tail = app.log.drop_while { |entry| entry != %i[enter ov] }
+
+      assert_equal [%i[enter ov], %i[enter group], %i[focus x], %i[blur x], %i[leave group], %i[focus y]], tail
+      assert_same y, h.focused
+    end
+  end
+
+  # App > [one > [a], two, three > [x]]: a repartition moves a from one into
+  # two, and one's on_focus_leave focuses x. That focus runs at once, as one
+  # from on_blur during a repartition does; two never hears a hook, since
+  # focus left before it was entered.
+  class MoveThenFocusApp
+    include Thaum::App
+
+    attr_reader :log, :a, :x, :one, :two, :three
+
+    def initialize
+      @log   = []
+      @a     = Field.new(:a, @log)
+      @x     = Field.new(:x, @log)
+      @one   = Group.new(:one, @log, @a)
+      @two   = Group.new(:two, @log, Field.new(:t, @log))
+      @three = Group.new(:three, @log, @x)
+    end
+
+    def move_a
+      @one.children.delete(@a)
+      @one.children << Field.new(:o, @log)
+      @two.children.unshift(@a)
+    end
+
+    def partition
+      one = @one
+      two = @two
+      three = @three
+      vertical do
+        region(height: 1) { one }
+        region(height: 2) { two }
+        region(height: 1) { three }
+        region(height: :fill) { nil }
+      end
+    end
+  end
+
+  def test_a_focus_from_on_focus_leave_during_focus_repair_keeps_the_containing_octagrams_true
+    app = MoveThenFocusApp.new
+    harness(app) do |h|
+      app.log.clear
+      app.one.on_leave_hook = lambda {
+        app.one.on_leave_hook = nil
+        app.focus(app.x)
+      }
+      app.move_a
+      app.repartition
+
+      assert_equal [%i[leave one], %i[blur a], %i[enter three], %i[focus x]], app.log
+      assert_same app.x, h.focused
+      assert_equal [app.three], app.thaum_focus_containers
+    end
+  end
+
+  # App > [box > [a], b] becomes App > [p > [c], q > [a], b]. p mounts
+  # before q, and p's on_mount focuses a, already mounted: q hears
+  # on_focus_enter only once it has mounted, when focus repair ends the
+  # pass, rather than before its own on_mount.
+  class RehomeApp
+    include Thaum::App
+
+    attr_reader :log, :a, :b, :p, :q
+    attr_accessor :rehomed
+
+    def initialize
+      @log = []
+      @a   = Field.new(:a, @log)
+      @b   = Field.new(:b, @log)
+      @box = Group.new(:box, @log, @a)
+      @p   = Group.new(:p, @log, Field.new(:c, @log))
+      @q   = Group.new(:q, @log, @a)
+    end
+
+    def partition
+      first = @rehomed ? @p : @box
+      second = @rehomed ? @q : nil
+      b = @b
+      vertical do
+        region(height: 1) { first }
+        region(height: 1) { second }
+        region(height: 1) { b }
+        region(height: :fill) { nil }
+      end
+    end
+  end
+
+  def test_an_octagram_waiting_for_its_on_mount_hears_on_focus_enter_after_it
+    app = RehomeApp.new
+    harness(app) do |h|
+      app.focus(app.b)
+      app.p.on_mount_hook = -> { app.focus(app.a) }
+      app.log.clear
+      app.rehomed = true
+      app.repartition
+
+      hooks = app.log.reject { |(kind, name)| kind == :mount && name == :c }
+
+      assert_equal [%i[unmount box], %i[mount p], %i[blur b], %i[focus a], %i[mount q], %i[enter q]], hooks
+      assert_same app.a, h.focused
     end
   end
 end
