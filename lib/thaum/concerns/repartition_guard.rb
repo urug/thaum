@@ -24,14 +24,20 @@ module Thaum
       # Bumped on every repartition pass in this App (or root Layout).
       def thaum_tree_generation = @tree_generation || 0
 
+      # Framework-internal: whether a repartition of `node` is queued here,
+      # waiting for a running pass or focus change.
+      def thaum_repartition_deferred?(node) = !@deferred_repartitions.nil? && @deferred_repartitions.key?(node)
+
       protected
 
       # Run `pass` for `node` now, then any repartitions requested during
-      # it; or, when a pass is already running here, queue `node` (with the
-      # explicit rect it asked for, if any) for later. `pass` returns false
-      # when it was abandoned (its partition raised and was rolled back).
+      # it; or, when a pass is already running here, or a focus change is
+      # running its hooks (Concerns::FocusHandoff#focus), queue `node` (with
+      # the explicit rect it asked for, if any) for later. `pass` returns
+      # false when it was abandoned (its partition raised and was rolled
+      # back).
       def serialize_repartition(node, rect, &pass)
-        return defer_repartition(node, rect) if @repartitioning
+        return defer_repartition(node, rect) if @repartitioning || @thaum_changing_focus
 
         queued_before = @deferred_repartitions&.dup
         begin
@@ -54,6 +60,16 @@ module Thaum
       end
 
       private
+
+      # Run the repartitions that waited for a focus change, unless a pass
+      # or a drain is running, which runs them itself.
+      def thaum_run_waiting_repartitions
+        return if @repartitioning || @draining_repartitions || @deferred_repartitions.nil? ||
+                  @deferred_repartitions.empty?
+
+        run_deferred_repartitions
+        thaum_repartitions_settled
+      end
 
       # Called once a top-level pass and every pass queued during it have
       # run. Concerns::OverlayStack overrides it on the App.
@@ -83,6 +99,8 @@ module Thaum
           # A queued pass's error is its own: logged, not raised out of the
           # unrelated call that happens to drain the queue.
           Thaum.safe_invoke("#{node.class}#repartition (queued)") { node.repartition(rect:) }
+          # A Codex announces a turn whose pass waited here.
+          node.thaum_after_deferred_pass if node.respond_to?(:thaum_after_deferred_pass)
         end
       ensure
         @draining_repartitions = false

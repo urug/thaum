@@ -172,6 +172,12 @@ module Thaum
       super.tap { |result| @codex_failed_turn = @codex_turn_serial if result.nil? }
     end
 
+    # Framework-internal: a turn whose pass waited (see announce_turns) is
+    # announced once RepartitionGuard has run that pass.
+    def thaum_after_deferred_pass
+      announce_turns unless codex_notices.empty?
+    end
+
     # --- Hooks ---
 
     # Runs after every turn, before TurnedEvent is emitted. Override to
@@ -329,7 +335,7 @@ module Thaum
     def codex_notices = (@codex_notices ||= [])
 
     def announce_turns
-      return if @codex_turn_depth.to_i.positive? || @codex_announcing
+      return if announce_waits?
       return @thaum_app.thaum_after_decree(self) { announce_turns } if @thaum_app&.thaum_in_on_decree
 
       @codex_announcing = true
@@ -339,6 +345,13 @@ module Thaum
       end
     ensure
       @codex_announcing = false unless @codex_turn_depth.to_i.positive?
+    end
+
+    # While a turn is repartitioning or already announcing, and until the
+    # pass that shows the page has run: a turn asked for from a focus hook
+    # waits for the focus change (see App#focus).
+    def announce_waits?
+      @codex_turn_depth.to_i.positive? || @codex_announcing || @thaum_app&.thaum_repartition_deferred?(self)
     end
 
     def push_history(name)

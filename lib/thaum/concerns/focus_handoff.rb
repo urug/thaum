@@ -6,28 +6,44 @@ module Thaum
     module FocusHandoff
       # --- Focus ---
 
+      # Asked for from inside the on_blur or on_focus of a focus change in
+      # progress, the change waits until every hook of that change has run,
+      # then runs as a change of its own; the last one asked for wins. A
+      # repartition, summon or overlay end asked for there waits too. What
+      # waited runs once the hooks have: repartitions first, then the
+      # waiting focus and stack changes in the order they were asked for.
+      # The waiting focus is checked only when it runs, so it can name a
+      # Sigil the repartition or summon adds. So on_focus and on_blur
+      # alternate: no Sigil is blurred before it was focused, or gets
+      # on_focus once another Sigil holds focus. (Inside a repartition pass,
+      # as from a focus repair, the repartitions wait for the pass and run
+      # after the waiting focus.)
       def focus(sigil)
-        return if @focused_sigil.equal?(sigil)
+        # A Sigil in a layer that does not hold the keyboard is focused when
+        # its layer gets the keyboard back, even from a hook.
+        return thaum_layer_focus[sigil.thaum_root] = sigil if sigil && in_covered_layer?(sigil)
+        # Before the no-op check, so asking again for the Sigil being focused
+        # replaces an earlier request. Notes how many stack changes were
+        # waiting, to tell whether it was asked for before a summon.
+        return @thaum_waiting_focus = [sigil, waiting_stack_changes] if @thaum_changing_focus
         return if sigil && !focusable_and_mounted?(sigil)
         # Its layer is ending: it would be detached holding the keyboard.
         return if sigil && thaum_ending_overlays.key?(sigil.thaum_root)
-        # A Sigil in a layer that does not hold the keyboard is focused when
-        # its layer gets the keyboard back.
-        return thaum_layer_focus[sigil.thaum_root] = sigil if sigil && !sigil.thaum_root.equal?(thaum_keyboard_root)
+        return if @focused_sigil.equal?(sigil)
 
-        old = @focused_sigil
-        @focused_sigil = sigil
-        thaum_remember_focus(sigil) if sigil
-        Thaum.safe_invoke("#{old.class}#on_blur") { blur(old) }
-        # Not mounted yet (focused from App#on_mount, or from an on_mount
-        # earlier in the same pass): on_focus waits for its on_mount.
-        if sigil && @awaiting_mount&.include?(sigil)
-          @focus_awaiting_mount = sigil
-        elsif sigil
-          Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus }
+        stack_changes_before = waiting_stack_changes
+        begin
+          change_focus(sigil)
+        ensure
+          # Even when a hook error escapes, so what it asked for doesn't run
+          # with some later, unrelated change.
+          run_what_waited(stack_changes_before)
         end
-        request_redraw
       end
+
+      # Framework-internal: whether `sigil` is the focus waiting for the
+      # focus change in progress (see focus).
+      def thaum_focus_waiting?(sigil) = !@thaum_waiting_focus.nil? && @thaum_waiting_focus.first.equal?(sigil)
 
       # Framework-internal: called right after `sigil` mounts. Fires the
       # on_focus that focus deferred, if the Sigil is still focused.
@@ -275,6 +291,59 @@ module Thaum
         raise FocusOrderError, "#{octagram.class}#initial_focus returned #{target.class}, which is not focusable"
       end
 
+      # Move focus to `sigil` and run the hooks: on_blur for the Sigil that
+      # had it, then on_focus for `sigil` if it still holds focus (an
+      # on_blur can summon an overlay, or remove `sigil` from the tree).
+      # A hook error that escapes safe_invoke takes the focus that hook
+      # asked for with it, so it can't take over the next change.
+      def change_focus(sigil)
+        finished = false
+        old = @focused_sigil
+        @focused_sigil = sigil
+        thaum_remember_focus(sigil) if sigil
+        @thaum_changing_focus = true
+        Thaum.safe_invoke("#{old.class}#on_blur") { blur(old) }
+        # Not mounted yet (focused from App#on_mount, or from an on_mount
+        # earlier in the same pass): on_focus waits for its on_mount.
+        if sigil && @awaiting_mount&.include?(sigil)
+          @focus_awaiting_mount = sigil
+        elsif sigil && @focused_sigil.equal?(sigil)
+          Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus }
+        end
+        request_redraw
+        finished = true
+      ensure
+        @thaum_changing_focus = false
+        @thaum_waiting_focus = nil unless finished
+      end
+
+      # What the hooks of the change that just ran asked for. Repartitions
+      # run first, with the stack queue held so a pass's settle step can't
+      # open a summon ahead of a focus asked for before it. Then the waiting
+      # focus, a change of its own whose hooks can ask again, and the stack
+      # changes, in the order they were asked for: the focus goes first if
+      # no stack change was queued when it was asked for.
+      def run_what_waited(stack_changes_before)
+        run_waiting_repartitions_holding_stack
+        waiting = @thaum_waiting_focus
+        @thaum_waiting_focus = nil
+        return thaum_run_stack_queue unless waiting
+
+        sigil, stack_changes = waiting
+        focus(sigil) if stack_changes == stack_changes_before
+        thaum_run_stack_queue
+        focus(sigil) unless stack_changes == stack_changes_before
+      end
+
+      def run_waiting_repartitions_holding_stack
+        @thaum_holding_stack = true
+        thaum_run_waiting_repartitions
+      ensure
+        @thaum_holding_stack = false
+      end
+
+      def waiting_stack_changes = (@thaum_stack_queue || []).size
+
       # A Sigil whose on_focus is still waiting for its mount never got
       # on_focus, so it gets no on_blur either.
       def blur(sigil)
@@ -316,6 +385,13 @@ module Thaum
 
         candidate = now[order_before.index(lost) || now.size]
         candidate if candidate && focusable_and_mounted?(candidate)
+      end
+
+      # Focusable, mounted, and in a layer that is not ending and does not
+      # hold the keyboard.
+      def in_covered_layer?(sigil)
+        focusable_and_mounted?(sigil) && !thaum_ending_overlays.key?(sigil.thaum_root) &&
+          !sigil.thaum_root.equal?(thaum_keyboard_root)
       end
 
       # Mounted here means in its root's leaf index: the App's, or an

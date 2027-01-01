@@ -119,14 +119,15 @@ module Thaum
     end
 
     # Framework-internal: moves focus one arrow-step in `direction` within
-    # this focus group, never past it; true if focus moved.
+    # this focus group, never past it; true if focus moved, or waits to
+    # move (asked for from a focus hook, see App#focus).
     def thaum_step_focus(direction)
       app = @thaum_app or return false
       from = app.focused_sigil or return false
       target = FocusMove.target(group: self, from:, direction:) or return false
 
       app.focus(target)
-      app.focused_sigil.equal?(target)
+      app.focused_sigil.equal?(target) || app.thaum_focus_waiting?(target)
     end
 
     # Called by a child Sigil (or nested Octagram) when it emits.
