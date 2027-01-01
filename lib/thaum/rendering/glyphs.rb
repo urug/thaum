@@ -1,23 +1,20 @@
 # frozen_string_literal: true
 
+require_relative "width_table"
+
 module Thaum
   module Rendering
     # Turns strings into the units a terminal cell grid holds: grapheme
     # clusters, each 1 or 2 columns wide, with no control characters.
     #
     # Every width measurement in thaum goes through here (Thaum.display_width
-    # delegates to string_width), and from here through library_width, where
-    # the unicode-display_width options are set.
+    # delegates to string_width), and from here through codepoint_width,
+    # which looks each codepoint up in WIDTH_RANGES (width_table.rb). That
+    # table is generated from unicode-display_width 3 with ambiguous: 1 and
+    # emoji: false (`rake unicode:widths`), and nothing reads ENV, so the
+    # same string measures the same on a dev machine, in CI, and in a user's
+    # terminal. Ambiguous-width characters are narrow (1).
     module Glyphs
-      # unicode-display_width 3 otherwise picks an emoji mode from ENV (CI,
-      # TERM_PROGRAM, TERM), so the same string could measure differently on a
-      # dev machine, in CI, and in a user's terminal. Pinning emoji: false keeps
-      # the library's answer for a single cluster stable; width then clamps
-      # each cluster to the 1 or 2 columns Canvas actually draws. Ambiguous-
-      # width characters are narrow (1), the library default.
-      DISPLAY_WIDTH_OPTIONS = { ambiguous: 1, emoji: false }.freeze
-      private_constant :DISPLAY_WIDTH_OPTIONS
-
       # The right half of a wide glyph. Buffer#set writes it; nothing else should.
       CONTINUATION = ""
 
@@ -78,14 +75,15 @@ module Thaum
       end
 
       # Columns one grapheme cluster occupies: 0, 1 or 2. A cluster is drawn
-      # as a single glyph, so it is never wider than 2 even when the width
-      # library sums its codepoints higher (some unicode-display_width modes
-      # measure a ZWJ emoji sequence as the sum of its parts, e.g. 6 for a
-      # family).
+      # as a single glyph, so it is never wider than 2 even when its
+      # codepoints sum higher (a ZWJ family sums to 6, U+2E3B alone is 3).
+      # A cluster in another encoding is measured as UTF-8 (see utf8), so
+      # BINARY "é" from IO#read is 1 column, not one per byte.
       def width(cluster)
         return 1 if cluster.ascii_only? && cluster.length == 1
 
-        library_width(cluster).clamp(0, 2)
+        cluster = utf8(cluster) unless cluster.encoding == Encoding::UTF_8
+        cluster.each_codepoint.sum { |cp| codepoint_width(cp) }.clamp(0, 2)
       end
 
       def wide?(cluster) = width(cluster) == 2
@@ -129,10 +127,17 @@ module Thaum
         end
       end
 
-      # The unicode-display_width library's answer for +str+ with the pinned
-      # options. Everything else wants width or string_width.
-      def library_width(str) = Unicode::DisplayWidth.of(str, **DISPLAY_WIDTH_OPTIONS)
-      private_class_method :library_width
+      # The table's width for one codepoint, before width clamps the
+      # cluster's sum: 0, 1, 2 or 3. Everything else wants width or
+      # string_width.
+      def codepoint_width(codepoint)
+        i = WIDTH_RANGE_STARTS.bsearch_index { |first| first > codepoint } || WIDTH_RANGES.size
+        return 1 if i.zero?
+
+        _, last, w = WIDTH_RANGES[i - 1]
+        codepoint <= last ? w : 1
+      end
+      private_class_method :codepoint_width
     end
   end
 end
