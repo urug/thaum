@@ -226,18 +226,22 @@ module Thaum
         if takes_keyboard
           # The overlay holds the keyboard before the covered Sigil's
           # on_blur runs, so a focus from there is remembered for the
-          # covered layer rather than taken at once.
+          # covered layer rather than taken at once. One into the overlay
+          # is remembered for the overlay (see thaum_opening_focus).
           covered = thaum_keyboard_root
           thaum_focus_layers << overlay
-          thaum_cover_keyboard_layer(covered)
+          thaum_opening(overlay) { thaum_cover_keyboard_layer(covered) }
         end
         (@thaum_overlays ||= []) << overlay
         overlay.thaum_wire_handler_parents(handler_parent: overlay, app: self, root: overlay)
         Panel::JoinCheck.validate(overlay)
 
         thaum_mount_layer(overlay)
-        # A focus the overlay's own on_mount chose stands, as the App's does.
-        thaum_take_keyboard(overlay) if takes_keyboard && @focused_sigil.nil?
+        if takes_keyboard
+          # A focus the overlay's own on_mount chose stands, as the App's
+          # does, over one the cover asked for earlier.
+          @focused_sigil.nil? ? thaum_take_keyboard(overlay) : thaum_layer_focus.delete(overlay)
+        end
         request_redraw
         overlay
       end
@@ -275,6 +279,31 @@ module Thaum
         # opener's cascade) does not get the keyboard only to lose it again.
         root = thaum_keyboard_root
         thaum_take_keyboard(root) if held && @focused_sigil.nil? && !thaum_ending_overlays.key?(root)
+      end
+
+      # `overlay` is opening for the block: it holds the keyboard, but its
+      # tree is neither wired nor mounted.
+      def thaum_opening(overlay)
+        was = @thaum_opening_overlay
+        @thaum_opening_overlay = overlay
+        yield
+      ensure
+        @thaum_opening_overlay = was
+      end
+
+      # While an overlay opens, its Sigils are not wired to it (no
+      # thaum_root yet), so focus can't find their layer. A focus asked for
+      # then (from the covered Sigil's on_blur, or a covered Octagram's
+      # on_focus_leave) and aimed at one of them is remembered for the
+      # overlay, and thaum_take_keyboard focuses it once the overlay has
+      # mounted, in place of its initial_focus. Returns whether it was.
+      def thaum_opening_focus(sigil)
+        overlay = @thaum_opening_overlay
+        return false unless overlay && sigil.focusable? &&
+                            (overlay.thaum_leaf_sigils || []).any? { |leaf| leaf.equal?(sigil) }
+
+        thaum_layer_focus[overlay] = sigil
+        true
       end
 
       # Open, and not already on its way out.

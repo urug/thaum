@@ -23,6 +23,9 @@ module Thaum
         # A Sigil in a layer that does not hold the keyboard is focused when
         # its layer gets the keyboard back, even from a hook.
         return thaum_layer_focus[sigil.thaum_root] = sigil if sigil && in_covered_layer?(sigil)
+        # A Sigil in an overlay that is still opening is focused once it
+        # has mounted and taken the keyboard.
+        return if sigil && thaum_opening_focus(sigil)
         # Before the no-op check, so asking again for the Sigil being focused
         # replaces an earlier request. Notes how many stack changes were
         # waiting, to tell whether it was asked for before a summon.

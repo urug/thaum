@@ -16,7 +16,7 @@ class TestOctagramFocusHooks < Minitest::Test
     include Thaum::Sigil
 
     attr_reader :name
-    attr_accessor :on_mount_hook
+    attr_accessor :on_mount_hook, :on_blur_hook
 
     def initialize(name, log)
       @name = name
@@ -24,7 +24,12 @@ class TestOctagramFocusHooks < Minitest::Test
     end
 
     def on_focus = @log << [:focus, @name]
-    def on_blur  = @log << [:blur, @name]
+
+    def on_blur
+      @log << [:blur, @name]
+      on_blur_hook&.call
+    end
+
     def on_mount = on_mount_hook&.call
     def render(canvas:, theme:); end
   end
@@ -539,6 +544,114 @@ class TestOctagramFocusHooks < Minitest::Test
       app.outer.on_leave_hook = nil
       overlay.finish
 
+      assert_same app.b, h.focused
+    end
+  end
+
+  # A Field that logs its on_mount, for the tests that check no hook runs
+  # on a node before it has mounted.
+  def mount_logging_field(name, log)
+    Field.new(name, log).tap { |field| field.on_mount_hook = -> { log << [:mount, name] } }
+  end
+
+  # The Overlay covering the layer below already holds the keyboard, but
+  # has not mounted (its Sigils are not wired to it yet). A focus into it from
+  # the cover's on_blur is neither dropped nor run early: it waits for the
+  # Overlay to get the keyboard, once it and its nodes have mounted, and
+  # takes the place of its initial_focus.
+  def test_a_focus_from_on_blur_during_a_cover_into_the_opening_overlay_is_taken_once_it_has_mounted
+    app = NestedApp.new
+    harness(app) do |h|
+      from_a(app)
+      x = mount_logging_field(:x, app.log)
+      overlay = ListOverlay.new(:ov, app.log, mount_logging_field(:s, app.log), Group.new(:group, app.log, x))
+      app.a.on_blur_hook = -> { app.focus(x) }
+      app.summon(overlay)
+
+      assert_equal [%i[blur a], %i[leave inner], %i[leave outer], %i[mount ov], %i[mount s], %i[mount group],
+                    %i[mount x], %i[enter ov], %i[enter group], %i[focus x]], app.log
+      assert_same x, h.focused
+    end
+  end
+
+  def test_a_focus_from_on_focus_leave_during_a_cover_into_the_opening_overlay_is_taken_once_it_has_mounted
+    app = NestedApp.new
+    harness(app) do |h|
+      from_a(app)
+      x = mount_logging_field(:x, app.log)
+      overlay = ListOverlay.new(:ov, app.log, mount_logging_field(:s, app.log), Group.new(:group, app.log, x))
+      app.outer.on_leave_hook = -> { app.focus(x) }
+      app.summon(overlay)
+
+      assert_equal [%i[blur a], %i[leave inner], %i[leave outer], %i[mount ov], %i[mount s], %i[mount group],
+                    %i[mount x], %i[enter ov], %i[enter group], %i[focus x]], app.log
+      assert_same x, h.focused
+    end
+  end
+
+  # The Overlay's own on_mount asks later than the cover's hook did, so its
+  # focus wins, and the one the hook asked for is forgotten rather than
+  # kept for the next time the Overlay gets the keyboard back.
+  def test_a_focus_from_the_opening_overlays_on_mount_wins_over_one_from_the_cover
+    app = NestedApp.new
+    harness(app) do |h|
+      from_a(app)
+      x = Field.new(:x, app.log)
+      s = Field.new(:s, app.log)
+      overlay = ListOverlay.new(:ov, app.log, s, x)
+      overlay.on_mount_hook = -> { app.focus(s) }
+      app.a.on_blur_hook = -> { app.focus(x) }
+      app.summon(overlay)
+
+      assert_equal [%i[blur a], %i[leave inner], %i[leave outer], %i[mount ov], %i[enter ov], %i[focus s]], app.log
+      assert_same s, h.focused
+
+      # Covered while nothing is focused, the Overlay keeps what it
+      # remembers: nothing, so it falls back to initial_focus, not x.
+      app.a.on_blur_hook = nil
+      app.log.clear
+      app.focus(nil)
+      top = ListOverlay.new(:top, app.log, Field.new(:t, app.log))
+      app.summon(top)
+      top.finish
+
+      refute_includes app.log, %i[focus x]
+    end
+  end
+
+  # Ending an Overlay blurs its Sigil while the Overlay still holds the
+  # keyboard, so a focus from that on_blur, or from the Overlay's
+  # on_focus_leave, into the layer below is remembered for that layer and
+  # taken once the Overlay has unmounted.
+  def test_a_focus_from_on_blur_as_an_overlay_ends_is_taken_after_it_unmounts
+    app = NestedApp.new
+    harness(app) do |h|
+      from_a(app)
+      x = Field.new(:x, app.log)
+      overlay = ListOverlay.new(:ov, app.log, x)
+      app.summon(overlay)
+      x.on_blur_hook = -> { app.focus(app.b) }
+      app.log.clear
+      overlay.finish
+
+      assert_equal [%i[blur x], %i[leave ov], %i[unmount ov], %i[enter outer], %i[enter inner], %i[focus b]],
+                   app.log
+      assert_same app.b, h.focused
+    end
+  end
+
+  def test_a_focus_from_on_focus_leave_as_an_overlay_ends_is_taken_after_it_unmounts
+    app = NestedApp.new
+    harness(app) do |h|
+      from_a(app)
+      overlay = ListOverlay.new(:ov, app.log, Field.new(:x, app.log))
+      app.summon(overlay)
+      overlay.on_leave_hook = -> { app.focus(app.b) }
+      app.log.clear
+      overlay.finish
+
+      assert_equal [%i[blur x], %i[leave ov], %i[unmount ov], %i[enter outer], %i[enter inner], %i[focus b]],
+                   app.log
       assert_same app.b, h.focused
     end
   end
