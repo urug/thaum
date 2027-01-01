@@ -104,3 +104,24 @@ Shift still stop at the ends. Your own Sigil can do the same by emitting an
 arrow it can't use, as `TodoList` does in [What isn't mapped, and falling
 through](mappings.md#what-isnt-mapped-and-falling-through). Holding an arrow down past the end of a list carries focus out of
 it.
+
+## Telling a cover from a leave in `on_blur`
+
+An Overlay that takes the keyboard blurs the focused Sigil below it and
+focuses it again when it ends, so `on_blur` runs both when the user leaves a
+field and when a dialog covers it. `in_keyboard_layer?` tells them apart: it
+is true while the Sigil's layer (the App, or the open Overlay it is in) holds
+the keyboard, and the Overlay holds it before the covered Sigil's `on_blur`
+runs. Tab, a click, `focus` from code and the Sigil's own Overlay ending all
+blur it with its layer still holding the keyboard. An EmailInput that
+validates on blur then leaves `ada@` alone when F1 opens a help Overlay:
+
+```ruby
+def on_blur
+  return unless in_keyboard_layer?   # covered by an Overlay, not leaving
+  validate
+end
+```
+
+It is false for a Sigil with no App or out of the tree (repartitioned away, or
+in an Overlay that ended), and it answers whether or not the Sigil is focused.

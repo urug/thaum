@@ -55,6 +55,22 @@ module Thaum
     # The safe-nav `&.` makes `focused_sigil` nil when no app is set; nil.equal?(self) is false.
     def focused?    = @thaum_app&.focused_sigil.equal?(self)
     def focusable?  = true
+
+    # True while this Sigil's layer (the App, or the open Overlay it is in)
+    # holds the keyboard, focused or not. False with no App, out of a tree
+    # (unmounted, or in an Overlay that ended), and in the toaster's tree.
+    # An Overlay that takes the keyboard holds it before it blurs the
+    # covered Sigil, so on_blur can tell a cover from a real leave:
+    #
+    #   def on_blur
+    #     return unless in_keyboard_layer? # covered by an Overlay, not leaving
+    #     validate
+    #   end
+    def in_keyboard_layer?
+      root = thaum_root
+      !!(@thaum_app && root && @thaum_app.thaum_keyboard_root.equal?(root))
+    end
+
     def request_redraw = @thaum_app&.request_redraw
 
     def emit(event)

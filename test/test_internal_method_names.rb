@@ -36,7 +36,7 @@ class TestInternalMethodNames < Minitest::Test
       on_decree partition_inset render
     ],
     Thaum::Sigil => %i[
-      emit focusable? focused? mouse_captured? on_blur on_event on_focus on_key on_mount on_mouse
+      emit focusable? focused? in_keyboard_layer? mouse_captured? on_blur on_event on_focus on_key on_mount on_mouse
       on_mouse_leave on_paste on_tick on_unmount on_decree rect rect= render request_redraw reset_pointer_state
     ],
     Thaum::Overlay => %i[dismiss on_key on_mouse on_paste takes_keyboard?],
