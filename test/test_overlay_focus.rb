@@ -322,4 +322,143 @@ class TestOverlayFocus < Minitest::Test
       assert_same x, h.focused
     end
   end
+
+  # --- the keyboard layer moves only when an overlay opens or ends ----------
+
+  # A Field that also logs the keys it gets and its on_unmount.
+  class KeyField < Field
+    def on_key(event) = @log << [:key, @name, event.key]
+    def on_unmount = @log << [:unmount, @name]
+  end
+
+  # Rows 0 and 1: a press: :pass backdrop over the App's a and b. Row 2:
+  # the overlay's Sigil.
+  class PassOverlay
+    include Thaum::Overlay
+
+    def initialize(item) = @item = item
+
+    def partition
+      item = @item
+      vertical do
+        backdrop(height: 2, press: :pass)
+        region(height: 1) { item }
+        region(height: :fill) { nil }
+      end
+    end
+  end
+
+  def test_a_click_through_a_pass_backdrop_is_remembered_for_the_layer_below_not_focused
+    app = FieldsApp.new
+    harness(app) do |h|
+      x = KeyField.new(:x, app.log)
+      overlay = PassOverlay.new(x)
+      app.summon(overlay)
+      app.log.clear
+
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+      h.mouse(action: :release, button: :left, x: 2, y: 1)
+
+      assert_same x, h.focused
+      assert_empty app.log
+
+      h.type("q")
+
+      assert_equal [[:key, :x, "q"]], app.log
+      app.log.clear
+
+      overlay.dismiss
+
+      assert_equal [%i[blur x], %i[unmount x], %i[focus b]], app.log
+      assert_same app.b, h.focused
+    end
+  end
+
+  # A Button whose disabled flag can change after it is built.
+  class SwitchButton < Thaum::Button
+    attr_writer :disabled
+  end
+
+  # The given Sigils on rows 0, 1, ...; logs the keys that reach its root.
+  class KeyListOverlay < ListOverlay
+    attr_reader :keys
+    attr_writer :items
+
+    def initialize(*)
+      super
+      @keys = []
+    end
+
+    def on_key(event) = @keys << event.key
+  end
+
+  def test_an_overlay_that_opened_without_the_keyboard_does_not_take_it_when_a_button_is_enabled
+    app = FieldsApp.new
+    harness(app) do |h|
+      ok = SwitchButton.new(label: "ok", disabled: true)
+      overlay = KeyListOverlay.new(ok)
+      app.summon(overlay)
+      ok.disabled = false
+      overlay.repartition
+      app.log.clear
+
+      assert_same app.a, h.focused
+      refute_predicate ok, :in_keyboard_layer?
+
+      h.key(:tab)
+
+      assert_same app.b, h.focused
+
+      h.key(:tab)
+
+      assert_same app.a, h.focused
+      assert_empty overlay.keys
+    end
+  end
+
+  def test_an_overlay_that_took_the_keyboard_keeps_it_with_nothing_focusable_left
+    app = FieldsApp.new
+    harness(app) do |h|
+      ok = SwitchButton.new(label: "ok")
+      cancel = SwitchButton.new(label: "cancel")
+      overlay = KeyListOverlay.new(ok, cancel)
+      app.summon(overlay)
+      app.log.clear
+      cancel.disabled = true
+      overlay.items = [cancel]
+      overlay.repartition
+
+      assert_nil h.focused
+      assert_predicate cancel, :in_keyboard_layer?
+
+      h.key(:tab)
+      h.type("q")
+
+      assert_nil h.focused
+      assert_equal [:tab, "q"], overlay.keys
+      assert_empty app.log
+    end
+  end
+
+  def test_a_sigil_covered_in_an_overlay_that_ends_under_another_is_unmounted_without_a_second_blur
+    app = FieldsApp.new
+    harness(app) do |h|
+      x = KeyField.new(:x, app.log)
+      y = Field.new(:y, app.log)
+      lower = ListOverlay.new(x)
+      upper = ListOverlay.new(y)
+      app.summon(lower)
+      app.log.clear
+      app.summon(upper)
+
+      assert_equal [%i[blur x], %i[focus y]], app.log
+      app.log.clear
+
+      lower.dismiss
+
+      assert_equal [upper], app.thaum_overlays
+      assert_equal [%i[unmount x]], app.log
+      assert_same y, h.focused
+    end
+  end
 end

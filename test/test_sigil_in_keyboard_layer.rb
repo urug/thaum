@@ -196,4 +196,16 @@ class TestSigilInKeyboardLayer < Minitest::Test
       assert_same app.a, h.focused
     end
   end
+
+  def test_true_in_the_on_blur_when_a_repartition_removes_the_focused_sigil
+    app = FieldsApp.new
+    harness(app) do |h|
+      h.key(:tab)
+      app.show_b = false
+      app.repartition
+
+      assert_equal [true], app.b.blurs
+      assert_same app.a, h.focused
+    end
+  end
 end
