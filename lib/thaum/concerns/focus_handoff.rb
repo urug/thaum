@@ -9,8 +9,8 @@ module Thaum
       # Asked for from inside the on_blur or on_focus of a focus change in
       # progress, the change waits until every hook of that change has run,
       # then runs as a change of its own; the last one asked for wins. A
-      # summon or an overlay's end asked for there waits too, and runs
-      # after it. So
+      # repartition, summon or overlay end asked for there waits too, and
+      # runs after it. So
       # on_focus and on_blur alternate: no Sigil is blurred before it was
       # focused, or gets on_focus once another Sigil holds focus.
       def focus(sigil)
@@ -26,8 +26,11 @@ module Thaum
         return if @focused_sigil.equal?(sigil)
 
         change_focus(sigil)
+        # A repartition, summon or overlay end asked for from its hooks
+        # waited too: repartitions first, so the focus waiting after them
+        # is checked against the new tree.
+        thaum_run_waiting_repartitions
         run_waiting_focus
-        # A summon or an overlay's end asked for from its hooks waited too.
         thaum_run_stack_queue
       end
 

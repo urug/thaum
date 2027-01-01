@@ -57,6 +57,19 @@ class TestNestedFocus < Minitest::Test
     end
   end
 
+  # FieldsApp that leaves b out of its partition once hide_b is set.
+  class HidingApp < FieldsApp
+    attr_accessor :hide_b
+
+    def partition
+      fields = [@a, @hide_b ? nil : @b, @c, @d]
+      vertical do
+        fields.each { |field| region(height: 1) { field } }
+        region(height: :fill) { nil }
+      end
+    end
+  end
+
   # The given Sigils on rows 0, 1, ...
   class ListOverlay
     include Thaum::Overlay
@@ -270,6 +283,40 @@ class TestNestedFocus < Minitest::Test
 
       assert_equal [%i[blur x], %i[focus y], %i[blur y], %i[focus a]], app.log
       assert_same app.a, h.focused
+    end
+  end
+
+  # The repartition waits its turn, then repairs focus as any pass does:
+  # b is blurred before it leaves, and focus goes to its successor.
+  def test_a_repartition_from_on_blur_waits_until_the_change_in_progress_has_focused
+    app = HidingApp.new
+    harness(app) do |h|
+      app.a.on_blur_hook = lambda {
+        app.hide_b = true
+        app.repartition
+      }
+      app.log.clear
+      app.focus(app.b)
+
+      assert_equal [%i[blur a], %i[focus b], %i[blur b], %i[focus c]], app.log
+      assert_same app.c, h.focused
+      assert_nil app.b.thaum_root
+    end
+  end
+
+  def test_a_repartition_from_on_focus_runs_after_that_on_focus_returns
+    app = HidingApp.new
+    harness(app) do |h|
+      app.b.on_focus_hook = lambda {
+        app.hide_b = true
+        app.repartition
+        app.log << %i[on_focus_returns b]
+      }
+      app.log.clear
+      app.focus(app.b)
+
+      assert_equal [%i[blur a], %i[focus b], %i[on_focus_returns b], %i[blur b], %i[focus c]], app.log
+      assert_same app.c, h.focused
     end
   end
 

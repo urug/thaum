@@ -27,11 +27,13 @@ module Thaum
       protected
 
       # Run `pass` for `node` now, then any repartitions requested during
-      # it; or, when a pass is already running here, queue `node` (with the
-      # explicit rect it asked for, if any) for later. `pass` returns false
-      # when it was abandoned (its partition raised and was rolled back).
+      # it; or, when a pass is already running here, or a focus change is
+      # running its hooks (Concerns::FocusHandoff#focus), queue `node` (with
+      # the explicit rect it asked for, if any) for later. `pass` returns
+      # false when it was abandoned (its partition raised and was rolled
+      # back).
       def serialize_repartition(node, rect, &pass)
-        return defer_repartition(node, rect) if @repartitioning
+        return defer_repartition(node, rect) if @repartitioning || @thaum_changing_focus
 
         queued_before = @deferred_repartitions&.dup
         begin
@@ -54,6 +56,16 @@ module Thaum
       end
 
       private
+
+      # Run the repartitions that waited for a focus change, unless a pass
+      # or a drain is running, which runs them itself.
+      def thaum_run_waiting_repartitions
+        return if @repartitioning || @draining_repartitions || @deferred_repartitions.nil? ||
+                  @deferred_repartitions.empty?
+
+        run_deferred_repartitions
+        thaum_repartitions_settled
+      end
 
       # Called once a top-level pass and every pass queued during it have
       # run. Concerns::OverlayStack overrides it on the App.
