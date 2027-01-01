@@ -18,6 +18,7 @@ module Thaum
     include Layout
     include Concerns::LayerRoot
     include Concerns::FocusHandoff
+    include Concerns::FocusContainers
     include Concerns::Decree
     include Concerns::OverlayStack
     include Concerns::TabNavigation
@@ -191,9 +192,9 @@ module Thaum
       thaum_repartition_overlays if rect
     end
 
-    # Used by the run loop to seed the initially-focused Sigil before
-    # entering the main loop. Bypasses FocusHandoff#focus's mount check because
-    # the mount pass has already run.
+    # Sets the focused Sigil with no hooks and no mount check, for tests
+    # that build a tree by hand. The run loop seeds focus with
+    # thaum_seed_focus, which runs the hooks.
     def thaum_set_initial_focus(sigil)
       @focused_sigil = sigil
       thaum_remember_focus(sigil) if sigil

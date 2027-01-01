@@ -125,3 +125,50 @@ end
 
 It is false for a Sigil with no App or out of the tree (repartitioned away, or
 in an Overlay that ended), and it answers whether or not the Sigil is focused.
+Octagrams have it too, with the same meaning (see below).
+
+## Octagrams hear focus arrive and leave
+
+An Octagram *contains focus* while the focused Sigil is inside it. Override
+`on_focus_enter` to act when that starts and `on_focus_leave` when it stops;
+neither takes an argument. Nothing runs while focus moves between Sigils
+inside it, so a Form that validates on leave needs no check of where focus
+went:
+
+```ruby
+class AddressForm
+  include Thaum::Octagram
+
+  def on_focus_leave
+    return unless in_keyboard_layer?   # covered by an Overlay, not leaving
+    validate
+  end
+end
+```
+
+Containing focus stops when focus moves out, when an Overlay that takes the
+keyboard covers the Octagram's layer, and when the Octagram leaves the tree
+while it contains focus: a repartition drops it, its Overlay ends, or its
+Codex page is turned away. A cover is the one case where
+`in_keyboard_layer?` is false in `on_focus_leave`, as in the covered Sigil's
+`on_blur`; when the Overlay ends, `on_focus_enter` runs again with it true.
+
+One focus change runs its hooks in a fixed order:
+
+1. the old Sigil's `on_blur`
+2. `on_focus_leave` on each Octagram it is leaving, inner to outer
+3. `on_focus_enter` on each Octagram it is entering, outer to inner
+4. the new Sigil's `on_focus`
+
+An Octagram that holds both Sigils runs nothing, and `focused_sigil` returns
+the new Sigil in every one of them. With a Form holding an Address group and
+a Phone group, moving from Street to Phone runs Street's `on_blur`, Address's
+`on_focus_leave`, Phone's `on_focus_enter` and the phone field's `on_focus`;
+the Form hears nothing. A Codex whose page turns runs the left page's
+`on_focus_leave` and the shown page's `on_focus_enter`, but not its own.
+
+An Overlay is an Octagram and hears both hooks; the App is not one and
+hears neither. A `focus`, `summon`, `conclude`, `dismiss` or `repartition`
+asked for from either hook waits until the change in progress has run all
+its hooks, as one from `on_blur` does. To draw focus rather than act on it,
+`Panel#focus_within?` still answers from `render`.

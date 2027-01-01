@@ -14,6 +14,7 @@ module Thaum
     include Concerns::Scheduling
     include Concerns::Delivery
     include Concerns::Summoner
+    include Concerns::LayerMember
 
     # Classes only: Overlay and Codex, which include Octagram, extend their
     # own includers in their own `included`.
@@ -100,6 +101,20 @@ module Thaum
     # Lifecycle — overridable.
     def on_mount; end
     def on_unmount; end
+
+    # Focus — overridable (ADR 0014). This Octagram contains focus while the
+    # focused Sigil is inside it. on_focus_enter runs when that starts,
+    # on_focus_leave when it stops: focus moving out, an Overlay that takes
+    # the keyboard covering this Octagram's layer (in_keyboard_layer? is
+    # false there), or this Octagram leaving the tree while it contains
+    # focus (a repartition, its Overlay ending, its Codex page turned away).
+    # Nothing runs for a move inside it. One change runs the old Sigil's
+    # on_blur, then on_focus_leave inner to outer, then on_focus_enter outer
+    # to inner, then the new Sigil's on_focus; focused_sigil answers the new
+    # Sigil throughout. A focus, summon, overlay end or repartition asked for
+    # here waits as one asked for from on_blur does (see App#focus).
+    def on_focus_enter; end
+    def on_focus_leave; end
     def on_decree(decree); end
     def on_tick(event); end
 

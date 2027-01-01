@@ -140,8 +140,9 @@ module Thaum
       # Leaves first, then Octagrams inner before outer (reverse pre-order).
       removed = removed_leaves + removed_octagrams.reverse
 
-      # Blur a removed focused Sigil before it unmounts; refocus after mounts.
-      lost = app&.thaum_release_focus(removed: removed_leaves)
+      # Blur a removed focused Sigil, and end focus in each removed Octagram
+      # containing it, before they unmount; refocus after mounts.
+      lost = app&.thaum_release_focus(removed: removed_leaves, removed_octagrams:)
 
       # Fire on_unmount for removed Sigils and Octagrams (a removed
       # Octagram's descendants included), cancel their timers and reset
