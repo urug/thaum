@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "concurrent"
 require "unicode/display_width"
 
 require_relative "thaum/version"
@@ -66,6 +65,8 @@ require_relative "thaum/runtime/hit_test"
 require_relative "thaum/runtime/painter"
 require_relative "thaum/runtime/dispatch"
 require_relative "thaum/runtime/tick_clock"
+require_relative "thaum/runtime/thread_pool"
+require_relative "thaum/runtime/ticker"
 require_relative "thaum/runtime/loop"
 require_relative "thaum/runtime/session"
 require_relative "thaum/runtime/suspender"

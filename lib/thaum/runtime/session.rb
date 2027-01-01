@@ -17,7 +17,7 @@ module Thaum
         capability = Rendering::Color.detect(ENV)
         warn "[Thaum] color not supported, rendering without color" if capability == :none
         renderer   = Rendering::Renderer.new(capability: capability)
-        pool       = Concurrent::FixedThreadPool.new(threads)
+        pool       = ThreadPool.new(threads)
         tick_task  = build_tick_task(queue:, interval: tick)
 
         Thaum::Action.queue = queue
@@ -93,7 +93,7 @@ module Thaum
 
       def build_tick_task(queue:, interval:)
         clock = TickClock.new(queue:)
-        Concurrent::TimerTask.new(execution_interval: interval) { clock.request }
+        Ticker.new(interval:) { clock.request }
       end
 
       # Install the run's signal traps. Returns the handlers they replaced, as
