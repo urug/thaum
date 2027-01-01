@@ -280,7 +280,10 @@ module Thaum
       # Move focus to `sigil` and run the hooks: on_blur for the Sigil that
       # had it, then on_focus for `sigil` if it still holds focus (an
       # on_blur can summon an overlay, or remove `sigil` from the tree).
+      # A hook error that escapes safe_invoke takes the focus that hook
+      # asked for with it, so it can't take over the next change.
       def change_focus(sigil)
+        finished = false
         old = @focused_sigil
         @focused_sigil = sigil
         thaum_remember_focus(sigil) if sigil
@@ -294,8 +297,10 @@ module Thaum
           Thaum.safe_invoke("#{sigil.class}#on_focus") { sigil.on_focus }
         end
         request_redraw
+        finished = true
       ensure
         @thaum_changing_focus = false
+        @thaum_waiting_focus = nil unless finished
       end
 
       # The focus a hook of the change that just ran asked for, if any. It

@@ -200,6 +200,26 @@ class TestNestedFocus < Minitest::Test
     end
   end
 
+  # safe_invoke lets a MissingMappedMethodError out of a hook. The focus
+  # that hook asked for goes with it, rather than waiting to take over the
+  # next, unrelated focus change.
+  def test_a_hook_error_that_escapes_drops_the_focus_it_asked_for
+    app = FieldsApp.new
+    harness(app) do |h|
+      app.a.on_blur_hook = lambda {
+        app.focus(app.c)
+        raise Thaum::MissingMappedMethodError, "no such method"
+      }
+      assert_raises(Thaum::MissingMappedMethodError) { app.focus(app.b) }
+      app.a.on_blur_hook = nil
+      app.log.clear
+      app.focus(app.d)
+
+      assert_equal [%i[blur b], %i[focus d]], app.log
+      assert_same app.d, h.focused
+    end
+  end
+
   # A Sigil in a layer that does not hold the keyboard is only remembered
   # for its layer, at once, as a focus from outside a hook is.
   def test_a_focus_from_a_hook_into_a_covered_layer_is_remembered_for_that_layer
