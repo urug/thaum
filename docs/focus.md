@@ -127,6 +127,13 @@ It is false for a Sigil with no App or out of the tree (repartitioned away, or
 in an Overlay that ended), and it answers whether or not the Sigil is focused.
 Octagrams have it too, with the same meaning (see below).
 
+A `focus` asked for from a covered Sigil's `on_blur`, or a covered Octagram's
+`on_focus_leave`, doesn't move the keyboard mid-cover. One into the covered
+layer is remembered for that layer and focused when the Overlay ends. One
+into the Overlay being opened is focused once the Overlay and its Sigils have
+mounted, in place of its `initial_focus`, unless the Overlay's own `on_mount`
+(or one of its Sigils') asks for a focus of its own, which replaces it.
+
 ## Octagrams hear focus arrive and leave
 
 An Octagram *contains focus* while the focused Sigil is inside it. Override
