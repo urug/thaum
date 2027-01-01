@@ -126,35 +126,6 @@ module Thaum
 
       private
 
-      # Run `change` now if the App is settled, or else queue it. Queued
-      # changes run in order once the App settles; each checks the stack
-      # again when it runs. `label` names it in the log if it raises then.
-      def thaum_stack_change(label, &change)
-        return change.call unless thaum_stack_busy?
-
-        (@thaum_stack_queue ||= []) << [label, change]
-        thaum_after_decree(:thaum_stack_queue) { thaum_run_stack_queue } if @in_on_decree
-        nil
-      end
-
-      def thaum_stack_busy?
-        @thaum_stack_depth.to_i.positive? || @repartitioning || @in_on_decree || @thaum_first_mount ||
-          @thaum_changing_focus || @thaum_holding_stack
-      end
-
-      # A queued change's error is its own: logged, not raised out of the
-      # unrelated call that happens to drain the queue, and the changes
-      # after it still run. During the startup drain (and the drains nested
-      # in it) an error raises instead.
-      def thaum_run_stack_queue
-        until thaum_stack_busy? || @thaum_stack_queue.nil? || @thaum_stack_queue.empty?
-          label, change = @thaum_stack_queue.shift
-          next change.call if @thaum_stack_queue_raises
-
-          Thaum.safe_invoke("#{label} (queued)", &change)
-        end
-      end
-
       # Mount `root`, then its Sigils and Octagrams. One that an on_mount
       # earlier in the pass removed is skipped, as the App's first mount
       # skips it, so it mounts when a later partition adds it back.

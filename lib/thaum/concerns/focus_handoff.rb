@@ -16,33 +16,43 @@ module Thaum
       # The waiting focus is checked only when it runs, so it can name a
       # Sigil the repartition or summon adds. So on_focus and on_blur
       # alternate: no Sigil is blurred before it was focused, or gets
-      # on_focus once another Sigil holds focus. (Inside a repartition pass,
-      # as from a focus repair, the repartitions wait for the pass and run
-      # after the waiting focus.)
+      # on_focus once another Sigil holds focus. Inside a repartition pass,
+      # as from a focus repair, the repartitions and stack changes wait for
+      # the pass, and a waiting focus asked for after any of them waits
+      # with them (see thaum_after_repartitions).
       def focus(sigil)
         @thaum_focus_requests = thaum_focus_requests + 1
+        # Focus repair's own focus is not a request (see thaum_keyboard_requests).
+        counted = !@thaum_repairing_focus
+        @thaum_repairing_focus = false
         # A Sigil in a layer that does not hold the keyboard is focused when
         # its layer gets the keyboard back, even from a hook.
         return thaum_layer_focus[sigil.thaum_root] = sigil if sigil && in_covered_layer?(sigil)
         # A Sigil in an overlay that is still opening is focused once it
         # has mounted and taken the keyboard.
         return if sigil && thaum_opening_focus(sigil)
+
         # Before the no-op check, so asking again for the Sigil being focused
-        # replaces an earlier request. Notes how many stack changes were
-        # waiting, to tell whether it was asked for before a summon.
-        return @thaum_waiting_focus = [sigil, waiting_stack_changes] if @thaum_changing_focus
+        # replaces an earlier request. Notes the stack change queued last,
+        # to run it after the stack changes asked for before it.
+        if @thaum_changing_focus
+          count_keyboard_request if counted
+          return @thaum_waiting_focus = [sigil, thaum_last_stack_change]
+        end
         return if sigil && !focusable_and_mounted?(sigil)
         # Its layer is ending: it would be detached holding the keyboard.
         return if sigil && thaum_ending_overlays.key?(sigil.thaum_root)
+
+        count_keyboard_request if counted
         return if @focused_sigil.equal?(sigil)
 
-        stack_changes_before = waiting_stack_changes
+        queued_before = thaum_last_stack_change
         begin
           change_focus(sigil)
         ensure
           # Even when a hook error escapes, so what it asked for doesn't run
           # with some later, unrelated change.
-          run_what_waited(stack_changes_before)
+          run_what_waited(queued_before)
         end
       end
 
@@ -52,11 +62,11 @@ module Thaum
       # hear on_focus_enter before its on_focus, and a focus asked for from
       # either waits for them.
       def thaum_seed_focus(sigil)
-        stack_changes_before = waiting_stack_changes
+        queued_before = thaum_last_stack_change
         begin
           change_focus(sigil)
         ensure
-          run_what_waited(stack_changes_before)
+          run_what_waited(queued_before)
         end
       end
 
@@ -64,9 +74,17 @@ module Thaum
       # caller can tell whether a hook asked in between.
       def thaum_focus_requests = @thaum_focus_requests.to_i
 
+      # Framework-internal: how many focus requests were for the keyboard
+      # layer: ones that took the waiting slot, or passed focus's checks (a
+      # focus(nil) included). Not one remembered for a covered or opening
+      # layer, one dropped at the checks, or focus repair's own.
+      def thaum_keyboard_requests = @thaum_keyboard_requests.to_i
+
       # Framework-internal: whether `sigil` is the focus waiting for the
       # focus change in progress (see focus).
-      def thaum_focus_waiting?(sigil) = !@thaum_waiting_focus.nil? && @thaum_waiting_focus.first.equal?(sigil)
+      def thaum_focus_waiting?(sigil)
+        [@thaum_waiting_focus, @thaum_focus_after_pass].any? { |waiting| waiting&.first.equal?(sigil) }
+      end
 
       # Framework-internal: called right after `sigil` mounts. Fires the
       # on_focus_enter and on_focus that focus deferred, if the Sigil is
@@ -79,7 +97,7 @@ module Thaum
 
         # The rest of the change that waited, with the same waiting: a focus
         # asked for from these hooks runs once they have.
-        stack_changes_before = waiting_stack_changes
+        queued_before = thaum_last_stack_change
         finished = false
         begin
           @thaum_changing_focus = true
@@ -90,7 +108,7 @@ module Thaum
           @thaum_changing_focus = false
           # As in change_focus: an escaping hook error drops what it asked for.
           @thaum_waiting_focus = nil unless finished
-          run_what_waited(stack_changes_before)
+          run_what_waited(queued_before)
         end
       end
 
@@ -151,8 +169,15 @@ module Thaum
       # contains focus hears on_focus_leave, inner to outer. The Octagrams
       # that stay keep containing focus until step 2 says where it went, so
       # one that focus repair keeps focus inside runs nothing. Returns the
-      # removed focused Sigil (nil otherwise).
+      # removed focused Sigil, for step 2 to replace; nil when focus was
+      # not removed, or when one of these hooks asked for a focus in the
+      # keyboard layer. That on_blur and on_focus_leave hold nothing back:
+      # the focus they ask for runs at once, and as the last request it wins
+      # over the repair's choice, even a focus(nil). One dropped at focus's
+      # checks, or only remembered for another layer, leaves the repair to
+      # run as if nothing was asked.
       def thaum_release_focus(removed:, removed_octagrams: [])
+        requests = thaum_keyboard_requests
         lost = @focused_sigil
         lost = nil unless lost && removed.include?(lost)
         if lost
@@ -162,7 +187,7 @@ module Thaum
         end
         staying = thaum_focus_containers.reject { |octagram| removed_octagrams.include?(octagram) }
         contain_focus(staying) unless staying.size == thaum_focus_containers.size
-        lost
+        lost if thaum_keyboard_requests == requests
       end
 
       # Before a repartition of `root`'s tree: the Octagrams enclosing each
@@ -209,7 +234,11 @@ module Thaum
       def thaum_refocus(lost:, removed:, order_before:, enclosing: {}, root: self)
         errors = []
         thaum_repair_layer_focus(root:, removed:, order_before:, enclosing:, errors:)
-        focus(repair_target(lost, removed:, order_before:, enclosing:, root:, errors:)) if lost
+        if lost
+          target = repair_target(lost, removed:, order_before:, enclosing:, root:, errors:)
+          @thaum_repairing_focus = true
+          focus(target)
+        end
         contain_focus
         errors.first
       end
@@ -373,32 +402,9 @@ module Thaum
         @thaum_waiting_focus = nil unless finished
       end
 
-      # What the hooks of the change that just ran asked for. Repartitions
-      # run first, with the stack queue held so a pass's settle step can't
-      # open a summon ahead of a focus asked for before it. Then the waiting
-      # focus, a change of its own whose hooks can ask again, and the stack
-      # changes, in the order they were asked for: the focus goes first if
-      # no stack change was queued when it was asked for.
-      def run_what_waited(stack_changes_before)
-        run_waiting_repartitions_holding_stack
-        waiting = @thaum_waiting_focus
-        @thaum_waiting_focus = nil
-        return thaum_run_stack_queue unless waiting
-
-        sigil, stack_changes = waiting
-        focus(sigil) if stack_changes == stack_changes_before
-        thaum_run_stack_queue
-        focus(sigil) unless stack_changes == stack_changes_before
+      def count_keyboard_request
+        @thaum_keyboard_requests = thaum_keyboard_requests + 1
       end
-
-      def run_waiting_repartitions_holding_stack
-        @thaum_holding_stack = true
-        thaum_run_waiting_repartitions
-      ensure
-        @thaum_holding_stack = false
-      end
-
-      def waiting_stack_changes = (@thaum_stack_queue || []).size
 
       # A Sigil whose on_focus is still waiting for its mount never got
       # on_focus, so it gets no on_blur either.

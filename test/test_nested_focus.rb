@@ -90,6 +90,25 @@ class TestNestedFocus < Minitest::Test
     end
   end
 
+  # HidingApp with a Field e below d once show_e is set.
+  class HidingGrowingApp < HidingApp
+    attr_reader :e
+    attr_accessor :show_e
+
+    def initialize
+      super
+      @e = Field.new(:e, @log)
+    end
+
+    def partition
+      fields = [@a, @hide_b ? nil : @b, @c, @d, @show_e ? @e : nil]
+      vertical do
+        fields.each { |field| region(height: 1) { field } }
+        region(height: :fill) { nil }
+      end
+    end
+  end
+
   # Stacks its items, a Panel four rows high and a Sigil one.
   class Column
     include Thaum::Octagram
@@ -480,6 +499,298 @@ class TestNestedFocus < Minitest::Test
         assert_equal [%i[blur a], %i[focus b], %i[blur b], %i[focus x]], app.log, "repartition: #{also_repartition}"
         assert_same x, h.focused
       end
+    end
+  end
+
+  # Asked for between two summons, the focus runs between them: it blurs
+  # the first overlay's x, and the second overlay's initial focus stands.
+  def test_a_focus_asked_for_between_two_summons_runs_between_them
+    app = FieldsApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      y = Field.new(:y, app.log)
+      app.a.on_blur_hook = lambda {
+        app.summon(ListOverlay.new(x))
+        app.focus(nil)
+        app.summon(ListOverlay.new(y))
+      }
+      app.log.clear
+      app.focus(app.b)
+
+      assert_equal [%i[blur a], %i[focus b], %i[blur b], %i[focus x], %i[blur x], %i[focus y]], app.log
+      assert_same y, h.focused
+    end
+  end
+
+  # Focus repair focuses c, whose on_focus adds e and focuses it: the focus
+  # waits behind that repartition, which runs once the pass that repaired
+  # focus has, and lands as it does outside a pass.
+  def test_a_focus_from_focus_repair_on_a_sigil_its_repartition_adds_lands
+    app = HidingGrowingApp.new
+    harness(app) do |h|
+      app.focus(app.b)
+      app.c.on_focus_hook = lambda {
+        app.c.on_focus_hook = nil
+        app.show_e = true
+        app.repartition
+        app.focus(app.e)
+      }
+      app.log.clear
+      app.hide_b = true
+      app.repartition
+
+      assert_equal [%i[blur b], %i[focus c], %i[blur c], %i[focus e]], app.log
+      assert_same app.e, h.focused
+    end
+  end
+
+  # The pass that parked the focus raises after focus repair (its App's
+  # focus_order still names b): the repartition the hook asked for is
+  # dropped, and the focus that waited behind it goes with it, so a later,
+  # unrelated pass that mounts e doesn't focus it.
+  def test_a_focus_waiting_behind_a_pass_that_raises_is_dropped_with_it
+    app = HidingGrowingApp.new
+    order = %i[a b c d]
+    app.define_singleton_method(:focus_order) { order.map { |name| instance_variable_get(:"@#{name}") } }
+    harness(app) do |h|
+      app.focus(app.b)
+      app.c.on_focus_hook = lambda {
+        app.c.on_focus_hook = nil
+        app.show_e = true
+        app.repartition
+        app.focus(app.e)
+      }
+      app.hide_b = true
+      assert_raises(Thaum::FocusOrderError) { app.repartition }
+      assert_same app.c, h.focused
+
+      order.replace(%i[a c d e])
+      app.repartition
+
+      assert_same app.c, h.focused
+    end
+  end
+
+  # Focus repair focuses c, whose on_focus summons and then focuses d: the
+  # summon waits for the pass, and the focus waits behind it, so d is
+  # remembered for the covered App layer rather than focused first.
+  def test_a_summon_from_focus_repair_runs_before_the_focus_asked_for_after_it
+    app = HidingApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      overlay = ListOverlay.new(x)
+      app.focus(app.b)
+      app.c.on_focus_hook = lambda {
+        app.c.on_focus_hook = nil
+        app.summon(overlay)
+        app.focus(app.d)
+      }
+      app.log.clear
+      app.hide_b = true
+      app.repartition
+
+      assert_equal [%i[blur b], %i[focus c], %i[blur c], %i[focus x]], app.log
+      app.log.clear
+      overlay.finish
+
+      assert_equal [%i[blur x], %i[focus d]], app.log
+      assert_same app.d, h.focused
+    end
+  end
+
+  # The on_blur that a repartition removal runs holds nothing back: its
+  # focus runs at once, and focus repair, which would pick c, leaves it.
+  def test_a_focus_from_a_removed_sigils_on_blur_wins_over_focus_repair
+    app = HidingApp.new
+    harness(app) do |h|
+      app.focus(app.b)
+      app.b.on_blur_hook = -> { app.focus(app.d) }
+      app.log.clear
+      app.hide_b = true
+      app.repartition
+
+      assert_equal [%i[blur b], %i[focus d]], app.log
+      assert_same app.d, h.focused
+    end
+  end
+
+  # The last request wins even when it asks for nothing.
+  def test_a_focus_of_nil_from_a_removed_sigils_on_blur_leaves_nothing_focused
+    app = HidingApp.new
+    harness(app) do |h|
+      app.focus(app.b)
+      app.b.on_blur_hook = -> { app.focus(nil) }
+      app.log.clear
+      app.hide_b = true
+      app.repartition
+
+      assert_equal [%i[blur b]], app.log
+      assert_nil h.focused
+    end
+  end
+
+  # Only a focus that lands in the keyboard layer stands over focus repair:
+  # one on e, which the same pass adds but hasn't mounted yet, is dropped,
+  # and repair picks c as if nothing was asked.
+  def test_a_dropped_focus_from_a_removed_sigils_on_blur_leaves_focus_repair_to_pick
+    app = HidingGrowingApp.new
+    harness(app) do |h|
+      app.focus(app.b)
+      app.b.on_blur_hook = -> { app.focus(app.e) }
+      app.log.clear
+      app.hide_b = true
+      app.show_e = true
+      app.repartition
+
+      assert_equal [%i[blur b], %i[focus c]], app.log
+      assert_same app.c, h.focused
+    end
+  end
+
+  # A focus into a covered layer is only remembered there, so the keyboard
+  # layer's repair still runs: y is focused, and c once the overlay ends.
+  def test_a_covered_layer_focus_from_a_removed_sigils_on_blur_leaves_focus_repair_to_pick
+    app = FieldsApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      y = Field.new(:y, app.log)
+      items = [x, y]
+      overlay = ListOverlay.new
+      overlay.define_singleton_method(:partition) do
+        list = items
+        vertical do
+          list.each { |item| region(height: 1) { item } }
+          region(height: :fill) { nil }
+        end
+      end
+      app.summon(overlay)
+      x.on_blur_hook = -> { app.focus(app.c) }
+      app.log.clear
+      items.delete(x)
+      overlay.repartition
+
+      assert_equal [%i[blur x], %i[focus y]], app.log
+      assert_same y, h.focused
+      app.log.clear
+      overlay.finish
+
+      assert_equal [%i[blur y], %i[focus c]], app.log
+      assert_same app.c, h.focused
+    end
+  end
+
+  # A waiting repartition removes b, and the on_focus of c, which focus
+  # repair picks, asks for a: that request is later than the d the first
+  # hook asked for, replaces it, and wins.
+  def test_a_focus_from_a_waiting_repartitions_repair_replaces_the_focus_waiting_before_it
+    app = HidingApp.new
+    harness(app) do |h|
+      app.a.on_blur_hook = lambda {
+        app.a.on_blur_hook = nil
+        app.hide_b = true
+        app.repartition
+        app.focus(app.d)
+      }
+      app.c.on_focus_hook = lambda {
+        app.c.on_focus_hook = nil
+        app.focus(app.a)
+      }
+      app.log.clear
+      app.focus(app.b)
+
+      assert_equal [%i[blur a], %i[focus b], %i[blur b], %i[focus c], %i[blur c], %i[focus a]], app.log
+      assert_same app.a, h.focused
+    end
+  end
+
+  # Focus repair's c asks for a summon, a repartition adding e, then d, so
+  # d is parked behind the pass. The queued pass mounts e, whose on_mount
+  # asks for a: that is later than d and replaces it, so once the overlay
+  # ends a is focused again, not d.
+  def test_a_focus_asked_for_after_a_parked_focus_replaces_it
+    app = HidingGrowingApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      overlay = ListOverlay.new(x)
+      app.e.define_singleton_method(:on_mount) { app.focus(app.a) }
+      app.focus(app.b)
+      app.c.on_focus_hook = lambda {
+        app.c.on_focus_hook = nil
+        app.summon(overlay)
+        app.show_e = true
+        app.repartition
+        app.focus(app.d)
+      }
+      app.hide_b = true
+      app.repartition
+      app.log.clear
+      overlay.finish
+
+      assert_equal [%i[blur x], %i[focus a]], app.log
+      assert_same app.a, h.focused
+    end
+  end
+
+  # The hook asks for a repartition that removes b, then d, then a summon.
+  # Focus repair, run from the waiting repartition, runs a focus change of
+  # its own; the summon still waits for d, so d is remembered under the
+  # overlay and focused once it ends.
+  def test_a_summon_asked_for_after_a_focus_waits_for_it_across_a_waiting_repartitions_repair
+    app = HidingApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      overlay = ListOverlay.new(x)
+      app.a.on_blur_hook = lambda {
+        app.a.on_blur_hook = nil
+        app.hide_b = true
+        app.repartition
+        app.focus(app.d)
+        app.summon(overlay)
+      }
+      app.log.clear
+      app.focus(app.b)
+
+      assert_equal [%i[blur a], %i[focus b], %i[blur b], %i[focus c], %i[blur c], %i[focus d], %i[blur d], %i[focus x]],
+                   app.log
+      app.log.clear
+      overlay.finish
+
+      assert_equal [%i[blur x], %i[focus d]], app.log
+      assert_same app.d, h.focused
+    end
+  end
+
+  # An overlay that leaves the keyboard where it is.
+  class SideOverlay < ListOverlay
+    def takes_keyboard? = false
+  end
+
+  # The hook asks for the side overlay's dismiss, then focus(nil), then the
+  # summon of s. The dismiss handler focuses c, whose on_focus asks for the
+  # summon of t and then d: those run after s, in the order asked, so t's
+  # y is focused at the end, not cleared by the earlier focus(nil).
+  def test_a_focus_asked_for_while_the_stack_runs_up_to_an_earlier_focus_waits_for_it
+    app = FieldsApp.new
+    harness(app) do |h|
+      side = SideOverlay.new(Field.new(:w, app.log))
+      s = ListOverlay.new(Field.new(:x, app.log))
+      y = Field.new(:y, app.log)
+      t = ListOverlay.new(y)
+      app.summon(side) { |on| on.dismiss { app.focus(app.c) } }
+      app.c.on_focus_hook = lambda {
+        app.c.on_focus_hook = nil
+        app.summon(t)
+        app.focus(app.d)
+      }
+      app.a.on_blur_hook = lambda {
+        app.a.on_blur_hook = nil
+        side.dismiss
+        app.focus(nil)
+        app.summon(s)
+      }
+      app.focus(app.b)
+
+      assert_same y, h.focused
     end
   end
 

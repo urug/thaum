@@ -28,6 +28,7 @@ class TestInternalMethodNames < Minitest::Test
     Thaum::Concerns::FocusHandoff => %i[focus focus_next focus_prev focused_sigil move_focus],
     Thaum::Concerns::LayerRoot => %i[initial_focus],
     Thaum::Concerns::FocusContainers => [],
+    Thaum::Concerns::WaitingChanges => [],
     Thaum::Layout => %i[partition rect repartition],
     Thaum::Concerns::FocusTree => %i[focus_order],
     Thaum::Concerns::KeyedMembers => [],

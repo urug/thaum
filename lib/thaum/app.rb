@@ -18,6 +18,7 @@ module Thaum
     include Layout
     include Concerns::LayerRoot
     include Concerns::FocusHandoff
+    include Concerns::WaitingChanges
     include Concerns::FocusContainers
     include Concerns::Decree
     include Concerns::OverlayStack
