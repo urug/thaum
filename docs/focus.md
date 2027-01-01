@@ -177,5 +177,8 @@ the Form hears nothing. A Codex whose page turns runs the left page's
 An Overlay is an Octagram and hears both hooks; the App is not one and
 hears neither. A `focus`, `summon`, `conclude`, `dismiss` or `repartition`
 asked for from either hook waits until the change in progress has run all
-its hooks, as one from `on_blur` does. To draw focus rather than act on it,
-`Panel#focus_within?` still answers from `render`.
+its hooks, as one from `on_blur` does. The exception is a repartition that
+removes the focused Sigil: its `on_blur`, and the `on_focus_leave` of each
+Octagram removed with it, hold nothing back. A `focus` asked for there runs at
+once, and focus repair then leaves focus where it put it. To draw focus
+rather than act on it, `Panel#focus_within?` still answers from `render`.

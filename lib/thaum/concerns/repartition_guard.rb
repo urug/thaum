@@ -56,6 +56,7 @@ module Thaum
         return if @draining_repartitions
 
         run_deferred_repartitions
+        thaum_after_repartitions
         thaum_repartitions_settled
       end
 
@@ -68,8 +69,14 @@ module Thaum
                   @deferred_repartitions.empty?
 
         run_deferred_repartitions
+        thaum_after_repartitions
         thaum_repartitions_settled
       end
+
+      # Called once a top-level pass and every pass queued during it have
+      # run, before thaum_repartitions_settled. Concerns::FocusHandoff
+      # overrides it on the App to run a focus that waited behind them.
+      def thaum_after_repartitions; end
 
       # Called once a top-level pass and every pass queued during it have
       # run. Concerns::OverlayStack overrides it on the App.

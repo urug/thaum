@@ -90,6 +90,25 @@ class TestNestedFocus < Minitest::Test
     end
   end
 
+  # HidingApp with a Field e below d once show_e is set.
+  class HidingGrowingApp < HidingApp
+    attr_reader :e
+    attr_accessor :show_e
+
+    def initialize
+      super
+      @e = Field.new(:e, @log)
+    end
+
+    def partition
+      fields = [@a, @hide_b ? nil : @b, @c, @d, @show_e ? @e : nil]
+      vertical do
+        fields.each { |field| region(height: 1) { field } }
+        region(height: :fill) { nil }
+      end
+    end
+  end
+
   # Stacks its items, a Panel four rows high and a Sigil one.
   class Column
     include Thaum::Octagram
@@ -480,6 +499,106 @@ class TestNestedFocus < Minitest::Test
         assert_equal [%i[blur a], %i[focus b], %i[blur b], %i[focus x]], app.log, "repartition: #{also_repartition}"
         assert_same x, h.focused
       end
+    end
+  end
+
+  # Asked for between two summons, the focus runs between them: it blurs
+  # the first overlay's x, and the second overlay's initial focus stands.
+  def test_a_focus_asked_for_between_two_summons_runs_between_them
+    app = FieldsApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      y = Field.new(:y, app.log)
+      app.a.on_blur_hook = lambda {
+        app.summon(ListOverlay.new(x))
+        app.focus(nil)
+        app.summon(ListOverlay.new(y))
+      }
+      app.log.clear
+      app.focus(app.b)
+
+      assert_equal [%i[blur a], %i[focus b], %i[blur b], %i[focus x], %i[blur x], %i[focus y]], app.log
+      assert_same y, h.focused
+    end
+  end
+
+  # Focus repair focuses c, whose on_focus adds e and focuses it: the focus
+  # waits behind that repartition, which runs once the pass that repaired
+  # focus has, and lands as it does outside a pass.
+  def test_a_focus_from_focus_repair_on_a_sigil_its_repartition_adds_lands
+    app = HidingGrowingApp.new
+    harness(app) do |h|
+      app.focus(app.b)
+      app.c.on_focus_hook = lambda {
+        app.c.on_focus_hook = nil
+        app.show_e = true
+        app.repartition
+        app.focus(app.e)
+      }
+      app.log.clear
+      app.hide_b = true
+      app.repartition
+
+      assert_equal [%i[blur b], %i[focus c], %i[blur c], %i[focus e]], app.log
+      assert_same app.e, h.focused
+    end
+  end
+
+  # Focus repair focuses c, whose on_focus summons and then focuses d: the
+  # summon waits for the pass, and the focus waits behind it, so d is
+  # remembered for the covered App layer rather than focused first.
+  def test_a_summon_from_focus_repair_runs_before_the_focus_asked_for_after_it
+    app = HidingApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      overlay = ListOverlay.new(x)
+      app.focus(app.b)
+      app.c.on_focus_hook = lambda {
+        app.c.on_focus_hook = nil
+        app.summon(overlay)
+        app.focus(app.d)
+      }
+      app.log.clear
+      app.hide_b = true
+      app.repartition
+
+      assert_equal [%i[blur b], %i[focus c], %i[blur c], %i[focus x]], app.log
+      app.log.clear
+      overlay.finish
+
+      assert_equal [%i[blur x], %i[focus d]], app.log
+      assert_same app.d, h.focused
+    end
+  end
+
+  # The on_blur that a repartition removal runs holds nothing back: its
+  # focus runs at once, and focus repair, which would pick c, leaves it.
+  def test_a_focus_from_a_removed_sigils_on_blur_wins_over_focus_repair
+    app = HidingApp.new
+    harness(app) do |h|
+      app.focus(app.b)
+      app.b.on_blur_hook = -> { app.focus(app.d) }
+      app.log.clear
+      app.hide_b = true
+      app.repartition
+
+      assert_equal [%i[blur b], %i[focus d]], app.log
+      assert_same app.d, h.focused
+    end
+  end
+
+  # The last request wins even when it asks for nothing.
+  def test_a_focus_of_nil_from_a_removed_sigils_on_blur_leaves_nothing_focused
+    app = HidingApp.new
+    harness(app) do |h|
+      app.focus(app.b)
+      app.b.on_blur_hook = -> { app.focus(nil) }
+      app.log.clear
+      app.hide_b = true
+      app.repartition
+
+      assert_equal [%i[blur b]], app.log
+      assert_nil h.focused
     end
   end
 

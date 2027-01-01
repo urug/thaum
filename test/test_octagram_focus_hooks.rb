@@ -773,6 +773,24 @@ class TestOctagramFocusHooks < Minitest::Test
     end
   end
 
+  # A removed Octagram's on_focus_leave holds nothing back: its focus runs
+  # at once, and focus repair, which would pick d, leaves it.
+  def test_a_focus_from_a_removed_octagrams_on_focus_leave_wins_over_focus_repair
+    app = NestedApp.new
+    harness(app) do |h|
+      app.focus(app.a)
+      app.outer.on_leave_hook = -> { app.focus(app.e) }
+      app.log.clear
+      app.show_outer = false
+      app.repartition
+
+      hooks = app.log.reject { |entry| entry.first == :unmount }
+
+      assert_equal [%i[blur a], %i[leave inner], %i[leave outer], %i[focus e]], hooks
+      assert_same app.e, h.focused
+    end
+  end
+
   # App > [box > [a], b] becomes App > [p > [c], q > [a], b]. p mounts
   # before q, and p's on_mount focuses a, already mounted: q hears
   # on_focus_enter only once it has mounted, when focus repair ends the

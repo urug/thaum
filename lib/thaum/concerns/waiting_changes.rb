@@ -1,0 +1,129 @@
+# frozen_string_literal: true
+
+module Thaum
+  module Concerns
+    # Included by App. What waits for the App to settle, and the order it
+    # runs in once it has: the stack queue (summons and Overlay ends asked
+    # for while the App is busy), and what the hooks of a focus change
+    # asked for (see FocusHandoff#focus): repartitions first, then the
+    # waiting focus and the stack changes in the order they were asked for.
+    module WaitingChanges
+      private
+
+      # Framework-internal, from RepartitionGuard once a top-level pass and
+      # the passes queued during it have run: the focus that waited for them
+      # (see run_what_waited), unless the stack is held for a focus change's
+      # own what-waited, which runs it.
+      def thaum_after_repartitions
+        run_focus_after_pass unless @thaum_holding_stack
+      end
+
+      # What the hooks of the change that just ran asked for
+      # (`queued_before` is the stack change queued last before it began).
+      # Repartitions run first, with the stack queue held so a pass's settle
+      # step can't open a summon ahead of a focus asked for before it. Then
+      # the waiting focus, a change of its own whose hooks can ask again,
+      # and the stack changes, in the order they were asked for. Inside a
+      # pass, the repartitions can't run until it ends, nor the stack
+      # changes; a waiting focus that has either to wait behind waits for
+      # the pass too.
+      def run_what_waited(queued_before)
+        run_waiting_repartitions_holding_stack
+        # A focus that waited for the passes just run was asked for during
+        # them, after this change's hooks had run.
+        run_focus_after_pass
+        waiting = @thaum_waiting_focus
+        @thaum_waiting_focus = nil
+        return thaum_run_stack_queue unless waiting
+
+        sigil, queued = waiting
+        after = queued unless queued.equal?(queued_before)
+        return run_focus_in_order(sigil, after) unless in_repartition? && (repartitions_waiting? || after)
+
+        # Last one wins, as in the waiting slot.
+        @thaum_focus_after_pass = [sigil, after]
+      end
+
+      # The stack changes queued up to `after` (a queue entry, or nil for
+      # none), then the focus of `sigil`, then the rest of the stack queue.
+      def run_focus_in_order(sigil, after)
+        thaum_run_stack_queue(through: after) if after
+        focus(sigil)
+        thaum_run_stack_queue
+      end
+
+      def run_focus_after_pass
+        return if in_repartition? || @thaum_focus_after_pass.nil?
+
+        sigil, after = @thaum_focus_after_pass
+        @thaum_focus_after_pass = nil
+        run_focus_in_order(sigil, after)
+      end
+
+      def in_repartition? = !!(@repartitioning || @draining_repartitions)
+
+      def repartitions_waiting? = !@deferred_repartitions.nil? && !@deferred_repartitions.empty?
+
+      def run_waiting_repartitions_holding_stack
+        @thaum_holding_stack = true
+        thaum_run_waiting_repartitions
+      ensure
+        @thaum_holding_stack = false
+      end
+
+      # Run `change` now if the App is settled, or else queue it. Queued
+      # changes run in order once the App settles; each checks the stack
+      # again when it runs. `label` names it in the log if it raises then.
+      def thaum_stack_change(label, &change)
+        return change.call unless thaum_stack_busy?
+
+        (@thaum_stack_queue ||= []) << [label, change]
+        thaum_after_decree(:thaum_stack_queue) { thaum_run_stack_queue } if @in_on_decree
+        nil
+      end
+
+      def thaum_stack_busy?
+        @thaum_stack_depth.to_i.positive? || @repartitioning || @in_on_decree || @thaum_first_mount ||
+          @thaum_changing_focus || @thaum_holding_stack
+      end
+
+      # A queued change's error is its own: logged, not raised out of the
+      # unrelated call that happens to drain the queue, and the changes
+      # after it still run. During the startup drain (and the drains nested
+      # in it) an error raises instead. With `through`, a queued entry (see
+      # thaum_last_stack_change), this drain and every drain nested in it
+      # (a summon's) stop once that entry has run; nothing runs if it
+      # already has.
+      def thaum_run_stack_queue(through: nil)
+        return run_stack_queue_through(through) if through
+
+        until thaum_stack_busy? || @thaum_stack_queue.nil? || @thaum_stack_queue.empty? || stack_bound_reached?
+          label, change = @thaum_stack_queue.shift
+          next change.call if @thaum_stack_queue_raises
+
+          Thaum.safe_invoke("#{label} (queued)", &change)
+        end
+      end
+
+      def run_stack_queue_through(entry)
+        return unless stack_queued?(entry)
+
+        outer = @thaum_stack_bound
+        @thaum_stack_bound = entry
+        begin
+          thaum_run_stack_queue
+        ensure
+          @thaum_stack_bound = outer
+        end
+      end
+
+      def stack_bound_reached? = !@thaum_stack_bound.nil? && !stack_queued?(@thaum_stack_bound)
+
+      def stack_queued?(entry) = !@thaum_stack_queue.nil? && @thaum_stack_queue.any? { |queued| queued.equal?(entry) }
+
+      # The stack change queued last, or nil when none is waiting: a marker
+      # for thaum_run_stack_queue(through:).
+      def thaum_last_stack_change = @thaum_stack_queue&.last
+    end
+  end
+end
