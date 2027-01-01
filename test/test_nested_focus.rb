@@ -544,6 +544,33 @@ class TestNestedFocus < Minitest::Test
     end
   end
 
+  # The pass that parked the focus raises after focus repair (its App's
+  # focus_order still names b): the repartition the hook asked for is
+  # dropped, and the focus that waited behind it goes with it, so a later,
+  # unrelated pass that mounts e doesn't focus it.
+  def test_a_focus_waiting_behind_a_pass_that_raises_is_dropped_with_it
+    app = HidingGrowingApp.new
+    order = %i[a b c d]
+    app.define_singleton_method(:focus_order) { order.map { |name| instance_variable_get(:"@#{name}") } }
+    harness(app) do |h|
+      app.focus(app.b)
+      app.c.on_focus_hook = lambda {
+        app.c.on_focus_hook = nil
+        app.show_e = true
+        app.repartition
+        app.focus(app.e)
+      }
+      app.hide_b = true
+      assert_raises(Thaum::FocusOrderError) { app.repartition }
+      assert_same app.c, h.focused
+
+      order.replace(%i[a c d e])
+      app.repartition
+
+      assert_same app.c, h.focused
+    end
+  end
+
   # Focus repair focuses c, whose on_focus summons and then focuses d: the
   # summon waits for the pass, and the focus waits behind it, so d is
   # remembered for the covered App layer rather than focused first.

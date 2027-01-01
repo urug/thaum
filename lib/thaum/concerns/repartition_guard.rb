@@ -40,17 +40,22 @@ module Thaum
         return defer_repartition(node, rect) if @repartitioning || @thaum_changing_focus
 
         queued_before = @deferred_repartitions&.dup
+        parked_before = thaum_focus_parked
         begin
           @repartitioning = true
           @tree_generation = thaum_tree_generation + 1
           completed = pass.call
         rescue StandardError
           drop_repartitions_queued_since(queued_before)
+          thaum_restore_focus_parked(parked_before)
           raise
         ensure
           @repartitioning = false
         end
-        drop_repartitions_queued_since(queued_before) unless completed
+        unless completed
+          drop_repartitions_queued_since(queued_before)
+          thaum_restore_focus_parked(parked_before)
+        end
         # A deferred pass runs inside the drain below; it must not start a
         # drain of its own, or each pass nests one level deeper.
         return if @draining_repartitions
@@ -77,6 +82,14 @@ module Thaum
       # run, before thaum_repartitions_settled. Concerns::FocusHandoff
       # overrides it on the App to run a focus that waited behind them.
       def thaum_after_repartitions; end
+
+      # The focus waiting for the passes to end (see
+      # thaum_after_repartitions), and putting back what it was before a
+      # pass that failed: a focus parked during that pass waited behind the
+      # requests it drops, and goes with them. Concerns::WaitingChanges
+      # overrides both on the App.
+      def thaum_focus_parked = nil
+      def thaum_restore_focus_parked(_parked); end
 
       # Called once a top-level pass and every pass queued during it have
       # run. Concerns::OverlayStack overrides it on the App.

@@ -52,6 +52,12 @@ module Thaum
         thaum_run_stack_queue
       end
 
+      def thaum_focus_parked = @thaum_focus_after_pass
+
+      def thaum_restore_focus_parked(parked)
+        @thaum_focus_after_pass = parked
+      end
+
       def run_focus_after_pass
         return if in_repartition? || @thaum_focus_after_pass.nil?
 
