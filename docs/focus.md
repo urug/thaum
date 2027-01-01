@@ -132,7 +132,7 @@ A `focus` asked for from a covered Sigil's `on_blur`, or a covered Octagram's
 layer is remembered for that layer and focused when the Overlay ends. One
 into the Overlay being opened is focused once the Overlay and its Sigils have
 mounted, in place of its `initial_focus`, unless the Overlay's own `on_mount`
-(or one of its Sigils') focuses something else.
+(or one of its Sigils') asks for a focus of its own, which replaces it.
 
 ## Octagrams hear focus arrive and leave
 

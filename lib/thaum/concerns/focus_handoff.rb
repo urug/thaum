@@ -20,6 +20,7 @@ module Thaum
       # as from a focus repair, the repartitions wait for the pass and run
       # after the waiting focus.)
       def focus(sigil)
+        @thaum_focus_requests = thaum_focus_requests + 1
         # A Sigil in a layer that does not hold the keyboard is focused when
         # its layer gets the keyboard back, even from a hook.
         return thaum_layer_focus[sigil.thaum_root] = sigil if sigil && in_covered_layer?(sigil)
@@ -58,6 +59,10 @@ module Thaum
           run_what_waited(stack_changes_before)
         end
       end
+
+      # Framework-internal: how many times focus has been asked for, so a
+      # caller can tell whether a hook asked in between.
+      def thaum_focus_requests = @thaum_focus_requests.to_i
 
       # Framework-internal: whether `sigil` is the focus waiting for the
       # focus change in progress (see focus).

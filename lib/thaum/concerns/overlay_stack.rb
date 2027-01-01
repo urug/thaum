@@ -236,11 +236,15 @@ module Thaum
         overlay.thaum_wire_handler_parents(handler_parent: overlay, app: self, root: overlay)
         Panel::JoinCheck.validate(overlay)
 
+        requests = thaum_focus_requests
         thaum_mount_layer(overlay)
         if takes_keyboard
-          # A focus the overlay's own on_mount chose stands, as the App's
-          # does, over one the cover asked for earlier.
-          @focused_sigil.nil? ? thaum_take_keyboard(overlay) : thaum_layer_focus.delete(overlay)
+          # A focus asked for during the mount pass (the overlay's own
+          # on_mount, or a Sigil's) is later than the cover's and replaces
+          # it, even one that leaves nothing focused. One that focused
+          # something stands, as the App's does.
+          thaum_layer_focus.delete(overlay) unless thaum_focus_requests == requests
+          thaum_take_keyboard(overlay) if @focused_sigil.nil?
         end
         request_redraw
         overlay

@@ -619,6 +619,25 @@ class TestOctagramFocusHooks < Minitest::Test
     end
   end
 
+  # Any focus asked for during the Overlay's mount pass is later than the
+  # cover's, even one that leaves nothing focused: the cover's request is
+  # forgotten, and the Overlay falls back to its initial_focus.
+  def test_a_focus_cleared_during_the_opening_overlays_mount_does_not_revive_the_covers
+    app = NestedApp.new
+    harness(app) do |h|
+      from_a(app)
+      s = Field.new(:s, app.log)
+      x = Field.new(:x, app.log)
+      s.on_mount_hook = -> { app.focus(s) }
+      x.on_mount_hook = -> { app.focus(nil) }
+      app.a.on_blur_hook = -> { app.focus(x) }
+      app.summon(ListOverlay.new(:ov, app.log, s, x))
+
+      refute_includes app.log, %i[focus x]
+      assert_same s, h.focused
+    end
+  end
+
   # Ending an Overlay blurs its Sigil while the Overlay still holds the
   # keyboard, so a focus from that on_blur, or from the Overlay's
   # on_focus_leave, into the layer below is remembered for that layer and
