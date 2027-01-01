@@ -180,5 +180,6 @@ asked for from either hook waits until the change in progress has run all
 its hooks, as one from `on_blur` does. The exception is a repartition that
 removes the focused Sigil: its `on_blur`, and the `on_focus_leave` of each
 Octagram removed with it, hold nothing back. A `focus` asked for there runs at
-once, and focus repair then leaves focus where it put it. To draw focus
+once, and focus repair then leaves focus where it put it. One that is
+dropped, or only remembered for a covered layer, leaves the repair to pick. To draw focus
 rather than act on it, `Panel#focus_within?` still answers from `render`.

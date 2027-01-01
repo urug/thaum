@@ -629,6 +629,80 @@ class TestNestedFocus < Minitest::Test
     end
   end
 
+  # Only a focus that lands in the keyboard layer stands over focus repair:
+  # one on e, which the same pass adds but hasn't mounted yet, is dropped,
+  # and repair picks c as if nothing was asked.
+  def test_a_dropped_focus_from_a_removed_sigils_on_blur_leaves_focus_repair_to_pick
+    app = HidingGrowingApp.new
+    harness(app) do |h|
+      app.focus(app.b)
+      app.b.on_blur_hook = -> { app.focus(app.e) }
+      app.log.clear
+      app.hide_b = true
+      app.show_e = true
+      app.repartition
+
+      assert_equal [%i[blur b], %i[focus c]], app.log
+      assert_same app.c, h.focused
+    end
+  end
+
+  # A focus into a covered layer is only remembered there, so the keyboard
+  # layer's repair still runs: y is focused, and c once the overlay ends.
+  def test_a_covered_layer_focus_from_a_removed_sigils_on_blur_leaves_focus_repair_to_pick
+    app = FieldsApp.new
+    harness(app) do |h|
+      x = Field.new(:x, app.log)
+      y = Field.new(:y, app.log)
+      items = [x, y]
+      overlay = ListOverlay.new
+      overlay.define_singleton_method(:partition) do
+        list = items
+        vertical do
+          list.each { |item| region(height: 1) { item } }
+          region(height: :fill) { nil }
+        end
+      end
+      app.summon(overlay)
+      x.on_blur_hook = -> { app.focus(app.c) }
+      app.log.clear
+      items.delete(x)
+      overlay.repartition
+
+      assert_equal [%i[blur x], %i[focus y]], app.log
+      assert_same y, h.focused
+      app.log.clear
+      overlay.finish
+
+      assert_equal [%i[blur y], %i[focus c]], app.log
+      assert_same app.c, h.focused
+    end
+  end
+
+  # A waiting repartition removes b, and the on_focus of c, which focus
+  # repair picks, asks for a: that request is later than the d the first
+  # hook asked for, replaces it, and wins.
+  def test_a_focus_from_a_waiting_repartitions_repair_replaces_the_focus_waiting_before_it
+    app = HidingApp.new
+    harness(app) do |h|
+      app.a.on_blur_hook = lambda {
+        app.a.on_blur_hook = nil
+        app.hide_b = true
+        app.repartition
+        app.focus(app.d)
+      }
+      app.c.on_focus_hook = lambda {
+        app.c.on_focus_hook = nil
+        app.focus(app.a)
+      }
+      app.log.clear
+      app.focus(app.b)
+
+      assert_equal [%i[blur a], %i[focus b], %i[blur b], %i[focus c], %i[blur c], %i[focus a]], app.log
+      assert_same app.a, h.focused
+    end
+  end
+
   # The inner group's step is waiting, not lost: move_focus reports it, and
   # no enclosing group steps in its place.
   def test_move_focus_from_a_hook_reports_the_step_that_waits

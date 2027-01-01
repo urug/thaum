@@ -22,19 +22,28 @@ module Thaum
       # with them (see thaum_after_repartitions).
       def focus(sigil)
         @thaum_focus_requests = thaum_focus_requests + 1
+        # Focus repair's own focus is not a request (see thaum_keyboard_requests).
+        counted = !@thaum_repairing_focus
+        @thaum_repairing_focus = false
         # A Sigil in a layer that does not hold the keyboard is focused when
         # its layer gets the keyboard back, even from a hook.
         return thaum_layer_focus[sigil.thaum_root] = sigil if sigil && in_covered_layer?(sigil)
         # A Sigil in an overlay that is still opening is focused once it
         # has mounted and taken the keyboard.
         return if sigil && thaum_opening_focus(sigil)
+
         # Before the no-op check, so asking again for the Sigil being focused
         # replaces an earlier request. Notes the stack change queued last,
         # to run it after the stack changes asked for before it.
-        return @thaum_waiting_focus = [sigil, thaum_last_stack_change] if @thaum_changing_focus
+        if @thaum_changing_focus
+          count_keyboard_request if counted
+          return @thaum_waiting_focus = [sigil, thaum_last_stack_change]
+        end
         return if sigil && !focusable_and_mounted?(sigil)
         # Its layer is ending: it would be detached holding the keyboard.
         return if sigil && thaum_ending_overlays.key?(sigil.thaum_root)
+
+        count_keyboard_request if counted
         return if @focused_sigil.equal?(sigil)
 
         queued_before = thaum_last_stack_change
@@ -64,6 +73,12 @@ module Thaum
       # Framework-internal: how many times focus has been asked for, so a
       # caller can tell whether a hook asked in between.
       def thaum_focus_requests = @thaum_focus_requests.to_i
+
+      # Framework-internal: how many focus requests were for the keyboard
+      # layer: ones that took the waiting slot, or passed focus's checks (a
+      # focus(nil) included). Not one remembered for a covered or opening
+      # layer, one dropped at the checks, or focus repair's own.
+      def thaum_keyboard_requests = @thaum_keyboard_requests.to_i
 
       # Framework-internal: whether `sigil` is the focus waiting for the
       # focus change in progress (see focus).
@@ -155,12 +170,14 @@ module Thaum
       # that stay keep containing focus until step 2 says where it went, so
       # one that focus repair keeps focus inside runs nothing. Returns the
       # removed focused Sigil, for step 2 to replace; nil when focus was
-      # not removed, or when one of these hooks asked for focus. That on_blur
-      # and on_focus_leave hold nothing back: the focus they ask for runs at
-      # once, and as the last request it wins over the repair's choice, even
-      # a focus(nil).
+      # not removed, or when one of these hooks asked for a focus in the
+      # keyboard layer. That on_blur and on_focus_leave hold nothing back:
+      # the focus they ask for runs at once, and as the last request it wins
+      # over the repair's choice, even a focus(nil). One dropped at focus's
+      # checks, or only remembered for another layer, leaves the repair to
+      # run as if nothing was asked.
       def thaum_release_focus(removed:, removed_octagrams: [])
-        requests = thaum_focus_requests
+        requests = thaum_keyboard_requests
         lost = @focused_sigil
         lost = nil unless lost && removed.include?(lost)
         if lost
@@ -170,7 +187,7 @@ module Thaum
         end
         staying = thaum_focus_containers.reject { |octagram| removed_octagrams.include?(octagram) }
         contain_focus(staying) unless staying.size == thaum_focus_containers.size
-        lost if thaum_focus_requests == requests
+        lost if thaum_keyboard_requests == requests
       end
 
       # Before a repartition of `root`'s tree: the Octagrams enclosing each
@@ -217,7 +234,11 @@ module Thaum
       def thaum_refocus(lost:, removed:, order_before:, enclosing: {}, root: self)
         errors = []
         thaum_repair_layer_focus(root:, removed:, order_before:, enclosing:, errors:)
-        focus(repair_target(lost, removed:, order_before:, enclosing:, root:, errors:)) if lost
+        if lost
+          target = repair_target(lost, removed:, order_before:, enclosing:, root:, errors:)
+          @thaum_repairing_focus = true
+          focus(target)
+        end
         contain_focus
         errors.first
       end
@@ -379,6 +400,10 @@ module Thaum
       ensure
         @thaum_changing_focus = false
         @thaum_waiting_focus = nil unless finished
+      end
+
+      def count_keyboard_request
+        @thaum_keyboard_requests = thaum_keyboard_requests + 1
       end
 
       # A Sigil whose on_focus is still waiting for its mount never got

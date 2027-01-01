@@ -28,12 +28,14 @@ module Thaum
       # changes; a waiting focus that has either to wait behind waits for
       # the pass too.
       def run_what_waited(queued_before)
-        run_waiting_repartitions_holding_stack
-        # A focus that waited for the passes just run was asked for during
-        # them, after this change's hooks had run.
-        run_focus_after_pass
         waiting = @thaum_waiting_focus
         @thaum_waiting_focus = nil
+        requests = thaum_keyboard_requests
+        run_waiting_repartitions_holding_stack
+        # A focus asked for during the passes just run (from the hooks focus
+        # repair runs) is later than the one waiting, and replaces it.
+        waiting = nil unless thaum_keyboard_requests == requests
+        run_focus_after_pass
         return thaum_run_stack_queue unless waiting
 
         sigil, queued = waiting
