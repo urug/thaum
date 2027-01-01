@@ -50,9 +50,9 @@ Something emitted to say what happened, by a Sigil, Octagram or Overlay (bubblin
 _Code:_ `Thaum::Event`, `Event.define`, `#emit`, `event_mapping`, `#on_event`
 
 ## Focus
-Being the one **Sigil** in the App that keys go to first. At most one Sigil is focused at a time, and it is always in the **Keyboard layer**; a Layer an **Overlay** covers has no focused Sigil, only the one it remembers, which is focused again when that Layer is the Keyboard layer once more.
-_Code:_ `App#focus`, `App#focused_sigil`, `#on_focus` / `#on_blur`, `Sigil#focusable?`, `thaum_layer_focus` (the remembered Sigil per Layer)
-_Avoid:_ has the keyboard for a Sigil (a Layer holds the keyboard), active (`Tabs#active` is a Sigil's own chosen tab), selected (a list's chosen row, which a Sigil keeps whether or not it is focused)
+Being the one **Sigil** in the App that keys go to first. At most one Sigil is focused at a time, and it is always in the **Keyboard layer**; a Layer an **Overlay** covers has no focused Sigil, only the one it remembers, which is focused again when that Layer is the Keyboard layer once more. An **Octagram** contains focus while the focused Sigil is inside it.
+_Code:_ `App#focus`, `App#focused_sigil`, `#on_focus` / `#on_blur`, `Sigil#focusable?`, `thaum_layer_focus` (the remembered Sigil per Layer), `Octagram#on_focus_enter` / `#on_focus_leave`, `Panel#focus_within?`
+_Avoid:_ has the keyboard for a Sigil (a Layer holds the keyboard), active (`Tabs#active` is a Sigil's own chosen tab), selected (a list's chosen row, which a Sigil keeps whether or not it is focused), focused for an Octagram (it contains focus; only a Sigil is focused)
 
 ## Focus group
 An **Octagram** that is one stop in Tab's cycle and inside which the arrow keys move focus, following its **Partition**. It remembers the Sigil last focused inside it, where Tab enters it next. A Panel is one unless built with `focus_group: false`; only a leaf focus group, one with no focus group inside it, is a stop, and one holding others is walked like any **Focus scope**.
@@ -71,7 +71,7 @@ _Avoid:_ render for the whole screen (a node renders only its own rect), repaint
 
 ## Keyboard layer
 The **Layer** that holds the keyboard: the topmost **Overlay** that took it when it opened, or else the **App**. Keys go to its focused Sigil, or to its root when nothing is focused; an Overlay that doesn't take the keyboard (`takes_keyboard?` false, such as an autocomplete list or the Toaster) can be open above it.
-_Code:_ `thaum_keyboard_root`, `thaum_focus_layers`, `Overlay#takes_keyboard?`, `Sigil#in_keyboard_layer?`
+_Code:_ `thaum_keyboard_root`, `thaum_focus_layers`, `Overlay#takes_keyboard?`, `#in_keyboard_layer?` (`Concerns::LayerMember`, on Sigils and Octagrams)
 _Avoid:_ top layer (an Overlay above it may not hold the keyboard), keyboard root in docs (internal name; root is an internal word, as in **Layer**), `focusable?` on an Overlay (its pre-release name; it meant "takes the keyboard", never "can be focused")
 
 ## Keyed member

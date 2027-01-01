@@ -171,7 +171,8 @@ One focus change runs its hooks in a fixed order:
 4. the new Sigil's `on_focus`
 
 An Octagram that holds both Sigils runs nothing, and `focused_sigil` returns
-the new Sigil in every one of them. With a Form holding an Address group and
+the new Sigil in every one of them (across a cover or an Overlay ending it is
+`nil`, as in `on_blur`). With a Form holding an Address group and
 a Phone group, moving from Street to Phone runs Street's `on_blur`, Address's
 `on_focus_leave`, Phone's `on_focus_enter` and the phone field's `on_focus`;
 the Form hears nothing. A Codex whose page turns runs the left page's
