@@ -55,6 +55,19 @@ class TestWidthTable < Minitest::Test
     assert_clusters_match(strings)
   end
 
+  # Buffer#set and Canvas hand Glyphs.width a cluster in whatever encoding
+  # the caller had. The gem took BINARY bytes as UTF-8 and transcoded other
+  # encodings before measuring, so "é" read from IO#read is 1 column, not
+  # the 2 its two bytes would sum to.
+  def test_non_utf8_clusters_measure_as_before
+    clusters = ["é".b, "漢".b, "👍🏽".b, "é".encode("ISO-8859-1"), "漢".encode("Shift_JIS"), "漢".encode("EUC-JP")]
+
+    assert_equal 1, Thaum::Rendering::Glyphs.width("é".b)
+    clusters.each do |c|
+      assert_equal gem_width(c), Thaum::Rendering::Glyphs.width(c), "#{c.encoding} #{c.bytes.inspect}"
+    end
+  end
+
   def test_header_names_the_gem_version_the_test_checks_against
     version = "unicode-display_width #{Unicode::DisplayWidth::VERSION} (Unicode #{Unicode::DisplayWidth::UNICODE_VERSION})"
 

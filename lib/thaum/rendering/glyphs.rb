@@ -77,9 +77,12 @@ module Thaum
       # Columns one grapheme cluster occupies: 0, 1 or 2. A cluster is drawn
       # as a single glyph, so it is never wider than 2 even when its
       # codepoints sum higher (a ZWJ family sums to 6, U+2E3B alone is 3).
+      # A cluster in another encoding is measured as UTF-8 (see utf8), so
+      # BINARY "é" from IO#read is 1 column, not one per byte.
       def width(cluster)
         return 1 if cluster.ascii_only? && cluster.length == 1
 
+        cluster = utf8(cluster) unless cluster.encoding == Encoding::UTF_8
         cluster.each_codepoint.sum { |cp| codepoint_width(cp) }.clamp(0, 2)
       end
 
