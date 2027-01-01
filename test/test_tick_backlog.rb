@@ -177,7 +177,7 @@ class TestTickBacklog < Minitest::Test
       body = block
       nil
     end
-    Concurrent::TimerTask.stub(:new, capture) do
+    Thaum::Runtime::Ticker.stub(:new, capture) do
       with_clock { Thaum::Runtime::Session.build_tick_task(queue: @queue, interval: INTERVAL) }
     end
     body

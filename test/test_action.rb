@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "tmpdir"
+require "thaum/test"
 
 class TestAction < Minitest::Test
   ResultLoadedEvent = Thaum::Event.define(:value)
@@ -11,7 +12,7 @@ class TestAction < Minitest::Test
     @prev_queue = Thaum::Action.queue
     @prev_pool  = Thaum::Action.pool
     Thaum::Action.queue = @queue
-    Thaum::Action.pool  = Concurrent::ImmediateExecutor.new
+    Thaum::Action.pool  = Thaum::Test::InlinePool.new
   end
 
   def teardown
@@ -215,7 +216,7 @@ class TestAction < Minitest::Test
   # Run the block against a real thread pool, as Thaum.run does, and wait for
   # the Actions it started.
   def on_thread_pool
-    pool = Thaum::Action.pool = Concurrent::FixedThreadPool.new(4)
+    pool = Thaum::Action.pool = Thaum::Runtime::ThreadPool.new(4)
     yield
     pool.shutdown
     assert pool.wait_for_termination(5), "Actions did not finish"

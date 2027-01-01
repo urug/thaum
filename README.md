@@ -35,7 +35,7 @@ holds a Sigil or an Octagram. See [Layout](docs/layout.md).
 - Timers: `after(secs) { … }` and `every(secs) { … }` on any App, Sigil or Octagram, cancelled when the node unmounts and deterministic under test
 - Safe output — control characters in drawn content render as visible placeholders (`␛`, `␉`, `␊`), so untrusted text can't inject escape sequences
 - Focus with Tab/Shift-Tab and overridable `focus_order`; focus groups (every Panel, by default) are one Tab stop, with the arrow keys moving inside
-- Background work via `Thaum::Action` (concurrent-ruby thread pool)
+- Background work via `Thaum::Action` (run on a small built-in thread pool)
 - Box-drawing junction merging: adjacent borders resolve to the right corner or tee glyph across light, heavy and double weights, and Panels can share an edge with `join:`
 - Headless end-to-end testing via `thaum/test` — drive a real app with keys, mouse, ticks and resizes, no TTY
 - Snapshot testing via `thaum/minitest`

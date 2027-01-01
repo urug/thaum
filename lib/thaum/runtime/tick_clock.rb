@@ -16,13 +16,14 @@ module Thaum
 
       def initialize(queue:)
         @queue       = queue
-        @outstanding = Concurrent::AtomicBoolean.new(false)
+        @lock        = Mutex.new
+        @outstanding = false # under @lock: the timer thread sets it, the main thread clears it
         @last_tick   = now # main thread only, once the timer is running
       end
 
       # Timer thread. No-op while a tick is queued or being processed.
       def request
-        @queue.push(self) if @outstanding.make_true
+        @queue.push(self) if claim
       end
 
       # Main thread. Yields the TickEvent. The next tick can't be queued until
@@ -33,12 +34,22 @@ module Thaum
         @last_tick = time
         yield TickEvent.new(time:, delta:)
       ensure
-        @outstanding.make_false
+        @lock.synchronize { @outstanding = false }
       end
 
       private
 
       def now = NOW.call
+
+      # Mark a tick outstanding. True only when this call changed it, so only
+      # one of two racing requests queues a tick.
+      def claim
+        @lock.synchronize do
+          next false if @outstanding
+
+          @outstanding = true
+        end
+      end
     end
   end
 end

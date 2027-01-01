@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "concurrent"
-
 module Thaum
   module Test
     # Drives a real app through the real Runtime::Loop with no TTY and no background
@@ -136,7 +134,7 @@ module Thaum
         @prev_action_queue = Thaum::Action.queue
         @prev_action_pool  = Thaum::Action.pool
         Thaum::Action.queue = @queue
-        Thaum::Action.pool  = Concurrent::ImmediateExecutor.new
+        Thaum::Action.pool  = InlinePool.new
       end
 
       def step(description) = @steps << description
