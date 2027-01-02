@@ -217,6 +217,59 @@ class TestOverlayMouse < Minitest::Test
     end
   end
 
+  class LeaveButton < Thaum::Button
+    attr_reader :leaves
+
+    def initialize(**)
+      super
+      @leaves = 0
+    end
+
+    def on_mouse_leave
+      @leaves += 1
+      super
+    end
+  end
+
+  class ButtonApp
+    include Thaum::App
+
+    attr_reader :log, :button
+
+    def initialize
+      @log = []
+      @button = LeaveButton.new(label: "Save")
+    end
+
+    def partition
+      button = @button
+      vertical do
+        region(height: 1) { button }
+        region(height: :fill) { nil }
+      end
+    end
+  end
+
+  # Hover is refreshed only by mouse events: an overlay opened from code
+  # while the pointer is still leaves the covered Button hovered, and the
+  # next mouse event is what tells it the pointer has gone.
+  def test_a_hovered_button_covered_by_an_overlay_stays_hovered_until_the_next_mouse_event
+    app = ButtonApp.new
+    harness(app) do |h|
+      h.mouse(action: :move, x: 1, y: 0)
+
+      assert_predicate app.button, :hovered?
+      app.summon(PadOverlay.new(:o, app.log, pad(app, :x)))
+
+      assert_predicate app.button, :hovered?
+      assert_equal 0, app.button.leaves
+      h.mouse(action: :move, x: 1, y: 0)
+
+      refute_predicate app.button, :hovered?
+      assert_equal 1, app.button.leaves
+    end
+  end
+
   def test_an_overlay_sigil_hears_the_pointer_leave
     app = MouseApp.new
     harness(app) do |h|
