@@ -15,10 +15,10 @@ module Thaum
         # every and request_redraw do nothing while the App is painting.
         app.thaum_painting do
           paint_node(node: app, buffer: buffer, theme: theme)
-          app.thaum_layers.each do |layer|
-            # A layer dims what is below it before it draws.
-            layer.thaum_dim_rects.each { |rect| buffer.restyle(rect) { |style| style.with(dim: true) } }
-            paint_node(node: layer, buffer: buffer, theme: theme)
+          app.thaum_overlays.each do |overlay|
+            # An overlay dims what is below it before it draws.
+            overlay.thaum_dim_rects.each { |rect| buffer.restyle(rect) { |style| style.with(dim: true) } }
+            paint_node(node: overlay, buffer: buffer, theme: theme)
           end
         end
         renderer.present(buffer)

@@ -197,6 +197,22 @@ class TestOverlayTimers < Minitest::Test
     end
   end
 
+  # The walk is over a copy of the stack, so o1 leaving it does not shift
+  # o2 out of its turn.
+  def test_an_overlay_that_ends_itself_in_its_tick_leaves_the_one_above_its_turn
+    app = TickApp.new
+    harness(app) do |h|
+      o1 = overlay(app, :o1, ticker(app, :x))
+      app.summon(o1)
+      app.summon(overlay(app, :o2, ticker(app, :y)))
+      o1.hook = -> { o1.dismiss }
+      app.log.clear
+      h.tick
+
+      assert_ticked_in_segments [%i[app], %i[a b], %i[o1], %i[o2], %i[y]], app.log
+    end
+  end
+
   def test_an_overlay_summoned_during_the_tick_waits_for_the_next
     app = TickApp.new
     harness(app) do |h|

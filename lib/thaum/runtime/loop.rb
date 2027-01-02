@@ -29,7 +29,6 @@ module Thaum
         @app.thaum_wire_sigils
         @app.thaum_validate_focus_order_tree
         Panel::JoinCheck.validate(@app)
-        @app.thaum_open_toaster
         @app.thaum_check_mapped_methods!(strict: true)
         nodes = []
         Tree.walk(@app) { |n| nodes << n if n.is_a?(Sigil) || n.is_a?(Octagram) }
@@ -37,7 +36,7 @@ module Thaum
         @app.thaum_after_first_mount
         seed_focus
         # The first paint draws everything, so a frame requested during
-        # startup (opening the toaster, an on_mount) is already done.
+        # startup (an on_mount, say) is already done.
         @app.thaum_clear_dirty
         paint
       end

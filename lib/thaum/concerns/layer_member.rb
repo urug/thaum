@@ -9,8 +9,8 @@ module Thaum
     # Concerns::LayerRoot.
     module LayerMember
       # True while this node's layer (the App, or the open Overlay it is in)
-      # holds the keyboard, focused or not. False with no App, out of a tree
-      # (unmounted, or in an Overlay that ended), and in the toaster's tree.
+      # holds the keyboard, focused or not. False with no App, and out of a
+      # tree (unmounted, or in an Overlay that ended).
       # An Overlay that takes the keyboard holds it before it blurs the
       # covered Sigil and the covered Octagrams hear on_focus_leave, so
       # either hook can tell a cover from a real leave:

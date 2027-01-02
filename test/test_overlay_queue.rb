@@ -243,16 +243,6 @@ class TestOverlayQueue < Minitest::Test
     end
   end
 
-  def test_a_sigil_in_a_top_root_can_summon
-    app = QueueApp.new
-    harness(app) do
-      app.thaum_open_top_root(ListOverlay.new(x = field(app, :x)))
-      overlay = x.summon(ListOverlay.new(field(app, :y)))
-
-      assert_equal [overlay], app.thaum_overlays
-    end
-  end
-
   def test_an_overlay_that_failed_to_open_is_left_out_of_the_app
     app = QueueApp.new
     harness(app) do

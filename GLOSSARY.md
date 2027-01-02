@@ -80,7 +80,7 @@ _Code:_ `Runtime::Painter.paint`, `Rendering::Renderer#present`, `Runtime::Loop#
 _Avoid:_ render for the whole screen (a node renders only its own rect), repaint or redraw as a noun (the first frame redraws nothing), frame for the surface a node draws on (that is its `Canvas`; ratatui uses Frame that way)
 
 ## Keyboard layer
-The **Layer** that holds the keyboard: the topmost **Overlay** that took it when it opened, or else the **App**. Keys go to its focused Sigil, or to its root when nothing is focused; an Overlay that opened without taking the keyboard (`takes_keyboard?` false, such as an autocomplete list) can be open above it, and the Toaster, which is never asked, always is.
+The **Layer** that holds the keyboard: the topmost **Overlay** that took it when it opened, or else the **App**. Keys go to its focused Sigil, or to its root when nothing is focused; an Overlay that opened without taking the keyboard (`takes_keyboard?` false, such as an autocomplete list) can be open above it.
 _Code:_ `thaum_keyboard_root`, `thaum_focus_layers`, `Overlay#takes_keyboard?`, `#in_keyboard_layer?` (`Concerns::LayerMember`, on Sigils and Octagrams)
 _Avoid:_ top layer (an Overlay above it may not hold the keyboard), keyboard root in docs (internal name; root is an internal word, as in **Layer**), `focusable?` on an Overlay (its pre-release name; it meant "takes the keyboard", never "can be focused")
 
@@ -90,7 +90,7 @@ _Code:_ `Concerns::KeyedMembers#member(key) { ... }`, `#forget(key)`, `@thaum_me
 _Avoid:_ keyed sigil (it can be an Octagram), cached (a cache may drop or rebuild an entry on its own; a keyed member stays until it's forgotten)
 
 ## Layer
-A root drawn over the whole screen, stacked: the App is the bottom layer, and each open Overlay is a layer above it, the latest on top (the framework's Toaster, an Overlay opened at startup rather than summoned, sits on top for good, is one too). Wherever a layer places nothing, the layer below shows through.
+A root drawn over the whole screen, stacked: the App is the bottom layer, and each open Overlay is a layer above it, the latest on top. Each frame paints them bottom first into one buffer, so wherever a layer places nothing, the layer below shows through.
 _Code:_ App, `Thaum::Overlay`, `OverlayStack`, `Concerns::LayerRoot`
 _Avoid:_ root in docs (internal word, also used for the root of any tree walk), screen (the terminal itself)
 
@@ -125,9 +125,9 @@ _Code:_ the `opener:` argument of `OverlayStack#thaum_summon`, `thaum_overlay_op
 _Avoid:_ parent (a layout-tree word), summoner (`Concerns::Summoner` is the mixin that grants `summon`, not the role)
 
 ## Overlay
-An **Octagram** that is its own **Layer** over the App rather than a **Member** placed in a region: it is handed the whole screen, and wherever its **Partition** places nothing the layer below shows through. It is opened by being summoned from an **Opener** and **End**s by one **Conclude** or **Dismiss**; the Toaster is one opened at startup instead.
-_Code:_ `Thaum::Overlay`, `lib/thaum/overlay.rb`, `#summon`; stock: `Thaum::Toaster`
-_Avoid:_ dialog (one kind of Overlay; the Toaster is one too), modal (it may pass presses through its backdrop), popup, window
+An **Octagram** that is its own **Layer** over the App rather than a **Member** placed in a region: it is handed the whole screen, and wherever its **Partition** places nothing the layer below shows through. It is opened by being summoned from an **Opener** and **End**s by one **Conclude** or **Dismiss**.
+_Code:_ `Thaum::Overlay`, `lib/thaum/overlay.rb`, `#summon`
+_Avoid:_ dialog (one kind of Overlay), modal (it may pass presses through its backdrop), popup, window
 
 ## Page
 A **Member** a **Codex** shows under a name, one at a time: any Sigil or Octagram as it is, another Codex included. Each is built on its first visit and kept for the Codex's lifetime; it knows it is a Page only if it includes `Codex::Navigation` to ask for turns.
