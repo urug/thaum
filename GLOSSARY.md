@@ -15,6 +15,16 @@ The program's root and the bottom **Layer**: it is handed the whole screen and l
 _Code:_ `Thaum::App`, `lib/thaum/app.rb`, `App.run`, `Thaum.run`
 _Avoid:_ application (Rails' word, and the user's word for the whole program), window, screen (the terminal itself)
 
+## Backdrop
+Space an **Overlay**'s **Partition** reserves with `backdrop` that holds nothing, so the **Layer** below shows through, and whose `press:` says what a mouse event there does: `:block` eats it, `:dismiss` **Dismiss**es the Overlay and eats it, `:pass` sends it to the Layer below, and `:dismiss_and_pass` dismisses the Overlay and then sends it on; `style: :dim` dims every Layer below. A cell no region covers (an inset, a gap) is part of the Overlay, not a backdrop.
+_Code:_ `Overlay#backdrop(press:, style:, **size)`, the backdrops `#centered`, `#below`, `#above` and `#beside` add around their block, `Overlay#thaum_backdrop_press_at`, `Runtime::Dispatch::PASSING`, `Dispatch.backdrop_press` / `.on_backdrop`
+_Avoid:_ background (an Octagram's `render` background is drawn content; a backdrop draws nothing), empty space or gap (a cell no region covers is the Overlay's own and eats the press)
+
+## Capture
+The hold a mouse `:press` gives the Sigil it hit, or the **Layer**'s root when it hit none, on every `:drag` and the `:release` that follow: they go to that captor wherever the pointer is, with coordinates relative to its rect. An **Overlay** opening, or the captor **Unmount**ing (its own Overlay **End**ing included), cancels it and the rest of the gesture goes to no one, while an Overlay ending elsewhere leaves it held; a release that went missing (a `:move`, a second `:press`, a chord) cancels it and later events go by position. A `:scroll` still goes to whatever is under the pointer.
+_Code:_ `Sigil#mouse_captured?`, `App#thaum_mouse_capture`, `Runtime::Dispatch.capture_press` / `.route_captured` / `.cancel_capture`, `Dispatch::SWALLOW` (a capture cancelled mid-gesture), `Dispatch::LOST_RELEASE`
+_Avoid:_ gesture as a term (prose for a press through its release; the capture is what the framework holds), drag (`:drag` is one event action, and a capture can end with no drag), focus (a press on an unfocusable Sigil still captures it; focus is for keys)
+
 ## Codex
 A stock **Octagram** that holds named **Page**s in a fixed order and shows one at a time. Moving between them is turning (`turn_to`, `turn_next`, `back`), and a Page asks for a turn by emitting a request event.
 _Code:_ `Thaum::Codex`, `lib/thaum/codex.rb`, `#turn_to`, `#turn_next`, `#back`, `#history`, `Codex::TurnedEvent`
@@ -70,7 +80,7 @@ _Code:_ `Runtime::Painter.paint`, `Rendering::Renderer#present`, `Runtime::Loop#
 _Avoid:_ render for the whole screen (a node renders only its own rect), repaint or redraw as a noun (the first frame redraws nothing), frame for the surface a node draws on (that is its `Canvas`; ratatui uses Frame that way)
 
 ## Keyboard layer
-The **Layer** that holds the keyboard: the topmost **Overlay** that took it when it opened, or else the **App**. Keys go to its focused Sigil, or to its root when nothing is focused; an Overlay that doesn't take the keyboard (`takes_keyboard?` false, such as an autocomplete list or the Toaster) can be open above it.
+The **Layer** that holds the keyboard: the topmost **Overlay** that took it when it opened, or else the **App**. Keys go to its focused Sigil, or to its root when nothing is focused; an Overlay that opened without taking the keyboard (`takes_keyboard?` false, such as an autocomplete list) can be open above it, and the Toaster, which is never asked, always is.
 _Code:_ `thaum_keyboard_root`, `thaum_focus_layers`, `Overlay#takes_keyboard?`, `#in_keyboard_layer?` (`Concerns::LayerMember`, on Sigils and Octagrams)
 _Avoid:_ top layer (an Overlay above it may not hold the keyboard), keyboard root in docs (internal name; root is an internal word, as in **Layer**), `focusable?` on an Overlay (its pre-release name; it meant "takes the keyboard", never "can be focused")
 
