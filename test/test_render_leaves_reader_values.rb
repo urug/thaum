@@ -126,8 +126,7 @@ class TestRenderLeavesReaderValues < Minitest::Test
     Thaum::Codex => "defines no render, so an includer's render is its own; current_page_name and history " \
                     "change only on a turn or a partition, since paint walks the children recorded at " \
                     "partition and never calls current_page",
-    Thaum::Overlay => "defines no render, so an includer's render is its own; its outcome is what conclude is given",
-    Thaum::Toaster => "defines no render and has no reader"
+    Thaum::Overlay => "defines no render, so an includer's render is its own; its outcome is what conclude is given"
   }.freeze
 
   SIGILS_DIR = File.expand_path("../lib/thaum/sigils", __dir__)
@@ -148,7 +147,7 @@ class TestRenderLeavesReaderValues < Minitest::Test
   private
 
   # Every Octagram Thaum ships, wherever it is defined: Panel, and the
-  # modules and classes that include Octagram (Codex, Overlay, Toaster).
+  # modules and classes that include Octagram (Codex, Overlay).
   def stock_octagram?(name)
     mod = Thaum.const_get(name)
     mod.is_a?(Module) && mod.include?(Thaum::Octagram)

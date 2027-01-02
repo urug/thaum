@@ -176,7 +176,7 @@ module Thaum
       # inside an overlay, so the walk takes the App's generation.
       def deliver_decree(decree)
         deliver_decree_under(self, decree)
-        thaum_layers.each do |overlay|
+        thaum_overlays.each do |overlay|
           hand_decree(overlay, decree)
           deliver_decree_under(overlay, decree)
         end

@@ -66,10 +66,6 @@ class TestSigilInKeyboardLayer < Minitest::Test
     def takes_keyboard? = false
   end
 
-  # An always-on-top root, opened as the toaster is, holding a Sigil. Its
-  # takes_keyboard? is left true: a top root never holds the keyboard anyway.
-  class TopRow < ListOverlay; end
-
   def harness(app, &) = Thaum::Test::Harness.run(app, cols: 10, rows: 4, &)
 
   def test_true_for_every_sigil_in_the_app_while_the_app_holds_the_keyboard
@@ -117,17 +113,6 @@ class TestSigilInKeyboardLayer < Minitest::Test
 
       assert_predicate app.a, :in_keyboard_layer?
       refute_predicate x, :in_keyboard_layer?
-    end
-  end
-
-  def test_false_in_the_toasters_tree_which_never_holds_the_keyboard
-    app = FieldsApp.new
-    harness(app) do
-      t = Field.new
-      app.thaum_open_top_root(TopRow.new(t))
-
-      refute_predicate t, :in_keyboard_layer?
-      assert_predicate app.a, :in_keyboard_layer?
     end
   end
 
