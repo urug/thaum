@@ -23,7 +23,7 @@ _Avoid:_ background (an Octagram's `render` background is drawn content; a backd
 ## Capture
 The hold a mouse `:press` gives the Sigil it hit, or the **Layer**'s root when it hit none, on every `:drag` and the `:release` that follow: they go to that captor wherever the pointer is, with coordinates relative to its rect. An **Overlay** opening, or the captor **Unmount**ing (its own Overlay **End**ing included), cancels it and the rest of the gesture goes to no one, while an Overlay ending elsewhere leaves it held; a release that went missing (a `:move`, a second `:press`, a chord) cancels it and later events go by position. A `:scroll` still goes to whatever is under the pointer.
 _Code:_ `Sigil#mouse_captured?`, `App#thaum_mouse_capture`, `Runtime::Dispatch.capture_press` / `.route_captured` / `.cancel_capture`, `Dispatch::SWALLOW` (a capture cancelled mid-gesture), `Dispatch::LOST_RELEASE`
-_Avoid:_ gesture as a term (prose for a press through its release; the capture is what the framework holds), drag (`:drag` is one event action, and a capture can end with no drag), focus (a press on an unfocusable Sigil still captures it; focus is for keys)
+_Avoid:_ gesture as a term (prose for a press through its release; the capture is what the framework holds), drag (`:drag` is one event action, and a capture can end with no drag)
 
 ## Codex
 A stock **Octagram** that holds named **Page**s in a fixed order and shows one at a time. Moving between them is turning (`turn_to`, `turn_next`, `back`), and a Page asks for a turn by emitting a request event.
