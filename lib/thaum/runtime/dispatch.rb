@@ -99,8 +99,9 @@ module Thaum
       def root_label(app, target) = target.equal?(app) ? "App" : target.class.to_s
 
       # What App#thaum_mouse_capture holds after a capture is cancelled mid-drag (an
-      # overlay opened or ended, the captor left the tree): the :drag and
-      # :release still to come belong to a gesture nobody owns any more.
+      # overlay opened, or the captor left the tree, its own overlay ending
+      # included): the :drag and :release still to come belong to a gesture
+      # nobody owns any more.
       SWALLOW = :swallow
 
       # Under any-motion tracking a :move reports that no button is held, and

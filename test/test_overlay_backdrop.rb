@@ -358,6 +358,20 @@ class TestOverlayBackdrop < Minitest::Test
     end
   end
 
+  def test_a_press_passed_by_a_dismiss_and_pass_backdrop_onto_a_dismiss_one_ends_both
+    app = PadApp.new
+    harness(app) do |h|
+      dialog, dialog_dismissed = summon_dialog(app)
+      menu, menu_dismissed = summon_passing(app, :dismiss_and_pass)
+      press(h, 2, 0)
+
+      assert_equal [menu], menu_dismissed
+      assert_equal [dialog], dialog_dismissed
+      assert_empty app.thaum_overlays
+      assert_empty app.log
+    end
+  end
+
   # Row 1 of the overlay below is its Sigil; this one passes row 1 on.
   class PassRowOverlay
     include Thaum::Overlay

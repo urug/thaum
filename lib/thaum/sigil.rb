@@ -109,8 +109,9 @@ module Thaum
     # True between a :press dispatched to this Sigil and its :release:
     # until then its :drag and :release events come here wherever the
     # pointer is, with x/y relative to this rect (possibly negative or past
-    # its edges). False once the capture is cancelled: an overlay opened or
-    # ended, this Sigil left the tree, or the release went missing.
+    # its edges). False once the capture is cancelled: an overlay opened,
+    # this Sigil left the tree (its own overlay ending included), or the
+    # release went missing.
     def mouse_captured? = @thaum_app&.thaum_mouse_capture.equal?(self) || false
 
     # Framework-internal: called on unmount, right after on_unmount and

@@ -265,6 +265,39 @@ class TestPointerCapture < Minitest::Test
     end
   end
 
+  # Passes presses through its top 4 rows; its Sigil sits on the last row.
+  class PassTip
+    include Thaum::Overlay
+
+    def initialize(sigil) = (@sigil = sigil)
+
+    def partition
+      sigil = @sigil
+      vertical do
+        backdrop(height: 4, press: :pass)
+        region(height: 1) { sigil }
+      end
+    end
+  end
+
+  # Only an overlay opening, or the captor leaving the tree, cancels a
+  # capture: one that holds nothing of the gesture can end under it.
+  def test_a_capture_survives_an_unrelated_overlay_ending
+    run_app do |h, app|
+      tip = PassTip.new(Probe.new(:tip, app.log))
+      app.summon(tip)
+      h.mouse(action: :press, button: :left, x: 2, y: 1)
+
+      assert_predicate app.a, :mouse_captured?
+      tip.dismiss
+      app.log.clear
+      h.mouse(action: :drag, button: :left, x: 3, y: 1)
+      h.mouse(action: :release, button: :left, x: 3, y: 1)
+
+      assert_equal [[:a, :drag, 3, 1], [:a, :release, 3, 1]], app.log
+    end
+  end
+
   def test_a_press_beside_an_overlays_sigil_does_not_drag_into_it
     run_app do |h, app|
       app.summon(placed(Probe.new(:top, app.log), width: 10, height: 3, x: 10, y: 1))
